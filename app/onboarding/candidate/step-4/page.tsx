@@ -158,6 +158,7 @@ export default function CandidateOnboardingStepFour() {
             <button
               className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white"
               type="button"
+              onClick={() => router.push("/dashboard/candidate")}
             >
               <span dir="rtl">המשך</span>
             </button>
