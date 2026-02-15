@@ -1,20 +1,62 @@
-import { ArrowLeft, MoreHorizontal, Plus, Search, Smile, Star } from "lucide-react";
+﻿import { ArrowLeft, MoreHorizontal, Plus, Search, Smile, Star } from "lucide-react";
 
 const threads = [
-  { id: 1, name: "יוחם ישראלי", preview: "זהו טקסט כללי לדוגמה...", date: "80/10/25", unread: true },
-  { id: 2, name: "יוחם ישראלי", preview: "זהו טקסט כללי לדוגמה...", date: "80/10/25", unread: true },
-  { id: 3, name: "יוחם ישראלי", preview: "זהו טקסט כללי לדוגמה...", date: "80/10/25", unread: true },
-  { id: 4, name: "יוחם ישראלי", preview: "זהו טקסט כללי לדוגמה...", date: "80/10/25", unread: true },
-  { id: 5, name: "יוחם ישראלי", preview: "זהו טקסט כללי לדוגמה...", date: "80/10/25", unread: false },
-  { id: 6, name: "יוחם ישראלי", preview: "זהו טקסט כללי לדוגמה...", date: "80/10/25", unread: false },
-  { id: 7, name: "יוחם ישראלי", preview: "זהו טקסט כללי לדוגמה...", date: "80/10/25", unread: false },
+  {
+    id: 1,
+    name: "יוחם ישראלי",
+    preview: "זהו טקסט כללי לדוגמה...",
+    date: "80/10/25",
+    unread: true,
+  },
+  {
+    id: 2,
+    name: "יוחם ישראלי",
+    preview: "זהו טקסט כללי לדוגמה...",
+    date: "80/10/25",
+    unread: true,
+  },
+  {
+    id: 3,
+    name: "יוחם ישראלי",
+    preview: "זהו טקסט כללי לדוגמה...",
+    date: "80/10/25",
+    unread: true,
+  },
+  {
+    id: 4,
+    name: "יוחם ישראלי",
+    preview: "זהו טקסט כללי לדוגמה...",
+    date: "80/10/25",
+    unread: true,
+  },
+  {
+    id: 5,
+    name: "יוחם ישראלי",
+    preview: "זהו טקסט כללי לדוגמה...",
+    date: "80/10/25",
+    unread: false,
+  },
+  {
+    id: 6,
+    name: "יוחם ישראלי",
+    preview: "זהו טקסט כללי לדוגמה...",
+    date: "80/10/25",
+    unread: false,
+  },
+  {
+    id: 7,
+    name: "יוחם ישראלי",
+    preview: "זהו טקסט כללי לדוגמה...",
+    date: "80/10/25",
+    unread: false,
+  },
 ];
 
 export default function EmployerMessagesPanel() {
   return (
-    <section className="px-8 py-8">
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        <div className="rounded-2xl border border-[#E6ECFF] bg-white shadow-[0_20px_50px_rgba(15,23,42,0.05)]">
+    <section className="h-full px-8 py-8">
+      <div className="grid h-full gap-6 lg:grid-cols-[1fr_320px]" dir="ltr">
+        <div className="flex h-full min-h-[520px] flex-col rounded-2xl border border-[#E6ECFF] bg-white shadow-[0_20px_50px_rgba(15,23,42,0.05)]">
           <div className="flex items-center justify-between border-b border-[#EEF2FF] px-5 py-4">
             <div className="flex items-center gap-3">
               <button
@@ -40,9 +82,9 @@ export default function EmployerMessagesPanel() {
             </div>
           </div>
 
-          <div className="flex h-[520px] items-center justify-center">
+          <div className="flex flex-1 items-center justify-center">
             <div className="rounded-full bg-[#D7F7F4] px-5 py-2 text-xs font-semibold text-[#16B8A7]">
-              יש לכם מלאני קיים? ניתן לשיחה מהירה
+              יש לכם מלאי קיים? ניתן לשיחה מהירה
             </div>
           </div>
 
@@ -72,8 +114,8 @@ export default function EmployerMessagesPanel() {
           </div>
         </div>
 
-        <aside className="rounded-2xl border border-[#E6ECFF] bg-white shadow-[0_20px_50px_rgba(15,23,42,0.05)]">
-          <div className="border-b border-[#EEF2FF] px-5 py-4" dir="rtl">
+        <aside className="flex h-full min-h-[520px] flex-col rounded-2xl border border-[#E6ECFF] bg-white shadow-[0_20px_50px_rgba(15,23,42,0.05)]" dir="rtl">
+          <div className="border-b border-[#EEF2FF] px-5 py-4">
             <div className="flex items-center justify-between">
               <p className="text-sm font-semibold text-slate-800">120 הודעות</p>
             </div>
@@ -92,12 +134,12 @@ export default function EmployerMessagesPanel() {
             </div>
           </div>
 
-          <div className="max-h-[540px] divide-y divide-[#EEF2FF] overflow-auto" dir="rtl">
+          <div className="flex-1 divide-y divide-[#EEF2FF] overflow-auto">
             {threads.map((thread, index) => (
               <div
                 key={thread.id}
                 className={`flex items-start justify-between gap-3 px-5 py-4 ${
-                  index == 0 ? "bg-[#F5F7FF]" : ""
+                  index === 0 ? "bg-[#F5F7FF]" : ""
                 }`}
               >
                 <div className="text-right">
