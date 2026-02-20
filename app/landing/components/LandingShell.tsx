@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
-import Footer from "../../components/Footer";
 import SignInCard from "../../components/SignInCard";
 import SignUpCard from "../../components/SignUpCard";
 import LandingPage from "./LandingPage";
@@ -25,7 +24,7 @@ function AuthDialog({ open, onClose, children }: AuthDialogProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center px-6 py-10">
+    <div className="fixed inset-0 z-50 grid place-items-center">
       <button
         className="absolute inset-0 cursor-default bg-slate-900/45"
         type="button"
@@ -63,13 +62,12 @@ export default function LandingShell({ variant }: LandingShellProps) {
   }, [activeDialog]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-white font-sans text-slate-900">
+    <div className="min-h-screen bg-[#060A3A] font-sans text-slate-100">
       <LandingPage
         variant={variant}
         onSignIn={() => setActiveDialog("signin")}
         onSignUp={() => setActiveDialog("signup")}
       />
-      <Footer />
 
       <AuthDialog
         open={activeDialog === "signin"}
