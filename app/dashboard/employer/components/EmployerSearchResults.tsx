@@ -1,155 +1,111 @@
-import { Briefcase, CircleDollarSign, User } from "lucide-react";
+import { Briefcase, CircleDollarSign, MessageSquare, User } from "lucide-react";
 
-const candidates = [
-  {
-    id: 1,
-    name: "test10",
-    tagline: "hello",
-    salary: "₪2,000,000",
-    experience: "פחות משנה ניסיון",
-  },
-  {
-    id: 2,
-    name: "test",
-    tagline: "hello",
-    salary: "₪30,000",
-    experience: "פחות משנה ניסיון",
-  },
-  {
-    id: 3,
-    name: "Hadia",
-    tagline: "I am an application developer",
-    salary: "₪12,000",
-    experience: "פחות משנה ניסיון",
-  },
-  {
-    id: 4,
-    name: "Abdul rehman",
-    tagline: "i am a software engineer",
-    salary: "₪30,000",
-    experience: "3 שנים ניסיון",
-  },
-  {
-    id: 5,
-    name: "moin",
-    tagline: "i am a skilled software engineer",
-    salary: "₪300,000",
-    experience: "פחות משנה ניסיון",
-  },
-  {
-    id: 6,
-    name: "test",
-    tagline: "nothing",
-    salary: "₪30,000",
-    experience: "פחות משנה ניסיון",
-  },
-  {
-    id: 7,
-    name: "dummy",
-    tagline: "nothin in about",
-    salary: "₪30,000",
-    experience: "פחות משנה ניסיון",
-  },
-  {
-    id: 8,
-    name: "test",
-    tagline: "hwllo",
-    salary: "₪20,000",
-    experience: "פחות משנה ניסיון",
-  },
-  {
-    id: 9,
-    name: "helo",
-    tagline: "okoko",
-    salary: "₪2,000",
-    experience: "פחות משנה ניסיון",
-  },
-  {
-    id: 10,
-    name: "lionel",
-    tagline: "jekeo",
-    salary: "₪10,101",
-    experience: "פחות משנה ניסיון",
-  },
-  {
-    id: 11,
-    name: "hadia",
-    tagline: "I am an application developer",
-    salary: "₪4,500",
-    experience: "פחות משנה ניסיון",
-  },
-  {
-    id: 12,
-    name: "Test",
-    tagline: "i am a skilled software engineer",
-    salary: "₪30,000",
-    experience: "פחות משנה ניסיון",
-  },
-];
+import { type EmployerAgentType, AGENT_LABELS } from "./ads-types";
 
-const Avatar = ({ name }: { name: string }) => {
-  const initial = name.trim().charAt(0).toUpperCase() || "U";
-  return (
-    <div className="flex h-9 w-9 items-center justify-center rounded-full border border-[#D5DDF7] bg-[#EEF2FF] text-xs font-semibold text-[#2B4BFF]">
-      <User className="h-4 w-4" />
-      <span className="sr-only">{initial}</span>
-    </div>
-  );
+export type SearchCandidateCard = {
+  id: string;
+  fullName: string;
+  headline: string;
+  bio: string;
+  salaryExpectation: number;
+  yearsExperience: number;
+  availability: "immediate" | "week" | "month";
+  agentType: EmployerAgentType;
+  fitPercent: number;
+  shortlisted: boolean;
 };
 
-const Metric = ({
-  label,
-  value,
-  icon,
-}: {
-  label: string;
-  value: string;
-  icon: "salary" | "experience";
-}) => {
-  const Icon = icon === "salary" ? CircleDollarSign : Briefcase;
-  return (
-    <div className="flex items-center gap-2 text-xs text-slate-500">
-      <div className="flex h-6 w-6 items-center justify-center rounded-full border border-[#D6DDF7] text-[#7B8AF7]">
-        <Icon className="h-3.5 w-3.5" />
-      </div>
-      <div className="text-right leading-4">
-        <p className="text-[11px] text-slate-400">{label}</p>
-        <p className="text-xs text-slate-600">{value}</p>
-      </div>
-    </div>
-  );
+type EmployerSearchResultsProps = {
+  candidates: SearchCandidateCard[];
+  onToggleShortlist: (id: string) => void;
+  onMessage: (id: string) => void;
 };
 
+const availabilityLabel: Record<SearchCandidateCard["availability"], string> = {
+  immediate: "Immediate",
+  week: "Within 1 week",
+  month: "Within 1 month",
+};
 
-export default function EmployerSearchResults() {
+function formatSalary(value: number) {
+  return value.toLocaleString("en-US");
+}
+
+export default function EmployerSearchResults({
+  candidates,
+  onToggleShortlist,
+  onMessage,
+}: EmployerSearchResultsProps) {
   return (
-    <section className="px-8 py-10">
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <section className="px-6 py-6">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {candidates.map((candidate) => (
           <article
             key={candidate.id}
-            className="rounded-2xl bg-white p-5 shadow-[0_18px_45px_rgba(15,23,42,0.06)]"
+            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_45px_rgba(15,23,42,0.06)]"
             dir="rtl"
           >
-            <div className="flex items-start justify-between flex-row-reverse">
-              <div className="rounded-full bg-[#D7F7F4] px-3 py-1 text-[11px] font-semibold text-[#16B8A7]">
-                מחפשת באופן פעיל
-              </div>
-              <Avatar name={candidate.name} />
+            <div className="flex items-start justify-between">
+              <button
+                type="button"
+                onClick={() => onToggleShortlist(candidate.id)}
+                className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
+                  candidate.shortlisted
+                    ? "bg-[#E7F8EA] text-[#3B8A4B]"
+                    : "bg-[#D7F7F4] text-[#16B8A7]"
+                }`}
+              >
+                {candidate.shortlisted ? "Shortlisted" : "Actively looking"}
+              </button>
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#D5DDF7] bg-[#EEF2FF] text-[#2B4BFF]">
+                <User className="h-5 w-5" />
+              </span>
             </div>
 
             <div className="mt-3 text-right">
-              <p className="text-sm font-semibold text-slate-800">
-                {candidate.name}
-              </p>
-              <p className="mt-2 text-xs text-slate-400">{candidate.tagline}</p>
+              <p className="text-base font-semibold text-slate-900">{candidate.fullName}</p>
+              <p className="mt-1 text-xs text-slate-500">{candidate.headline}</p>
+              <p className="mt-3 text-sm leading-6 text-slate-600">{candidate.bio}</p>
             </div>
 
-            <div className="mt-4 border-t border-[#E4E9FB] pt-4">
-              <div className="flex items-center justify-between gap-3">
-                <Metric label="ציפיות שכר" value={candidate.salary} icon="salary" />
-                <Metric label="רמת ניסיון" value={candidate.experience} icon="experience" />
+            <div className="mt-4 grid gap-3 border-t border-slate-200 pt-4 text-xs text-slate-600">
+              <div className="flex items-center justify-between">
+                <span className="rounded-full bg-[#E6F8F5] px-3 py-1 font-semibold text-[#0f8f7d]">
+                  Fit: {candidate.fitPercent}%
+                </span>
+                <span>{AGENT_LABELS[candidate.agentType]}</span>
               </div>
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1">
+                  <CircleDollarSign className="h-3.5 w-3.5 text-slate-400" />
+                  From {formatSalary(candidate.salaryExpectation)}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Briefcase className="h-3.5 w-3.5 text-slate-400" />
+                  {candidate.yearsExperience}+ years
+                </span>
+              </div>
+              <div className="text-slate-500">
+                Availability: {availabilityLabel[candidate.availability]}
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => onMessage(candidate.id)}
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700"
+              >
+                <MessageSquare className="h-3.5 w-3.5" />
+                Message
+              </button>
+              <button
+                type="button"
+                onClick={() => onToggleShortlist(candidate.id)}
+                className="inline-flex flex-1 items-center justify-center rounded-lg bg-[#2146f5] px-3 py-2 text-xs font-semibold text-white"
+              >
+                {candidate.shortlisted ? "Remove" : "Shortlist"}
+              </button>
             </div>
           </article>
         ))}

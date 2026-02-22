@@ -1,128 +1,126 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { Building2, UserRound } from "lucide-react";
 
-type OnboardingOption = "employer" | "jobseeker";
+type OnboardingRole = "employer" | "candidate";
 
-export default function OnboardingStepOne() {
-  const [selected, setSelected] = useState<OnboardingOption>("jobseeker");
+const roleContent = {
+  employer: {
+    title: "Employer / Recruiter",
+    subtitle: "Hire sales talent with a structured workflow.",
+    points: [
+      "2-step onboarding flow",
+      "Define 10 mandatory matching criteria per job",
+      "Subscription is required before publishing jobs",
+    ],
+    nextRoute: "/onboarding/employer/step-2",
+    totalSteps: 2,
+    Icon: Building2,
+  },
+  candidate: {
+    title: "Candidate (Sales Agent)",
+    subtitle: "Get matched with relevant sales opportunities.",
+    points: [
+      "4-step onboarding flow",
+      "Complete 10 mandatory matching criteria once",
+      "Professional sales assessment is optional (one-time)",
+    ],
+    nextRoute: "/onboarding/candidate/step-2",
+    totalSteps: 4,
+    Icon: UserRound,
+  },
+} as const;
+
+export default function OnboardingStepOnePage() {
   const router = useRouter();
-  const totalSteps = selected === "employer" ? 2 : 4;
-  const progressPercent = `${Math.round((1 / totalSteps) * 100)}%`;
+  const [selectedRole, setSelectedRole] = useState<OnboardingRole>("candidate");
+
+  const selectedConfig = useMemo(
+    () => roleContent[selectedRole],
+    [selectedRole],
+  );
+
+  const progressPercent = `${Math.round((1 / selectedConfig.totalSteps) * 100)}%`;
 
   return (
-    <div className="min-h-screen bg-[#F7F8FB] font-sans text-slate-900">
+    <div className="min-h-screen bg-[#F7F8FB] text-slate-900">
       <div className="flex min-h-screen flex-col lg:flex-row">
-        <section className="flex flex-1 flex-col px-10 py-12 sm:px-14 lg:px-16">
+        <section className="flex flex-1 flex-col px-8 py-10 sm:px-14 lg:px-16">
           <div className="flex items-center justify-start">
-            <span
-              className="text-[28px] font-semibold tracking-tight text-[#0b133a]"
-              dir="ltr"
-            >
+            <span className="text-[28px] font-semibold tracking-tight text-[#0b133a]" dir="ltr">
               clever<span className="text-[#2146f5]">.</span>
             </span>
           </div>
 
-          <div
-            className="mx-auto mt-24 w-full max-w-[560px] text-center"
-            dir="rtl"
-          >
-            <p className="text-[34px] font-medium leading-tight text-slate-900 sm:text-[38px]">
-              לורם איפסום לורם איפסום
+          <div className="mx-auto mt-16 w-full max-w-[640px] text-center">
+            <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">
+              Step 1 - Account Type
             </p>
-            <p className="mt-3 text-[38px] font-semibold leading-tight text-slate-900 sm:text-[44px]">
-              לורם איפסום לורם!
-            </p>
-            <p className="mx-auto mt-6 max-w-[480px] text-sm leading-7 text-slate-500">
-              לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית. נונסטי סולי
-              קומציץ, בריקנה נונסטי לפרומי. קונסקטורר אדיפיסינג אלית, נונסטי
-              סולי קומציץ.
+            <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">
+              Choose your role
+            </h1>
+            <p className="mx-auto mt-4 max-w-[520px] text-sm leading-7 text-slate-600">
+              The selected role controls your onboarding flow, dashboard layout,
+              and matching logic across the platform.
             </p>
           </div>
 
-          <div
-            className="mx-auto mt-12 w-full max-w-[560px] space-y-6"
-            dir="rtl"
-          >
-            <button
-              type="button"
-              onClick={() => setSelected("employer")}
-              className={`flex w-full items-center gap-6 rounded-[24px] border bg-white p-6 text-right shadow-[0_18px_45px_rgba(15,23,42,0.08)] transition ${
-                selected === "employer"
-                  ? "border-[#2146f5] shadow-[0_24px_60px_rgba(33,70,245,0.18)]"
-                  : "border-transparent"
-              }`}
-            >
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#E8ECFF]">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#C5D0FF]">
-                  <div className="relative h-5 w-5 rounded-full bg-[#2146f5]">
-                    <span className="absolute -bottom-1 -right-1 h-2 w-2 rounded-full bg-[#2146f5]" />
+          <div className="mx-auto mt-10 grid w-full max-w-[640px] gap-5">
+            {(Object.keys(roleContent) as OnboardingRole[]).map((role) => {
+              const config = roleContent[role];
+              const active = role === selectedRole;
+              return (
+                <button
+                  key={role}
+                  type="button"
+                  onClick={() => setSelectedRole(role)}
+                  className={`rounded-2xl border bg-white p-6 text-left shadow-[0_12px_35px_rgba(15,23,42,0.08)] transition ${
+                    active
+                      ? "border-[#2146f5] ring-2 ring-[#2146f5]/15"
+                      : "border-slate-200 hover:border-slate-300"
+                  }`}
+                >
+                  <div className="flex items-start gap-4">
+                    <span
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
+                        active ? "bg-[#E8EEFF] text-[#2146f5]" : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      <config.Icon className="h-5 w-5" />
+                    </span>
+                    <div className="text-left">
+                      <h2 className="text-lg font-semibold text-slate-900">
+                        {config.title}
+                      </h2>
+                      <p className="mt-1 text-sm text-slate-600">{config.subtitle}</p>
+                      <ul className="mt-3 space-y-1 text-xs text-slate-600">
+                        {config.points.map((point) => (
+                          <li key={point}>- {point}</li>
+                        ))}
+                      </ul>
+                    </div>
                   </div>
-                </div>
-              </div>
-              <div className="flex-1">
-                <h3 className="text-lg font-semibold text-slate-900">
-                  מעסיק (מגייס/ת)
-                </h3>
-                <p className="mt-2 text-sm leading-6 text-slate-500">
-                  לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית, סד אלקון
-                  נומסטי סולי קומציץ, קונסקטורר אדיפיסינג סום.
-                </p>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSelected("jobseeker")}
-              className={`flex w-full items-center gap-6 rounded-[24px] border bg-white p-6 text-right shadow-[0_18px_45px_rgba(15,23,42,0.08)] transition ${
-                selected === "jobseeker"
-                  ? "border-[#2146f5] shadow-[0_24px_60px_rgba(33,70,245,0.18)]"
-                  : "border-transparent"
-              }`}
-            >
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#E7F6F4]">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#BFF0E8]">
-                  <div className="flex h-5 w-5 flex-col items-center justify-center gap-[2px]">
-                    <span className="h-3 w-3 rounded-full bg-[#0AA98D]" />
-                    <span className="h-1.5 w-3 rounded-full bg-[#0AA98D]" />
-                  </div>
-                </div>
-              </div>
-              <div className="flex-1">
-                <h3 className="text-lg font-semibold text-slate-900">
-                  מחפש עבודה (סוכנת מכירות)
-                </h3>
-                <p className="mt-2 text-sm leading-6 text-slate-500">
-                  לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית, סד אלקון
-                  נומסטי סולי קומציץ, קונסקטורר אדיפיסינג סום.
-                </p>
-              </div>
-            </button>
+                </button>
+              );
+            })}
           </div>
 
-          <div
-            className="mx-auto mt-12 flex w-full max-w-[560px] items-center gap-4"
-            dir="ltr"
-          >
+          <div className="mx-auto mt-10 flex w-full max-w-[640px] items-center gap-4">
             <button
+              type="button"
+              onClick={() => router.push(selectedConfig.nextRoute)}
               className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white"
-              type="button"
-              onClick={() => {
-                if (selected === "employer") {
-                  router.push("/onboarding/employer/step-2");
-                } else {
-                  router.push("/onboarding/candidate/step-2");
-                }
-              }}
             >
-              <span dir="rtl">המשך</span>
+              Continue
             </button>
             <button
-              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5]"
               type="button"
+              onClick={() => router.push("/")}
+              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5]"
             >
-              <span dir="rtl">חזור</span>
+              Back
             </button>
           </div>
         </section>
@@ -131,7 +129,7 @@ export default function OnboardingStepOne() {
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(96,106,194,0.45),transparent_55%)]" />
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
 
-          <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right" dir="rtl">
+          <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
             <div className="mt-6 w-full">
               <div className="h-[6px] w-full rounded-full bg-white/80">
                 <div
@@ -141,12 +139,14 @@ export default function OnboardingStepOne() {
               </div>
             </div>
             <p className="text-sm font-medium text-white/80">
-              שלב 1 מתוך {totalSteps}
+              Step 1 of {selectedConfig.totalSteps}
             </p>
-            <div className="space-y-2 w-full">
-              <p className="text-[26px] font-semibold">צעד ראשון</p>
-              <p className="text-[26px] font-semibold">
-                הגדרת סוג החשבון שלך
+            <div className="w-full space-y-2">
+              <p className="text-[26px] font-semibold">Define account type</p>
+              <p className="text-base text-white/80">
+                Candidate flow: 4 steps
+                <br />
+                Employer flow: 2 steps
               </p>
             </div>
           </div>

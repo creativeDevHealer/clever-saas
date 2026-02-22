@@ -1,70 +1,244 @@
-import { Car, PencilLine, Trash2 } from "lucide-react";
+import { Car, Circle, PencilLine, RefreshCcw, Rocket, Trash2 } from "lucide-react";
 
-const rows = [
-  { id: 1, status: "פעילה", statusClass: "bg-[#E8F7F5] text-[#12B29C]" },
-  { id: 2, status: "נמחקה", statusClass: "bg-[#FCE9E7] text-[#F06C63]" },
-  { id: 3, status: "לא פעילה", statusClass: "bg-[#EEF1FF] text-[#5C6CF6]" },
-  { id: 4, status: "פעילה", statusClass: "bg-[#E8F7F5] text-[#12B29C]" },
-  { id: 5, status: "נמחקה", statusClass: "bg-[#FCE9E7] text-[#F06C63]" },
-  { id: 6, status: "לא פעילה", statusClass: "bg-[#EEF1FF] text-[#5C6CF6]" },
-];
+import {
+  type EmployerPosting,
+  type EmployerPostingStatus,
+  AGENT_LABELS,
+} from "./ads-types";
 
-export default function EmployerAdsTable() {
+type EmployerAdsTableProps = {
+  postings: EmployerPosting[];
+  onDelete: (id: string) => void;
+  onPublish: (id: string) => void;
+  onRenew: (id: string) => void;
+  onCompleteCriteria: (id: string) => void;
+  onExpireNow: (id: string) => void;
+  onOpenPurchase: () => void;
+};
+
+const statusUi: Record<
+  EmployerPostingStatus,
+  { label: string; className: string; hint: string }
+> = {
+  draft: {
+    label: "Draft",
+    className: "bg-[#EEF1FF] text-[#4B62D6]",
+    hint: "Drafts are editable and do not consume quota.",
+  },
+  pending_payment: {
+    label: "Pending payment",
+    className: "bg-[#FFF4DE] text-[#A26A0A]",
+    hint: "Publishing is blocked until a package is purchased.",
+  },
+  live: {
+    label: "Live",
+    className: "bg-[#E8F7F5] text-[#12B29C]",
+    hint: "Live postings cannot be paused/frozen.",
+  },
+  expired: {
+    label: "Expired",
+    className: "bg-[#FCE9E7] text-[#F06C63]",
+    hint: "Renewing requires available posting quota.",
+  },
+};
+
+const dateFormatter = new Intl.DateTimeFormat("en-GB");
+
+function formatDate(value: string | null): string {
+  if (!value) {
+    return "-";
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "-";
+  }
+  return dateFormatter.format(date);
+}
+
+function renderPrimaryAction(
+  posting: EmployerPosting,
+  handlers: Pick<
+    EmployerAdsTableProps,
+    | "onPublish"
+    | "onRenew"
+    | "onCompleteCriteria"
+    | "onOpenPurchase"
+    | "onExpireNow"
+  >,
+) {
+  if (posting.status === "draft" && posting.mandatoryCount < 10) {
+    return (
+      <button
+        type="button"
+        onClick={() => handlers.onCompleteCriteria(posting.id)}
+        className="inline-flex items-center justify-center rounded-lg border border-[#2146f5] px-3 py-1.5 text-xs font-semibold text-[#2146f5]"
+      >
+        Complete criteria
+      </button>
+    );
+  }
+
+  if (posting.status === "pending_payment") {
+    return (
+      <button
+        type="button"
+        onClick={handlers.onOpenPurchase}
+        className="inline-flex items-center justify-center rounded-lg border border-[#2146f5] px-3 py-1.5 text-xs font-semibold text-[#2146f5]"
+      >
+        Purchase plan
+      </button>
+    );
+  }
+
+  if (posting.status === "expired") {
+    return (
+      <button
+        type="button"
+        onClick={() => handlers.onRenew(posting.id)}
+        className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#2146f5] px-3 py-1.5 text-xs font-semibold text-white"
+      >
+        <RefreshCcw className="h-3.5 w-3.5" />
+        Renew
+      </button>
+    );
+  }
+
+  if (posting.status === "live") {
+    return (
+      <button
+        type="button"
+        onClick={() => handlers.onExpireNow(posting.id)}
+        className="inline-flex items-center justify-center rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600"
+      >
+        Mark expired
+      </button>
+    );
+  }
+
   return (
-    <section className="px-8 py-10">
-      <div className="rounded-2xl bg-white p-4 shadow-[0_20px_50px_rgba(15,23,42,0.05)]">
-        <div
-          className="grid grid-cols-[1.4fr_130px_130px_140px_120px_120px_90px] items-center gap-4 border-b border-slate-100 pb-4 text-xs text-slate-500"
-          dir="rtl"
-        >
-          <div className="text-right">שם המודעה</div>
-          <div className="text-center">תאריך פרסום</div>
-          <div className="text-center">תוקף מודעה</div>
-          <div className="text-center">סטטוס מודעה</div>
-          <div className="text-center">סוכנים</div>
-          <div className="text-center">אזור</div>
-          <div className="text-center">פעולות</div>
-        </div>
+    <button
+      type="button"
+      onClick={() => handlers.onPublish(posting.id)}
+      className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#2146f5] px-3 py-1.5 text-xs font-semibold text-white"
+    >
+      <Rocket className="h-3.5 w-3.5" />
+      Publish
+    </button>
+  );
+}
 
-        {rows.map((row) => (
-          <div
-            key={row.id}
-            className="grid grid-cols-[1.4fr_130px_130px_140px_120px_120px_90px] items-center gap-4 border-b border-slate-100 py-4 text-sm text-slate-700"
-            dir="rtl"
-          >
-            <div className="text-right font-medium">
-              דרוש איש מכירות טלפוני
-            </div>
-            <div className="text-center text-slate-500">09/12/25</div>
-            <div className="text-center text-slate-500">09/12/25</div>
-            <div className="text-center">
-              <span
-                className={`rounded-full px-4 py-1 text-xs font-semibold ${row.statusClass}`}
-              >
-                {row.status}
-              </span>
-            </div>
-            <div className="flex items-center justify-center gap-2 text-xs text-slate-500">
-              <div className="flex -space-x-2">
-                <div className="h-7 w-7 rounded-full border-2 border-white bg-gradient-to-br from-[#6aa3ff] to-[#d7e5ff]" />
-                <div className="h-7 w-7 rounded-full border-2 border-white bg-gradient-to-br from-[#f7b5c8] to-[#ffd1dc]" />
-              </div>
-              <span>108+</span>
-            </div>
-            <div className="flex items-center justify-center gap-2 text-slate-500">
-              <Car className="h-4 w-4" />
-              <span>שטח</span>
-            </div>
-            <div className="flex items-center justify-center gap-2">
-              <button className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-400">
-                <Trash2 className="h-4 w-4" />
-              </button>
-              <button className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-400">
-                <PencilLine className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        ))}
+export default function EmployerAdsTable({
+  postings,
+  onDelete,
+  onPublish,
+  onRenew,
+  onCompleteCriteria,
+  onExpireNow,
+  onOpenPurchase,
+}: EmployerAdsTableProps) {
+  return (
+    <section className="px-6 py-6">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-[0_18px_40px_rgba(15,23,42,0.05)]">
+        <table className="min-w-[1040px] w-full text-sm" dir="rtl">
+          <thead className="bg-slate-50 text-xs text-slate-500">
+            <tr>
+              <th className="px-4 py-3 text-right font-medium">Posting</th>
+              <th className="px-4 py-3 text-right font-medium">Agent type</th>
+              <th className="px-4 py-3 text-center font-medium">10 criteria</th>
+              <th className="px-4 py-3 text-center font-medium">Status</th>
+              <th className="px-4 py-3 text-center font-medium">Published</th>
+              <th className="px-4 py-3 text-center font-medium">Expires</th>
+              <th className="px-4 py-3 text-center font-medium">Applicants</th>
+              <th className="px-4 py-3 text-center font-medium">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {postings.map((posting) => {
+              const ui = statusUi[posting.status];
+              const criteriaValid = posting.mandatoryCount >= 10;
+
+              return (
+                <tr key={posting.id} className="border-t border-slate-100 align-top">
+                  <td className="px-4 py-4">
+                    <p className="font-semibold text-slate-900">{posting.title}</p>
+                    <p className="mt-1 text-xs text-slate-500">{posting.region}</p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      Created: {formatDate(posting.createdAt)}
+                    </p>
+                  </td>
+
+                  <td className="px-4 py-4 text-xs text-slate-700">
+                    <div className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1">
+                      <Car className="h-3.5 w-3.5 text-slate-500" />
+                      {AGENT_LABELS[posting.agentType]}
+                    </div>
+                  </td>
+
+                  <td className="px-4 py-4 text-center">
+                    <div className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                      <Circle
+                        className={`h-2.5 w-2.5 fill-current ${
+                          criteriaValid ? "text-[#12B29C]" : "text-[#F06C63]"
+                        }`}
+                      />
+                      {posting.mandatoryCount}/10
+                    </div>
+                  </td>
+
+                  <td className="px-4 py-4 text-center">
+                    <span
+                      className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${ui.className}`}
+                    >
+                      {ui.label}
+                    </span>
+                    <p className="mt-1 text-[11px] text-slate-400">{ui.hint}</p>
+                  </td>
+
+                  <td className="px-4 py-4 text-center text-slate-600">
+                    {formatDate(posting.publishedAt)}
+                  </td>
+                  <td className="px-4 py-4 text-center text-slate-600">
+                    {formatDate(posting.expiresAt)}
+                  </td>
+
+                  <td className="px-4 py-4 text-center">
+                    <span className="rounded-full bg-[#EEF3FF] px-3 py-1 text-xs font-semibold text-[#4B62D6]">
+                      {posting.applicants}
+                    </span>
+                  </td>
+
+                  <td className="px-4 py-4">
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {renderPrimaryAction(posting, {
+                        onPublish,
+                        onRenew,
+                        onCompleteCriteria,
+                        onOpenPurchase,
+                        onExpireNow,
+                      })}
+                      <button
+                        type="button"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500"
+                        aria-label="Edit posting"
+                      >
+                        <PencilLine className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDelete(posting.id)}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500"
+                        aria-label="Delete posting"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
     </section>
   );

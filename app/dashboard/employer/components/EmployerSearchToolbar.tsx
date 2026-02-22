@@ -1,7 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BadgePercent,
   Car,
@@ -9,289 +7,219 @@ import {
   LayoutGrid,
   Monitor,
   Phone,
-  SlidersHorizontal,
+  Search,
   User,
 } from "lucide-react";
 
-const CHILDREN_OPTIONS = [
-  "כל סוגי הלידים",
-  "לידים חמים",
-  "לידים קרים",
-  "לידים מאגר עצמי",
+import { type EmployerAgentFilter, type EmployerAgentType, AGENT_LABELS } from "./ads-types";
+
+type AvailabilityFilter = "all" | "immediate" | "week" | "month";
+type ExperienceFilter = "all" | "entry" | "mid" | "senior";
+type SalaryFilter = "all" | "8k" | "12k" | "16k";
+
+type EmployerSearchToolbarProps = {
+  resultsCount: number;
+  query: string;
+  onQueryChange: (value: string) => void;
+  agentFilter: EmployerAgentFilter;
+  onAgentFilterChange: (value: EmployerAgentFilter) => void;
+  availability: AvailabilityFilter;
+  onAvailabilityChange: (value: AvailabilityFilter) => void;
+  experience: ExperienceFilter;
+  onExperienceChange: (value: ExperienceFilter) => void;
+  salary: SalaryFilter;
+  onSalaryChange: (value: SalaryFilter) => void;
+  shortlistedOnly: boolean;
+  onShortlistedOnlyChange: (next: boolean) => void;
+};
+
+const agentButtons: Array<{ key: EmployerAgentType; Icon: typeof Phone }> = [
+  { key: "phone", Icon: Phone },
+  { key: "field", Icon: Car },
+  { key: "front", Icon: User },
+  { key: "online", Icon: Monitor },
+  { key: "commission", Icon: BadgePercent },
 ];
-const AUDIENCE_OPTIONS = ["כל הקהלים", "קהל פרטי", "קהל עסקי", "קהל מעורב"];
-const EXPERIENCE_OPTIONS = ["ללא ניסיון", "1-2 שנים", "3-5 שנים", "5+ שנים"];
-const SALARY_OPTIONS = ["₪5,000", "₪8,000", "₪10,000", "₪12,000"];
-const AGENT_OPTIONS = [
-  { key: "phone", label: "סוכן מכירות טלפוני", Icon: Phone },
-  { key: "field", label: "סוכן מכירות שטח", Icon: Car },
-  { key: "front", label: "סוכן מכירות פרונטלי", Icon: User },
-  { key: "online", label: "סוכן מכירות אונליין", Icon: Monitor },
-  { key: "commission", label: "סוכן מכירות לפי עמלה", Icon: BadgePercent },
-];
 
-export default function EmployerSearchToolbar() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const [openDropdown, setOpenDropdown] = useState<string | null>(null);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [childrenValue, setChildrenValue] = useState("סוג לידים");
-  const [audienceValue, setAudienceValue] = useState("סוג קהל");
-  const [experienceValue, setExperienceValue] = useState("כמות ניסיון");
-  const [salaryValue, setSalaryValue] = useState("שכר כולל החל מ-...");
-  const [availableOnly, setAvailableOnly] = useState(false);
-  const [managerial, setManagerial] = useState(false);
-  const [agentValue, setAgentValue] = useState("all");
+const availabilityOptions = [
+  { value: "all", label: "Availability: all" },
+  { value: "immediate", label: "Immediate start" },
+  { value: "week", label: "Within 1 week" },
+  { value: "month", label: "Within 1 month" },
+] as const;
 
-  useEffect(() => {
-    setChildrenValue(searchParams.get("children") ?? "סוג לידים");
-    setAudienceValue(searchParams.get("audience") ?? "סוג קהל");
-    setExperienceValue(searchParams.get("experience") ?? "כמות ניסיון");
-    setSalaryValue(searchParams.get("salary") ?? "שכר כולל החל מ-...");
-    setAgentValue(searchParams.get("agent") ?? "all");
-  }, [searchParams]);
+const experienceOptions = [
+  { value: "all", label: "Experience: all" },
+  { value: "entry", label: "0-1 years" },
+  { value: "mid", label: "2-4 years" },
+  { value: "senior", label: "5+ years" },
+] as const;
 
-  const updateFilters = () => {
-    const params = new URLSearchParams(searchParams.toString());
-    const setOrDelete = (key: string, value: string, placeholder: string) => {
-      if (value && value !== placeholder) {
-        params.set(key, value);
-      } else {
-        params.delete(key);
-      }
-    };
-    setOrDelete("children", childrenValue, "סוג לידים");
-    setOrDelete("audience", audienceValue, "סוג קהל");
-    setOrDelete("experience", experienceValue, "כמות ניסיון");
-    setOrDelete("salary", salaryValue, "שכר כולל החל מ-...");
-    if (availableOnly) {
-      params.set("available", "1");
-    } else {
-      params.delete("available");
-    }
-    if (managerial) {
-      params.set("managerial", "1");
-    } else {
-      params.delete("managerial");
-    }
-    if (agentValue !== "all") {
-      params.set("agent", agentValue);
-    } else {
-      params.delete("agent");
-    }
-    const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  };
+const salaryOptions = [
+  { value: "all", label: "Salary: all" },
+  { value: "8k", label: "From 8,000" },
+  { value: "12k", label: "From 12,000" },
+  { value: "16k", label: "From 16,000" },
+] as const;
 
-  const updateAgent = (value: string) => {
-    setAgentValue(value);
-    setOpenDropdown(null);
-  };
-
-  const handleDropdown = (key: string) => {
-    setOpenDropdown((prev) => (prev == key ? null : key));
-  };
-
-  const applyAdvanced = () => {
-    setAdvancedOpen(false);
-    updateFilters();
-  };
-
-  const allSelected = agentValue === "all";
+export default function EmployerSearchToolbar({
+  resultsCount,
+  query,
+  onQueryChange,
+  agentFilter,
+  onAgentFilterChange,
+  availability,
+  onAvailabilityChange,
+  experience,
+  onExperienceChange,
+  salary,
+  onSalaryChange,
+  shortlistedOnly,
+  onShortlistedOnlyChange,
+}: EmployerSearchToolbarProps) {
+  const allSelected = agentFilter === "all";
+  const activeFilters =
+    (agentFilter !== "all" ? 1 : 0) +
+    (availability !== "all" ? 1 : 0) +
+    (experience !== "all" ? 1 : 0) +
+    (salary !== "all" ? 1 : 0) +
+    (shortlistedOnly ? 1 : 0) +
+    (query.trim().length > 0 ? 1 : 0);
 
   return (
-    <section className="relative px-6 pb-6 pt-4 text-slate-900">
-      <div className="flex flex-wrap items-center justify-end gap-3" dir="rtl">
+    <section className="space-y-4 px-6 py-4 text-slate-900">
+      <div className="flex flex-wrap items-center justify-end gap-2" dir="rtl">
         <button
-          className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs transition ${
+          className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${
             allSelected
-              ? "border-slate-900 bg-slate-900 text-white"
+              ? "border-[#1c3ed6] bg-[#1c3ed6] text-white"
               : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
           }`}
           type="button"
-          onClick={() => updateAgent("all")}
+          onClick={() => onAgentFilterChange("all")}
           aria-pressed={allSelected}
         >
-          <span>כל הסוכנים</span>
-          <LayoutGrid className="h-4 w-4" />
+          <span>All agents</span>
+          <LayoutGrid className="h-3.5 w-3.5" />
         </button>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {AGENT_OPTIONS.map(({ key, label, Icon }) => {
-            const active = agentValue === key;
-            return (
-              <button
-                key={key}
-                className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs transition ${
-                  active
-                    ? "border-slate-900 bg-slate-900 text-white"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                }`}
-                type="button"
-                onClick={() => updateAgent(key)}
-                aria-pressed={active}
-              >
-                <span>{label}</span>
-                <Icon className="h-4 w-4" />
-              </button>
-            );
-          })}
+        {agentButtons.map(({ key, Icon }) => {
+          const selected = agentFilter === key;
+          return (
+            <button
+              key={key}
+              className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${
+                selected
+                  ? "border-[#1c3ed6] bg-[#1c3ed6] text-white"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              }`}
+              type="button"
+              onClick={() => onAgentFilterChange(key)}
+              aria-pressed={selected}
+            >
+              <span>{AGENT_LABELS[key]}</span>
+              <Icon className="h-3.5 w-3.5" />
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-4" dir="rtl">
+        <div className="text-right">
+          <p className="text-lg font-semibold text-slate-900">Candidate Search</p>
+          <p className="text-xs text-slate-500">Matching profiles: {resultsCount}</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              value={query}
+              onChange={(event) => onQueryChange(event.target.value)}
+              className="h-10 w-64 rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+              placeholder="Search candidate profile..."
+              dir="rtl"
+            />
+          </div>
+
+          <div className="relative">
+            <select
+              value={availability}
+              onChange={(event) => onAvailabilityChange(event.target.value as AvailabilityFilter)}
+              className="h-10 min-w-[165px] appearance-none rounded-xl border border-slate-200 bg-white px-3 pr-8 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+              dir="rtl"
+            >
+              {availabilityOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          </div>
+
+          <div className="relative">
+            <select
+              value={experience}
+              onChange={(event) => onExperienceChange(event.target.value as ExperienceFilter)}
+              className="h-10 min-w-[150px] appearance-none rounded-xl border border-slate-200 bg-white px-3 pr-8 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+              dir="rtl"
+            >
+              {experienceOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          </div>
+
+          <div className="relative">
+            <select
+              value={salary}
+              onChange={(event) => onSalaryChange(event.target.value as SalaryFilter)}
+              className="h-10 min-w-[150px] appearance-none rounded-xl border border-slate-200 bg-white px-3 pr-8 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+              dir="rtl"
+            >
+              {salaryOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          </div>
+
+          <label className="inline-flex items-center gap-2 text-xs text-slate-600">
+            <input
+              type="checkbox"
+              checked={shortlistedOnly}
+              onChange={(event) => onShortlistedOnlyChange(event.target.checked)}
+              className="h-4 w-4 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
+            />
+            Shortlisted only
+          </label>
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-end gap-3" dir="rtl">
-        <div className="relative">
-          <button
-            className="flex h-10 items-center rounded-md border border-slate-200 bg-white px-4 text-sm text-slate-700"
-            type="button"
-            onClick={() => handleDropdown("children")}
-          >
-            {childrenValue}
-          </button>
-          {openDropdown === "children" ? (
-            <div className="absolute right-0 top-12 z-20 w-48 rounded-xl bg-white p-2 text-slate-900 shadow-[0_20px_60px_rgba(15,23,42,0.15)]" dir="rtl">
-              {CHILDREN_OPTIONS.map((option) => (
-                <button
-                  key={option}
-                  className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm hover:bg-slate-100"
-                  type="button"
-                  onClick={() => {
-                    setChildrenValue(option);
-                    setOpenDropdown(null);
-                  }}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-
-        <div className="relative">
-          <button
-            className="flex h-10 items-center rounded-md border border-slate-200 bg-white px-4 text-sm text-slate-700"
-            type="button"
-            onClick={() => handleDropdown("audience")}
-          >
-            {audienceValue}
-          </button>
-          {openDropdown == "audience" ? (
-            <div className="absolute right-0 top-12 z-20 w-44 rounded-xl bg-white p-2 text-slate-900 shadow-[0_20px_60px_rgba(15,23,42,0.15)]" dir="rtl">
-              {AUDIENCE_OPTIONS.map((option) => (
-                <button
-                  key={option}
-                  className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm hover:bg-slate-100"
-                  type="button"
-                  onClick={() => {
-                    setAudienceValue(option);
-                    setOpenDropdown(null);
-                  }}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-
-        <div className="relative">
-          <button
-            className="flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm text-slate-700"
-            type="button"
-            onClick={() => handleDropdown("experience")}
-          >
-            {experienceValue}
-            <ChevronDown className="h-4 w-4 text-slate-500" />
-          </button>
-          {openDropdown == "experience" ? (
-            <div className="absolute right-0 top-12 z-20 w-44 rounded-xl bg-white p-2 text-slate-900 shadow-[0_20px_60px_rgba(15,23,42,0.15)]" dir="rtl">
-              {EXPERIENCE_OPTIONS.map((option) => (
-                <button
-                  key={option}
-                  className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm hover:bg-slate-100"
-                  type="button"
-                  onClick={() => {
-                    setExperienceValue(option);
-                    setOpenDropdown(null);
-                  }}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-
-        <div className="relative">
-          <button
-            className="flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm text-slate-700"
-            type="button"
-            onClick={() => handleDropdown("salary")}
-          >
-            {salaryValue}
-            <ChevronDown className="h-4 w-4 text-slate-500" />
-          </button>
-          {openDropdown == "salary" ? (
-            <div className="absolute right-0 top-12 z-20 w-40 rounded-xl bg-white p-2 text-slate-900 shadow-[0_20px_60px_rgba(15,23,42,0.15)]" dir="rtl">
-              {SALARY_OPTIONS.map((option) => (
-                <button
-                  key={option}
-                  className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm hover:bg-slate-100"
-                  type="button"
-                  onClick={() => {
-                    setSalaryValue(option);
-                    setOpenDropdown(null);
-                  }}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-
-        <div className="relative">
-          <button
-            className={`flex h-10 w-10 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 ${
-              advancedOpen ? "shadow-sm" : ""
-            }`}
-            type="button"
-            onClick={() => setAdvancedOpen((prev) => !prev)}
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-          </button>
-
-          {advancedOpen ? (
-            <div className="absolute left-0 top-12 z-20 w-72 rounded-xl bg-white p-4 text-slate-900 shadow-[0_20px_60px_rgba(15,23,42,0.15)]" dir="rtl">
-              <div className="space-y-3 text-sm">
-                <label className="flex items-center justify-between gap-2">
-                  <span>זמינות מיידית לתחילת עבודה</span>
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4"
-                    checked={availableOnly}
-                    onChange={(event) => setAvailableOnly(event.target.checked)}
-                  />
-                </label>
-                <label className="flex items-center justify-between gap-2">
-                  <span>משרת ניהול</span>
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4"
-                    checked={managerial}
-                    onChange={(event) => setManagerial(event.target.checked)}
-                  />
-                </label>
-              </div>
-              <button
-                className="mt-4 w-full rounded-lg bg-slate-900 py-2 text-sm font-semibold text-white"
-                type="button"
-                onClick={applyAdvanced}
-              >
-                אישור
-              </button>
-            </div>
-          ) : null}
+      <div
+        className="rounded-2xl border border-[#dbe4ff] bg-[#f8faff] px-4 py-3 text-right"
+        dir="rtl"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-slate-900">Search policy</p>
+            <p className="text-xs text-slate-600">
+              Results are aligned with required criteria and your selected filters.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <span className="rounded-full bg-white px-3 py-1 font-semibold text-slate-700">
+              Active filters: {activeFilters}
+            </span>
+            <span className="rounded-full bg-[#E6F8F5] px-3 py-1 font-semibold text-[#0f8f7d]">
+              Matches: {resultsCount}
+            </span>
+          </div>
         </div>
       </div>
     </section>

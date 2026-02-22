@@ -1,277 +1,210 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BadgePercent,
-  CalendarDays,
   Car,
   ChevronDown,
   LayoutGrid,
   Monitor,
   Phone,
+  Plus,
   Search,
-  SlidersHorizontal,
   User,
 } from "lucide-react";
 
-const SORT_NONE = "ללא מיון";
-const SORT_OPTIONS = [SORT_NONE, "החדש ביותר", "הישן ביותר"];
-const AGENT_OPTIONS = [
-  { key: "phone", label: "סוכן מכירות טלפוני", Icon: Phone },
-  { key: "field", label: "סוכן מכירות שטח", Icon: Car },
-  { key: "front", label: "סוכן מכירות פרונטלי", Icon: User },
-  { key: "online", label: "סוכן מכירות אונליין", Icon: Monitor },
-  { key: "commission", label: "סוכן מכירות לפי עמלה", Icon: BadgePercent },
+import {
+  type EmployerAdsSort,
+  type EmployerAgentFilter,
+  type EmployerAgentType,
+  type EmployerSubscription,
+  AGENT_LABELS,
+} from "./ads-types";
+
+type EmployerAdsToolbarProps = {
+  subscription: EmployerSubscription;
+  searchValue: string;
+  onSearchChange: (value: string) => void;
+  sortValue: EmployerAdsSort;
+  onSortChange: (value: EmployerAdsSort) => void;
+  agentFilter: EmployerAgentFilter;
+  onAgentFilterChange: (value: EmployerAgentFilter) => void;
+  showDrafts: boolean;
+  onShowDraftsChange: (next: boolean) => void;
+  stats: {
+    total: number;
+    live: number;
+    pendingPayment: number;
+  };
+  onCreateDraft: () => void;
+  onOpenPurchase: () => void;
+};
+
+const agentButtons: Array<{
+  key: EmployerAgentType;
+  Icon: typeof Phone;
+}> = [
+  { key: "phone", Icon: Phone },
+  { key: "field", Icon: Car },
+  { key: "front", Icon: User },
+  { key: "online", Icon: Monitor },
+  { key: "commission", Icon: BadgePercent },
 ];
 
-export default function EmployerAdsToolbar() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const [searchValue, setSearchValue] = useState("");
-  const [sortOpen, setSortOpen] = useState(false);
-  const [sortValue, setSortValue] = useState("");
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [agentValue, setAgentValue] = useState("all");
+const sortLabels: Record<EmployerAdsSort, string> = {
+  none: "No sorting",
+  newest: "Newest first",
+  oldest: "Oldest first",
+  expiry: "Closest expiry",
+};
 
-  useEffect(() => {
-    setSearchValue(searchParams.get("q") ?? "");
-    setAgentValue(searchParams.get("agent") ?? "all");
-    setSortValue(searchParams.get("sort") ?? "");
-  }, [searchParams]);
-
-  const updateQuery = (value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value) {
-      params.set("q", value);
-    } else {
-      params.delete("q");
-    }
-    const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  };
-
-  const updateAgent = (value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value === "all") {
-      params.delete("agent");
-    } else {
-      params.set("agent", value);
-    }
-    setAgentValue(value);
-    const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  };
-
-  const handleSearchChange = (event: { target: HTMLInputElement }) => {
-    const value = event.target.value;
-    setSearchValue(value);
-    updateQuery(value);
-  };
-
-  const handleSortSelect = (value: string) => {
-    setSortOpen(false);
-    const params = new URLSearchParams(searchParams.toString());
-    if (value === SORT_NONE) {
-      setSortValue("");
-      params.delete("sort");
-    } else {
-      setSortValue(value);
-      params.set("sort", value);
-    }
-    const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  };
-
-  const clearFilters = () => {
-    setFiltersOpen(false);
-  };
-
-  const allSelected = agentValue === "all";
+export default function EmployerAdsToolbar({
+  subscription,
+  searchValue,
+  onSearchChange,
+  sortValue,
+  onSortChange,
+  agentFilter,
+  onAgentFilterChange,
+  showDrafts,
+  onShowDraftsChange,
+  stats,
+  onCreateDraft,
+  onOpenPurchase,
+}: EmployerAdsToolbarProps) {
+  const allSelected = agentFilter === "all";
 
   return (
-    <section className="relative px-6 pb-6 pt-4 text-slate-900">
-      <div className="flex flex-wrap items-center justify-end gap-3" dir="rtl">
+    <section className="space-y-4 px-6 py-4 text-slate-900">
+      <div className="flex flex-wrap items-center justify-end gap-2" dir="rtl">
         <button
-          className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs transition ${
+          className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${
             allSelected
-              ? "border-slate-900 bg-slate-900 text-white"
+              ? "border-[#1c3ed6] bg-[#1c3ed6] text-white"
               : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
           }`}
           type="button"
-          onClick={() => updateAgent("all")}
+          onClick={() => onAgentFilterChange("all")}
           aria-pressed={allSelected}
         >
-          <span>כל הסוכנים</span>
-          <LayoutGrid className="h-4 w-4" />
+          <span>All agents</span>
+          <LayoutGrid className="h-3.5 w-3.5" />
         </button>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {AGENT_OPTIONS.map(({ key, label, Icon }) => {
-            const active = agentValue === key;
-            return (
-              <button
-                key={key}
-                className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs transition ${
-                  active
-                    ? "border-slate-900 bg-slate-900 text-white"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                }`}
-                type="button"
-                onClick={() => updateAgent(key)}
-                aria-pressed={active}
-              >
-                <span>{label}</span>
-                <Icon className="h-4 w-4" />
-              </button>
-            );
-          })}
-        </div>
+        {agentButtons.map(({ key, Icon }) => {
+          const selected = agentFilter === key;
+          return (
+            <button
+              key={key}
+              className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${
+                selected
+                  ? "border-[#1c3ed6] bg-[#1c3ed6] text-white"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              }`}
+              type="button"
+              onClick={() => onAgentFilterChange(key)}
+              aria-pressed={selected}
+            >
+              <span>{AGENT_LABELS[key]}</span>
+              <Icon className="h-3.5 w-3.5" />
+            </button>
+          );
+        })}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-4" dir="rtl">
-        <div className="text-right text-sm font-semibold text-slate-900">
-          המודעות שלי <span className="text-slate-500">(10)</span>
+      <div className="flex flex-wrap items-center justify-between gap-4" dir="rtl">
+        <div className="text-right">
+          <p className="text-lg font-semibold text-slate-900">
+            My job postings ({stats.total})
+          </p>
+          <p className="text-xs text-slate-500">
+            Live: {stats.live} | Pending payment: {stats.pendingPayment}
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3" dir="rtl">
-          <button
-            className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
-            type="button"
-          >
-            + יצירת מודעה חדשה
-          </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="inline-flex items-center gap-2 text-xs text-slate-600">
+            <input
+              type="checkbox"
+              checked={showDrafts}
+              onChange={(event) => onShowDraftsChange(event.target.checked)}
+              className="h-4 w-4 rounded border-slate-300 text-[#1c3ed6] focus:ring-[#1c3ed6]"
+            />
+            Show drafts
+          </label>
 
           <div className="relative">
-            <button
-              className="flex h-10 items-center rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700"
-              type="button"
-              onClick={() => setSortOpen((prev) => !prev)}
-              aria-expanded={sortOpen}
-            >
-              <span>{sortValue || "מיון לפי"}</span>
-              <ChevronDown
-                className={`ml-2 h-4 w-4 text-slate-500 transition ${
-                  sortOpen ? "rotate-180" : ""
-                }`}
-              />
-            </button>
-            {sortOpen ? (
-              <div
-                className="absolute right-0 top-12 z-20 w-48 rounded-xl bg-white p-2 text-slate-900 shadow-[0_20px_60px_rgba(15,23,42,0.15)]"
-                dir="rtl"
-              >
-                {SORT_OPTIONS.map((option) => (
-                  <button
-                    key={option}
-                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm hover:bg-slate-100"
-                    type="button"
-                    onClick={() => handleSortSelect(option)}
-                  >
-                    <span>{option}</span>
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </div>
-
-          <div className="relative flex h-10 w-64 items-center rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-600">
-            <Search className="absolute left-3 h-4 w-4 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
-              className="w-full bg-transparent pr-2 text-right text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
-              placeholder="חיפוש מודעה..."
-              dir="rtl"
               value={searchValue}
-              onChange={handleSearchChange}
+              onChange={(event) => onSearchChange(event.target.value)}
+              className="h-10 w-64 rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+              placeholder="Search posting..."
+              dir="rtl"
             />
           </div>
 
           <div className="relative">
-            <button
-              className={`flex h-10 w-10 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 ${
-                filtersOpen ? "shadow-sm" : ""
-              }`}
-              type="button"
-              onClick={() => setFiltersOpen((prev) => !prev)}
-              aria-expanded={filtersOpen}
+            <select
+              value={sortValue}
+              onChange={(event) => onSortChange(event.target.value as EmployerAdsSort)}
+              className="h-10 min-w-[164px] appearance-none rounded-xl border border-slate-200 bg-white px-3 pr-9 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+              dir="rtl"
             >
-              <SlidersHorizontal className="h-4 w-4" />
-            </button>
+              {Object.entries(sortLabels).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          </div>
 
-            <div
-              className={`absolute left-0 top-12 z-20 w-[320px] rounded-2xl bg-white p-4 text-slate-900 shadow-[0_20px_60px_rgba(15,23,42,0.2)] ${
-                filtersOpen ? "block" : "hidden"
+          <button
+            className="inline-flex h-10 items-center justify-center rounded-xl border border-[#2146f5] px-4 text-xs font-semibold text-[#2146f5]"
+            type="button"
+            onClick={onOpenPurchase}
+          >
+            Purchase postings
+          </button>
+          <button
+            className="inline-flex h-10 items-center justify-center gap-1 rounded-xl bg-[#2146f5] px-4 text-xs font-semibold text-white"
+            type="button"
+            onClick={onCreateDraft}
+          >
+            <Plus className="h-4 w-4" />
+            Create draft
+          </button>
+        </div>
+      </div>
+
+      <div
+        className="rounded-2xl border border-[#dbe4ff] bg-[#f8faff] px-4 py-3 text-right"
+        dir="rtl"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-slate-900">
+              Subscription: {subscription.planName}
+            </p>
+            <p className="text-xs text-slate-600">
+              Publish is payment-gated. Drafts do not consume posting quota.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <span
+              className={`rounded-full px-3 py-1 font-semibold ${
+                subscription.active
+                  ? "bg-[#E6F8F5] text-[#0f8f7d]"
+                  : "bg-[#FCE9E7] text-[#b5534b]"
               }`}
             >
-              <div className="flex items-center justify-between text-sm font-semibold" dir="rtl">
-                <span>מסננים</span>
-              </div>
-
-              <div className="mt-4 space-y-4 text-sm" dir="rtl">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <p className="text-xs text-slate-500">תאריך פרסום מודעה</p>
-                    <div className="mt-2 flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                      <span>24/12/24</span>
-                      <CalendarDays className="h-4 w-4 text-slate-400" />
-                    </div>
-                  </div>
-                  <div>
-                    <p className="text-xs text-slate-500">תוקף מודעה</p>
-                    <div className="mt-2 flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                      <span>24/12/24</span>
-                      <CalendarDays className="h-4 w-4 text-slate-400" />
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <p className="text-xs text-slate-500">סטטוס מודעה</p>
-                  <div className="mt-2 flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                    <span>הכל</span>
-                    <ChevronDown className="h-4 w-4 text-slate-400" />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <p className="text-xs text-slate-500">שכר משרה</p>
-                    <div className="mt-2 flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-slate-400">
-                      עד מחיר
-                    </div>
-                  </div>
-                  <div>
-                    <p className="text-xs text-slate-500">שכר משרה</p>
-                    <div className="mt-2 flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-slate-400">
-                      ממחיר
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <p className="text-xs text-slate-500">אזור</p>
-                  <div className="mt-2 flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                    <span>הכל</span>
-                    <ChevronDown className="h-4 w-4 text-slate-400" />
-                  </div>
-                </div>
-
-                <button
-                  className="mt-2 w-full rounded-lg bg-slate-900 py-2 text-sm font-semibold text-white"
-                  type="button"
-                  onClick={() => setFiltersOpen(false)}
-                >
-                  אישור
-                </button>
-                <button
-                  className="w-full text-xs text-slate-600"
-                  type="button"
-                  onClick={clearFilters}
-                >
-                  ניקוי מסננים
-                </button>
-              </div>
-            </div>
+              {subscription.active ? "Active" : "Inactive"}
+            </span>
+            <span className="rounded-full bg-white px-3 py-1 font-semibold text-slate-700">
+              Remaining postings: {subscription.tokens}
+            </span>
+            <span className="rounded-full bg-white px-3 py-1 font-semibold text-slate-700">
+              Duration: {subscription.durationWeeks} weeks
+            </span>
           </div>
         </div>
       </div>

@@ -1,155 +1,121 @@
-import { Phone, User } from "lucide-react";
+import { MessageSquare, Phone, User } from "lucide-react";
 
-const rows = [
-  {
-    id: 1,
-    candidate: "איזדורה",
-    candidateIcon: "user",
-    ad: "סוכן טלפוני למכירות קורסים",
-    date: "1/27/26",
-    match: "74%",
-    status: "מחובר",
-    agents: ["סוכן טלפוני", "סוכן פרונטלי", "סוכן פרונטלי משולב"],
-  },
-  {
-    id: 2,
-    candidate: "candidate+1",
-    candidateIcon: "smile",
-    ad: "סוכן טלפוני למכירות קורסים",
-    date: "1/28/26",
-    match: "64%",
-    status: "מחובר",
-    agents: [
-      "סוכן פרונטלי משולב טלפוני, סוכן פרונטלי",
-      "סוכן שטח, מנהל, סוכן פלו מכירה",
-    ],
-  },
-  {
-    id: 3,
-    candidate: "טט",
-    candidateIcon: "user",
-    ad: "דרוש סוכן מכירות טלפוני לשדרוג רכישות קיימות",
-    date: "2/01/26",
-    match: "79%",
-    status: "מחובר",
-    agents: ["סוכן טלפוני, סוכן פרונטלי, מנהל"],
-  },
-  {
-    id: 4,
-    candidate: "טט",
-    candidateIcon: "user",
-    ad: "דרוש יועץ הכשרות טלפוני לנהל תהליכי מכירה מול מתעניינים",
-    date: "2/01/26",
-    match: "76%",
-    status: "מחובר",
-    agents: ["סוכן טלפוני, סוכן פרונטלי, סוכן פרונטלי משולב"],
-  },
-  {
-    id: 5,
-    candidate: "טט",
-    candidateIcon: "user",
-    ad: "דרושים יועצי השמה לנהל תהליכי מכירה טלפוניים ופרונטליים",
-    date: "2/01/26",
-    match: "78%",
-    status: "מחובר",
-    agents: ["סוכן טלפוני, סוכן פרונטלי, סוכן פרונטלי משולב"],
-  },
-  {
-    id: 6,
-    candidate: "טט",
-    candidateIcon: "user",
-    ad: "דרוש סוכן מכירות טלפוני לשדרוג רכישות קיימות",
-    date: "2/01/26",
-    match: "82%",
-    status: "מחובר",
-    agents: ["סוכן טלפוני, סוכן פרונטלי, סוכן פרונטלי משולב"],
-  },
-  {
-    id: 7,
-    candidate: "טט",
-    candidateIcon: "user",
-    ad: "דרוש יועץ הכשרות טלפוני לנהל תהליכי מכירה מול מתעניינים",
-    date: "2/01/26",
-    match: "83%",
-    status: "מחובר",
-    agents: ["סוכן טלפוני"],
-  },
-  {
-    id: 8,
-    candidate: "טט",
-    candidateIcon: "user",
-    ad: "דרוש סוכן מכירות טלפוני לשדרוג רכישות קיימות",
-    date: "2/02/26",
-    match: "77%",
-    status: "מחובר",
-    agents: ["סוכן טלפוני, סוכן פרונטלי, סוכן שטח, מנהל"],
-  },
-];
+import { type EmployerAgentType, AGENT_LABELS } from "./ads-types";
 
-const CandidateAvatar = ({ type }: { type: string }) => {
-  if (type === "smile") {
-    return (
-      <div className="flex h-7 w-7 items-center justify-center rounded-full border border-[#C9D2F5] bg-white text-[10px] text-slate-500">
-        🙂
-      </div>
-    );
-  }
+export type EmployerCandidateStage = "new" | "contacted" | "interview" | "hired";
 
-  return (
-    <div className="flex h-7 w-7 items-center justify-center rounded-full border border-[#C9D2F5] bg-gradient-to-br from-[#e8eeff] to-[#cad5ff]">
-      <User className="h-3.5 w-3.5 text-[#2b56ff]" />
-    </div>
-  );
+export type EmployerCandidateRow = {
+  id: string;
+  fullName: string;
+  targetRole: string;
+  postedFor: string;
+  fitPercent: number;
+  stage: EmployerCandidateStage;
+  lastActivity: string;
+  agentType: EmployerAgentType;
 };
 
-export default function EmployerCandidatesTable() {
-  return (
-    <section className="px-8 py-10">
-      <div className="rounded-2xl bg-white shadow-[0_20px_50px_rgba(15,23,42,0.05)]">
-        <div
-          className="grid grid-cols-[140px_240px_140px_110px_120px_1.2fr] items-center gap-6 border-b border-[#D9E0F7] px-6 py-4 text-xs text-slate-500"
-          dir="rtl"
-        >
-          <div className="text-right">שם המועמד</div>
-          <div className="text-right">שם המודעה</div>
-          <div className="text-center">תאריך פרסום</div>
-          <div className="text-center">אחוז התאמה</div>
-          <div className="text-center">סטטוס</div>
-          <div className="text-right">סוג סוכן</div>
-        </div>
+type EmployerCandidatesTableProps = {
+  rows: EmployerCandidateRow[];
+  onAdvanceStage: (id: string) => void;
+  onMessage: (id: string) => void;
+};
 
-        {rows.map((row) => (
-          <div
-            key={row.id}
-            className="grid grid-cols-[140px_240px_140px_110px_120px_1.2fr] items-center gap-6 border-b border-[#D9E0F7] px-6 py-5 text-sm text-slate-700"
-            dir="rtl"
-          >
-            <div className="flex items-center justify-start gap-2">
-              <CandidateAvatar type={row.candidateIcon} />
-              <span>{row.candidate}</span>
-            </div>
-            <div className="text-right text-slate-600">{row.ad}</div>
-            <div className="text-center text-slate-500">{row.date}</div>
-            <div className="text-center font-semibold text-[#14B8A6]">
-              {row.match}
-            </div>
-            <div className="text-center">
-              <span className="rounded-full bg-[#CFF9F7] px-4 py-1 text-xs font-semibold text-[#14B8A6]">
-                {row.status}
-              </span>
-            </div>
-            <div className="text-right text-xs text-slate-600">
-              {row.agents.map((agent, index) => (
-                <p key={`${row.id}-agent-${index}`} className="leading-5">
-                  {agent}
-                  {index === 0 ? (
-                    <Phone className="ml-2 inline-block h-3.5 w-3.5 text-slate-400" />
-                  ) : null}
-                </p>
-              ))}
-            </div>
-          </div>
-        ))}
+const stageUi: Record<EmployerCandidateStage, { label: string; className: string }> = {
+  new: { label: "New", className: "bg-[#EEF1FF] text-[#5C6CF6]" },
+  contacted: { label: "Contacted", className: "bg-[#E8F7F5] text-[#12B29C]" },
+  interview: { label: "Interview", className: "bg-[#FFF4DE] text-[#A26A0A]" },
+  hired: { label: "Hired", className: "bg-[#E7F8EA] text-[#3B8A4B]" },
+};
+
+function nextLabel(stage: EmployerCandidateStage): string {
+  if (stage === "new") return "Move to Contacted";
+  if (stage === "contacted") return "Move to Interview";
+  if (stage === "interview") return "Mark as Hired";
+  return "Completed";
+}
+
+export default function EmployerCandidatesTable({
+  rows,
+  onAdvanceStage,
+  onMessage,
+}: EmployerCandidatesTableProps) {
+  return (
+    <section className="px-6 py-6">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-[0_18px_45px_rgba(15,23,42,0.06)]">
+        <table className="w-full min-w-[1040px] text-sm" dir="rtl">
+          <thead className="bg-slate-50 text-xs text-slate-500">
+            <tr>
+              <th className="px-4 py-3 text-right font-medium">Candidate</th>
+              <th className="px-4 py-3 text-right font-medium">Posting</th>
+              <th className="px-4 py-3 text-right font-medium">Agent type</th>
+              <th className="px-4 py-3 text-center font-medium">Fit score</th>
+              <th className="px-4 py-3 text-center font-medium">Stage</th>
+              <th className="px-4 py-3 text-center font-medium">Last activity</th>
+              <th className="px-4 py-3 text-center font-medium">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const stage = stageUi[row.stage];
+              return (
+                <tr key={row.id} className="border-t border-slate-100 align-top">
+                  <td className="px-4 py-4">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#D5DDF7] bg-[#EEF2FF] text-[#2B4BFF]">
+                        <User className="h-4 w-4" />
+                      </span>
+                      <div className="text-right">
+                        <p className="font-semibold text-slate-900">{row.fullName}</p>
+                        <p className="text-xs text-slate-500">{row.targetRole}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-4 py-4 text-right text-slate-700">{row.postedFor}</td>
+                  <td className="px-4 py-4 text-right text-xs text-slate-600">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1">
+                      <Phone className="h-3.5 w-3.5 text-slate-400" />
+                      {AGENT_LABELS[row.agentType]}
+                    </span>
+                  </td>
+                  <td className="px-4 py-4 text-center">
+                    <span className="rounded-full bg-[#CFF9F7] px-3 py-1 text-xs font-semibold text-[#14B8A6]">
+                      {row.fitPercent}%
+                    </span>
+                  </td>
+                  <td className="px-4 py-4 text-center">
+                    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${stage.className}`}>
+                      {stage.label}
+                    </span>
+                  </td>
+                  <td className="px-4 py-4 text-center text-xs text-slate-500">
+                    {row.lastActivity}
+                  </td>
+                  <td className="px-4 py-4">
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onMessage(row.id)}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500"
+                        aria-label="Message candidate"
+                      >
+                        <MessageSquare className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onAdvanceStage(row.id)}
+                        disabled={row.stage === "hired"}
+                        className="rounded-lg border border-[#2146f5] px-3 py-1.5 text-xs font-semibold text-[#2146f5] disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {nextLabel(row.stage)}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
     </section>
   );

@@ -1,55 +1,100 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Bell, Plus } from "lucide-react";
 
-export default function EmployerMessagesToolbar() {
-  const router = useRouter();
-  const [composerOpen, setComposerOpen] = useState(false);
+type MessagesView = "all" | "unread" | "candidate_updates";
+
+type EmployerMessagesToolbarProps = {
+  totalThreads: number;
+  unreadCount: number;
+  activeView: MessagesView;
+  onViewChange: (view: MessagesView) => void;
+  onCompose: () => void;
+  onMarkAllRead: () => void;
+};
+
+export default function EmployerMessagesToolbar({
+  totalThreads,
+  unreadCount,
+  activeView,
+  onViewChange,
+  onCompose,
+  onMarkAllRead,
+}: EmployerMessagesToolbarProps) {
+  const tabs: Array<{ id: MessagesView; label: string }> = [
+    { id: "all", label: "All threads" },
+    { id: "unread", label: "Unread" },
+    { id: "candidate_updates", label: "Candidate updates" },
+  ];
 
   return (
-    <section className="relative px-6 pb-6 pt-4 text-slate-900">
-      <div className="flex flex-wrap items-center justify-end gap-3" dir="rtl">
-        <button
-          className="rounded-md border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700"
-          type="button"
-          onClick={() => router.back()}
-        >
-          חזור
-        </button>
-        <div className="relative">
-          <button
-            className="rounded-md bg-slate-900 px-4 py-2 text-xs font-semibold text-white"
-            type="button"
-            onClick={() => setComposerOpen((prev) => !prev)}
-            aria-expanded={composerOpen}
-          >
-            + יצירת הודעה חדשה
-          </button>
-          {composerOpen ? (
-            <div
-              className="absolute right-0 top-12 z-20 w-72 rounded-xl bg-white p-4 text-slate-900 shadow-[0_20px_60px_rgba(15,23,42,0.15)]"
-              dir="rtl"
+    <section className="space-y-4 px-6 py-4 text-slate-900">
+      <div className="flex flex-wrap items-center justify-end gap-2" dir="rtl">
+        {tabs.map((tab) => {
+          const active = tab.id === activeView;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => onViewChange(tab.id)}
+              className={`rounded-full border px-3 py-2 text-xs font-medium transition ${
+                active
+                  ? "border-[#1c3ed6] bg-[#1c3ed6] text-white"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              }`}
+              aria-pressed={active}
             >
-              <p className="text-sm font-semibold">הודעה חדשה</p>
-              <input
-                className="mt-3 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:outline-none"
-                placeholder="נמען"
-              />
-              <textarea
-                className="mt-2 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:outline-none"
-                rows={3}
-                placeholder="תוכן הודעה"
-              />
-              <button
-                className="mt-3 w-full rounded-lg bg-slate-900 py-2 text-sm font-semibold text-white"
-                type="button"
-                onClick={() => setComposerOpen(false)}
-              >
-                שליחה
-              </button>
-            </div>
-          ) : null}
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-4" dir="rtl">
+        <div className="text-right">
+          <p className="text-lg font-semibold">Messages ({totalThreads})</p>
+          <p className="text-xs text-slate-500">Unread threads: {unreadCount}</p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onMarkAllRead}
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700"
+          >
+            <Bell className="h-4 w-4" />
+            Mark all as read
+          </button>
+          <button
+            type="button"
+            onClick={onCompose}
+            className="inline-flex items-center gap-1 rounded-xl bg-[#2146f5] px-4 py-2 text-xs font-semibold text-white"
+          >
+            <Plus className="h-4 w-4" />
+            New message
+          </button>
+        </div>
+      </div>
+
+      <div
+        className="rounded-2xl border border-[#dbe4ff] bg-[#f8faff] px-4 py-3 text-right"
+        dir="rtl"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-slate-900">Conversation policy</p>
+            <p className="text-xs text-slate-600">
+              Keep all recruitment communication in-platform for complete activity history.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <span className="rounded-full bg-white px-3 py-1 font-semibold text-slate-700">
+              Active view: {tabs.find((tab) => tab.id === activeView)?.label}
+            </span>
+            <span className="rounded-full bg-[#E6F8F5] px-3 py-1 font-semibold text-[#0f8f7d]">
+              Unread: {unreadCount}
+            </span>
+          </div>
         </div>
       </div>
     </section>

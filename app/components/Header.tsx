@@ -14,21 +14,19 @@ export default function Header({ onSignIn, onSignUp }: HeaderProps) {
           onClick={onSignIn}
           type="button"
         >
-          <span dir="rtl">התחברות</span>
+          Sign in
         </button>
         <button
           className="inline-flex h-12 items-center justify-center rounded-xl border border-[#2146f5] px-9 text-base font-semibold text-[#2146f5]"
           onClick={onSignUp}
           type="button"
         >
-          <span dir="rtl">הרשמה</span>
+          Sign up
         </button>
       </div>
 
       <div className="flex items-center gap-8">
-        <span className="text-base font-medium text-slate-700" dir="rtl">
-          יצירת קשר
-        </span>
+        <span className="text-base font-medium text-slate-700">Contact</span>
         <span className="text-3xl font-semibold tracking-tight text-[#0b133a]">
           clever<span className="text-[#2146f5]">.</span>
         </span>

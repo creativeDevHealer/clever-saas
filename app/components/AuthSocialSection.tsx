@@ -31,25 +31,21 @@ type AuthSocialSectionProps = {
 
 export default function AuthSocialSection({ title }: AuthSocialSectionProps) {
   return (
-    <div className="mt-8 flex flex-col gap-4" dir="rtl">
+    <div className="mt-8 flex flex-col gap-4">
       <p className="text-center text-base font-semibold text-slate-700">{title}</p>
       <button
         className="flex h-14 w-full items-center justify-center gap-3 rounded-full border border-slate-200 text-sm font-medium text-slate-700"
         type="button"
       >
         <GoogleIcon />
-        <span>
-          המשך עם <span dir="ltr">Google</span>
-        </span>
+        <span>Continue with Google</span>
       </button>
       <button
         className="flex h-14 w-full items-center justify-center gap-3 rounded-full border border-slate-200 text-sm font-medium text-slate-700"
         type="button"
       >
         <LinkedInBadge />
-        <span>
-          המשך עם <span dir="ltr">Linkedin</span>
-        </span>
+        <span>Continue with LinkedIn</span>
       </button>
     </div>
   );

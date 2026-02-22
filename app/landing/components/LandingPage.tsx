@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
+  ArrowRight,
+  Bell,
   BriefcaseBusiness,
-  Building2,
   CheckCircle2,
   ChevronDown,
   LineChart,
@@ -15,14 +16,14 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Target,
   Users,
-  Zap,
 } from "lucide-react";
-import { Heebo } from "next/font/google";
+import { Sora } from "next/font/google";
 
-const heebo = Heebo({
-  subsets: ["latin", "hebrew"],
-  weight: ["400", "500", "600", "700", "800"],
+const sora = Sora({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
 type LandingVariant = "candidate" | "employer";
@@ -33,224 +34,245 @@ type LandingPageProps = {
   onSignUp: () => void;
 };
 
-type Metric = {
-  value: string;
+type HeroMetric = {
   label: string;
+  value: string;
 };
 
-type WorkflowStep = {
+type ProcessStep = {
   title: string;
   body: string;
 };
 
-type Feature = {
+type FeatureItem = {
   title: string;
   body: string;
   icon: typeof Search;
 };
 
 type FaqItem = {
-  q: string;
-  a: string;
+  question: string;
+  answer: string;
 };
 
 type LandingCopy = {
-  navItems: string[];
-  heroTag: string;
-  heroTitle: string;
-  heroSubtitle: string;
-  primaryCta: string;
-  secondaryCta: string;
-  metrics: Metric[];
-  fastActions: string[];
-  panelTitle: string;
-  panelRows: string[];
-  sectionTitle: string;
-  sectionSubtitle: string;
-  workflowSteps: WorkflowStep[];
-  featuresTitle: string;
-  featuresSubtitle: string;
-  features: Feature[];
-  proofTitle: string;
-  proofBody: string;
-  proofStats: Metric[];
-  faqItems: FaqItem[];
+  navItems: Array<{ label: string; href: string }>;
+  badge: string;
+  title: string;
+  subtitle: string;
+  ctaPrimary: string;
+  metrics: HeroMetric[];
+  boardTitle: string;
+  boardItems: string[];
+  processTitle: string;
+  processSubtitle: string;
+  processSteps: ProcessStep[];
+  featureTitle: string;
+  featureSubtitle: string;
+  features: FeatureItem[];
+  faqTitle: string;
+  faqSubtitle: string;
+  faqs: FaqItem[];
   contactTitle: string;
   contactBody: string;
 };
 
-const contentByVariant: Record<LandingVariant, LandingCopy> = {
-  employer: {
-    navItems: ["יכולות", "תהליך", "לקוחות", "צור קשר"],
-    heroTag: "Sales OS למעסיקים",
-    heroTitle: "גיוס אנשי מכירות מדויק ומהיר",
-    heroSubtitle:
-      "פלטפורמה אחת לניהול כל תהליך הגיוס, מהתאמה חכמה ועד שיחה ישירה עם מועמדים איכותיים.",
-    primaryCta: "פתחו משרה",
-    secondaryCta: "צפייה בדמו",
-    metrics: [
-      { value: "12,800+", label: "מועמדים פעילים" },
-      { value: "72%", label: "קיצור זמן גיוס" },
-      { value: "4.8/5", label: "שביעות רצון" },
-    ],
-    fastActions: ["סינון מתקדם", "התאמה בזמן אמת", "צ'אט מובנה"],
-    panelTitle: "פייפליין גיוס חכם",
-    panelRows: [
-      "דירוג התאמה לכל מועמד",
-      "ניהול שלבי תהליך במקום אחד",
-      "מעקב ביצועים בזמן אמת",
-    ],
-    sectionTitle: "תהליך ברור לצוותי גיוס",
-    sectionSubtitle: "שלושה שלבים להפעלה מהירה ולתוצאות מדויקות יותר.",
-    workflowSteps: [
-      { title: "פותחים משרה", body: "מגדירים דרישות, שכר ויעדים." },
-      { title: "מקבלים התאמות", body: "המערכת מדרגת מועמדים בזמן אמת." },
-      { title: "סוגרים מהר", body: "שיחות, סטטוסים והחלטות בפאנל אחד." },
-    ],
-    featuresTitle: "יכולות ליבה",
-    featuresSubtitle: "עיצוב נקי ורכיבי מוצר חזקים בסגנון Proven SaaS.",
-    features: [
-      {
-        title: "חיפוש וסינון מדויק",
-        body: "סינון לפי ניסיון, שכר, זמינות וסוג מכירה.",
-        icon: Search,
-      },
-      {
-        title: "ניהול תקשורת מובנה",
-        body: "תכתובות ועדכונים מהירים בלי מעבר בין מערכות.",
-        icon: MessageSquare,
-      },
-      {
-        title: "דוחות ביצועים",
-        body: "מדדי גיוס ויעילות בתצוגה אחת ברורה.",
-        icon: LineChart,
-      },
-      {
-        title: "אבטחת מידע",
-        body: "גישה מאובטחת והרשאות לצוותים שונים.",
-        icon: ShieldCheck,
-      },
-    ],
-    proofTitle: "נתונים שמחזקים החלטות",
-    proofBody:
-      "כל רכיב בנוי למהירות עבודה, שיפור איכות התאמה וצמצום זמן עד סגירה.",
-    proofStats: [
-      { value: "39%", label: "יותר התאמות איכותיות" },
-      { value: "2.1x", label: "עלייה בקצב ראיונות" },
-      { value: "58%", label: "פחות זמן ניהולי" },
-    ],
-    faqItems: [
-      {
-        q: "כמה זמן לוקח להתחיל?",
-        a: "ברוב המקרים אפשר להעלות משרה ראשונה תוך דקות בודדות.",
-      },
-      {
-        q: "אפשר להוסיף משתמשים לצוות?",
-        a: "כן. ניתן להוסיף משתמשים ולהגדיר הרשאות לפי תפקיד.",
-      },
-      {
-        q: "איך מחשבים את דירוג ההתאמה?",
-        a: "הדירוג מבוסס ניסיון, דרישות תפקיד ונתוני זמינות.",
-      },
-      {
-        q: "האם ניתן לייצא נתונים?",
-        a: "כן. אפשר להוציא דוחות מרכזיים ולהמשיך ניתוח חיצוני.",
-      },
-    ],
-    contactTitle: "השאירו פרטים ונחזור אליכם",
-    contactBody: "צוות המוצר יסייע לכם להטמיע תהליך גיוס יעיל ומדויק.",
-  },
+const copyByVariant: Record<LandingVariant, LandingCopy> = {
   candidate: {
-    navItems: ["יכולות", "תהליך", "משרות", "צור קשר"],
-    heroTag: "Sales OS למועמדים",
-    heroTitle: "מסלול מהיר למשרת מכירות איכותית",
-    heroSubtitle:
-      "מערכת חכמה שמרכזת התאמות מדויקות, שקיפות מלאה בתהליך ותקשורת ישירה עם מגייסים.",
-    primaryCta: "מצאו משרה",
-    secondaryCta: "צפייה בדמו",
+    navItems: [
+      { label: "Process", href: "#process" },
+      { label: "Features", href: "#features" },
+      { label: "FAQ", href: "#faq" },
+      { label: "Contact", href: "#contact" },
+    ],
+    badge: "Candidate OS",
+    title: "Find the right sales role with a transparent matching workflow",
+    subtitle:
+      "Complete your profile once, get ranked job matches in real time, and manage every conversation from one clean workspace.",
+    ctaPrimary: "Start onboarding",
     metrics: [
-      { value: "1,450+", label: "משרות פעילות" },
-      { value: "91%", label: "דיוק התאמה" },
-      { value: "48h", label: "זמן עד שיחה" },
+      { label: "Active sales jobs", value: "1,450+" },
+      { label: "Average fit precision", value: "91%" },
+      { label: "Time to first response", value: "48h" },
     ],
-    fastActions: ["משרות חדשות", "דירוג התאמה", "מעקב תהליך"],
-    panelTitle: "לוח מועמד אישי",
-    panelRows: [
-      "הצעות מותאמות ברמת דיוק גבוהה",
-      "סטטוס ברור לכל משרה",
-      "שיחה מהירה עם מגייסים",
+    boardTitle: "Your candidate workspace",
+    boardItems: [
+      "Required criteria profile (10/10) with live recalculation",
+      "Optional one-time professional sales assessment",
+      "Applied jobs timeline and messaging in one place",
     ],
-    sectionTitle: "תהליך חיפוש פשוט ומהיר",
-    sectionSubtitle: "שלבים קצרים שיעזרו לכם להתקדם לעבודה הבאה.",
-    workflowSteps: [
-      { title: "יוצרים פרופיל", body: "ניסיון, תחום וזמינות." },
-      { title: "מקבלים הצעות", body: "רק משרות שמתאימות לכם באמת." },
-      { title: "מתקדמים לראיון", body: "תקשורת ישירה ועדכונים רציפים." },
-    ],
-    featuresTitle: "יכולות ליבה",
-    featuresSubtitle: "עיצוב מקצועי וממשק חד שמתמקד במה שחשוב למועמד.",
-    features: [
+    processTitle: "Candidate Flow",
+    processSubtitle:
+      "A four-step onboarding that captures required criteria and optional profile enrichment.",
+    processSteps: [
       {
-        title: "משרות לפי התאמה",
-        body: "חיפוש מהיר ודיוק גבוה בהתאם לפרופיל שלכם.",
-        icon: Search,
+        title: "Select role and complete account setup",
+        body: "Choose candidate flow and create your base account profile.",
       },
       {
-        title: "שקיפות תהליך",
-        body: "כל סטטוס מוצג בצורה ברורה ומעודכנת.",
+        title: "Complete all 10 mandatory criteria",
+        body: "Required fields power the compatibility score for every job.",
+      },
+      {
+        title: "Add optional profile depth",
+        body: "Achievements, files, and optional one-time assessment.",
+      },
+      {
+        title: "Start receiving matched opportunities",
+        body: "Review fit score, apply, and message employers directly.",
+      },
+    ],
+    featureTitle: "Built For Sales Candidates",
+    featureSubtitle:
+      "Every component focuses on clarity, speed, and better job fit decisions.",
+    features: [
+      {
+        title: "Compatibility-first matching",
+        body: "Every role displays fit percentage based on mandatory criteria.",
+        icon: Target,
+      },
+      {
+        title: "One view for applications",
+        body: "Track submitted applications, statuses, and next actions.",
+        icon: BriefcaseBusiness,
+      },
+      {
+        title: "Built-in recruiter messaging",
+        body: "No context switching between external communication channels.",
         icon: MessageSquare,
       },
       {
-        title: "תובנות התקדמות",
-        body: "מעקב אחר ביצועים והמלצות לשיפור פרופיל.",
+        title: "Assessment insight panel",
+        body: "Compare your score vs national average without pass/fail labels.",
         icon: LineChart,
       },
+    ],
+    faqTitle: "Frequently Asked Questions",
+    faqSubtitle: "Key answers before starting the candidate flow.",
+    faqs: [
       {
-        title: "פרופיל מאובטח",
-        body: "שליטה במידע ופרטיות מלאה לאורך כל הדרך.",
+        question: "Is the assessment mandatory?",
+        answer:
+          "No. It is optional, but recommended to improve profile visibility and provide deeper insights.",
+      },
+      {
+        question: "Can I retake the assessment?",
+        answer:
+          "Currently no. It is one-time only, and results remain fixed after submission.",
+      },
+      {
+        question: "Do updates affect my match scores?",
+        answer:
+          "Yes. Changes in mandatory criteria trigger real-time recalculation of compatibility.",
+      },
+      {
+        question: "Can I update my profile later?",
+        answer:
+          "Yes. You can edit profile details anytime, except completed assessment results.",
+      },
+    ],
+    contactTitle: "Need help with setup?",
+    contactBody:
+      "Share your details and we will guide you through onboarding and profile optimization.",
+  },
+  employer: {
+    navItems: [
+      { label: "Process", href: "#process" },
+      { label: "Features", href: "#features" },
+      { label: "FAQ", href: "#faq" },
+      { label: "Contact", href: "#contact" },
+    ],
+    badge: "Employer OS",
+    title: "Hire sales talent faster with requirement-driven matching",
+    subtitle:
+      "Open jobs with mandatory matching criteria, publish through payment-gated plans, and manage pipeline decisions from one dashboard.",
+    ctaPrimary: "Create employer account",
+    metrics: [
+      { label: "Active candidate profiles", value: "12,800+" },
+      { label: "Faster shortlist creation", value: "72%" },
+      { label: "Employer satisfaction", value: "4.8/5" },
+    ],
+    boardTitle: "Recruitment control center",
+    boardItems: [
+      "10 mandatory criteria required for each posting",
+      "Draft postings do not consume quota",
+      "Publishing is unlocked only after subscription payment",
+    ],
+    processTitle: "Employer Flow",
+    processSubtitle:
+      "A two-step onboarding focused on company setup and posting package activation.",
+    processSteps: [
+      {
+        title: "Select employer role and account context",
+        body: "Choose company flow and define account ownership details.",
+      },
+      {
+        title: "Complete company and subscription setup",
+        body: "Configure package, duration, and posting management constraints.",
+      },
+      {
+        title: "Create draft posting with required criteria",
+        body: "Posting remains draft until all mandatory fields are complete.",
+      },
+      {
+        title: "Publish after payment and manage pipeline",
+        body: "Open position becomes live and candidate matching starts instantly.",
+      },
+    ],
+    featureTitle: "Built For Recruiters",
+    featureSubtitle:
+      "Professional workflow components aligned with posting lifecycle rules.",
+    features: [
+      {
+        title: "Payment-gated publishing",
+        body: "Publish actions are blocked until a valid posting package is active.",
         icon: ShieldCheck,
       },
-    ],
-    proofTitle: "מנוע התאמה שמייצר תוצאות",
-    proofBody:
-      "השילוב בין דירוג חכם וממשק נקי עוזר לכם להתמקד רק בהזדמנויות הנכונות.",
-    proofStats: [
-      { value: "64%", label: "יותר פניות רלוונטיות" },
-      { value: "2x", label: "מהירות תגובה ממגייסים" },
-      { value: "83%", label: "שביעות רצון מועמדים" },
-    ],
-    faqItems: [
       {
-        q: "איך מתחילים?",
-        a: "נרשמים, משלימים פרופיל ומקבלים התאמות מיידיות.",
+        title: "Clear posting lifecycle",
+        body: "Draft, pending payment, live, and expired states are explicitly managed.",
+        icon: CheckCircle2,
       },
       {
-        q: "האם השירות ללא עלות למועמד?",
-        a: "כן, חיפוש משרות וניהול תהליך זמינים ללא עלות למועמדים.",
+        title: "Candidate search workspace",
+        body: "Filter by role type, salary, availability, and profile readiness.",
+        icon: Search,
       },
       {
-        q: "האם אפשר לשנות העדפות?",
-        a: "כן. ניתן לעדכן תחום, מיקום וזמינות בכל רגע.",
-      },
-      {
-        q: "איך פונים למגייס?",
-        a: "דרך הצ'אט המובנה במשרה עצמה לאחר התאמה.",
+        title: "Messaging and shortlist control",
+        body: "Move candidates through stages and communicate from one panel.",
+        icon: Users,
       },
     ],
-    contactTitle: "השאירו פרטים ונעזור לכם להתחיל",
-    contactBody: "נלווה אתכם ביצירת פרופיל איכותי ובהתקדמות מהירה למשרה מתאימה.",
+    faqTitle: "Frequently Asked Questions",
+    faqSubtitle: "Critical platform rules and posting constraints.",
+    faqs: [
+      {
+        question: "Can I publish without a package?",
+        answer:
+          "No. A posting can move live only after payment confirmation on a valid package.",
+      },
+      {
+        question: "Do draft jobs consume posting quota?",
+        answer:
+          "No. Draft postings remain free and do not reduce your purchased posting credits.",
+      },
+      {
+        question: "Can I pause a live posting?",
+        answer:
+          "No. Live postings currently cannot be paused/frozen. They remain live until expiry.",
+      },
+      {
+        question: "What if criteria are incomplete?",
+        answer:
+          "The job remains draft until all 10 mandatory criteria are completed.",
+      },
+    ],
+    contactTitle: "Design your hiring setup with us",
+    contactBody:
+      "We can help your team configure posting workflow, package strategy, and dashboard rollout.",
   },
 };
-
-const brands = [
-  "CLEVER",
-  "PIPELINE",
-  "MATCH",
-  "INSIGHT",
-  "SALES",
-  "FOCUS",
-  "GROWTH",
-];
 
 export default function LandingPage({
   variant,
@@ -258,372 +280,259 @@ export default function LandingPage({
   onSignUp,
 }: LandingPageProps) {
   const router = useRouter();
-  const copy = contentByVariant[variant];
+  const copy = copyByVariant[variant];
   const [openFaqIndex, setOpenFaqIndex] = useState(0);
+  const [formState, setFormState] = useState({
+    fullName: "",
+    email: "",
+    phone: "",
+    message: "",
+  });
+  const [submitted, setSubmitted] = useState(false);
+
   const isEmployer = variant === "employer";
 
-  return (
-    <main
-      className={`${heebo.className} overflow-x-hidden bg-[#EDF1F7] text-slate-900`}
-      dir="rtl"
-    >
-      <section className="relative overflow-hidden bg-[#040a28] text-white">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_10%_12%,rgba(32,93,255,0.25),transparent_38%),radial-gradient(circle_at_88%_8%,rgba(30,41,90,0.7),transparent_42%)]" />
-        <div className="absolute inset-x-0 bottom-0 h-[1px] bg-white/10" />
+  const processCards = useMemo(
+    () =>
+      copy.processSteps.map((step, index) => ({
+        ...step,
+        id: index + 1,
+      })),
+    [copy.processSteps],
+  );
 
-        <div className="relative z-10 mx-auto max-w-7xl px-6 pb-20 pt-8">
-          <header className="rounded-xl border border-white/10 bg-white/[0.03] px-5 py-3 backdrop-blur-sm">
+  return (
+    <main className={`${sora.className} bg-[#f4f6fb] text-slate-900`}>
+      <section className="relative overflow-hidden bg-[linear-gradient(130deg,#050b2b_12%,#0c1a52_62%,#153481_100%)] text-white">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_15%_10%,rgba(72,133,255,0.3),transparent_30%),radial-gradient(circle_at_85%_5%,rgba(97,222,255,0.18),transparent_34%)]" />
+        <div className="absolute inset-x-0 top-0 h-[1px] bg-white/15" />
+
+        <div className="relative mx-auto max-w-7xl px-6 pb-20 pt-8">
+          <header className="rounded-2xl border border-white/15 bg-white/5 px-5 py-3 backdrop-blur-sm">
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-6">
-                <div className="text-2xl font-bold tracking-tight">
+              <div className="flex items-center gap-7">
+                <span className="text-2xl font-semibold tracking-tight">
                   clever<span className="text-[#3f64ff]">.</span>
-                </div>
-                <nav className="hidden items-center gap-7 text-sm text-white/70 lg:flex">
+                </span>
+                <nav className="hidden items-center gap-5 text-sm text-white/70 md:flex">
                   {copy.navItems.map((item) => (
-                    <a
-                      key={item}
-                      href="#"
-                      className="transition-colors hover:text-white"
-                    >
-                      {item}
+                    <a key={item.href} href={item.href} className="transition hover:text-white">
+                      {item.label}
                     </a>
                   ))}
                 </nav>
               </div>
 
-              <div className="flex items-center gap-3">
-                <div className="inline-flex rounded-lg border border-white/15 bg-white/[0.04] p-1 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => router.push("/employer")}
-                    className={`rounded-md px-3 py-1.5 font-medium transition ${
-                      isEmployer
-                        ? "bg-white text-[#0a1235]"
-                        : "text-white/70 hover:text-white"
-                    }`}
-                  >
-                    למעסיקים
-                  </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-full border border-white/20 bg-white/5 p-1 text-xs">
                   <button
                     type="button"
                     onClick={() => router.push("/")}
-                    className={`rounded-md px-3 py-1.5 font-medium transition ${
-                      !isEmployer
-                        ? "bg-white text-[#0a1235]"
-                        : "text-white/70 hover:text-white"
+                    className={`rounded-full px-3 py-1.5 font-medium transition ${
+                      !isEmployer ? "bg-white text-[#0c1847]" : "text-white/70 hover:text-white"
                     }`}
                   >
-                    למועמדים
+                    Candidate
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => router.push("/employer")}
+                    className={`rounded-full px-3 py-1.5 font-medium transition ${
+                      isEmployer ? "bg-white text-[#0c1847]" : "text-white/70 hover:text-white"
+                    }`}
+                  >
+                    Employer
                   </button>
                 </div>
                 <button
                   type="button"
                   onClick={onSignIn}
-                  className="rounded-md border border-white/20 px-4 py-2 text-xs font-medium text-white/85 transition hover:border-white/40"
+                  className="rounded-full border border-white/30 px-4 py-2 text-xs font-medium text-white/90"
                 >
-                  התחברות
+                  Sign in
                 </button>
                 <button
                   type="button"
                   onClick={onSignUp}
-                  className="rounded-md bg-[#2f57ff] px-4 py-2 text-xs font-semibold text-white shadow-[0_12px_28px_rgba(47,87,255,0.35)] transition hover:bg-[#4569ff]"
+                  className="rounded-full bg-[#2f57ff] px-4 py-2 text-xs font-semibold text-white shadow-[0_16px_35px_rgba(47,87,255,0.35)]"
                 >
-                  הרשמה
+                  Sign up
                 </button>
               </div>
             </div>
           </header>
 
-          <div className="mt-12 grid gap-10 lg:grid-cols-[1.02fr_0.98fr] lg:items-center">
-            <div className="animate-fade-up text-right">
-              <p className="inline-flex items-center gap-2 rounded-md border border-white/10 bg-white/5 px-4 py-2 text-xs font-medium text-white/80">
+          <div className="mt-14 grid gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
+            <div className="animate-fade-up">
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-medium text-white/85">
                 <Sparkles className="h-4 w-4 text-cyan-300" />
-                {copy.heroTag}
-              </p>
-              <h1 className="mt-6 text-4xl font-semibold leading-tight text-white sm:text-5xl lg:text-6xl">
-                {copy.heroTitle}
+                {copy.badge}
+              </span>
+              <h1 className="mt-6 max-w-2xl text-4xl font-semibold leading-tight sm:text-5xl">
+                {copy.title}
               </h1>
-              <p className="mt-5 max-w-xl text-sm leading-7 text-white/70 sm:text-base">
-                {copy.heroSubtitle}
+              <p className="mt-5 max-w-2xl text-sm leading-7 text-white/70 sm:text-base">
+                {copy.subtitle}
               </p>
-              <div className="mt-7 flex flex-wrap items-center gap-3">
+
+              <div className="mt-8 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  onClick={onSignUp}
-                  className="rounded-md bg-[#2f57ff] px-7 py-3 text-sm font-semibold text-white shadow-[0_20px_45px_rgba(47,87,255,0.35)] transition hover:bg-[#4569ff]"
+                  onClick={() => router.push("/onboarding")}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#2f57ff] px-6 py-3 text-sm font-semibold text-white shadow-[0_18px_40px_rgba(47,87,255,0.38)]"
                 >
-                  {copy.primaryCta}
-                </button>
-                <button
-                  type="button"
-                  onClick={onSignIn}
-                  className="rounded-md border border-white/25 px-7 py-3 text-sm font-semibold text-white transition hover:border-white/45"
-                >
-                  {copy.secondaryCta}
+                  {copy.ctaPrimary}
+                  <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
-              <div className="mt-8 grid gap-3 sm:grid-cols-3">
-                {copy.metrics.map((metric, index) => (
+
+              <div className="mt-9 grid gap-3 sm:grid-cols-3">
+                {copy.metrics.map((item, index) => (
                   <div
-                    key={metric.label}
-                    className="rounded-lg border border-white/10 bg-white/[0.04] px-4 py-3.5 backdrop-blur-sm animate-fade-up"
-                    style={{ animationDelay: `${80 + index * 80}ms` }}
+                    key={item.label}
+                    className="rounded-xl border border-white/15 bg-white/[0.06] px-4 py-4 backdrop-blur-sm animate-fade-up"
+                    style={{ animationDelay: `${index * 90 + 90}ms` }}
                   >
-                    <div className="text-xl font-semibold text-white">
-                      {metric.value}
-                    </div>
-                    <div className="mt-1 text-xs text-white/60">{metric.label}</div>
+                    <p className="text-2xl font-semibold">{item.value}</p>
+                    <p className="mt-1 text-xs text-white/65">{item.label}</p>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="relative">
-              <div className="rounded-xl border border-white/10 bg-gradient-to-b from-[#111c4a] to-[#0c1438] p-5 shadow-[0_35px_90px_rgba(2,6,23,0.6)] animate-fade-up">
-                <div className="flex items-center justify-between text-xs text-white/60">
-                  <div className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#22d3ee]" />
-                    {copy.panelTitle}
-                  </div>
-                  <button
-                    type="button"
-                    className="rounded-md border border-white/15 bg-white/5 px-3 py-1 text-[11px] text-white/75 transition hover:border-white/30"
-                  >
-                    תצוגה חיה
-                  </button>
+            <div className="relative animate-fade-up">
+              <div className="rounded-3xl border border-white/15 bg-[#0e1b4f]/90 p-6 shadow-[0_45px_100px_rgba(2,9,35,0.65)] backdrop-blur-sm">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-semibold text-white">{copy.boardTitle}</p>
+                  <Bell className="h-4 w-4 text-cyan-300" />
                 </div>
-
-                <div className="mt-4 grid gap-3">
-                  <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5 text-xs text-white/70">
-                    <Search className="h-4 w-4 text-cyan-300" />
-                    חיפוש התאמות...
-                  </div>
-                  <div className="grid gap-2">
-                    {copy.panelRows.map((row) => (
-                      <div
-                        key={row}
-                        className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5"
-                      >
-                        <span className="text-xs text-white/80">{row}</span>
-                        <CheckCircle2 className="h-4 w-4 text-cyan-300" />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {copy.fastActions.map((item) => (
+                <div className="mt-5 space-y-3">
+                  {copy.boardItems.map((item) => (
                     <div
                       key={item}
-                      className="rounded-md border border-white/10 bg-white/[0.05] px-3 py-1.5 text-[11px] text-white/75"
+                      className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3"
                     >
-                      {item}
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 text-cyan-300" />
+                      <p className="text-sm text-white/80">{item}</p>
                     </div>
                   ))}
                 </div>
               </div>
 
-              <div className="absolute -bottom-7 -left-5 rounded-xl border border-slate-200/60 bg-white p-3 shadow-[0_20px_45px_rgba(15,23,42,0.2)] animate-float-slow">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#eaf0ff] text-[#2f57ff]">
-                    <Zap className="h-4 w-4" />
-                  </div>
-                  <div className="text-right">
-                    <div className="text-sm font-semibold text-slate-900">
-                      התאמה מדויקת
-                    </div>
-                    <div className="text-xs text-slate-500">תוצאות בזמן אמת</div>
-                  </div>
-                </div>
+              <div className="animate-float-slower absolute -bottom-8 -left-6 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-[0_25px_50px_rgba(15,23,42,0.2)]">
+                <p className="text-sm font-semibold text-slate-900">Live scoring active</p>
+                <p className="text-xs text-slate-500">Updates recalculate fit percentages instantly</p>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="border-y border-slate-200/70 bg-white">
-        <div className="mx-auto max-w-7xl overflow-hidden px-6 py-4">
-          <div className="animate-ticker flex w-max gap-12 text-xs font-semibold tracking-[0.3em] text-slate-500">
-            {brands.concat(brands).map((brand, index) => (
-              <span key={`${brand}-${index}`}>{brand}</span>
+      <section id="process" className="bg-[#f4f6fb] py-20">
+        <div className="mx-auto max-w-7xl px-6">
+          <div className="text-center">
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
+              {copy.processTitle}
+            </p>
+            <h2 className="mt-4 text-3xl font-semibold text-slate-900 sm:text-4xl">
+              Requirement-driven onboarding flow
+            </h2>
+            <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-slate-600">
+              {copy.processSubtitle}
+            </p>
+          </div>
+
+          <div className="mt-10 grid gap-4 md:grid-cols-2">
+            {processCards.map((step) => (
+              <article
+                key={step.id}
+                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_45px_rgba(15,23,42,0.06)]"
+              >
+                <div className="flex items-start gap-3">
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e9eeff] text-sm font-semibold text-[#2247e4]">
+                    {step.id}
+                  </span>
+                  <div>
+                    <h3 className="text-base font-semibold text-slate-900">{step.title}</h3>
+                    <p className="mt-2 text-sm leading-6 text-slate-600">{step.body}</p>
+                  </div>
+                </div>
+              </article>
             ))}
           </div>
         </div>
       </section>
 
-      <section className="bg-[#EDF1F7] py-16">
+      <section id="features" className="bg-[#070f33] py-20 text-white">
         <div className="mx-auto max-w-7xl px-6">
-          <div className="grid gap-8 rounded-2xl border border-white/80 bg-white p-6 shadow-[0_24px_60px_rgba(15,23,42,0.07)] lg:grid-cols-[0.48fr_0.52fr]">
-            <div className="text-right">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">
-                {copy.sectionSubtitle}
-              </p>
-              <h2 className="mt-4 text-3xl font-semibold text-slate-900 sm:text-4xl">
-                {copy.sectionTitle}
-              </h2>
-              <p className="mt-4 text-sm leading-6 text-slate-600">
-                ממשק מהיר ומדויק שמאפשר להתחיל לעבוד מיד בלי עומס מיותר.
-              </p>
-            </div>
-            <div className="grid gap-3.5">
-              {copy.workflowSteps.map((step, index) => (
-                <div
-                  key={step.title}
-                  className="rounded-lg border border-slate-100 bg-[#F7F9FD] px-4 py-3.5"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-md bg-[#2f57ff] text-xs font-semibold text-white">
-                      {index + 1}
-                    </span>
-                    <div className="text-right">
-                      <h3 className="text-base font-semibold text-slate-900">
-                        {step.title}
-                      </h3>
-                      <p className="mt-1 text-sm text-slate-600">{step.body}</p>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="bg-[#060d2d] py-16 text-white">
-        <div className="mx-auto max-w-7xl px-6">
-          <div className="text-right">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/50">
-              {copy.featuresTitle}
+          <div className="text-center">
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-white/45">
+              {copy.featureTitle}
             </p>
             <h2 className="mt-4 text-3xl font-semibold sm:text-4xl">
-              תשתית מוצר נקייה ומודולרית
+              Clean component system, real workflow behavior
             </h2>
-            <p className="mt-4 max-w-3xl text-sm text-white/70">
-              {copy.featuresSubtitle}
+            <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-white/70">
+              {copy.featureSubtitle}
             </p>
           </div>
 
-          <div className="mt-8 grid gap-4 md:grid-cols-2">
+          <div className="mt-10 grid gap-4 md:grid-cols-2">
             {copy.features.map((feature, index) => (
-              <div
+              <article
                 key={feature.title}
-                className="rounded-xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-sm transition hover:-translate-y-1 hover:border-white/20"
+                className="rounded-2xl border border-white/12 bg-white/[0.05] p-5 backdrop-blur-sm transition hover:-translate-y-1 hover:border-white/25"
                 style={{ animationDelay: `${80 + index * 70}ms` }}
               >
                 <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 text-cyan-300">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-cyan-300">
                     <feature.icon className="h-5 w-5" />
                   </span>
-                  <h3 className="text-lg font-semibold">{feature.title}</h3>
+                  <h3 className="text-base font-semibold">{feature.title}</h3>
                 </div>
-                <p className="mt-4 text-sm leading-6 text-white/70">{feature.body}</p>
-              </div>
+                <p className="mt-3 text-sm leading-6 text-white/70">{feature.body}</p>
+              </article>
             ))}
           </div>
         </div>
       </section>
 
-      <section className="bg-[#EDF1F7] py-16">
-        <div className="mx-auto grid max-w-7xl gap-6 px-6 lg:grid-cols-2">
-          <div className="rounded-xl border border-slate-100 bg-white p-6 shadow-[0_20px_50px_rgba(15,23,42,0.08)]">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">
-              ביצועים
-            </p>
-            <h2 className="mt-4 text-3xl font-semibold text-slate-900">
-              {copy.proofTitle}
-            </h2>
-            <p className="mt-4 text-sm leading-6 text-slate-600">{copy.proofBody}</p>
-            <div className="mt-6 grid gap-3 sm:grid-cols-3">
-              {copy.proofStats.map((item) => (
-                <div key={item.label} className="rounded-lg border border-slate-100 bg-[#F7F9FD] px-4 py-3.5 text-right">
-                  <div className="text-xl font-semibold text-slate-900">
-                    {item.value}
-                  </div>
-                  <div className="mt-1 text-xs text-slate-600">{item.label}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-100 bg-white p-6 shadow-[0_20px_50px_rgba(15,23,42,0.08)]">
-            <div className="grid gap-3.5">
-              <div className="flex items-center gap-3 rounded-lg bg-[#F7F9FD] px-4 py-3.5">
-                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#eaf0ff] text-[#2f57ff]">
-                  <Users className="h-5 w-5" />
-                </span>
-                <div className="text-right">
-                  <div className="text-sm font-semibold text-slate-900">
-                    צוותים עובדים מהר יותר
-                  </div>
-                  <div className="text-xs text-slate-600">
-                    פחות עומס תפעולי ויותר החלטות מדויקות.
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 rounded-lg bg-[#F7F9FD] px-4 py-3.5">
-                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#eaf0ff] text-[#2f57ff]">
-                  <BriefcaseBusiness className="h-5 w-5" />
-                </span>
-                <div className="text-right">
-                  <div className="text-sm font-semibold text-slate-900">
-                    זרימת עבודה אחידה
-                  </div>
-                  <div className="text-xs text-slate-600">
-                    לכל צוות, בכל שלב, עם שקיפות מלאה.
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 rounded-lg bg-[#F7F9FD] px-4 py-3.5">
-                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#eaf0ff] text-[#2f57ff]">
-                  <Building2 className="h-5 w-5" />
-                </span>
-                <div className="text-right">
-                  <div className="text-sm font-semibold text-slate-900">
-                    בנוי לסקייל ארגוני
-                  </div>
-                  <div className="text-xs text-slate-600">
-                    רכיבים מודולריים שגדלים יחד עם הפעילות.
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="bg-[#060d2d] py-16 text-white">
-        <div className="mx-auto max-w-5xl px-6">
+      <section id="faq" className="bg-[#f4f6fb] py-20">
+        <div className="mx-auto max-w-4xl px-6">
           <div className="text-center">
-            <h2 className="text-3xl font-semibold sm:text-4xl">שאלות נפוצות</h2>
-            <p className="mt-3 text-sm text-white/70">
-              תשובות קצרות לפני שמתחילים לעבוד.
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
+              {copy.faqTitle}
             </p>
+            <h2 className="mt-4 text-3xl font-semibold text-slate-900 sm:text-4xl">
+              Common implementation questions
+            </h2>
+            <p className="mt-4 text-sm text-slate-600">{copy.faqSubtitle}</p>
           </div>
-          <div className="mt-8 space-y-3.5">
-            {copy.faqItems.map((item, index) => {
+          <div className="mt-8 space-y-3">
+            {copy.faqs.map((item, index) => {
               const isOpen = openFaqIndex === index;
               return (
                 <button
-                  key={item.q}
+                  key={item.question}
                   type="button"
                   onClick={() => setOpenFaqIndex(isOpen ? -1 : index)}
-                  className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-5 py-3.5 text-right transition hover:border-white/20"
+                  className="w-full rounded-2xl border border-slate-200 bg-white px-5 py-4 text-left shadow-[0_10px_25px_rgba(15,23,42,0.05)]"
                 >
-                  <div className="flex items-center justify-between gap-3">
+                  <span className="flex items-center justify-between gap-4">
+                    <span className="text-sm font-semibold text-slate-900">{item.question}</span>
                     <ChevronDown
-                      className={`h-4 w-4 text-white/70 transition ${
+                      className={`h-4 w-4 text-slate-500 transition-transform ${
                         isOpen ? "rotate-180" : ""
                       }`}
                     />
-                    <span className="text-sm font-medium">{item.q}</span>
-                  </div>
-                  <div
-                    className={`overflow-hidden text-xs text-white/70 transition-all ${
+                  </span>
+                  <span
+                    className={`block overflow-hidden text-sm leading-6 text-slate-600 transition-all ${
                       isOpen ? "mt-3 max-h-24 opacity-100" : "max-h-0 opacity-0"
                     }`}
                   >
-                    {item.a}
-                  </div>
+                    {item.answer}
+                  </span>
                 </button>
               );
             })}
@@ -631,88 +540,120 @@ export default function LandingPage({
         </div>
       </section>
 
-      <section className="bg-[#EDF1F7] pb-20 pt-16">
+      <section id="contact" className="bg-[#f4f6fb] pb-20">
         <div className="mx-auto max-w-7xl px-6">
-          <div className="grid gap-8 rounded-2xl border border-white/70 bg-white p-6 shadow-[0_24px_60px_rgba(15,23,42,0.08)] lg:grid-cols-[0.46fr_0.54fr]">
-            <div className="order-2 rounded-xl border border-slate-100 bg-[#F7F9FD] p-5 lg:order-1">
-              <form className="grid gap-4">
-                <label className="text-xs font-medium text-slate-700">
-                  שם מלא
-                  <input
-                    className="mt-2 h-11 w-full rounded-lg border border-transparent bg-white px-4 text-sm text-slate-800 placeholder:text-slate-500 focus:border-[#2f57ff] focus:outline-none"
-                    placeholder="הזן שם מלא"
-                    type="text"
-                  />
-                </label>
-                <label className="text-xs font-medium text-slate-700">
-                  כתובת מייל
-                  <input
-                    className="mt-2 h-11 w-full rounded-lg border border-transparent bg-white px-4 text-sm text-slate-800 placeholder:text-slate-500 focus:border-[#2f57ff] focus:outline-none"
-                    placeholder="הזן כתובת מייל"
-                    type="email"
-                  />
-                </label>
-                <label className="text-xs font-medium text-slate-700">
-                  נייד
-                  <input
-                    className="mt-2 h-11 w-full rounded-lg border border-transparent bg-white px-4 text-sm text-slate-800 placeholder:text-slate-500 focus:border-[#2f57ff] focus:outline-none"
-                    placeholder="הזן מספר נייד"
-                    type="tel"
-                  />
-                </label>
-                <label className="text-xs font-medium text-slate-700">
-                  נושא
-                  <textarea
-                    className="mt-2 min-h-[120px] w-full rounded-lg border border-transparent bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-500 focus:border-[#2f57ff] focus:outline-none"
-                    placeholder="הקלידו כאן את נושא הפנייה..."
-                  />
-                </label>
-                <button
-                  type="button"
-                  className="mt-1 h-11 rounded-lg bg-[#2f57ff] text-sm font-semibold text-white shadow-[0_16px_36px_rgba(47,87,255,0.3)] transition hover:bg-[#4569ff]"
-                >
-                  שליחה
-                </button>
-              </form>
-            </div>
-
-            <div className="order-1 text-right lg:order-2">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">
-                יצירת קשר
+          <div className="grid gap-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_28px_60px_rgba(15,23,42,0.08)] lg:grid-cols-[0.54fr_0.46fr]">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
+                Contact
               </p>
               <h2 className="mt-4 text-3xl font-semibold text-slate-900 sm:text-4xl">
                 {copy.contactTitle}
               </h2>
-              <p className="mt-4 max-w-md text-sm leading-6 text-slate-700">
-                {copy.contactBody}
-              </p>
-              <div className="mt-8 flex flex-wrap items-center justify-end gap-3">
-                <a href="mailto:info@clever.com" className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs text-slate-600 shadow-[0_8px_20px_rgba(15,23,42,0.08)] transition hover:border-slate-300">
-                  <Mail className="h-4 w-4 text-[#2f57ff]" />
+              <p className="mt-4 max-w-xl text-sm leading-7 text-slate-600">{copy.contactBody}</p>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <a
+                  href="mailto:info@clever.com"
+                  className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-[#f8faff] px-4 py-2 text-xs font-medium text-slate-700"
+                >
+                  <Mail className="h-4 w-4 text-[#2447e6]" />
                   info@clever.com
                 </a>
-                <a href="tel:+972503822282" className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs text-slate-600 shadow-[0_8px_20px_rgba(15,23,42,0.08)] transition hover:border-slate-300">
-                  <Phone className="h-4 w-4 text-[#2f57ff]" />
-                  0503-822282
+                <a
+                  href="tel:+972503822282"
+                  className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-[#f8faff] px-4 py-2 text-xs font-medium text-slate-700"
+                >
+                  <Phone className="h-4 w-4 text-[#2447e6]" />
+                  +972 50-382-2282
                 </a>
               </div>
             </div>
+
+            <form
+              className="rounded-2xl border border-slate-200 bg-[#f8faff] p-5"
+              onSubmit={(event) => {
+                event.preventDefault();
+                setSubmitted(true);
+              }}
+            >
+              <div className="grid gap-4">
+                <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+                  Full name
+                  <input
+                    required
+                    type="text"
+                    value={formState.fullName}
+                    onChange={(event) =>
+                      setFormState((prev) => ({ ...prev, fullName: event.target.value }))
+                    }
+                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                  />
+                </label>
+                <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+                  Email
+                  <input
+                    required
+                    type="email"
+                    value={formState.email}
+                    onChange={(event) =>
+                      setFormState((prev) => ({ ...prev, email: event.target.value }))
+                    }
+                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                  />
+                </label>
+                <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+                  Phone
+                  <input
+                    required
+                    type="tel"
+                    value={formState.phone}
+                    onChange={(event) =>
+                      setFormState((prev) => ({ ...prev, phone: event.target.value }))
+                    }
+                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                  />
+                </label>
+                <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+                  Message
+                  <textarea
+                    required
+                    rows={4}
+                    value={formState.message}
+                    onChange={(event) =>
+                      setFormState((prev) => ({ ...prev, message: event.target.value }))
+                    }
+                    className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  className="h-11 rounded-xl bg-[#2146f5] text-sm font-semibold text-white shadow-[0_16px_34px_rgba(33,70,245,0.3)]"
+                >
+                  Send request
+                </button>
+                {submitted ? (
+                  <p className="text-xs font-medium text-[#0f8f7d]">
+                    Thanks. We received your request and will contact you shortly.
+                  </p>
+                ) : null}
+              </div>
+            </form>
           </div>
         </div>
       </section>
 
-      <footer className="bg-[#040a28] py-8 text-white/65">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-6 text-xs">
-          <div>© 2026 Clever</div>
-          <div className="flex items-center gap-5">
-            <Link href="#" className="transition hover:text-white">
-              תנאי שימוש
+      <footer className="border-t border-slate-200 bg-white py-7">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-6 text-xs text-slate-500">
+          <p>© 2026 Clever. Frontend prototype.</p>
+          <div className="flex items-center gap-4">
+            <Link href="#" className="transition hover:text-slate-700">
+              Terms
             </Link>
-            <Link href="#" className="transition hover:text-white">
-              פרטיות
+            <Link href="#" className="transition hover:text-slate-700">
+              Privacy
             </Link>
-            <Link href="#" className="transition hover:text-white">
-              נגישות
+            <Link href="#" className="transition hover:text-slate-700">
+              Accessibility
             </Link>
           </div>
         </div>
