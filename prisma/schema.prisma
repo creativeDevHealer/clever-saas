@@ -1,0 +1,246 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CANDIDATE
+  EMPLOYER
+  ADMIN
+}
+
+enum JobStatus {
+  DRAFT
+  PENDING_PAYMENT
+  LIVE
+  EXPIRED
+}
+
+enum SubscriptionType {
+  BASIC
+  PREMIUM
+}
+
+enum CandidatePipelineStage {
+  NEW
+  CONTACTED
+  INTERVIEW
+  HIRED
+}
+
+enum NotificationType {
+  MATCH_UPDATE
+  APPLICATION
+  MESSAGE
+  EXPIRY
+}
+
+model User {
+  id             String           @id @default(cuid())
+  email          String           @unique
+  phone          String?
+  fullName       String
+  passwordHash   String
+  role           UserRole
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  candidate      CandidateProfile?
+  employer       EmployerProfile?
+  applications   Application[]
+  sentMessages   Message[]        @relation("SentMessages")
+  notifications  Notification[]
+}
+
+model CandidateProfile {
+  id                            String             @id @default(cuid())
+  userId                        String             @unique
+  onboardingCompleted           Boolean            @default(false)
+  onboardingStep                Int                @default(1)
+  agentType                     String?
+  availability                  String?
+  leadTypes                     String?
+  baseSalaryExpectation         Int?
+  totalSalaryExpectation        Int?
+  region                        String?
+  city                          String?
+  positionScope                 String?
+  employmentType                String?
+  interactionType               String?
+  about                         String?
+  achievements                  String?
+  hideCurrentEmployer           Boolean            @default(false)
+  currentEmployerName           String?
+  profilePictureUrl             String?
+  resumeUrl                     String?
+  coverLetterUrl                String?
+  otherFileUrl                  String?
+  educationInstitution          String?
+  educationProgram              String?
+  educationStartYear            Int?
+  educationEndYear              Int?
+  certificationIssuer           String?
+  certificationName             String?
+  certificationStartYear        Int?
+  certificationEndYear          Int?
+  assessmentCompletedAt         DateTime?
+  user                          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assessment                    CandidateAssessment?
+  applications                  Application[]
+  conversations                 Conversation[]
+  candidateJobMatches           CandidateJobMatch[]
+  updatedAt                     DateTime           @updatedAt
+  createdAt                     DateTime           @default(now())
+}
+
+model CandidateAssessment {
+  id                       String           @id @default(cuid())
+  candidateId              String           @unique
+  confidenceScore          Int
+  objectionHandlingScore   Int
+  proactivityScore         Int
+  resilienceScore          Int
+  communicationScore       Int
+  processDisciplineScore   Int
+  learningAgilityScore     Int
+  empathyScore             Int
+  assertivenessScore       Int
+  rawAnswersJson           String
+  createdAt                DateTime         @default(now())
+  candidate                CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+}
+
+model EmployerProfile {
+  id                         String                 @id @default(cuid())
+  userId                      String                 @unique
+  onboardingCompleted         Boolean                @default(false)
+  companyName                 String?
+  website                     String?
+  industry                    String?
+  companySize                 String?
+  companyDescription          String?
+  logoUrl                     String?
+  companyAnonymous            Boolean                @default(false)
+  postingDurationWeeks        Int                    @default(2)
+  postingPackageSize          Int                    @default(0)
+  user                        User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription                EmployerSubscription?
+  postings                    JobPosting[]
+  applications                Application[]
+  conversations               Conversation[]
+  updatedAt                   DateTime               @updatedAt
+  createdAt                   DateTime               @default(now())
+}
+
+model EmployerSubscription {
+  id                 String            @id @default(cuid())
+  employerId         String            @unique
+  active             Boolean           @default(false)
+  planType           SubscriptionType  @default(BASIC)
+  tokensRemaining    Int               @default(0)
+  durationWeeks      Int               @default(2)
+  expiresAt          DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  employer           EmployerProfile   @relation(fields: [employerId], references: [id], onDelete: Cascade)
+}
+
+model JobPosting {
+  id                        String                 @id @default(cuid())
+  employerId                String
+  title                     String
+  description               String?
+  region                    String?
+  city                      String?
+  status                    JobStatus              @default(DRAFT)
+  mandatoryCriteriaCount    Int                    @default(0)
+  agentType                 String?
+  availability              String?
+  leadTypes                 String?
+  baseSalary                Int?
+  totalSalary               Int?
+  positionScope             String?
+  employmentType            String?
+  interactionType           String?
+  optionalFieldsJson        String?
+  publishedAt               DateTime?
+  expiresAt                 DateTime?
+  viewsCount                Int                    @default(0)
+  createdAt                 DateTime               @default(now())
+  updatedAt                 DateTime               @updatedAt
+  employer                  EmployerProfile        @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  applications              Application[]
+  matches                   CandidateJobMatch[]
+  conversations             Conversation[]
+}
+
+model CandidateJobMatch {
+  id            String            @id @default(cuid())
+  candidateId   String
+  jobId         String
+  scorePercent  Int
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  candidate     CandidateProfile  @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job           JobPosting        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([candidateId, jobId])
+}
+
+model Application {
+  id                  String                 @id @default(cuid())
+  candidateId         String
+  candidateUserId     String
+  jobId               String
+  employerId          String
+  note                String?
+  stage               CandidatePipelineStage @default(NEW)
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  candidate           CandidateProfile       @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  candidateUser       User                   @relation(fields: [candidateUserId], references: [id], onDelete: Cascade)
+  job                 JobPosting             @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  employer            EmployerProfile        @relation(fields: [employerId], references: [id], onDelete: Cascade)
+
+  @@unique([candidateId, jobId])
+}
+
+model Conversation {
+  id             String            @id @default(cuid())
+  employerId     String
+  candidateId    String
+  jobId          String?
+  createdById    String
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  employer       EmployerProfile   @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  candidate      CandidateProfile  @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job            JobPosting?       @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  messages       Message[]
+
+  @@index([employerId, candidateId])
+}
+
+model Message {
+  id              String        @id @default(cuid())
+  conversationId  String
+  senderId        String
+  body            String
+  createdAt       DateTime      @default(now())
+  conversation    Conversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender          User          @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id          String           @id @default(cuid())
+  userId      String
+  type        NotificationType
+  title       String
+  body        String
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

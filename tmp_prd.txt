@@ -1,0 +1,1285 @@
+
+=== PAGE 1 ===
+1.  Overview  –  Product  Requirements  Document-  
+A  unique  recruitment  platform  designed  to  connect  employers  and  recruiters  with  sales  agents,  
+while
+ 
+also
+ 
+serving
+ 
+sales
+ 
+professionals
+ 
+seeking
+ 
+job
+ 
+opportunities
+ 
+in
+ 
+the
+ 
+sales
+ 
+field.
+ 
+The  platform  is  based  on  a  percentage-based  matching  model  calculated  according  to  10  
+defined
+ 
+compatibility
+ 
+criteria.
+ 
+In  addition  to  the  matching  percentage,  employers  and  recruiters  can  review  each  candidate’s  
+professional
+ 
+work
+ 
+experience
+ 
+as
+ 
+well
+ 
+as
+ 
+the
+ 
+results
+ 
+of
+ 
+a
+ 
+professional
+ 
+sales
+ 
+assessment
+ 
+conducted
+ 
+directly
+ 
+within
+ 
+the
+ 
+platform.
+ 
+Sales  agents,  on  their  side,  gain  access  to  detailed  information  about  job  opportunities,  enabling  
+them
+ 
+to
+ 
+make
+ 
+informed
+ 
+and
+ 
+data-driven
+ 
+career
+ 
+decisions
+ 
+before
+ 
+expressing
+ 
+interest
+ 
+in
+ 
+a
+ 
+position.
+ 
+2.  User  Types-   
+2.1-  Candidate  (Sales  Agent)-  
+A  sales  professional  seeking  employment  opportunities  in  the  sales  field.  
+The  candidate  completes  a  short  onboarding  process  and  is  required  to  provide  the  10  
+mandatory
+ 
+matching
+ 
+criteria
+ 
+used
+ 
+by
+ 
+the
+ 
+system’s
+ 
+compatibility
+ 
+algorithm.
+ 
+These
+ 
+criteria
+ 
+are
+ 
+compulsory
+ 
+for
+ 
+both
+ 
+candidates
+ 
+and
+ 
+employers
+ 
+and
+ 
+serve
+ 
+as
+ 
+the
+ 
+foundation
+ 
+for
+ 
+the
+ 
+percentage-based
+ 
+matching
+ 
+model.
+ 
+While  the  candidate  may  choose  to  complete  only  the  mandatory  criteria,  the  system  
+recommends
+ 
+completing
+ 
+the
+ 
+full
+ 
+professional
+ 
+profile
+ 
+to
+ 
+increase
+ 
+visibility
+ 
+and
+ 
+improve
+ 
+matching
+ 
+quality.
+ 
+The  candidate  has  the  option  to  complete  a  professional  sales  assessment.  Completion  of  the  
+assessment
+ 
+is
+ 
+not
+ 
+mandatory;
+ 
+however,
+ 
+the
+ 
+system
+ 
+recommends
+ 
+it
+ 
+in
+ 
+order
+ 
+to
+ 
+enhance
+ 
+profile
+ 
+exposure
+ 
+and
+ 
+provide
+ 
+deeper
+ 
+professional
+ 
+insights
+ 
+to
+ 
+employers.
+ 
+ 
+At
+ 
+this
+ 
+stage,
+ 
+the
+ 
+sales
+ 
+assessment
+ 
+can
+ 
+be
+ 
+completed
+ 
+only
+ 
+once
+ 
+and
+ 
+cannot
+ 
+be
+ 
+edited
+ 
+or
+ 
+retaken.
+ 
+The  candidate  can  update  their  professional  profile  information  at  any  time  (excluding  the  sales  
+assessment
+ 
+results).
+ 
+Any
+ 
+relevant
+ 
+updates
+ 
+may
+ 
+affect
+ 
+future
+ 
+compatibility
+ 
+calculations.
+ 
+Real-Time  Matching  Logic  (Candidate  Context  Addition)  
+Compatibility  percentages  are  recalculated  in  real  time  whenever  a  candidate  updates  any  of  
+the
+ 
+mandatory
+ 
+matching
+ 
+criteria
+ 
+or
+ 
+relevant
+ 
+profile
+ 
+data.
+ 
+The  system  dynamically  updates  job  match  percentages  to  reflect  the  most  accurate  and  
+current
+ 
+compatibility
+ 
+status.
+ 
+
+=== PAGE 2 ===
+The  candidate  can  browse  personalized  sales  job  opportunities  tailored  to  their  profile  data,  
+search
+ 
+criteria,
+ 
+and
+ 
+preferences.
+ 
+The
+ 
+system
+ 
+displays
+ 
+compatibility
+ 
+percentages
+ 
+for
+ 
+each
+ 
+relevant
+ 
+position.
+ 
+The  candidate  receives  notifications  when  the  system  identifies  high-percentage  matches  that  
+align
+ 
+with
+ 
+their
+ 
+profile.
+ 
+2.2  Employer  /  Recruiter-  
+An  employer  or  recruiter  seeking  to  hire  sales  professionals.  
+The  employer  completes  a  short  onboarding  process  and  can  immediately  proceed  to  create  a  
+job
+ 
+posting
+ 
+within
+ 
+the
+ 
+platform.
+ 
+For  each  job  posting,  the  employer  is  required  to  complete  the  10  mandatory  matching  criteria  
+used
+ 
+by
+ 
+the
+ 
+system’s
+ 
+compatibility
+ 
+algorithm.
+ 
+These
+ 
+criteria
+ 
+serve
+ 
+as
+ 
+the
+ 
+foundation
+ 
+for
+ 
+calculating
+ 
+percentage-based
+ 
+matches
+ 
+between
+ 
+the
+ 
+job
+ 
+and
+ 
+candidates.
+ 
+In  addition  to  the  mandatory  criteria,  the  employer  may  complete  optional  job-related  fields.  
+While
+ 
+optional,
+ 
+completing
+ 
+additional
+ 
+fields
+ 
+is
+ 
+recommended,
+ 
+as
+ 
+it
+ 
+enhances
+ 
+the
+ 
+job
+ 
+listing’s
+ 
+visibility
+ 
+and
+ 
+attractiveness
+ 
+to
+ 
+potential
+ 
+candidates.
+ 
+The  employer  can  edit  the  job  posting  after  publication.  Any  changes  made  to  the  mandatory  
+matching
+ 
+criteria
+ 
+trigger
+ 
+real-time
+ 
+recalculation
+ 
+of
+ 
+compatibility
+ 
+percentages.
+ 
+The  employer  does  not  complete  a  sales  assessment  and  does  not  have  access  to  a  detailed  
+breakdown
+ 
+of
+ 
+the
+ 
+compatibility
+ 
+score.
+ 
+The
+ 
+employer
+ 
+sees
+ 
+only
+ 
+the
+ 
+final
+ 
+compatibility
+ 
+percentage
+ 
+for
+ 
+each
+ 
+candidate.
+ 
+Payment  &  Subscription  Model  
+The  platform  operates  on  a  paid  model  for  employers  and  recruiters.  
+An  employer  must  have  a  valid  subscription  plan  in  order  to  publish  a  job  posting.  
+If  the  employer  proceeds  directly  to  creating  a  new  job  posting  without  an  active  plan,  the  
+system
+ 
+will
+ 
+require
+ 
+them
+ 
+—
+ 
+at
+ 
+the
+ 
+final
+ 
+stage
+ 
+of
+ 
+the
+ 
+job
+ 
+creation
+ 
+process
+ 
+—
+ 
+to
+ 
+select:
+ 
+●  A  subscription  type  (e.g.,  Basic  or  Premium)  
+ ●  The  number  of  job  postings  they  wish  to  purchase  
+ ●  The  job  posting  duration  (2  weeks  or  4  weeks)  
+ 
+Alternatively,  the  employer  may  purchase  a  subscription  plan  or  a  package  of  job  postings  in  
+advance
+ 
+and
+ 
+later
+ 
+create
+ 
+and
+ 
+publish
+ 
+job
+ 
+postings
+ 
+under
+ 
+the
+ 
+purchased
+ 
+plan.
+ 
+A  job  posting  is  considered  used  only  once  it  is  published  (goes  live).  
+ 
+Job
+ 
+postings
+ 
+can
+ 
+be
+ 
+saved
+ 
+as
+ 
+drafts
+ 
+before
+ 
+publication;
+ 
+drafts
+ 
+do
+ 
+not
+ 
+count
+ 
+toward
+ 
+the
+ 
+
+=== PAGE 3 ===
+purchased  job  posting  quota.  
+ 
+It
+ 
+is
+ 
+not
+ 
+possible
+ 
+to
+ 
+pause
+ 
+or
+ 
+freeze
+ 
+a
+ 
+job
+ 
+posting
+ 
+once
+ 
+it
+ 
+is
+ 
+live.
+ 
+A  job  posting  will  go  live  only  after  payment  has  been  successfully  completed.  
+Candidate  Matching  &  Search  Options  
+The  system  presents  the  employer  with  candidates  matched  to  the  job  posting  based  on  
+compatibility
+ 
+percentage.
+ 
+In  addition,  the  employer  has  the  option  to  purchase  extended  access  that  allows  manual  
+search
+ 
+within
+ 
+the
+ 
+candidate
+ 
+database.
+ 
+This
+ 
+paid
+ 
+feature
+ 
+enables
+ 
+browsing
+ 
+and
+ 
+reviewing
+ 
+candidate
+ 
+profiles
+ 
+independently
+ 
+of
+ 
+automated
+ 
+matching.
+ 
+2.3  Admin  (Platform  Administrator  /  Super  Admin)-  
+For  now,  we  would  like  to  focus  only  on  the  Candidate  /  Sales  Agent  user  flow  and  the  Employer  
+/
+ 
+Recruiter
+ 
+user
+ 
+flow.
+ 
+In  a  later  phase,  we  will  provide  you  with  the  full  specifications  and  requirements  for  the  Admin  
+user.
+ 
+ 
+3.  Core  Features-  
+3.1  Candidate  Features-  
+Onboarding  &  Profile  Completion  
+●  Short  onboarding  process  
+ ●  Mandatory  input  of  10  matching  criteria  
+ ●  Optional  full  professional  profile  completion  (the  system  recommends  completing  the  full  
+profile,
+ 
+but
+ 
+it
+ 
+is
+ 
+not
+ 
+required)
+ 
+ 
+Professional  Sales  Assessment  
+●  Optional,  can  be  completed  only  once  (with  future  consideration  to  allow  repeating  the  
+assessment
+ 
+once
+ 
+every
+ 
+3
+ 
+months)
+ 
+ ●  Recommended  to  improve  visibility  and  match  percentage  
+ 
+Candidate  Privacy  /  Anonymity  Option  
+
+=== PAGE 4 ===
+●  Applies  only  if  the  candidate  is  currently  employed  and  wants  to  hide  their  current  
+employer
+ 
+ ●  All  personal  information  is  entered  normally  (full  name,  email,  phone)  
+ ●  When  the  current  employer  is  marked  as  anonymous:  
+ 1.  Company  name  is  hidden  
+ 2.  Candidate  name  displays  only  first  name  
+ 3.  Contact  information  (email  and  phone)  is  hidden  
+ 4.  All  other  work  experience  details  remain  visible:  
+ ■  Products/services  sold  
+ ■  Type  of  leads  (warm,  cold,  self-generated,  retention,  etc.)  
+ ■  Target  audience  (B2B,  B2C,  etc.)  
+ ■  Interaction  type  (phone,  Zoom,  in-person,  field,  etc.)  
+ ■  Job  title  
+ ●  All  other  profile  information  (previous  experience,  skills,  compatibility  with  jobs,  etc.)  
+remains
+ 
+fully
+ 
+visible
+ 
+ 
+Job  Matching  &  Recommendations  
+●  Personalized  job  recommendations  based  on  profile,  preferences,  and  search  criteria  
+ ●  Compatibility  percentage  displayed  for  each  job  (highest  to  lowest)  
+ ●  Only  the  percentage  is  shown,  not  which  specific  criteria  matched  
+ ●  Candidates  can  also  perform  a  manual  job  search  with  filters  (filter  list  TBD)  
+ ●  Real-time  updates:  any  profile  update  triggers  immediate  recalculation  of  job  matches  
+ 
+Notifications  &  Alerts  
+●  Notifications  within  the  system  (bell  icon)  
+ ●  Optional  push  notifications  in  the  future  
+ ●  Alerts  sent  for  new  jobs  or  updated  jobs  that  better  match  the  candidate’s  profile  
+ 
+
+=== PAGE 5 ===
+Application  &  Interaction  
+●  To  express  interest,  the  candidate  clicks  “Apply”  on  a  job  posting  
+ ●  The  candidate  can  attach  a  note  to  the  employer  during  application  
+ ●  Only  employers  can  initiate  messages  to  the  candidate  via  the  platform  inbox  
+ ●  Candidate  sees  a  screen  with  all  jobs  they  have  applied  to  (bookmark/favorites  
+functionality
+ 
+is
+ 
+reflected
+ 
+through
+ 
+this
+ 
+applied-jobs
+ 
+list)
+ 
+ 
+3.2-  Employer  /  Recruiter  Features   
+ Onboarding  &  Job  Posting  
+●  Short  onboarding  process  
+ ●  Mandatory  input  of  10  matching  criteria  per  job  posting  
+ ○  These  criteria  directly  influence  candidate  matching  percentages  
+ ●  Optional  additional  job  fields  to  enhance  visibility  and  attractiveness  
+ ●  Employers  can  edit  job  postings  after  publication,  triggering  immediate  recalculation  of  
+candidate
+ 
+matches
+ 
+ ●  Employers  can  save  drafts  of  job  postings;  drafts  do  not  count  toward  purchased  
+postings
+ 
+and
+ 
+can
+ 
+be
+ 
+created
+ 
+unlimitedly
+ 
+ ●  Job  postings  are  limited  by  purchased  quota:  
+ ○  E.g.,  purchasing  1  posting  allows  1  live  job  
+ ○  Purchasing  multiple  postings  allows  publishing  multiple  jobs  across  time  as  
+desired
+ 
+ 
+Anonymous  Job  Posting  Option  
+●  Employers  can  choose  to  hide  the  company  name  and  logo  for  specific  job  postings  
+ ●  All  other  job  posting  information  remains  visible  to  candidates  
+ ●  Employers  can  select  anonymity  per  job  posting,  even  if  multiple  positions  are  open  
+ ●  Anonymity  has  no  effect  on  matching  logic  or  percentages  
+ 
+Subscription  &  Payment  
+
+=== PAGE 6 ===
+●  Employers  can  choose  subscription  before  creating  a  job  posting  or  at  the  end  of  the  
+posting
+ 
+process
+ 
+ ○  Job  posting  cannot  go  live  without  payment  
+ ●  Duration  options  per  posting:  2  weeks  or  4  weeks  
+ ○  If  purchasing  multiple  postings  as  a  package,  the  duration  applies  to  the  whole  
+package
+ 
+(cannot
+ 
+mix
+ 
+durations
+ 
+per
+ 
+posting
+ 
+in
+ 
+the
+ 
+same
+ 
+package)
+ 
+ ●  Job  postings  go  live  only  after  payment  
+ 
+Candidate  Matching  
+●  Automatic  matching  based  on  percentage  using  the  10  required  criteria  
+ ●  Only  the  final  compatibility  percentage  is  displayed  to  the  employer,  not  the  breakdown  
+per
+ 
+criterion
+ 
+ ●  Optional  fields  enhance  visibility  but  do  not  affect  match  calculation  
+ ●  Manual  search:  
+ ○  Employers  can  pay  for  extended  access  to  search  candidates  without  a  live  job  
+posting
+ 
+ ○  Manual  search  displays  all  candidates,  with  filtering  available  based  on  the  10  
+matching
+ 
+criteria
+ 
+ ○  Employers  can  reach  out  to  any  candidate  via  the  system  inbox  
+ 
+Engagement  &  Metrics  
+●  Employers  see  which  candidates  have  applied  and  any  notes  attached  by  the  candidate  
+ ●  Employers  can  message  any  candidate  who  applied  (or  via  manual  search)  using  the  
+platform
+ 
+inbox
+ 
+ ●  Premium  subscription  allows  access  to  additional  statistics:  
+ ○  Number  of  views  per  job  posting  
+ ○  Number  of  candidates  who  applied  
+ ○  Suggestions  to  optimize  posting  visibility  
+ 
+ 
+
+=== PAGE 7 ===
+ 
+3.3-  Admin  Features-  
+For  now,  we  would  like  to  focus  only  on  the  Candidate  /  Sales  Agent  user  flow  and  the  Employer  
+/
+ 
+Recruiter
+ 
+user
+ 
+flow.
+ 
+In  a  later  phase,  we  will  provide  you  with  the  full  specifications  and  requirements  for  the  Admin  
+user.
+ 
+ 
+Roles  &  Permissions  Table   
+Feature  /  Action  
+Candidate  (Sales  Agent)  
+Employer  /  Recruiter  
+ 
+Onboarding  ✔  Complete  onboarding  &  mandatory  10  criteria  
+✔  Complete  onboarding  &  mandatory  10  criteria  
+ 
+Profile  /  Job  Posting  Completion  
+✔  Complete  full  profile  (optional  beyond  10  criteria)  
+✔  Create  job  postings  (mandatory  10  criteria,  optional  fields)  
+ 
+Sales  Assessment  
+✔  Optional,  once  (future:  repeat  every  3  months)  
+✖   
+Anonymous  Option  
+✔  Hide  current  employer  info,  email,  phone  (only  if  currently  employed)  
+✔  Choose  anonymous  posting  per  job  (hide  company  name/logo)  
+ 
+
+=== PAGE 8 ===
+Job  Matching  ✔  See  percentage  matches  only  
+✔  See  percentage  matches  only  
+ 
+Manual  Job  /  Candidate  Search  
+✔  Filter  and  search  jobs  
+✔  Search  candidates  manually  (requires  paid  access)  
+ 
+Notifications  /  Alerts  
+✔  In-system  &  optional  push  (email/phone)  
+✖   
+Application  /  Interaction  
+✔  Apply  to  jobs,  attach  notes  
+✔  Receive  applications,  send  messages  to  candidates  
+ 
+Edit  /  Update  ✔  Update  profile  (except  Sales  Assessment)  
+✔  Edit  postings  after  publication  
+ 
+Messaging  /  Inbox  
+✖  Receive  messages  only  from  employer  
+✔  Message  candidates  via  inbox  
+ 
+Analytics  /  Engagement  
+✖  View  personal  activity  only  
+✔  View  job  stats  (#  views,  #  applications,  match  %)  
+ 
+System  Control  
+✖  ✖   
+
+=== PAGE 9 ===
+Reports  /  Dashboard  
+✖  ✖  (Premium  sees  some  stats)  
+ 
+Roles  &  Permissions  
+✖  ✖   
+Historical  Audit  
+✖  ✖   
+ 
+1 ⃣  Candidate  /  Sales  Agent  User  Flow  
+Step  1:  Registration  /  Login  
+●  New  candidate  →  register  with  full  name,  email,  phone,  password  
+ ●  Existing  candidate  →  login  via  Google  account  or  email/phone  +  password  
+ 
+Step  2:  Choose  Role  
+●  System  asks:  “Are  you  a  Candidate  or  Employer?”  
+ ●  Candidate  selection  →  system  shows  Candidate  onboarding  
+ 
+Step  3:  Onboarding  –  Mandatory  10  Criteria  
+●  Candidate  fills  the  10  required  criteria  
+ ●  These  criteria  are  required  to  start  seeing  matches  
+ 
+Step  4:  Optional  Profile  Completion  
+●  Candidate  can  complete  additional  profile  details  (skills,  past  experience,  etc.)  
+ 
+
+=== PAGE 10 ===
+●  System  recommends  completing  profile  but  not  mandatory  
+ 
+Step  5:  Sales  Assessment  
+●  Candidate  can  take  the  professional  sales  assessment  once  (future:  option  every  3  
+months)
+ 
+ 
+Step  6:  Job  Matching  
+●  System  shows  jobs  ordered  by  percentage  match  (highest  to  lowest)  
+ ●  Candidate  sees  only  match  percentage ,  not  criteria  details  
+ ●  Candidate  can  search  jobs  manually  with  filters  
+ ●  Candidate  can  choose  anonymous  option  if  currently  employed:  
+ ○  Hide  last  name,  email,  phone  
+ ○  Hide  current  company  in  employment  history  
+ 
+Step  7:  Applying  to  a  Job  
+●  Candidate  clicks  “Apply”  →  optional  note  can  be  attached  to  employer  
+ 
+Step  8:  Favorites  
+●  Candidate  can  star  favorite  jobs  from  the  list  of  applied  jobs  
+ 
+Step  9:  Notifications  /  Alerts  
+●  In-system  notifications  for:  
+ ○  New  jobs  
+ ○  Updated  jobs  that  better  match  candidate  profile  
+ ●  Optional  push  notifications  via  email  or  phone  
+ 
+Step  10:  Profile  Updates  
+
+=== PAGE 11 ===
+●  Candidate  can  update  any  profile  info  except  Sales  Assessment  
+ ●  Updates  immediately  reflect  in  job  matches  
+ 
+ 
+2 ⃣  Employer  /  Recruiter  User  Flow  
+Step  1:  Registration  /  Login  
+●  New  employer  →  register  with  company  info,  email,  phone,  password  
+ ●  Existing  employer  →  login  via  Google  or  email/phone  +  password  
+ 
+Step  2:  Choose  Role  
+●  Employer  selection  →  system  shows  Employer  onboarding  
+ 
+Step  3:  Onboarding  –  Mandatory  10  Criteria  
+●  Must  fill  mandatory  10  criteria  (affects  candidate  matches)  
+ ●  Optional  fields  available  for  job  posting  
+ 
+Step  4:  Job  Posting  Creation  
+●  Employer  creates  job  posting  
+ ●  Can  create  multiple  drafts  before  publication  
+ ●  Posting  goes  live  only  after  payment  
+ ●  Can  edit  job  posting  even  after  live  
+ 
+Step  5:  Payment  /  Subscription  
+●  Select  subscription  plan  (Basic  /  Premium)  or  buy  job  posting  package  
+ ●  Posting  duration  is  fixed  per  package  (e.g.,  all  2  weeks  or  all  4  weeks)  
+ 
+
+=== PAGE 12 ===
+Step  6:  Candidate  Matching  
+●  Employer  sees  candidates  sorted  by  match  percentage  
+ ●  Can  filter  candidates  using  the  same  10  criteria  
+ ●  Premium:  access  to  full  candidate  search  (manual  search  in  database)  
+ 
+Step  7:  Interaction  with  Candidates  
+●  Employer  can  send  messages  to  any  candidate ,  including  those  who  did  not  apply  
+ 
+Step  8:  Analytics  &  Dashboard  
+●  Premium  plan:  view  stats  for  job  posting  
+ ○  Views  
+○
+ 
+Applications
+ ○  Match  %  
+ ●  View  candidate  engagement  (hot  candidates)  
+ 
+Step  9:  Notifications  
+●  Alerts  about  new  applications,  updates  on  candidate  matches  
+ 
+ 
+3 ⃣  Admin  User  Flow  For  now,  we  would  like  to  focus  only  on  the  Candidate  /  Sales  Agent  user  flow  and  the  Employer  
+/
+ 
+Recruiter
+ 
+user
+ 
+flow.
+ In  a  later  phase,  we  will  provide  you  with  the  full  specifications  and  requirements  for  the  Admin  
+user.
+ 
+ 
+Each  flow  includes  the  critical  decision  points:  
+●  Candidate:  whether  to  choose  anonymity,  whether  to  take  the  optional  sales  
+assessment,
+ 
+whether
+ 
+to
+ 
+attach
+ 
+an
+ 
+optional
+ 
+note
+ 
+when
+ 
+applying.
+ 
+ 
+
+=== PAGE 13 ===
+●  Employer:  payment  must  be  completed  before  the  job  posting  goes  live,  and  the  
+duration
+ 
+of
+ 
+the
+ 
+posting
+ 
+is
+ 
+determined
+ 
+by
+ 
+the
+ 
+selected
+ 
+package.
+ 
+ 
+Product  Requirements  Document  (PRD)  –  Sales  
+Platform
+ 
+1.  Overview  
+This  is  a  unique  platform  designed  for  employers/recruiters  to  find  sales  agents  and  for  sales  
+agents
+ 
+looking
+ 
+for
+ 
+jobs.
+ 
+●  Matching  is  based  on  percentage  compatibility  across  10  mandatory  criteria .  
+ ●  Employers/recruiters  can  view  candidates’  professional  experience  and  optional  
+professional
+ 
+sales
+ 
+assessment
+ 
+conducted
+ 
+on
+ 
+the
+ 
+platform.
+ 
+ ●  Candidates  can  access  detailed  job  information  to  make  informed  decisions.  
+ 
+ 
+2.  User  Roles  
+2.1  Candidate  /  Sales  Agent  
+●  Completes  onboarding  with  mandatory  10  criteria.  
+ ●  Optional  profile  completion  beyond  mandatory  fields.  
+ ●  Optional  sales  assessment  (once;  future  option:  repeat  every  3  months).  
+ ●  Can  remain  anonymous  if  currently  employed:  
+ ○  Hide  last  name,  email,  phone  
+ ○  Hide  current  employer  company  in  employment  history  
+ ●  Receives  job  matches  sorted  by  percentage  match .  
+ 
+
+=== PAGE 14 ===
+●  Can  perform  manual  job  search  with  filters.  
+ ●  Can  apply  to  jobs  and  attach  optional  notes.  
+ ●  Can  mark  applied  jobs  as  favorites.  
+ ●  Receives  notifications  (in-system  +  optional  push).  
+ ●  Can  update  all  profile  info  except  sales  assessment.  
+ 
+2.2  Employer  /  Recruiter  
+●  Completes  onboarding  with  mandatory  10  criteria  (affects  candidate  matching).  
+ ●  Can  create  job  postings  (mandatory  +  optional  fields).  
+ ●  Job  posting  goes  live  only  after  payment :  subscription  plan  (Basic  /  Premium)  or  job  
+posting
+ 
+package.
+ 
+ ●  Posting  duration  is  fixed  per  package  (e.g.,  all  2  weeks  or  all  4  weeks).  
+ ●  Can  edit  job  posting  even  after  publication.  
+ ●  Sees  candidates  sorted  by  match  percentage;  filters  available  by  10  criteria.  
+ ●  Premium  plan:  access  to  candidate  database  for  manual  search.  
+ ●  Can  send  messages  to  any  candidate.  
+ ●  Receives  alerts  about  new  applications  and  candidate  match  updates.  
+ ●  Premium  plan:  analytics  –  #  views,  #  applications,  match  %,  engagement  with  posting.  
+ 
+2.3  Admin  
+For  now,  we  would  like  to  focus  only  on  the  Candidate  /  Sales  Agent  user  flow  and  the  
+Employer
+ 
+/
+ 
+Recruiter
+ 
+user
+ 
+flow.
+ 
+In  a  later  phase,  we  will  provide  you  with  the  full  specifications  and  requirements  for  the  
+Admin
+ 
+user.
+ 
+ 
+
+=== PAGE 15 ===
+3.  Core  Features  
+3.1  Candidate  Features  
+1.  Onboarding  –  mandatory  10  criteria.  
+ 2.  Optional  full  profile  completion.  
+ 3.  Sales  assessment  –  once  (future:  every  3  months).  
+ 4.  Anonymous  option  if  currently  employed  (hide  sensitive  info).  
+ 5.  Job  matching  –  display  only  %  match.  
+ 6.  Manual  job  search  with  filters.  
+ 7.  Apply  to  jobs,  attach  optional  note.  
+ 8.  Favorite  applied  jobs.  
+ 9.  Notifications:  new  &  updated  jobs.  
+ 10.  Update  profile  (except  sales  assessment).  
+ 
+3.2  Employer  /  Recruiter  Features  
+1.  Onboarding  –  mandatory  10  criteria.  
+ 2.  Create  job  posting  –  mandatory  +  optional  fields.  
+ 3.  Publish  only  after  payment  (subscription  or  package).  
+ 4.  Edit  posting  even  after  live.  
+ 5.  Posting  duration  fixed  per  package.  
+ 6.  View  candidate  matches  (%  match).  
+ 7.  Manual  search  for  candidates  (Premium).  
+ 8.  Send  messages  to  any  candidate.  
+ 
+
+=== PAGE 16 ===
+9.  Analytics  (Premium):  #  views,  #  applications,  match  %,  engagement.  
+ 10.  Alerts  for  new  applications  /  candidate  match  updates.  
+ 11.  Draft  multiple  postings  before  publication.  
+ 
+3.3  Admin  Features  
+For  now,  we  would  like  to  focus  only  on  the  Candidate  /  Sales  Agent  user  flow  and  the  Employer  
+/
+ 
+Recruiter
+ 
+user
+ 
+flow.
+ 
+In  a  later  phase,  we  will  provide  you  with  the  full  specifications  and  requirements  for  the  Admin  
+user.
+ 
+ 
+ 
+4.  User  Flows  
+4.1  Candidate  /  Sales  Agent  Flow  
+1.  Registration/Login  →  choose  role  →  Candidate  onboarding.  
+ 2.  Complete  mandatory  10  criteria  →  optional  profile  completion.  
+ 3.  Optional  Sales  Assessment  →  future  option:  repeat  every  3  months.  
+ 4.  Job  Matching  –  see  percentage  match  (highest  →  lowest).  
+ 5.  Optional  manual  job  search  with  filters.  
+ 6.  Decide:  remain  anonymous ?  
+ ○  Yes  →  hide  sensitive  info  (last  name,  email,  phone,  current  company).  
+ ○  No  →  full  profile  visible.  
+ 7.  Apply  to  job  →  attach  optional  note.  
+ 8.  Star  favorite  jobs  (from  applied  jobs).  
+ 9.  Receive  notifications  (new  or  updated  jobs).  
+ 
+
+=== PAGE 17 ===
+10.  Update  profile  (except  sales  assessment)  →  triggers  immediate  match  recalculation.  
+ 
+4.2  Employer  /  Recruiter  Flow  
+1.  Registration/Login  →  choose  role  →  Employer  onboarding.  
+ 2.  Complete  mandatory  10  criteria.  
+ 3.  Create  job  posting  (mandatory  +  optional  fields).  
+ 4.  Decide:  subscription  /  purchase  job  posting  package  →  posting  goes  live  after  payment .  
+ 5.  Posting  duration  fixed  per  package.  
+ 6.  Edit  posting  (allowed  even  after  live).  
+ 7.  View  candidates  sorted  by  %  match  →  optional  filters  by  10  criteria.  
+ 8.  Premium:  manual  candidate  search  in  database.  
+ 9.  Send  messages  to  any  candidate.  
+ 10.  Receive  alerts  for  new  applications  or  match  updates.  
+ 11.  Analytics  (Premium):  views,  applications,  match  %,  engagement.  
+ 
+4.3  Admin  Flow  
+For  now,  we  would  like  to  focus  only  on  the  Candidate  /  Sales  Agent  user  flow  and  the  Employer  
+/
+ 
+Recruiter
+ 
+user
+ 
+flow.
+ 
+In  a  later  phase,  we  will  provide  you  with  the  full  specifications  and  requirements  for  the  Admin  
+user.
+ 
+ 

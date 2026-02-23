@@ -1,0 +1,90 @@
+import { CandidatePipelineStage, JobStatus, NotificationType, UserRole } from "@prisma/client";
+import { NextResponse } from "next/server";
+
+import { parseBody, serverErrorResponse } from "@/lib/api";
+import {
+  forbiddenResponse,
+  requireSession,
+  unauthorizedResponse,
+} from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { applyJobSchema } from "@/lib/validators";
+
+type Params = {
+  params: Promise<{ id: string }>;
+};
+
+export const runtime = "nodejs";
+
+export async function POST(request: Request, { params }: Params) {
+  const auth = await requireSession([UserRole.CANDIDATE]);
+  if ("error" in auth) {
+    if (auth.error === "UNAUTHORIZED") {
+      return unauthorizedResponse();
+    }
+    return forbiddenResponse();
+  }
+
+  if (!auth.user.candidate) {
+    return NextResponse.json({ error: "Candidate profile missing" }, { status: 404 });
+  }
+
+  const { id } = await params;
+  const parsed = await parseBody(request, applyJobSchema);
+  if (!parsed.ok) {
+    return parsed.response;
+  }
+
+  try {
+    const job = await prisma.jobPosting.findUnique({
+      where: { id },
+      include: {
+        employer: {
+          select: { id: true, userId: true, companyName: true },
+        },
+      },
+    });
+    if (!job) {
+      return NextResponse.json({ error: "Job not found" }, { status: 404 });
+    }
+    if (job.status !== JobStatus.LIVE) {
+      return NextResponse.json({ error: "Job is not live" }, { status: 400 });
+    }
+
+    const existing = await prisma.application.findFirst({
+      where: {
+        candidateId: auth.user.candidate.id,
+        jobId: job.id,
+      },
+      select: { id: true },
+    });
+    if (existing) {
+      return NextResponse.json({ error: "Already applied to this job" }, { status: 409 });
+    }
+
+    const application = await prisma.application.create({
+      data: {
+        candidateId: auth.user.candidate.id,
+        candidateUserId: auth.user.id,
+        employerId: job.employer.id,
+        jobId: job.id,
+        note: parsed.data.note ?? null,
+        stage: CandidatePipelineStage.NEW,
+      },
+    });
+
+    await prisma.notification.create({
+      data: {
+        userId: job.employer.userId,
+        type: NotificationType.APPLICATION,
+        title: "New application received",
+        body: `${auth.user.fullName} applied to "${job.title}"`,
+      },
+    });
+
+    return NextResponse.json({ application }, { status: 201 });
+  } catch (error) {
+    console.error("POST /api/jobs/[id]/apply failed", error);
+    return serverErrorResponse();
+  }
+}

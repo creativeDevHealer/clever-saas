@@ -1,0 +1,84 @@
+import { UserRole } from "@prisma/client";
+import bcrypt from "bcryptjs";
+import { NextResponse } from "next/server";
+
+import { parseBody, serverErrorResponse } from "@/lib/api";
+import { setSessionCookie } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { registerSchema } from "@/lib/validators";
+
+export const runtime = "nodejs";
+
+export async function POST(request: Request) {
+  const parsed = await parseBody(request, registerSchema);
+  if (!parsed.ok) {
+    return parsed.response;
+  }
+
+  const { fullName, email, phone, password, role } = parsed.data;
+
+  try {
+    const existing = await prisma.user.findUnique({
+      where: { email: email.toLowerCase() },
+      select: { id: true },
+    });
+    if (existing) {
+      return NextResponse.json({ error: "Email already in use" }, { status: 409 });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    const createdUser = await prisma.user.create({
+      data: {
+        fullName,
+        email: email.toLowerCase(),
+        phone: phone ?? null,
+        passwordHash,
+        role: role as UserRole,
+        candidate:
+          role === "CANDIDATE"
+            ? {
+                create: {
+                  onboardingStep: 1,
+                  onboardingCompleted: false,
+                },
+              }
+            : undefined,
+        employer:
+          role === "EMPLOYER"
+            ? {
+                create: {
+                  onboardingCompleted: false,
+                  postingDurationWeeks: 2,
+                  postingPackageSize: 0,
+                  subscription: {
+                    create: {
+                      active: false,
+                      planType: "BASIC",
+                      tokensRemaining: 0,
+                      durationWeeks: 2,
+                    },
+                  },
+                },
+              }
+            : undefined,
+      },
+      select: {
+        id: true,
+        role: true,
+        fullName: true,
+        email: true,
+      },
+    });
+
+    const response = NextResponse.json({
+      user: createdUser,
+      nextRoute: role === "CANDIDATE" ? "/onboarding" : "/onboarding",
+    });
+    await setSessionCookie(response, { uid: createdUser.id, role: createdUser.role });
+    return response;
+  } catch (error) {
+    console.error("POST /api/auth/register failed", error);
+    return serverErrorResponse();
+  }
+}

@@ -1,0 +1,150 @@
+import { NotificationType, UserRole } from "@prisma/client";
+import { NextResponse } from "next/server";
+
+import { parseBody, serverErrorResponse } from "@/lib/api";
+import {
+  forbiddenResponse,
+  requireSession,
+  unauthorizedResponse,
+} from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { createConversationSchema } from "@/lib/validators";
+
+export const runtime = "nodejs";
+
+export async function GET() {
+  const auth = await requireSession();
+  if ("error" in auth) {
+    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
+    return forbiddenResponse();
+  }
+
+  try {
+    const conversations = await prisma.conversation.findMany({
+      where:
+        auth.user.role === UserRole.EMPLOYER
+          ? { employerId: auth.user.employer?.id }
+          : { candidateId: auth.user.candidate?.id },
+      include: {
+        candidate: {
+          include: {
+            user: { select: { id: true, fullName: true, email: true } },
+          },
+        },
+        employer: {
+          include: {
+            user: { select: { id: true, fullName: true, email: true } },
+          },
+        },
+        job: {
+          select: { id: true, title: true },
+        },
+        messages: {
+          take: 1,
+          orderBy: { createdAt: "desc" },
+        },
+      },
+      orderBy: { updatedAt: "desc" },
+    });
+
+    return NextResponse.json({
+      conversations: conversations.map((conversation) => ({
+        id: conversation.id,
+        candidate: {
+          id: conversation.candidate.id,
+          userId: conversation.candidate.user.id,
+          fullName: conversation.candidate.user.fullName,
+          email: conversation.candidate.user.email,
+        },
+        employer: {
+          id: conversation.employer.id,
+          userId: conversation.employer.user.id,
+          fullName: conversation.employer.user.fullName,
+          email: conversation.employer.user.email,
+          companyName: conversation.employer.companyName,
+        },
+        job: conversation.job,
+        lastMessage: conversation.messages[0] ?? null,
+        updatedAt: conversation.updatedAt,
+      })),
+    });
+  } catch (error) {
+    console.error("GET /api/conversations failed", error);
+    return serverErrorResponse();
+  }
+}
+
+export async function POST(request: Request) {
+  const auth = await requireSession([UserRole.EMPLOYER]);
+  if ("error" in auth) {
+    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
+    return forbiddenResponse();
+  }
+
+  if (!auth.user.employer) {
+    return NextResponse.json({ error: "Employer profile missing" }, { status: 404 });
+  }
+
+  const parsed = await parseBody(request, createConversationSchema);
+  if (!parsed.ok) {
+    return parsed.response;
+  }
+
+  try {
+    const candidate = await prisma.candidateProfile.findUnique({
+      where: { id: parsed.data.candidateId },
+      include: {
+        user: { select: { id: true, fullName: true } },
+      },
+    });
+    if (!candidate) {
+      return NextResponse.json({ error: "Candidate not found" }, { status: 404 });
+    }
+
+    let conversation = await prisma.conversation.findFirst({
+      where: {
+        employerId: auth.user.employer.id,
+        candidateId: candidate.id,
+        jobId: parsed.data.jobId ?? null,
+      },
+    });
+
+    if (!conversation) {
+      conversation = await prisma.conversation.create({
+        data: {
+          employerId: auth.user.employer.id,
+          candidateId: candidate.id,
+          jobId: parsed.data.jobId ?? null,
+          createdById: auth.user.id,
+        },
+      });
+    }
+
+    const message = await prisma.message.create({
+      data: {
+        conversationId: conversation.id,
+        senderId: auth.user.id,
+        body: parsed.data.initialMessage,
+      },
+    });
+
+    await prisma.conversation.update({
+      where: { id: conversation.id },
+      data: { updatedAt: new Date() },
+    });
+
+    await prisma.notification.create({
+      data: {
+        userId: candidate.user.id,
+        type: NotificationType.MESSAGE,
+        title: "New message from employer",
+        body: `${auth.user.fullName} sent you a new message.`,
+      },
+    });
+
+    return NextResponse.json({ conversation, message }, { status: 201 });
+  } catch (error) {
+    console.error("POST /api/conversations failed", error);
+    return serverErrorResponse();
+  }
+}
