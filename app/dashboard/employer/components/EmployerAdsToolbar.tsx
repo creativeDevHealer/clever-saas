@@ -3,7 +3,6 @@
 import {
   BadgePercent,
   Car,
-  ChevronDown,
   LayoutGrid,
   Monitor,
   Phone,
@@ -19,6 +18,7 @@ import {
   type EmployerSubscription,
   AGENT_LABELS,
 } from "./ads-types";
+import FilterSelect from "./FilterSelect";
 
 type EmployerAdsToolbarProps = {
   subscription: EmployerSubscription;
@@ -50,12 +50,17 @@ const agentButtons: Array<{
   { key: "commission", Icon: BadgePercent },
 ];
 
-const sortLabels: Record<EmployerAdsSort, string> = {
-  none: "No sorting",
-  newest: "Newest first",
-  oldest: "Oldest first",
-  expiry: "Closest expiry",
-};
+const sortOptions: Array<{ value: EmployerAdsSort; label: string }> = [
+  { value: "none", label: "None" },
+  { value: "newest", label: "Newest" },
+  { value: "oldest", label: "Oldest" },
+  { value: "expiry", label: "Closest expiry" },
+];
+
+const statusOptions = [
+  { value: "all", label: "All ads" },
+  { value: "published", label: "Published only" },
+];
 
 export default function EmployerAdsToolbar({
   subscription,
@@ -79,8 +84,8 @@ export default function EmployerAdsToolbar({
         <button
           className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${
             allSelected
-              ? "border-[#1c3ed6] bg-[#1c3ed6] text-white"
-              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              ? "border-slate-700 bg-slate-700 text-white"
+              : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
           }`}
           type="button"
           onClick={() => onAgentFilterChange("all")}
@@ -96,8 +101,8 @@ export default function EmployerAdsToolbar({
               key={key}
               className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${
                 selected
-                  ? "border-[#1c3ed6] bg-[#1c3ed6] text-white"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  ? "border-slate-700 bg-slate-700 text-white"
+                  : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
               }`}
               type="button"
               onClick={() => onAgentFilterChange(key)}
@@ -110,69 +115,63 @@ export default function EmployerAdsToolbar({
         })}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4" dir="rtl">
-        <div className="text-right">
-          <p className="text-lg font-semibold text-slate-900">
-            My job postings ({stats.total})
-          </p>
-          <p className="text-xs text-slate-500">
-            Live: {stats.live} | Pending payment: {stats.pendingPayment}
-          </p>
+      <div className="rounded-2xl border border-slate-200 bg-[#f3f4f6] p-3" dir="rtl">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+          <div className="text-right">
+            <p className="text-lg font-semibold text-slate-900">My job postings ({stats.total})</p>
+            <p className="text-xs text-slate-500">Live: {stats.live} | Pending payment: {stats.pendingPayment}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              className="inline-flex h-10 items-center justify-center rounded-[10px] border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-700"
+              type="button"
+              onClick={onOpenPurchase}
+            >
+              Purchase postings
+            </button>
+            <button
+              className="inline-flex h-10 items-center justify-center gap-1 rounded-[10px] bg-[#2146f5] px-4 text-xs font-semibold text-white"
+              type="button"
+              onClick={onCreateDraft}
+            >
+              <Plus className="h-4 w-4" />
+              Create draft
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="inline-flex items-center gap-2 text-xs text-slate-600">
-            <input
-              type="checkbox"
-              checked={showDrafts}
-              onChange={(event) => onShowDraftsChange(event.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 text-[#1c3ed6] focus:ring-[#1c3ed6]"
-            />
-            Show drafts
-          </label>
-
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3 xl:col-span-2">
+            <p className="mb-2 flex items-center justify-end gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+              Search
+              <Search className="h-3.5 w-3.5" />
+            </p>
             <input
               value={searchValue}
               onChange={(event) => onSearchChange(event.target.value)}
-              className="h-10 w-64 rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+              className="h-11 w-full rounded-[10px] border border-slate-300 bg-[#FCFCFD] px-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
               placeholder="Search posting..."
               dir="rtl"
             />
           </div>
 
-          <div className="relative">
-            <select
+          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
+            <FilterSelect
+              label="Sort by"
               value={sortValue}
-              onChange={(event) => onSortChange(event.target.value as EmployerAdsSort)}
-              className="h-10 min-w-[164px] appearance-none rounded-xl border border-slate-200 bg-white px-3 pr-9 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-              dir="rtl"
-            >
-              {Object.entries(sortLabels).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              options={sortOptions}
+              onChange={(value) => onSortChange(value as EmployerAdsSort)}
+            />
           </div>
 
-          <button
-            className="inline-flex h-10 items-center justify-center rounded-xl border border-[#2146f5] px-4 text-xs font-semibold text-[#2146f5]"
-            type="button"
-            onClick={onOpenPurchase}
-          >
-            Purchase postings
-          </button>
-          <button
-            className="inline-flex h-10 items-center justify-center gap-1 rounded-xl bg-[#2146f5] px-4 text-xs font-semibold text-white"
-            type="button"
-            onClick={onCreateDraft}
-          >
-            <Plus className="h-4 w-4" />
-            Create draft
-          </button>
+          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
+            <FilterSelect
+              label="Status"
+              value={showDrafts ? "all" : "published"}
+              options={statusOptions}
+              onChange={(value) => onShowDraftsChange(value === "all")}
+            />
+          </div>
         </div>
       </div>
 
@@ -182,12 +181,8 @@ export default function EmployerAdsToolbar({
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold text-slate-900">
-              Subscription: {subscription.planName}
-            </p>
-            <p className="text-xs text-slate-600">
-              Publish is payment-gated. Drafts do not consume posting quota.
-            </p>
+            <p className="text-sm font-semibold text-slate-900">Subscription: {subscription.planName}</p>
+            <p className="text-xs text-slate-600">Publish is payment-gated. Drafts do not consume posting quota.</p>
           </div>
           <div className="flex items-center gap-2 text-xs">
             <span

@@ -10,6 +10,14 @@ import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
+function getPublicCandidateName(fullName: string, hideIdentity: boolean) {
+  if (!hideIdentity) {
+    return fullName;
+  }
+  const firstName = fullName.trim().split(/\s+/)[0];
+  return firstName || "Anonymous";
+}
+
 const stageMap: Record<string, CandidatePipelineStage | undefined> = {
   all: undefined,
   new: CandidatePipelineStage.NEW,
@@ -45,8 +53,8 @@ export async function GET(request: Request) {
       },
       OR: q
         ? [
-            { candidateUser: { fullName: { contains: q } } },
-            { job: { title: { contains: q } } },
+            { candidateUser: { fullName: { contains: q, mode: "insensitive" } } },
+            { job: { title: { contains: q, mode: "insensitive" } } },
           ]
         : undefined,
     },
@@ -75,9 +83,15 @@ export async function GET(request: Request) {
 
       return {
         applicationId: application.id,
+        candidateId: application.candidate.id,
         candidateUserId: application.candidateUser.id,
-        candidateName: application.candidateUser.fullName,
-        candidateEmail: application.candidateUser.email,
+        candidateName: getPublicCandidateName(
+          application.candidateUser.fullName,
+          application.candidate.hideCurrentEmployer,
+        ),
+        candidateEmail: application.candidate.hideCurrentEmployer
+          ? null
+          : application.candidateUser.email,
         agentType: application.candidate.agentType,
         jobId: application.job.id,
         jobTitle: application.job.title,

@@ -11,6 +11,14 @@ import { candidateSearchQuerySchema } from "@/lib/validators";
 
 export const runtime = "nodejs";
 
+function getPublicCandidateName(fullName: string, hideIdentity: boolean) {
+  if (!hideIdentity) {
+    return fullName;
+  }
+  const firstName = fullName.trim().split(/\s+/)[0];
+  return firstName || "Anonymous";
+}
+
 export async function GET(request: Request) {
   const auth = await requireSession([UserRole.EMPLOYER]);
   if ("error" in auth) {
@@ -61,9 +69,9 @@ export async function GET(request: Request) {
           : undefined,
       OR: q
         ? [
-            { user: { fullName: { contains: q.toLowerCase() } } },
-            { about: { contains: q.toLowerCase() } },
-            { region: { contains: q.toLowerCase() } },
+            { user: { fullName: { contains: q, mode: "insensitive" } } },
+            { about: { contains: q, mode: "insensitive" } },
+            { region: { contains: q, mode: "insensitive" } },
           ]
         : undefined,
     },
@@ -87,7 +95,10 @@ export async function GET(request: Request) {
     candidates: candidates.map((candidate) => ({
       id: candidate.id,
       userId: candidate.user.id,
-      fullName: candidate.user.fullName,
+      fullName: getPublicCandidateName(
+        candidate.user.fullName,
+        candidate.hideCurrentEmployer,
+      ),
       email: candidate.hideCurrentEmployer ? null : candidate.user.email,
       agentType: candidate.agentType,
       availability: candidate.availability,

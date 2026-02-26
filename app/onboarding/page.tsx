@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Building2, UserRound } from "lucide-react";
 
 type OnboardingRole = "employer" | "candidate";
@@ -36,6 +36,12 @@ const roleContent = {
 export default function OnboardingStepOnePage() {
   const router = useRouter();
   const [selectedRole, setSelectedRole] = useState<OnboardingRole>("candidate");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const roleFromQuery = params.get("role");
+    setSelectedRole(roleFromQuery === "employer" ? "employer" : "candidate");
+  }, []);
 
   const selectedConfig = useMemo(
     () => roleContent[selectedRole],

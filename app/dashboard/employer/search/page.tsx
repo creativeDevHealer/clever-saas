@@ -1,81 +1,147 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import EmployerDashboardShell from "../components/EmployerDashboardShell";
 import EmployerSearchResults, {
   type SearchCandidateCard,
 } from "../components/EmployerSearchResults";
 import EmployerSearchToolbar from "../components/EmployerSearchToolbar";
-import { type EmployerAgentFilter } from "../components/ads-types";
+import { type EmployerAgentFilter, type EmployerAgentType } from "../components/ads-types";
 
 type AvailabilityFilter = "all" | "immediate" | "week" | "month";
 type ExperienceFilter = "all" | "entry" | "mid" | "senior";
 type SalaryFilter = "all" | "8k" | "12k" | "16k";
 
-const initialCandidates: SearchCandidateCard[] = [
-  {
-    id: "pool-1",
-    fullName: "Daniel Katz",
-    headline: "Phone sales specialist",
-    bio: "Focused on inbound lead conversion and retention upsell in B2C funnels.",
-    salaryExpectation: 12000,
-    yearsExperience: 3,
-    availability: "immediate",
-    agentType: "phone",
-    fitPercent: 93,
-    shortlisted: false,
-  },
-  {
-    id: "pool-2",
-    fullName: "Yael Mor",
-    headline: "Field sales manager",
-    bio: "Managed regional partnerships and signed enterprise contracts in retail.",
-    salaryExpectation: 16000,
-    yearsExperience: 6,
-    availability: "week",
-    agentType: "field",
-    fitPercent: 86,
-    shortlisted: true,
-  },
-  {
-    id: "pool-3",
-    fullName: "Ori Bar",
-    headline: "Online sales closer",
-    bio: "Strong demo-to-close ratios with remote outbound sales operations.",
-    salaryExpectation: 14000,
-    yearsExperience: 4,
-    availability: "month",
-    agentType: "online",
-    fitPercent: 89,
-    shortlisted: false,
-  },
-  {
-    id: "pool-4",
-    fullName: "Neta Amir",
-    headline: "Commission-only closer",
-    bio: "Specialized in high-ticket consultative sales and revenue share models.",
-    salaryExpectation: 10000,
-    yearsExperience: 5,
-    availability: "immediate",
-    agentType: "commission",
-    fitPercent: 82,
-    shortlisted: false,
-  },
-];
+function mapAgentType(value: string | null | undefined): EmployerAgentType {
+  const normalized = value?.toLowerCase().trim() ?? "";
+
+  if (normalized.includes("field")) return "field";
+  if (normalized.includes("front") || normalized.includes("person")) return "front";
+  if (normalized.includes("online") || normalized.includes("digital")) return "online";
+  if (normalized.includes("commission")) return "commission";
+  return "phone";
+}
+
+function mapAvailability(value: string | null | undefined): SearchCandidateCard["availability"] {
+  const normalized = value?.toLowerCase().trim() ?? "";
+
+  if (normalized.includes("immediate")) return "immediate";
+  if (normalized.includes("week")) return "week";
+  if (normalized.includes("month")) return "month";
+  return "month";
+}
+
+function deriveFitPercent(assessment?: {
+  confidenceScore?: number;
+  objectionHandlingScore?: number;
+  proactivityScore?: number;
+  resilienceScore?: number;
+} | null) {
+  if (!assessment) {
+    return 0;
+  }
+
+  const values = [
+    assessment.confidenceScore ?? 0,
+    assessment.objectionHandlingScore ?? 0,
+    assessment.proactivityScore ?? 0,
+    assessment.resilienceScore ?? 0,
+  ];
+
+  const validValues = values.filter((value) => value > 0);
+  if (validValues.length === 0) {
+    return 0;
+  }
+
+  return Math.round(validValues.reduce((sum, value) => sum + value, 0) / validValues.length);
+}
 
 export default function EmployerSearchPage() {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [agentFilter, setAgentFilter] = useState<EmployerAgentFilter>("all");
   const [availability, setAvailability] = useState<AvailabilityFilter>("all");
   const [experience, setExperience] = useState<ExperienceFilter>("all");
   const [salary, setSalary] = useState<SalaryFilter>("all");
   const [shortlistedOnly, setShortlistedOnly] = useState(false);
-  const [candidates, setCandidates] = useState(initialCandidates);
+  const [candidates, setCandidates] = useState<SearchCandidateCard[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  const fetchCandidates = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const params = new URLSearchParams();
+      if (query.trim()) {
+        params.set("q", query.trim());
+      }
+
+      const response = await fetch(`/api/candidates/search?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        candidates?: Array<{
+          id: string;
+          fullName: string;
+          agentType?: string | null;
+          availability?: string | null;
+          baseSalaryExpectation?: number | null;
+          totalSalaryExpectation?: number | null;
+          about?: string | null;
+          assessment?: {
+            confidenceScore?: number;
+            objectionHandlingScore?: number;
+            proactivityScore?: number;
+            resilienceScore?: number;
+          } | null;
+        }>;
+      };
+
+      if (response.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+
+      if (!response.ok || !payload.candidates) {
+        setError(payload.error ?? "Failed to load candidate search results.");
+        setCandidates([]);
+        return;
+      }
+
+      setCandidates(
+        payload.candidates.map((candidate) => ({
+          id: candidate.id,
+          fullName: candidate.fullName,
+          headline: candidate.agentType || "Sales candidate",
+          bio: candidate.about || "No profile summary yet.",
+          salaryExpectation:
+            candidate.totalSalaryExpectation ?? candidate.baseSalaryExpectation ?? 0,
+          yearsExperience: 0,
+          availability: mapAvailability(candidate.availability),
+          agentType: mapAgentType(candidate.agentType),
+          fitPercent: deriveFitPercent(candidate.assessment),
+          shortlisted: false,
+        })),
+      );
+    } catch {
+      setError("Unexpected network error while searching candidates.");
+      setCandidates([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [query]);
+
+  useEffect(() => {
+    void fetchCandidates();
+  }, [fetchCandidates]);
 
   const filteredCandidates = useMemo(() => {
-    const q = query.trim().toLowerCase();
-
     return candidates.filter((candidate) => {
       if (agentFilter !== "all" && candidate.agentType !== agentFilter) {
         return false;
@@ -104,13 +170,9 @@ export default function EmployerSearchPage() {
       if (shortlistedOnly && !candidate.shortlisted) {
         return false;
       }
-      if (!q) {
-        return true;
-      }
-      const haystack = `${candidate.fullName} ${candidate.headline} ${candidate.bio}`.toLowerCase();
-      return haystack.includes(q);
+      return true;
     });
-  }, [candidates, query, agentFilter, availability, experience, salary, shortlistedOnly]);
+  }, [candidates, agentFilter, availability, experience, salary, shortlistedOnly]);
 
   const toggleShortlist = (id: string) => {
     setCandidates((prev) =>
@@ -121,11 +183,51 @@ export default function EmployerSearchPage() {
   };
 
   const messageCandidate = (id: string) => {
-    setCandidates((prev) =>
-      prev.map((candidate) =>
-        candidate.id === id ? { ...candidate, shortlisted: true } : candidate,
-      ),
-    );
+    if (submitting) {
+      return;
+    }
+
+    const candidate = candidates.find((item) => item.id === id);
+    if (!candidate) {
+      return;
+    }
+
+    setSubmitting(true);
+    setError("");
+
+    void (async () => {
+      try {
+        const response = await fetch("/api/conversations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            candidateId: candidate.id,
+            initialMessage: `Hi ${candidate.fullName}, we'd like to discuss a role opportunity.`,
+          }),
+        });
+
+        const payload = (await response.json()) as {
+          error?: string;
+          conversation?: { id: string };
+        };
+
+        if (response.status === 401) {
+          window.location.href = "/";
+          return;
+        }
+
+        if (!response.ok) {
+          setError(payload.error ?? "Failed to open conversation.");
+          return;
+        }
+
+        router.push(`/dashboard/employer/messages?conversation=${payload.conversation?.id ?? ""}`);
+      } catch {
+        setError("Unexpected network error while opening conversation.");
+      } finally {
+        setSubmitting(false);
+      }
+    })();
   };
 
   return (
@@ -148,11 +250,25 @@ export default function EmployerSearchPage() {
         />
       }
     >
-      <EmployerSearchResults
-        candidates={filteredCandidates}
-        onToggleShortlist={toggleShortlist}
-        onMessage={messageCandidate}
-      />
+      {error ? (
+        <div className="px-6 pt-6">
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+            {error}
+          </div>
+        </div>
+      ) : null}
+
+      {loading ? (
+        <div className="px-6 py-6 text-center text-sm text-slate-500">
+          Loading candidate search results...
+        </div>
+      ) : (
+        <EmployerSearchResults
+          candidates={filteredCandidates}
+          onToggleShortlist={toggleShortlist}
+          onMessage={messageCandidate}
+        />
+      )}
     </EmployerDashboardShell>
   );
 }

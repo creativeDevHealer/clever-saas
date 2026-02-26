@@ -1,74 +1,157 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import EmployerDashboardShell from "../components/EmployerDashboardShell";
 import EmployerMessagesPanel, { type EmployerThread } from "../components/EmployerMessagesPanel";
 import EmployerMessagesToolbar from "../components/EmployerMessagesToolbar";
 
-const initialThreads: EmployerThread[] = [
-  {
-    id: "thread-1",
-    candidateName: "Ariela Cohen",
-    role: "Phone sales specialist",
-    preview: "I can join a quick intro call tomorrow morning.",
-    updatedAt: "Today 10:11",
-    unread: true,
-    messages: [
-      {
-        id: "m-1",
-        from: "candidate",
-        body: "Hi, I reviewed the role and it looks relevant.",
-        at: "09:55",
-      },
-      {
-        id: "m-2",
-        from: "employer",
-        body: "Great. Are you available for a short screening call?",
-        at: "10:02",
-      },
-    ],
-  },
-  {
-    id: "thread-2",
-    candidateName: "Noam Levi",
-    role: "Field sales manager",
-    preview: "Can we move the interview to Wednesday?",
-    updatedAt: "Yesterday 17:42",
-    unread: false,
-    messages: [
-      {
-        id: "m-3",
-        from: "candidate",
-        body: "Can we move the interview to Wednesday?",
-        at: "17:42",
-      },
-    ],
-  },
-  {
-    id: "thread-3",
-    candidateName: "Maya Ben Haim",
-    role: "Online closer",
-    preview: "Sent my latest performance breakdown.",
-    updatedAt: "Yesterday 12:06",
-    unread: true,
-    messages: [
-      {
-        id: "m-4",
-        from: "candidate",
-        body: "I sent my latest performance breakdown, please review.",
-        at: "12:06",
-      },
-    ],
-  },
-];
+type MessagesView = "all" | "unread" | "candidate_updates";
 
 export default function EmployerMessagesPage() {
-  const [threads, setThreads] = useState(initialThreads);
-  const [activeThreadId, setActiveThreadId] = useState(initialThreads[0].id);
+  const [threads, setThreads] = useState<EmployerThread[]>([]);
+  const [activeThreadId, setActiveThreadId] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
   const [threadSearch, setThreadSearch] = useState("");
   const [draftMessage, setDraftMessage] = useState("");
-  const [activeView, setActiveView] = useState<"all" | "unread" | "candidate_updates">("all");
+  const [activeView, setActiveView] = useState<MessagesView>("all");
+
+  const fetchThreads = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/conversations", { cache: "no-store" });
+      const payload = (await response.json()) as {
+        error?: string;
+        conversations?: Array<{
+          id: string;
+          candidate: { fullName: string };
+          job?: { title: string } | null;
+          lastMessage?: {
+            body: string;
+            sender?: { role?: "CANDIDATE" | "EMPLOYER" };
+          } | null;
+          updatedAt: string;
+        }>;
+      };
+
+      if (response.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+
+      if (!response.ok || !payload.conversations) {
+        setError(payload.error ?? "Failed to load message threads.");
+        return;
+      }
+
+      const formatter = new Intl.DateTimeFormat("en-GB", {
+        dateStyle: "short",
+        timeStyle: "short",
+      });
+
+      const mapped: EmployerThread[] = payload.conversations.map((conversation) => ({
+        id: conversation.id,
+        candidateName: conversation.candidate.fullName,
+        role: conversation.job?.title ?? "General conversation",
+        preview: conversation.lastMessage?.body ?? "No messages yet",
+        updatedAt: formatter.format(new Date(conversation.updatedAt)),
+        unread: Boolean(conversation.lastMessage?.sender?.role === "CANDIDATE"),
+        messages: [],
+      }));
+
+      setThreads(mapped);
+      setActiveThreadId((prev) => {
+        if (prev && mapped.some((thread) => thread.id === prev)) {
+          return prev;
+        }
+        return mapped[0]?.id ?? "";
+      });
+    } catch {
+      setError("Unexpected network error while loading message threads.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const loadMessages = useCallback(async (conversationId: string) => {
+    if (!conversationId) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`/api/conversations/${conversationId}/messages`, {
+        cache: "no-store",
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        messages?: Array<{
+          id: string;
+          body: string;
+          createdAt: string;
+          sender: { role: "EMPLOYER" | "CANDIDATE" };
+        }>;
+      };
+
+      if (response.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+
+      if (!response.ok || !payload.messages) {
+        setError(payload.error ?? "Failed to load thread messages.");
+        return;
+      }
+
+      const messageList = payload.messages;
+      const timeFormatter = new Intl.DateTimeFormat("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+
+      setThreads((prev) =>
+        prev.map((thread) =>
+          thread.id === conversationId
+            ? {
+                ...thread,
+                unread: false,
+                messages: messageList.map((message) => ({
+                  id: message.id,
+                  body: message.body,
+                  from: message.sender.role === "EMPLOYER" ? "employer" : "candidate",
+                  at: timeFormatter.format(new Date(message.createdAt)),
+                })),
+              }
+            : thread,
+        ),
+      );
+    } catch {
+      setError("Unexpected network error while loading thread messages.");
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchThreads();
+  }, [fetchThreads]);
+
+  useEffect(() => {
+    if (!activeThreadId) {
+      return;
+    }
+    void loadMessages(activeThreadId);
+  }, [activeThreadId, loadMessages]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const conversationId = params.get("conversation");
+    if (!conversationId) {
+      return;
+    }
+    setActiveThreadId(conversationId);
+  }, []);
 
   const filteredThreads = useMemo(() => {
     const q = threadSearch.trim().toLowerCase();
@@ -112,33 +195,40 @@ export default function EmployerMessagesPage() {
 
   const sendMessage = () => {
     const trimmed = draftMessage.trim();
-    if (!trimmed) {
+    if (!trimmed || !activeThreadId || sending) {
       return;
     }
 
-    setThreads((prev) =>
-      prev.map((thread) => {
-        if (thread.id !== activeThreadId) {
-          return thread;
+    setSending(true);
+    setError("");
+
+    void (async () => {
+      try {
+        const response = await fetch(`/api/conversations/${activeThreadId}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ body: trimmed }),
+        });
+        const payload = (await response.json()) as { error?: string };
+
+        if (response.status === 401) {
+          window.location.href = "/";
+          return;
         }
-        return {
-          ...thread,
-          preview: trimmed,
-          updatedAt: "Just now",
-          unread: false,
-          messages: [
-            ...thread.messages,
-            {
-              id: `${thread.id}-${Date.now()}`,
-              from: "employer",
-              body: trimmed,
-              at: "Now",
-            },
-          ],
-        };
-      }),
-    );
-    setDraftMessage("");
+
+        if (!response.ok) {
+          setError(payload.error ?? "Failed to send message.");
+          return;
+        }
+
+        setDraftMessage("");
+        await Promise.all([loadMessages(activeThreadId), fetchThreads()]);
+      } catch {
+        setError("Unexpected network error while sending message.");
+      } finally {
+        setSending(false);
+      }
+    })();
   };
 
   const visibleActiveThreadId =
@@ -159,7 +249,19 @@ export default function EmployerMessagesPage() {
         />
       }
     >
-      {filteredThreads.length > 0 ? (
+      {error ? (
+        <div className="px-6 pt-6">
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+            {error}
+          </div>
+        </div>
+      ) : null}
+
+      {loading ? (
+        <div className="px-6 py-6 text-center text-sm text-slate-500">
+          Loading messages...
+        </div>
+      ) : filteredThreads.length > 0 ? (
         <EmployerMessagesPanel
           threads={filteredThreads}
           activeThreadId={visibleActiveThreadId}
@@ -171,8 +273,8 @@ export default function EmployerMessagesPage() {
           onSendMessage={sendMessage}
         />
       ) : (
-        <div className="flex h-full items-center justify-center text-sm text-slate-500">
-          No threads found for the current search.
+        <div className="flex h-full items-center justify-center px-6 text-sm text-slate-500">
+          No threads found for the current filters.
         </div>
       )}
     </EmployerDashboardShell>

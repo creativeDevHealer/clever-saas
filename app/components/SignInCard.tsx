@@ -1,5 +1,6 @@
 "use client";
 
+import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 
@@ -12,6 +13,43 @@ type SignInCardProps = {
 
 export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps) {
   const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError("");
+    setSubmitting(true);
+
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+        }),
+      });
+
+      const payload = (await response.json()) as {
+        error?: string;
+        dashboardRoute?: string;
+      };
+
+      if (!response.ok) {
+        setError(payload.error ?? "Sign in failed. Please try again.");
+        return;
+      }
+
+      router.push(payload.dashboardRoute ?? "/dashboard/candidate");
+    } catch {
+      setError("Unexpected network error. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <section className="w-full max-w-[560px] rounded-[36px] border border-slate-100 bg-white p-10 shadow-[0_30px_80px_rgba(15,23,42,0.18)] sm:p-12">
@@ -40,10 +78,7 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
 
       <form
         className="mt-10 flex flex-col gap-6"
-        onSubmit={(event) => {
-          event.preventDefault();
-          router.push("/dashboard/candidate");
-        }}
+        onSubmit={handleSubmit}
       >
         <label className="flex flex-col gap-3 text-sm font-medium text-slate-700">
           <span>Email address</span>
@@ -51,6 +86,8 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
             type="email"
             required
             placeholder="name@company.com"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
             className="h-14 rounded-2xl bg-[#F6F8FC] px-4 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30"
           />
         </label>
@@ -61,27 +98,29 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
             type="password"
             required
             placeholder="Enter password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
             className="h-14 rounded-2xl bg-[#F6F8FC] px-4 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30"
           />
         </label>
 
-        <label className="mt-1 flex items-center gap-3 text-sm text-slate-500">
-          <input
-            type="checkbox"
-            className="h-5 w-5 rounded border-slate-300 accent-[#2146f5]"
-          />
-          <span>I agree to the privacy policy and terms</span>
-        </label>
+        {error ? (
+          <p className="text-sm font-medium text-red-500">{error}</p>
+        ) : null}
 
         <button
-          className="mt-2 h-14 w-full rounded-full bg-[#2146f5] text-base font-semibold text-white"
+          className="mt-2 h-14 w-full rounded-full bg-[#2146f5] text-base font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
           type="submit"
+          disabled={submitting}
         >
-          Continue
+          {submitting ? "Signing in..." : "Continue"}
         </button>
       </form>
 
-      <AuthSocialSection title="Or continue with" />
+      <AuthSocialSection
+        title="Or continue with"
+        googleHref="/api/auth/google/start?intent=signin"
+      />
     </section>
   );
 }

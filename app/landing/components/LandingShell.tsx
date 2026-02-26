@@ -45,6 +45,7 @@ function AuthDialog({ open, onClose, children }: AuthDialogProps) {
 
 export default function LandingShell({ variant }: LandingShellProps) {
   const [activeDialog, setActiveDialog] = useState<DialogType>(null);
+  const authRole = variant === "employer" ? "EMPLOYER" : "CANDIDATE";
 
   useEffect(() => {
     if (!activeDialog) {
@@ -83,6 +84,7 @@ export default function LandingShell({ variant }: LandingShellProps) {
         onClose={() => setActiveDialog(null)}
       >
         <SignUpCard
+          role={authRole}
           onBack={() => setActiveDialog(null)}
           onSwitchToSignIn={() => setActiveDialog("signin")}
         />

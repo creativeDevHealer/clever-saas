@@ -3,8 +3,10 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  // Supabase runs on PostgreSQL, so Prisma provider remains `postgresql`.
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 enum UserRole {
@@ -53,6 +55,7 @@ model User {
   applications   Application[]
   sentMessages   Message[]        @relation("SentMessages")
   notifications  Notification[]
+  checkoutSessions StripeCheckoutSession[]
 }
 
 model CandidateProfile {
@@ -131,6 +134,7 @@ model EmployerProfile {
   postings                    JobPosting[]
   applications                Application[]
   conversations               Conversation[]
+  checkoutSessions            StripeCheckoutSession[]
   updatedAt                   DateTime               @updatedAt
   createdAt                   DateTime               @default(now())
 }
@@ -243,4 +247,25 @@ model Notification {
   readAt      DateTime?
   createdAt   DateTime         @default(now())
   user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model StripeCheckoutSession {
+  id                 String            @id @default(cuid())
+  sessionId          String            @unique
+  employerId         String
+  userId             String
+  planType           SubscriptionType
+  postingPackageSize Int
+  durationWeeks      Int
+  amountCents        Int
+  currency           String            @default("usd")
+  status             String            @default("PENDING")
+  completedAt        DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  employer           EmployerProfile   @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([employerId])
+  @@index([userId])
 }

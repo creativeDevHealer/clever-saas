@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Bell, ChevronDown } from "lucide-react";
 import { useMemo, useState } from "react";
 
@@ -13,6 +13,7 @@ const tabs = [
 ];
 
 export default function EmployerTopNav() {
+  const router = useRouter();
   const pathname = usePathname();
   const [profileOpen, setProfileOpen] = useState(false);
 
@@ -22,6 +23,12 @@ export default function EmployerTopNav() {
     if (pathname?.startsWith("/dashboard/employer/messages")) return "messages";
     return "ads";
   }, [pathname]);
+
+  const handleSignOut = async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.replace("/");
+    router.refresh();
+  };
 
   return (
     <header className="flex items-center justify-between px-8 py-5">
@@ -72,7 +79,11 @@ export default function EmployerTopNav() {
             <button type="button" className="w-full rounded-lg px-3 py-2 text-right hover:bg-slate-100">
               Edit profile
             </button>
-            <button type="button" className="mt-1 w-full rounded-lg px-3 py-2 text-right text-[#ff6b6b] hover:bg-slate-100">
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              className="mt-1 w-full rounded-lg px-3 py-2 text-right text-[#ff6b6b] hover:bg-slate-100"
+            >
               Sign out
             </button>
           </div>

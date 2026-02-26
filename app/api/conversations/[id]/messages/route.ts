@@ -68,6 +68,10 @@ export async function POST(request: Request, { params }: Params) {
     return forbiddenResponse();
   }
 
+  if (auth.user.role !== UserRole.EMPLOYER) {
+    return forbiddenResponse("Only employers can send messages.");
+  }
+
   const { id } = await params;
   const scopeId = auth.user.role === UserRole.EMPLOYER ? auth.user.employer?.id : auth.user.candidate?.id;
 

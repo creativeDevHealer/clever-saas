@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import CandidateDashboardShell from "./components/CandidateDashboardShell";
 
@@ -10,39 +10,9 @@ type RecommendedJob = {
   title: string;
   location: string;
   match: number;
-  postedAt: string;
+  postedAt: string | null;
   applied: boolean;
 };
-
-const initialRecommendedJobs: RecommendedJob[] = [
-  {
-    id: "job-1",
-    company: "Apex Growth",
-    title: "Inbound Sales Specialist",
-    location: "Tel Aviv",
-    match: 92,
-    postedAt: "Today",
-    applied: false,
-  },
-  {
-    id: "job-2",
-    company: "Northline Labs",
-    title: "Account Executive",
-    location: "Hybrid - Center",
-    match: 88,
-    postedAt: "1 day ago",
-    applied: false,
-  },
-  {
-    id: "job-3",
-    company: "Velocity Systems",
-    title: "Phone Sales Representative",
-    location: "Jerusalem",
-    match: 84,
-    postedAt: "2 days ago",
-    applied: true,
-  },
-];
 
 const assessmentSkills = [
   { name: "Confidence", score: 74, average: 66 },
@@ -51,20 +21,119 @@ const assessmentSkills = [
   { name: "Resilience", score: 76, average: 69 },
 ];
 
+function formatPostedAt(value: string | null) {
+  if (!value) {
+    return "-";
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "-";
+  }
+
+  return new Intl.DateTimeFormat("en-GB").format(date);
+}
+
 export default function CandidateDashboardPage() {
-  const [jobs, setJobs] = useState(initialRecommendedJobs);
+  const [jobs, setJobs] = useState<RecommendedJob[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [applyingJobId, setApplyingJobId] = useState<string | null>(null);
+
+  const fetchJobs = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/jobs", { cache: "no-store" });
+      const payload = (await response.json()) as {
+        error?: string;
+        jobs?: Array<{
+          id: string;
+          employerName: string;
+          title: string;
+          region?: string | null;
+          city?: string | null;
+          scorePercent: number;
+          publishedAt?: string | null;
+          applied: boolean;
+        }>;
+      };
+
+      if (response.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+
+      if (!response.ok || !payload.jobs) {
+        setError(payload.error ?? "Failed to load jobs.");
+        return;
+      }
+
+      setJobs(
+        payload.jobs.map((job) => ({
+          id: job.id,
+          company: job.employerName,
+          title: job.title,
+          location: [job.city, job.region].filter(Boolean).join(", ") || "-",
+          match: job.scorePercent,
+          postedAt: job.publishedAt ?? null,
+          applied: job.applied,
+        })),
+      );
+    } catch {
+      setError("Unexpected network error while loading jobs.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchJobs();
+  }, [fetchJobs]);
 
   const appliedCount = useMemo(
     () => jobs.filter((job) => job.applied).length,
     [jobs],
   );
 
-  const applyToJob = (id: string) => {
-    setJobs((prev) =>
-      prev.map((job) =>
-        job.id === id ? { ...job, applied: true } : job,
-      ),
-    );
+  const applyToJob = async (id: string) => {
+    if (applyingJobId) {
+      return;
+    }
+
+    setApplyingJobId(id);
+    setError("");
+
+    try {
+      const response = await fetch(`/api/jobs/${id}/apply`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note: null }),
+      });
+
+      const payload = (await response.json()) as { error?: string };
+
+      if (response.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+
+      if (!response.ok) {
+        setError(payload.error ?? "Failed to apply for this job.");
+        return;
+      }
+
+      setJobs((prev) =>
+        prev.map((job) =>
+          job.id === id ? { ...job, applied: true } : job,
+        ),
+      );
+    } catch {
+      setError("Unexpected network error while applying.");
+    } finally {
+      setApplyingJobId(null);
+    }
   };
 
   return (
@@ -101,6 +170,12 @@ export default function CandidateDashboardPage() {
           </div>
         </section>
 
+        {error ? (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+            {error}
+          </div>
+        ) : null}
+
         <section className="rounded-xl border border-slate-200 bg-white">
           <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
             <h2 className="text-base font-semibold">Recommended Jobs</h2>
@@ -131,21 +206,35 @@ export default function CandidateDashboardPage() {
                         {job.match}%
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-slate-500">{job.postedAt}</td>
+                    <td className="px-5 py-4 text-slate-500">{formatPostedAt(job.postedAt)}</td>
                     <td className="px-5 py-4">
                       <button
                         type="button"
                         onClick={() => applyToJob(job.id)}
-                        disabled={job.applied}
+                        disabled={job.applied || applyingJobId === job.id}
                         className="rounded-full bg-[#2146f5] px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-300"
                       >
-                        {job.applied ? "Applied" : "Apply"}
+                        {job.applied
+                          ? "Applied"
+                          : applyingJobId === job.id
+                            ? "Applying..."
+                            : "Apply"}
                       </button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            {loading ? (
+              <div className="border-t border-slate-200 px-5 py-6 text-center text-sm text-slate-500">
+                Loading jobs...
+              </div>
+            ) : null}
+            {!loading && jobs.length === 0 ? (
+              <div className="border-t border-slate-200 px-5 py-6 text-center text-sm text-slate-500">
+                No matched jobs yet.
+              </div>
+            ) : null}
           </div>
         </section>
 

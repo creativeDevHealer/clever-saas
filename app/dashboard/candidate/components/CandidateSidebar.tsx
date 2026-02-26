@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
   Briefcase,
@@ -11,7 +11,7 @@ import {
   User,
   CheckCircle2,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 const navItems = [
   { id: "search", label: "Matched Jobs", href: "/dashboard/candidate", Icon: Search },
@@ -25,9 +25,56 @@ const profileMenuItems = [
   { id: "logout", label: "Sign out", tone: "danger" as const },
 ];
 
+function getInitials(name: string) {
+  const chunks = name.trim().split(/\s+/).filter(Boolean);
+  if (chunks.length === 0) return "U";
+  if (chunks.length === 1) return chunks[0].slice(0, 1).toUpperCase();
+  return `${chunks[0].slice(0, 1)}${chunks[chunks.length - 1].slice(0, 1)}`.toUpperCase();
+}
+
 export default function CandidateSidebar() {
+  const router = useRouter();
   const pathname = usePathname();
   const [profileOpen, setProfileOpen] = useState(false);
+  const [profileName, setProfileName] = useState("Candidate");
+  const [profileEmail, setProfileEmail] = useState("candidate@clever.co");
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const profileInitials = useMemo(() => getInitials(profileName), [profileName]);
+
+  useEffect(() => {
+    void (async () => {
+      const meResponse = await fetch("/api/auth/me", { cache: "no-store" });
+      if (meResponse.ok) {
+        const mePayload = (await meResponse.json()) as {
+          user?: { fullName?: string; email?: string };
+        };
+        if (mePayload.user) {
+          setProfileName(mePayload.user.fullName ?? "Candidate");
+          setProfileEmail(mePayload.user.email ?? "candidate@clever.co");
+        }
+      }
+
+      const notificationsResponse = await fetch("/api/notifications", { cache: "no-store" });
+      if (notificationsResponse.ok) {
+        const payload = (await notificationsResponse.json()) as {
+          notifications?: Array<{ readAt: string | null }>;
+        };
+        setUnreadNotifications((payload.notifications ?? []).filter((item) => !item.readAt).length);
+      }
+    })();
+  }, []);
+
+  const handleProfileAction = async (id: string) => {
+    if (id === "profile") {
+      router.push("/dashboard/candidate/profile");
+      setProfileOpen(false);
+      return;
+    }
+
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.replace("/");
+    router.refresh();
+  };
 
   return (
     <>
@@ -47,7 +94,9 @@ export default function CandidateSidebar() {
               aria-label="Notifications"
             >
               <Bell className="h-4 w-4" />
-              <span className="absolute right-2 top-1 h-2 w-2 rounded-full bg-pink-500" />
+              {unreadNotifications > 0 ? (
+                <span className="absolute right-2 top-1 h-2 w-2 rounded-full bg-pink-500" />
+              ) : null}
             </button>
           </div>
 
@@ -105,10 +154,12 @@ export default function CandidateSidebar() {
               aria-expanded={profileOpen}
               onClick={() => setProfileOpen((prev) => !prev)}
             >
-              <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-[#6aa3ff] to-[#d7e5ff]" />
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#4f68ff] to-[#8ca5ff] text-[11px] font-semibold text-white ring-2 ring-white/20">
+                {profileInitials}
+              </div>
               <div className="flex-1 text-right">
-                <div className="truncate text-white">Maya Danino</div>
-                <div className="truncate text-xs text-white/60">maya@clever.co</div>
+                <div className="truncate text-white">{profileName}</div>
+                <div className="truncate text-xs text-white/60">{profileEmail}</div>
               </div>
               <ChevronDown
                 className={`h-4 w-4 text-white/60 transition-transform ${profileOpen ? "rotate-180" : ""}`}
@@ -125,6 +176,7 @@ export default function CandidateSidebar() {
                   <button
                     key={item.id}
                     type="button"
+                    onClick={() => void handleProfileAction(item.id)}
                     className={`flex w-full items-center justify-start px-4 py-3 text-sm font-semibold transition-colors ${
                       item.tone === "danger" ? "text-[#ff6b6b]" : "text-slate-700"
                     } ${index === 0 ? "" : "border-t border-slate-100"}`}

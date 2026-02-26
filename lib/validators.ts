@@ -90,6 +90,13 @@ export const publishJobSchema = z.object({
   durationWeeks: z.number().int().refine((value) => value === 2 || value === 4).optional(),
 });
 
+export const checkoutSessionSchema = z.object({
+  planType: z.enum(["BASIC", "PREMIUM"]),
+  postingPackageSize: z.number().int().min(1).max(100),
+  durationWeeks: z.number().int().refine((value) => value === 2 || value === 4),
+  context: z.enum(["onboarding", "dashboard"]).optional(),
+});
+
 export const candidateSearchQuerySchema = z.object({
   q: z.string().optional(),
   agentType: z.string().optional(),

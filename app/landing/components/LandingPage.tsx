@@ -60,7 +60,6 @@ type LandingCopy = {
   badge: string;
   title: string;
   subtitle: string;
-  ctaPrimary: string;
   metrics: HeroMetric[];
   boardTitle: string;
   boardItems: string[];
@@ -89,7 +88,6 @@ const copyByVariant: Record<LandingVariant, LandingCopy> = {
     title: "Find the right sales role with a transparent matching workflow",
     subtitle:
       "Complete your profile once, get ranked job matches in real time, and manage every conversation from one clean workspace.",
-    ctaPrimary: "Start onboarding",
     metrics: [
       { label: "Active sales jobs", value: "1,450+" },
       { label: "Average fit precision", value: "91%" },
@@ -186,7 +184,6 @@ const copyByVariant: Record<LandingVariant, LandingCopy> = {
     title: "Hire sales talent faster with requirement-driven matching",
     subtitle:
       "Open jobs with mandatory matching criteria, publish through payment-gated plans, and manage pipeline decisions from one dashboard.",
-    ctaPrimary: "Create employer account",
     metrics: [
       { label: "Active candidate profiles", value: "12,800+" },
       { label: "Faster shortlist creation", value: "72%" },
@@ -374,17 +371,6 @@ export default function LandingPage({
               <p className="mt-5 max-w-2xl text-sm leading-7 text-white/70 sm:text-base">
                 {copy.subtitle}
               </p>
-
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => router.push("/onboarding")}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#2f57ff] px-6 py-3 text-sm font-semibold text-white shadow-[0_18px_40px_rgba(47,87,255,0.38)]"
-                >
-                  {copy.ctaPrimary}
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              </div>
 
               <div className="mt-9 grid gap-3 sm:grid-cols-3">
                 {copy.metrics.map((item, index) => (

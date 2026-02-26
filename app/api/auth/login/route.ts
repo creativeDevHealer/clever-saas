@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
+import { UserRole } from "@prisma/client";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
 import { setSessionCookie } from "@/lib/auth";
@@ -7,6 +8,31 @@ import { prisma } from "@/lib/prisma";
 import { loginSchema } from "@/lib/validators";
 
 export const runtime = "nodejs";
+
+function resolvePostAuthRoute(user: {
+  role: UserRole;
+  candidate: { onboardingCompleted: boolean; onboardingStep: number } | null;
+  employer: { onboardingCompleted: boolean } | null;
+}) {
+  if (user.role === UserRole.EMPLOYER) {
+    if (!user.employer?.onboardingCompleted) {
+      return "/onboarding/employer/step-2";
+    }
+    return "/dashboard/employer";
+  }
+
+  if (user.role === UserRole.CANDIDATE) {
+    if (!user.candidate?.onboardingCompleted) {
+      const step = user.candidate?.onboardingStep ?? 2;
+      if (step >= 4) return "/onboarding/candidate/step-4";
+      if (step === 3) return "/onboarding/candidate/step-3";
+      return "/onboarding/candidate/step-2";
+    }
+    return "/dashboard/candidate";
+  }
+
+  return "/";
+}
 
 export async function POST(request: Request) {
   const parsed = await parseBody(request, loginSchema);
@@ -25,6 +51,17 @@ export async function POST(request: Request) {
         fullName: true,
         email: true,
         passwordHash: true,
+        candidate: {
+          select: {
+            onboardingCompleted: true,
+            onboardingStep: true,
+          },
+        },
+        employer: {
+          select: {
+            onboardingCompleted: true,
+          },
+        },
       },
     });
 
@@ -37,6 +74,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
     }
 
+    const dashboardRoute = resolvePostAuthRoute({
+      role: user.role,
+      candidate: user.candidate,
+      employer: user.employer,
+    });
+
     const response = NextResponse.json({
       user: {
         id: user.id,
@@ -44,8 +87,7 @@ export async function POST(request: Request) {
         fullName: user.fullName,
         email: user.email,
       },
-      dashboardRoute:
-        user.role === "EMPLOYER" ? "/dashboard/employer" : "/dashboard/candidate",
+      dashboardRoute,
     });
     await setSessionCookie(response, { uid: user.id, role: user.role });
     return response;

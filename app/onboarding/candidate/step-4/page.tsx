@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Plus } from "lucide-react";
 
@@ -8,6 +8,156 @@ export default function CandidateOnboardingStepFourPage() {
   const router = useRouter();
   const [educationOpen, setEducationOpen] = useState(true);
   const [trainingOpen, setTrainingOpen] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [educationInstitution, setEducationInstitution] = useState("");
+  const [educationProgram, setEducationProgram] = useState("");
+  const [educationStartYear, setEducationStartYear] = useState("");
+  const [educationEndYear, setEducationEndYear] = useState("");
+  const [certificationIssuer, setCertificationIssuer] = useState("");
+  const [certificationName, setCertificationName] = useState("");
+  const [certificationStartYear, setCertificationStartYear] = useState("");
+  const [certificationEndYear, setCertificationEndYear] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    const loadProfile = async () => {
+      setLoading(true);
+      setError("");
+
+      try {
+        const response = await fetch("/api/onboarding/candidate", {
+          cache: "no-store",
+        });
+        const payload = (await response.json()) as {
+          error?: string;
+          candidate?: {
+            educationInstitution?: string | null;
+            educationProgram?: string | null;
+            educationStartYear?: number | null;
+            educationEndYear?: number | null;
+            certificationIssuer?: string | null;
+            certificationName?: string | null;
+            certificationStartYear?: number | null;
+            certificationEndYear?: number | null;
+          };
+        };
+
+        if (!active) {
+          return;
+        }
+
+        if (response.status === 401) {
+          router.push("/");
+          return;
+        }
+
+        if (!response.ok || !payload.candidate) {
+          setError(payload.error ?? "Failed to load onboarding data.");
+          return;
+        }
+
+        const candidate = payload.candidate;
+        setEducationInstitution(candidate.educationInstitution ?? "");
+        setEducationProgram(candidate.educationProgram ?? "");
+        setEducationStartYear(
+          candidate.educationStartYear != null ? String(candidate.educationStartYear) : "",
+        );
+        setEducationEndYear(
+          candidate.educationEndYear != null ? String(candidate.educationEndYear) : "",
+        );
+        setCertificationIssuer(candidate.certificationIssuer ?? "");
+        setCertificationName(candidate.certificationName ?? "");
+        setCertificationStartYear(
+          candidate.certificationStartYear != null
+            ? String(candidate.certificationStartYear)
+            : "",
+        );
+        setCertificationEndYear(
+          candidate.certificationEndYear != null
+            ? String(candidate.certificationEndYear)
+            : "",
+        );
+      } catch {
+        if (!active) {
+          return;
+        }
+        setError("Unexpected network error while loading onboarding data.");
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void loadProfile();
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  const parseOptionalYear = (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      return null;
+    }
+
+    const parsed = Number(trimmed);
+    if (!Number.isInteger(parsed) || parsed < 1900 || parsed > 2100) {
+      return null;
+    }
+
+    return parsed;
+  };
+
+  const handleContinue = async () => {
+    if (saving) {
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/onboarding/candidate", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          onboardingStep: 4,
+          onboardingCompleted: true,
+          educationInstitution: educationInstitution || null,
+          educationProgram: educationProgram || null,
+          educationStartYear: parseOptionalYear(educationStartYear),
+          educationEndYear: parseOptionalYear(educationEndYear),
+          certificationIssuer: certificationIssuer || null,
+          certificationName: certificationName || null,
+          certificationStartYear: parseOptionalYear(certificationStartYear),
+          certificationEndYear: parseOptionalYear(certificationEndYear),
+        }),
+      });
+
+      const payload = (await response.json()) as { error?: string };
+
+      if (response.status === 401) {
+        router.push("/");
+        return;
+      }
+
+      if (!response.ok) {
+        setError(payload.error ?? "Failed to complete onboarding.");
+        return;
+      }
+
+      router.push("/dashboard/candidate");
+    } catch {
+      setError("Unexpected network error while saving step 4.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#F7F8FB] text-slate-900">
@@ -32,6 +182,12 @@ export default function CandidateOnboardingStepFourPage() {
             </p>
           </div>
 
+          {error ? (
+            <div className="mx-auto mt-6 w-full max-w-[700px] rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+              {error}
+            </div>
+          ) : null}
+
           <div className="mx-auto mt-8 w-full max-w-[700px] space-y-8">
             <div className="rounded-2xl border border-slate-200 bg-white">
               <button
@@ -52,19 +208,37 @@ export default function CandidateOnboardingStepFourPage() {
                   <div className="grid gap-4 sm:grid-cols-2">
                     <label className="text-sm font-medium text-slate-700">
                       Institution
-                      <input className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none" />
+                      <input
+                        value={educationInstitution}
+                        onChange={(event) => setEducationInstitution(event.target.value)}
+                        className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none"
+                      />
                     </label>
                     <label className="text-sm font-medium text-slate-700">
                       Degree / Program
-                      <input className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none" />
+                      <input
+                        value={educationProgram}
+                        onChange={(event) => setEducationProgram(event.target.value)}
+                        className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none"
+                      />
                     </label>
                     <label className="text-sm font-medium text-slate-700">
                       Start year
-                      <input className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none" />
+                      <input
+                        inputMode="numeric"
+                        value={educationStartYear}
+                        onChange={(event) => setEducationStartYear(event.target.value)}
+                        className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none"
+                      />
                     </label>
                     <label className="text-sm font-medium text-slate-700">
                       End year
-                      <input className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none" />
+                      <input
+                        inputMode="numeric"
+                        value={educationEndYear}
+                        onChange={(event) => setEducationEndYear(event.target.value)}
+                        className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none"
+                      />
                     </label>
                   </div>
                 </div>
@@ -90,19 +264,37 @@ export default function CandidateOnboardingStepFourPage() {
                   <div className="grid gap-4 sm:grid-cols-2">
                     <label className="text-sm font-medium text-slate-700">
                       Issuing organization
-                      <input className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none" />
+                      <input
+                        value={certificationIssuer}
+                        onChange={(event) => setCertificationIssuer(event.target.value)}
+                        className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none"
+                      />
                     </label>
                     <label className="text-sm font-medium text-slate-700">
                       Certification name
-                      <input className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none" />
+                      <input
+                        value={certificationName}
+                        onChange={(event) => setCertificationName(event.target.value)}
+                        className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none"
+                      />
                     </label>
                     <label className="text-sm font-medium text-slate-700">
                       Start year
-                      <input className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none" />
+                      <input
+                        inputMode="numeric"
+                        value={certificationStartYear}
+                        onChange={(event) => setCertificationStartYear(event.target.value)}
+                        className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none"
+                      />
                     </label>
                     <label className="text-sm font-medium text-slate-700">
                       End year
-                      <input className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none" />
+                      <input
+                        inputMode="numeric"
+                        value={certificationEndYear}
+                        onChange={(event) => setCertificationEndYear(event.target.value)}
+                        className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none"
+                      />
                     </label>
                   </div>
                 </div>
@@ -122,10 +314,11 @@ export default function CandidateOnboardingStepFourPage() {
           <div className="mx-auto mt-10 flex w-full max-w-[700px] items-center gap-4">
             <button
               type="button"
-              onClick={() => router.push("/dashboard/candidate")}
+              onClick={handleContinue}
+              disabled={saving || loading}
               className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white"
             >
-              Continue to dashboard
+              {saving ? "Saving..." : "Continue to dashboard"}
             </button>
             <button
               type="button"

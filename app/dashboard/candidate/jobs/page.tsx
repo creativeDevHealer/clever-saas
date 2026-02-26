@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
 
-type ApplicationStatus = "applied" | "message" | "interview" | "offer";
+type ApplicationStatus = "new" | "contacted" | "interview" | "hired";
 
 type JobApplication = {
   id: string;
@@ -15,44 +15,79 @@ type JobApplication = {
   updatedAt: string;
 };
 
-const initialJobs: JobApplication[] = [
-  {
-    id: "app-1",
-    title: "Inbound Sales Specialist",
-    company: "Apex Growth",
-    matchPercent: 92,
-    status: "interview",
-    updatedAt: "Today 11:00",
-  },
-  {
-    id: "app-2",
-    title: "Account Executive",
-    company: "Northline Labs",
-    matchPercent: 88,
-    status: "message",
-    updatedAt: "Yesterday 15:20",
-  },
-  {
-    id: "app-3",
-    title: "Phone Sales Consultant",
-    company: "Signal Retail",
-    matchPercent: 84,
-    status: "applied",
-    updatedAt: "2 days ago",
-  },
-];
-
 const statusUi: Record<ApplicationStatus, { label: string; className: string }> = {
-  applied: { label: "Application sent", className: "bg-[#EEF1FF] text-[#4B62D6]" },
-  message: { label: "Message received", className: "bg-[#E6F8F5] text-[#0f8f7d]" },
+  new: { label: "Application sent", className: "bg-[#EEF1FF] text-[#4B62D6]" },
+  contacted: { label: "Contacted", className: "bg-[#E6F8F5] text-[#0f8f7d]" },
   interview: { label: "Interview scheduled", className: "bg-[#FFF4DE] text-[#A26A0A]" },
-  offer: { label: "Offer", className: "bg-[#E7F8EA] text-[#3B8A4B]" },
+  hired: { label: "Hired", className: "bg-[#E7F8EA] text-[#3B8A4B]" },
 };
 
 export default function CandidateJobsPage() {
-  const [applications, setApplications] = useState(initialJobs);
+  const [applications, setApplications] = useState<JobApplication[]>([]);
   const [statusFilter, setStatusFilter] = useState<ApplicationStatus | "all">("all");
   const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
+
+  const fetchApplications = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/candidate/applications", {
+        cache: "no-store",
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        applications?: Array<{
+          id: string;
+          fitPercent: number;
+          stage: "NEW" | "CONTACTED" | "INTERVIEW" | "HIRED";
+          updatedAt: string;
+          job: {
+            title: string;
+          };
+          employer: {
+            name: string;
+          };
+        }>;
+      };
+
+      if (response.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+
+      if (!response.ok || !payload.applications) {
+        setError(payload.error ?? "Failed to load applications.");
+        return;
+      }
+
+      const formatter = new Intl.DateTimeFormat("en-GB", {
+        dateStyle: "short",
+      });
+
+      setApplications(
+        payload.applications.map((application) => ({
+          id: application.id,
+          title: application.job.title,
+          company: application.employer.name,
+          matchPercent: application.fitPercent,
+          status: application.stage.toLowerCase() as ApplicationStatus,
+          updatedAt: formatter.format(new Date(application.updatedAt)),
+        })),
+      );
+    } catch {
+      setError("Unexpected network error while loading applications.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchApplications();
+  }, [fetchApplications]);
 
   const visibleApplications = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -67,8 +102,36 @@ export default function CandidateJobsPage() {
     });
   }, [applications, statusFilter, search]);
 
-  const withdraw = (id: string) => {
-    setApplications((prev) => prev.filter((job) => job.id !== id));
+  const withdraw = async (id: string) => {
+    if (withdrawingId) {
+      return;
+    }
+
+    setWithdrawingId(id);
+    setError("");
+
+    try {
+      const response = await fetch(`/api/candidate/applications/${id}`, {
+        method: "DELETE",
+      });
+      const payload = (await response.json()) as { error?: string };
+
+      if (response.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+
+      if (!response.ok) {
+        setError(payload.error ?? "Failed to withdraw application.");
+        return;
+      }
+
+      setApplications((prev) => prev.filter((job) => job.id !== id));
+    } catch {
+      setError("Unexpected network error while withdrawing.");
+    } finally {
+      setWithdrawingId(null);
+    }
   };
 
   return (
@@ -94,13 +157,19 @@ export default function CandidateJobsPage() {
               className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
             >
               <option value="all">All statuses</option>
-              <option value="applied">Application sent</option>
-              <option value="message">Message received</option>
+              <option value="new">Application sent</option>
+              <option value="contacted">Contacted</option>
               <option value="interview">Interview scheduled</option>
-              <option value="offer">Offer</option>
+              <option value="hired">Hired</option>
             </select>
           </div>
         </div>
+
+        {error ? (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+            {error}
+          </div>
+        ) : null}
 
         <div className="rounded-xl border border-slate-200 bg-white">
           {visibleApplications.map((job, index) => (
@@ -125,16 +194,22 @@ export default function CandidateJobsPage() {
                 <button
                   type="button"
                   onClick={() => withdraw(job.id)}
+                  disabled={withdrawingId === job.id}
                   className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600"
                 >
-                  Withdraw
+                  {withdrawingId === job.id ? "Withdrawing..." : "Withdraw"}
                 </button>
               </div>
             </div>
           ))}
-          {visibleApplications.length === 0 ? (
+          {!loading && visibleApplications.length === 0 ? (
             <div className="px-5 py-10 text-center text-sm text-slate-500">
               No applications match the current filters.
+            </div>
+          ) : null}
+          {loading ? (
+            <div className="border-t border-slate-200 px-5 py-6 text-center text-sm text-slate-500">
+              Loading applications...
             </div>
           ) : null}
         </div>

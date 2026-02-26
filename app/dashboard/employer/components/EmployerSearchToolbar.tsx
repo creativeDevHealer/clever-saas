@@ -3,7 +3,6 @@
 import {
   BadgePercent,
   Car,
-  ChevronDown,
   LayoutGrid,
   Monitor,
   Phone,
@@ -12,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { type EmployerAgentFilter, type EmployerAgentType, AGENT_LABELS } from "./ads-types";
+import FilterSelect from "./FilterSelect";
 
 type AvailabilityFilter = "all" | "immediate" | "week" | "month";
 type ExperienceFilter = "all" | "entry" | "mid" | "senior";
@@ -42,21 +42,21 @@ const agentButtons: Array<{ key: EmployerAgentType; Icon: typeof Phone }> = [
 ];
 
 const availabilityOptions = [
-  { value: "all", label: "Availability: all" },
-  { value: "immediate", label: "Immediate start" },
+  { value: "all", label: "All" },
+  { value: "immediate", label: "Immediate" },
   { value: "week", label: "Within 1 week" },
   { value: "month", label: "Within 1 month" },
 ] as const;
 
 const experienceOptions = [
-  { value: "all", label: "Experience: all" },
+  { value: "all", label: "All" },
   { value: "entry", label: "0-1 years" },
   { value: "mid", label: "2-4 years" },
   { value: "senior", label: "5+ years" },
 ] as const;
 
 const salaryOptions = [
-  { value: "all", label: "Salary: all" },
+  { value: "all", label: "All" },
   { value: "8k", label: "From 8,000" },
   { value: "12k", label: "From 12,000" },
   { value: "16k", label: "From 16,000" },
@@ -92,8 +92,8 @@ export default function EmployerSearchToolbar({
         <button
           className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${
             allSelected
-              ? "border-[#1c3ed6] bg-[#1c3ed6] text-white"
-              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              ? "border-slate-700 bg-slate-700 text-white"
+              : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
           }`}
           type="button"
           onClick={() => onAgentFilterChange("all")}
@@ -109,8 +109,8 @@ export default function EmployerSearchToolbar({
               key={key}
               className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${
                 selected
-                  ? "border-[#1c3ed6] bg-[#1c3ed6] text-white"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  ? "border-slate-700 bg-slate-700 text-white"
+                  : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
               }`}
               type="button"
               onClick={() => onAgentFilterChange(key)}
@@ -123,73 +123,13 @@ export default function EmployerSearchToolbar({
         })}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4" dir="rtl">
-        <div className="text-right">
-          <p className="text-lg font-semibold text-slate-900">Candidate Search</p>
-          <p className="text-xs text-slate-500">Matching profiles: {resultsCount}</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              value={query}
-              onChange={(event) => onQueryChange(event.target.value)}
-              className="h-10 w-64 rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-              placeholder="Search candidate profile..."
-              dir="rtl"
-            />
+      <div className="rounded-2xl border border-slate-200 bg-[#f3f4f6] p-3" dir="rtl">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-right">
+            <p className="text-lg font-semibold text-slate-900">Candidate search</p>
+            <p className="text-xs text-slate-500">Matching profiles: {resultsCount}</p>
           </div>
-
-          <div className="relative">
-            <select
-              value={availability}
-              onChange={(event) => onAvailabilityChange(event.target.value as AvailabilityFilter)}
-              className="h-10 min-w-[165px] appearance-none rounded-xl border border-slate-200 bg-white px-3 pr-8 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-              dir="rtl"
-            >
-              {availabilityOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          </div>
-
-          <div className="relative">
-            <select
-              value={experience}
-              onChange={(event) => onExperienceChange(event.target.value as ExperienceFilter)}
-              className="h-10 min-w-[150px] appearance-none rounded-xl border border-slate-200 bg-white px-3 pr-8 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-              dir="rtl"
-            >
-              {experienceOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          </div>
-
-          <div className="relative">
-            <select
-              value={salary}
-              onChange={(event) => onSalaryChange(event.target.value as SalaryFilter)}
-              className="h-10 min-w-[150px] appearance-none rounded-xl border border-slate-200 bg-white px-3 pr-8 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-              dir="rtl"
-            >
-              {salaryOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          </div>
-
-          <label className="inline-flex items-center gap-2 text-xs text-slate-600">
+          <label className="inline-flex items-center gap-2 rounded-[10px] border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-600">
             <input
               type="checkbox"
               checked={shortlistedOnly}
@@ -198,6 +138,49 @@ export default function EmployerSearchToolbar({
             />
             Shortlisted only
           </label>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3 xl:col-span-1">
+            <p className="mb-2 flex items-center justify-end gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+              Search
+              <Search className="h-3.5 w-3.5" />
+            </p>
+            <input
+              value={query}
+              onChange={(event) => onQueryChange(event.target.value)}
+              className="h-11 w-full rounded-[10px] border border-slate-300 bg-[#FCFCFD] px-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
+              placeholder="Search candidate..."
+              dir="rtl"
+            />
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
+            <FilterSelect
+              label="Availability"
+              value={availability}
+              options={availabilityOptions}
+              onChange={(value) => onAvailabilityChange(value as AvailabilityFilter)}
+            />
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
+            <FilterSelect
+              label="Experience"
+              value={experience}
+              options={experienceOptions}
+              onChange={(value) => onExperienceChange(value as ExperienceFilter)}
+            />
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
+            <FilterSelect
+              label="Salary"
+              value={salary}
+              options={salaryOptions}
+              onChange={(value) => onSalaryChange(value as SalaryFilter)}
+            />
+          </div>
         </div>
       </div>
 
@@ -208,17 +191,11 @@ export default function EmployerSearchToolbar({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-slate-900">Search policy</p>
-            <p className="text-xs text-slate-600">
-              Results are aligned with required criteria and your selected filters.
-            </p>
+            <p className="text-xs text-slate-600">Results are aligned with required criteria and your selected filters.</p>
           </div>
           <div className="flex items-center gap-2 text-xs">
-            <span className="rounded-full bg-white px-3 py-1 font-semibold text-slate-700">
-              Active filters: {activeFilters}
-            </span>
-            <span className="rounded-full bg-[#E6F8F5] px-3 py-1 font-semibold text-[#0f8f7d]">
-              Matches: {resultsCount}
-            </span>
+            <span className="rounded-full bg-white px-3 py-1 font-semibold text-slate-700">Active filters: {activeFilters}</span>
+            <span className="rounded-full bg-[#E6F8F5] px-3 py-1 font-semibold text-[#0f8f7d]">Matches: {resultsCount}</span>
           </div>
         </div>
       </div>

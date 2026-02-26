@@ -9,6 +9,10 @@ import { registerSchema } from "@/lib/validators";
 
 export const runtime = "nodejs";
 
+function getRoleOnboardingRoute(role: "CANDIDATE" | "EMPLOYER") {
+  return role === "EMPLOYER" ? "/onboarding?role=employer" : "/onboarding?role=candidate";
+}
+
 export async function POST(request: Request) {
   const parsed = await parseBody(request, registerSchema);
   if (!parsed.ok) {
@@ -73,7 +77,7 @@ export async function POST(request: Request) {
 
     const response = NextResponse.json({
       user: createdUser,
-      nextRoute: role === "CANDIDATE" ? "/onboarding" : "/onboarding",
+      nextRoute: getRoleOnboardingRoute(role),
     });
     await setSessionCookie(response, { uid: createdUser.id, role: createdUser.role });
     return response;

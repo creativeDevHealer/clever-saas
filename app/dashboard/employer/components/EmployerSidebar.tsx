@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
   ChevronDown,
@@ -14,7 +14,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 const navItems = [
   { id: "ads", label: "My Job Postings", href: "/dashboard/employer", Icon: LayoutGrid },
@@ -38,37 +38,20 @@ const navItems = [
   },
 ];
 
-const notifications = [
-  {
-    id: 1,
-    title: "New candidate match",
-    description: "A high-fit profile was matched to your live phone sales posting.",
-    time: "Today, 08:45",
-    action: "View profile",
-    type: "match",
-  },
-  {
-    id: 2,
-    title: "New cross-match",
-    description: "A candidate with 87% fit was found for your current open role.",
-    time: "Today, 08:45",
-    action: "View matches",
-    type: "cross",
-  },
-  {
-    id: 3,
-    title: "Posting expires soon",
-    description: "One of your published jobs will expire in less than 24 hours.",
-    time: "Today, 08:45",
-    action: "Purchase postings",
-    type: "expire",
-  },
-];
+type SidebarNotification = {
+  id: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  readAt: string | null;
+  type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY";
+};
 
 const iconMap = {
-  match: { bg: "#14B8A6", Icon: UserRound },
-  cross: { bg: "#3B82F6", Icon: ClipboardCheck },
-  expire: { bg: "#F97373", Icon: FileText },
+  MATCH_UPDATE: { bg: "#14B8A6", Icon: UserRound },
+  APPLICATION: { bg: "#3B82F6", Icon: ClipboardCheck },
+  MESSAGE: { bg: "#3B82F6", Icon: ClipboardCheck },
+  EXPIRY: { bg: "#F97373", Icon: FileText },
 };
 
 const profileMenuItems = [
@@ -84,10 +67,58 @@ const profileMenuItems = [
   },
 ];
 
+function getInitials(name: string) {
+  const chunks = name.trim().split(/\s+/).filter(Boolean);
+  if (chunks.length === 0) return "U";
+  if (chunks.length === 1) return chunks[0].slice(0, 1).toUpperCase();
+  return `${chunks[0].slice(0, 1)}${chunks[chunks.length - 1].slice(0, 1)}`.toUpperCase();
+}
+
 export default function EmployerSidebar() {
+  const router = useRouter();
   const pathname = usePathname();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [notifications, setNotifications] = useState<SidebarNotification[]>([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [profileName, setProfileName] = useState("Employer");
+  const [profileEmail, setProfileEmail] = useState("employer@clever.co");
+  const [liveJobs, setLiveJobs] = useState(0);
+  const [remainingQuota, setRemainingQuota] = useState(0);
+
+  useEffect(() => {
+    void (async () => {
+      const meResponse = await fetch("/api/auth/me", { cache: "no-store" });
+      if (meResponse.ok) {
+        const mePayload = (await meResponse.json()) as {
+          user?: { fullName?: string; email?: string };
+        };
+        if (mePayload.user) {
+          setProfileName(mePayload.user.fullName ?? "Employer");
+          setProfileEmail(mePayload.user.email ?? "employer@clever.co");
+        }
+      }
+
+      const [jobsResponse, onboardingResponse] = await Promise.all([
+        fetch("/api/jobs", { cache: "no-store" }),
+        fetch("/api/onboarding/employer", { cache: "no-store" }),
+      ]);
+
+      if (jobsResponse.ok) {
+        const jobsPayload = (await jobsResponse.json()) as {
+          jobs?: Array<{ status: "DRAFT" | "PENDING_PAYMENT" | "LIVE" | "EXPIRED" }>;
+        };
+        setLiveJobs((jobsPayload.jobs ?? []).filter((job) => job.status === "LIVE").length);
+      }
+
+      if (onboardingResponse.ok) {
+        const onboardingPayload = (await onboardingResponse.json()) as {
+          subscription?: { tokensRemaining?: number } | null;
+        };
+        setRemainingQuota(onboardingPayload.subscription?.tokensRemaining ?? 0);
+      }
+    })();
+  }, []);
 
   const activeRoute = useMemo(() => {
     if (pathname?.startsWith("/dashboard/employer/candidates")) {
@@ -102,15 +133,72 @@ export default function EmployerSidebar() {
     return "ads";
   }, [pathname]);
 
+  const profileInitials = useMemo(() => getInitials(profileName), [profileName]);
+
+  const loadNotifications = async () => {
+    setNotificationsLoading(true);
+    try {
+      const response = await fetch("/api/notifications", { cache: "no-store" });
+      const payload = (await response.json()) as {
+        notifications?: SidebarNotification[];
+      };
+
+      if (response.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+
+      if (!response.ok || !payload.notifications) {
+        return;
+      }
+
+      setNotifications(payload.notifications);
+    } finally {
+      setNotificationsLoading(false);
+    }
+  };
+
   const toggleNotifications = () => {
     setProfileOpen(false);
-    setNotificationsOpen((prev) => !prev);
+    setNotificationsOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        void loadNotifications();
+      }
+      return next;
+    });
   };
 
   const toggleProfileMenu = () => {
     setNotificationsOpen(false);
     setProfileOpen((prev) => !prev);
   };
+
+  const markNotificationRead = async (id: string) => {
+    await fetch("/api/notifications", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ notificationId: id }),
+    });
+
+    setNotifications((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, readAt: new Date().toISOString() } : item)),
+    );
+  };
+
+  const handleProfileAction = async (id: string) => {
+    if (id === "profile") {
+      router.push("/onboarding/employer/step-2");
+      setProfileOpen(false);
+      return;
+    }
+
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.replace("/");
+    router.refresh();
+  };
+
+  const unreadNotifications = notifications.filter((item) => !item.readAt).length;
 
   return (
     <>
@@ -131,7 +219,9 @@ export default function EmployerSidebar() {
               onClick={toggleNotifications}
             >
               <Bell className="h-4 w-4" />
-              <span className="absolute right-2 top-1 h-2 w-2 rounded-full bg-pink-500" />
+              {unreadNotifications > 0 ? (
+                <span className="absolute right-2 top-1 h-2 w-2 rounded-full bg-pink-500" />
+              ) : null}
             </button>
           </div>
 
@@ -164,9 +254,9 @@ export default function EmployerSidebar() {
                 Posting Rules
               </p>
               <div className="mt-3 space-y-2 text-xs text-white/65">
-                <p>• 10 mandatory criteria per posting</p>
-                <p>• Payment required before publish</p>
-                <p>• Live posting cannot be paused</p>
+                <p>- 10 mandatory criteria per posting</p>
+                <p>- Payment required before publish</p>
+                <p>- Live posting cannot be paused</p>
               </div>
             </div>
           </div>
@@ -175,11 +265,11 @@ export default function EmployerSidebar() {
             <div className="flex items-center justify-between text-xs text-white/70">
               <div className="text-right">
                 <p className="text-white/60">Live jobs</p>
-                <p className="text-sm font-semibold text-white">02</p>
+                <p className="text-sm font-semibold text-white">{liveJobs}</p>
               </div>
               <div className="text-right">
                 <p className="text-white/60">Remaining quota</p>
-                <p className="text-sm font-semibold text-white">01</p>
+                <p className="text-sm font-semibold text-white">{remainingQuota}</p>
               </div>
             </div>
           </div>
@@ -192,10 +282,12 @@ export default function EmployerSidebar() {
               aria-expanded={profileOpen}
               onClick={toggleProfileMenu}
             >
-              <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-[#6aa3ff] to-[#d7e5ff]" />
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#4f68ff] to-[#8ca5ff] text-[11px] font-semibold text-white ring-2 ring-white/20">
+                {profileInitials}
+              </div>
               <div className="flex-1 text-right">
-                <div className="truncate text-white">Maya Danino</div>
-                <div className="truncate text-xs text-white/60">maya@clever.co</div>
+                <div className="truncate text-white">{profileName}</div>
+                <div className="truncate text-xs text-white/60">{profileEmail}</div>
               </div>
               <ChevronDown
                 className={`h-4 w-4 text-white/60 transition-transform ${profileOpen ? "rotate-180" : ""}`}
@@ -212,6 +304,7 @@ export default function EmployerSidebar() {
                   <button
                     key={item.id}
                     type="button"
+                    onClick={() => void handleProfileAction(item.id)}
                     className={`flex w-full items-center justify-start px-4 py-3 text-sm font-semibold transition-colors ${
                       item.tone === "danger" ? "text-[#ff6b6b]" : "text-slate-700"
                     } ${index === 0 ? "" : "border-t border-slate-100"}`}
@@ -249,8 +342,25 @@ export default function EmployerSidebar() {
             </div>
 
             <div className="h-[calc(100%-64px)] overflow-y-auto">
+              {notificationsLoading ? (
+                <div className="px-5 py-5 text-center text-sm text-slate-500">
+                  Loading notifications...
+                </div>
+              ) : null}
+
+              {!notificationsLoading && notifications.length === 0 ? (
+                <div className="px-5 py-5 text-center text-sm text-slate-500">
+                  No notifications yet.
+                </div>
+              ) : null}
+
               {notifications.map((item) => {
-                const { Icon, bg } = iconMap[item.type as keyof typeof iconMap];
+                const { Icon, bg } = iconMap[item.type];
+                const formattedAt = new Intl.DateTimeFormat("en-GB", {
+                  dateStyle: "short",
+                  timeStyle: "short",
+                }).format(new Date(item.createdAt));
+
                 return (
                   <div
                     key={item.id}
@@ -265,14 +375,15 @@ export default function EmployerSidebar() {
                     </div>
                     <div className="flex-1 text-right">
                       <p className="text-[13px] font-semibold text-slate-800">{item.title}</p>
-                      <p className="mt-1 text-xs text-slate-500">{item.description}</p>
-                      <p className="mt-2 text-[11px] text-slate-400">{item.time}</p>
+                      <p className="mt-1 text-xs text-slate-500">{item.body}</p>
+                      <p className="mt-2 text-[11px] text-slate-400">{formattedAt}</p>
                     </div>
                     <button
                       className="mt-1 min-w-[90px] self-center text-left text-xs font-semibold text-[#2146f5]"
                       type="button"
+                      onClick={() => void markNotificationRead(item.id)}
                     >
-                      {item.action}
+                      {item.readAt ? "Read" : "Mark read"}
                     </button>
                   </div>
                 );

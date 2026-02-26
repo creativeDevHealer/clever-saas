@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileUp, Shield } from "lucide-react";
 
@@ -14,12 +14,137 @@ const uploadCards: Array<{ id: keyof UploadState; title: string; hint: string }>
 
 export default function CandidateOnboardingStepThreePage() {
   const router = useRouter();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [about, setAbout] = useState("");
+  const [achievements, setAchievements] = useState("");
   const [uploads, setUploads] = useState<UploadState>({
     resume: null,
     cover: null,
     other: null,
   });
+  const [existingUploadNames, setExistingUploadNames] = useState<
+    Record<keyof UploadState, string>
+  >({
+    resume: "",
+    cover: "",
+    other: "",
+  });
   const [hideCurrentEmployer, setHideCurrentEmployer] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadProfile = async () => {
+      setLoading(true);
+      setError("");
+
+      try {
+        const response = await fetch("/api/onboarding/candidate", {
+          cache: "no-store",
+        });
+        const payload = (await response.json()) as {
+          error?: string;
+          candidate?: {
+            about?: string | null;
+            achievements?: string | null;
+            hideCurrentEmployer?: boolean;
+            resumeUrl?: string | null;
+            coverLetterUrl?: string | null;
+            otherFileUrl?: string | null;
+          };
+        };
+
+        if (!active) {
+          return;
+        }
+
+        if (response.status === 401) {
+          router.push("/");
+          return;
+        }
+
+        if (!response.ok || !payload.candidate) {
+          setError(payload.error ?? "Failed to load onboarding data.");
+          return;
+        }
+
+        const candidate = payload.candidate;
+        setAbout(candidate.about ?? "");
+        setAchievements(candidate.achievements ?? "");
+        setHideCurrentEmployer(Boolean(candidate.hideCurrentEmployer));
+        setExistingUploadNames({
+          resume: candidate.resumeUrl ?? "",
+          cover: candidate.coverLetterUrl ?? "",
+          other: candidate.otherFileUrl ?? "",
+        });
+      } catch {
+        if (!active) {
+          return;
+        }
+        setError("Unexpected network error while loading onboarding data.");
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void loadProfile();
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  const handleContinue = async () => {
+    if (saving) {
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+
+    const resumeUrl = uploads.resume?.name ?? existingUploadNames.resume;
+    const coverLetterUrl = uploads.cover?.name ?? existingUploadNames.cover;
+    const otherFileUrl = uploads.other?.name ?? existingUploadNames.other;
+
+    try {
+      const response = await fetch("/api/onboarding/candidate", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          onboardingStep: 3,
+          onboardingCompleted: false,
+          about: about || null,
+          achievements: achievements || null,
+          hideCurrentEmployer,
+          resumeUrl: resumeUrl || null,
+          coverLetterUrl: coverLetterUrl || null,
+          otherFileUrl: otherFileUrl || null,
+        }),
+      });
+
+      const payload = (await response.json()) as { error?: string };
+
+      if (response.status === 401) {
+        router.push("/");
+        return;
+      }
+
+      if (!response.ok) {
+        setError(payload.error ?? "Failed to save step 3.");
+        return;
+      }
+
+      router.push("/onboarding/candidate/step-4");
+    } catch {
+      setError("Unexpected network error while saving step 3.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#F7F8FB] text-slate-900">
@@ -44,12 +169,20 @@ export default function CandidateOnboardingStepThreePage() {
             </p>
           </div>
 
+          {error ? (
+            <div className="mx-auto mt-6 w-full max-w-[700px] rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+              {error}
+            </div>
+          ) : null}
+
           <div className="mx-auto mt-8 grid w-full max-w-[700px] gap-5">
             <label className="text-sm font-medium text-slate-700">
               About me
               <textarea
                 rows={4}
                 placeholder="Describe your sales background and strengths..."
+                value={about}
+                onChange={(event) => setAbout(event.target.value)}
                 className="mt-2 min-h-[120px] w-full rounded-2xl bg-[#EFF3F8] px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30"
               />
             </label>
@@ -59,6 +192,8 @@ export default function CandidateOnboardingStepThreePage() {
               <textarea
                 rows={4}
                 placeholder="Quota achievements, win rates, or deal sizes..."
+                value={achievements}
+                onChange={(event) => setAchievements(event.target.value)}
                 className="mt-2 min-h-[120px] w-full rounded-2xl bg-[#EFF3F8] px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30"
               />
             </label>
@@ -105,6 +240,12 @@ export default function CandidateOnboardingStepThreePage() {
                         onChange={(event) => {
                           const file = event.target.files?.[0] ?? null;
                           setUploads((prev) => ({ ...prev, [card.id]: file }));
+                          if (file) {
+                            setExistingUploadNames((prev) => ({
+                              ...prev,
+                              [card.id]: file.name,
+                            }));
+                          }
                         }}
                       />
                       <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#2146f5]">
@@ -113,7 +254,9 @@ export default function CandidateOnboardingStepThreePage() {
                       <p className="mt-3 text-sm font-semibold text-slate-900">
                         {card.title}
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">{card.hint}</p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {existingUploadNames[card.id] || card.hint}
+                      </p>
                     </label>
                   );
                 })}
@@ -147,10 +290,11 @@ export default function CandidateOnboardingStepThreePage() {
           <div className="mx-auto mt-10 flex w-full max-w-[700px] items-center gap-4">
             <button
               type="button"
-              onClick={() => router.push("/onboarding/candidate/step-4")}
+              onClick={handleContinue}
+              disabled={saving || loading}
               className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white"
             >
-              Continue
+              {saving ? "Saving..." : "Continue"}
             </button>
             <button
               type="button"

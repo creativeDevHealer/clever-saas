@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 const agentTypeOptions = [
@@ -34,6 +34,9 @@ const leadTypeOptions = [
 export default function CandidateOnboardingStepTwoPage() {
   const router = useRouter();
 
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
   const [agentType, setAgentType] = useState("");
   const [availability, setAvailability] = useState("");
   const [selectedLeadTypes, setSelectedLeadTypes] = useState<string[]>([]);
@@ -44,6 +47,93 @@ export default function CandidateOnboardingStepTwoPage() {
   const [positionScope, setPositionScope] = useState("");
   const [employmentType, setEmploymentType] = useState("");
   const [interactionType, setInteractionType] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    const loadProfile = async () => {
+      setLoading(true);
+      setError("");
+
+      try {
+        const response = await fetch("/api/onboarding/candidate", {
+          cache: "no-store",
+        });
+        const payload = (await response.json()) as {
+          error?: string;
+          candidate?: {
+            agentType?: string | null;
+            availability?: string | null;
+            leadTypes?: string | null;
+            baseSalaryExpectation?: number | null;
+            totalSalaryExpectation?: number | null;
+            region?: string | null;
+            city?: string | null;
+            positionScope?: string | null;
+            employmentType?: string | null;
+            interactionType?: string | null;
+          };
+        };
+
+        if (!active) {
+          return;
+        }
+
+        if (response.status === 401) {
+          router.push("/");
+          return;
+        }
+
+        if (!response.ok || !payload.candidate) {
+          setError(payload.error ?? "Failed to load onboarding data.");
+          return;
+        }
+
+        const candidate = payload.candidate;
+
+        setAgentType(candidate.agentType ?? "");
+        setAvailability(candidate.availability ?? "");
+        setSelectedLeadTypes(
+          candidate.leadTypes
+            ? candidate.leadTypes
+                .split(",")
+                .map((item) => item.trim())
+                .filter(Boolean)
+            : [],
+        );
+        setBaseSalary(
+          candidate.baseSalaryExpectation != null
+            ? String(candidate.baseSalaryExpectation)
+            : "",
+        );
+        setTotalSalary(
+          candidate.totalSalaryExpectation != null
+            ? String(candidate.totalSalaryExpectation)
+            : "",
+        );
+        setRegion(candidate.region ?? "");
+        setCity(candidate.city ?? "");
+        setPositionScope(candidate.positionScope ?? "");
+        setEmploymentType(candidate.employmentType ?? "");
+        setInteractionType(candidate.interactionType ?? "");
+      } catch {
+        if (!active) {
+          return;
+        }
+        setError("Unexpected network error while loading onboarding data.");
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void loadProfile();
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   const completedCount = useMemo(() => {
     const checks = [
@@ -74,10 +164,72 @@ export default function CandidateOnboardingStepTwoPage() {
 
   const allRequiredComplete = completedCount === 10;
 
+  const parseOptionalNumber = (value: string) => {
+    const normalized = value.replace(/,/g, "").trim();
+    if (!normalized) {
+      return null;
+    }
+
+    const parsed = Number(normalized);
+    if (!Number.isFinite(parsed)) {
+      return null;
+    }
+
+    return Math.max(0, Math.round(parsed));
+  };
+
   const toggleLeadType = (value: string) => {
     setSelectedLeadTypes((prev) =>
       prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value],
     );
+  };
+
+  const handleContinue = async () => {
+    if (!allRequiredComplete || saving) {
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/onboarding/candidate", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          onboardingStep: 2,
+          onboardingCompleted: false,
+          agentType: agentType || null,
+          availability: availability || null,
+          leadTypes: selectedLeadTypes.length > 0 ? selectedLeadTypes.join(", ") : null,
+          baseSalaryExpectation: parseOptionalNumber(baseSalary),
+          totalSalaryExpectation: parseOptionalNumber(totalSalary),
+          region: region || null,
+          city: city || null,
+          positionScope: positionScope || null,
+          employmentType: employmentType || null,
+          interactionType: interactionType || null,
+        }),
+      });
+
+      const payload = (await response.json()) as { error?: string };
+
+      if (response.status === 401) {
+        router.push("/");
+        return;
+      }
+
+      if (!response.ok) {
+        setError(payload.error ?? "Failed to save step 2.");
+        return;
+      }
+
+      router.push("/onboarding/candidate/step-3");
+    } catch {
+      setError("Unexpected network error while saving step 2.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -105,6 +257,12 @@ export default function CandidateOnboardingStepTwoPage() {
               Completed: {completedCount}/10
             </div>
           </div>
+
+          {error ? (
+            <div className="mx-auto mt-6 w-full max-w-[700px] rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+              {error}
+            </div>
+          ) : null}
 
           <div className="mx-auto mt-8 grid w-full max-w-[700px] gap-5 sm:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">
@@ -254,11 +412,11 @@ export default function CandidateOnboardingStepTwoPage() {
           <div className="mx-auto mt-10 flex w-full max-w-[700px] items-center gap-4">
             <button
               type="button"
-              onClick={() => router.push("/onboarding/candidate/step-3")}
-              disabled={!allRequiredComplete}
+              onClick={handleContinue}
+              disabled={!allRequiredComplete || saving || loading}
               className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-300"
             >
-              Continue
+              {saving ? "Saving..." : "Continue"}
             </button>
             <button
               type="button"

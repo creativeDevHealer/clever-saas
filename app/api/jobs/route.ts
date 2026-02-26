@@ -39,9 +39,9 @@ export async function GET(request: Request) {
           status: JobStatus.LIVE,
           OR: q
             ? [
-                { title: { contains: q } },
-                { description: { contains: q } },
-                { region: { contains: q } },
+                { title: { contains: q, mode: "insensitive" } },
+                { description: { contains: q, mode: "insensitive" } },
+                { region: { contains: q, mode: "insensitive" } },
               ]
             : undefined,
         },
@@ -102,9 +102,9 @@ export async function GET(request: Request) {
           agentType: agentType || undefined,
           OR: q
             ? [
-                { title: { contains: q } },
-                { description: { contains: q } },
-                { region: { contains: q } },
+                { title: { contains: q, mode: "insensitive" } },
+                { description: { contains: q, mode: "insensitive" } },
+                { region: { contains: q, mode: "insensitive" } },
               ]
             : undefined,
         },

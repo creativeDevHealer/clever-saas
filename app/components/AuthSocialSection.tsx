@@ -19,34 +19,30 @@ const GoogleIcon = () => (
   </svg>
 );
 
-const LinkedInBadge = () => (
-  <span className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-300 text-xs font-semibold text-slate-700">
-    in
-  </span>
-);
-
 type AuthSocialSectionProps = {
   title: string;
+  googleHref?: string;
 };
 
-export default function AuthSocialSection({ title }: AuthSocialSectionProps) {
+export default function AuthSocialSection({
+  title,
+  googleHref,
+}: AuthSocialSectionProps) {
   return (
     <div className="mt-8 flex flex-col gap-4">
       <p className="text-center text-base font-semibold text-slate-700">{title}</p>
-      <button
+      <a
         className="flex h-14 w-full items-center justify-center gap-3 rounded-full border border-slate-200 text-sm font-medium text-slate-700"
-        type="button"
+        href={googleHref ?? "#"}
+        onClick={(event) => {
+          if (!googleHref) {
+            event.preventDefault();
+          }
+        }}
       >
         <GoogleIcon />
         <span>Continue with Google</span>
-      </button>
-      <button
-        className="flex h-14 w-full items-center justify-center gap-3 rounded-full border border-slate-200 text-sm font-medium text-slate-700"
-        type="button"
-      >
-        <LinkedInBadge />
-        <span>Continue with LinkedIn</span>
-      </button>
+      </a>
     </div>
   );
 }

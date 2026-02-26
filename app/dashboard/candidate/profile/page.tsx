@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
 
@@ -18,31 +18,173 @@ type CriteriaState = {
 };
 
 const defaultCriteria: CriteriaState = {
-  agentType: "Phone Sales",
-  availability: "Immediate",
-  leadTypes: "Hot leads, Warm leads",
-  baseSalary: "8,000",
-  totalSalary: "14,000",
-  region: "Center",
-  city: "Tel Aviv",
-  positionScope: "Full-time",
-  employmentType: "Employee",
-  interactionType: "Phone + Zoom",
+  agentType: "",
+  availability: "",
+  leadTypes: "",
+  baseSalary: "",
+  totalSalary: "",
+  region: "",
+  city: "",
+  positionScope: "",
+  employmentType: "",
+  interactionType: "",
 };
 
 export default function CandidateProfilePage() {
   const [criteria, setCriteria] = useState(defaultCriteria);
+  const [loading, setLoading] = useState(true);
   const [hideCurrentEmployer, setHideCurrentEmployer] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    const loadProfile = async () => {
+      setLoading(true);
+      setError("");
+
+      try {
+        const response = await fetch("/api/onboarding/candidate", {
+          cache: "no-store",
+        });
+        const payload = (await response.json()) as {
+          error?: string;
+          candidate?: {
+            agentType?: string | null;
+            availability?: string | null;
+            leadTypes?: string | null;
+            baseSalaryExpectation?: number | null;
+            totalSalaryExpectation?: number | null;
+            region?: string | null;
+            city?: string | null;
+            positionScope?: string | null;
+            employmentType?: string | null;
+            interactionType?: string | null;
+            hideCurrentEmployer?: boolean;
+          };
+        };
+
+        if (!active) {
+          return;
+        }
+
+        if (response.status === 401) {
+          window.location.href = "/";
+          return;
+        }
+
+        if (!response.ok || !payload.candidate) {
+          setError(payload.error ?? "Failed to load candidate profile.");
+          return;
+        }
+
+        const candidate = payload.candidate;
+        setCriteria({
+          agentType: candidate.agentType ?? "",
+          availability: candidate.availability ?? "",
+          leadTypes: candidate.leadTypes ?? "",
+          baseSalary:
+            candidate.baseSalaryExpectation != null
+              ? String(candidate.baseSalaryExpectation)
+              : "",
+          totalSalary:
+            candidate.totalSalaryExpectation != null
+              ? String(candidate.totalSalaryExpectation)
+              : "",
+          region: candidate.region ?? "",
+          city: candidate.city ?? "",
+          positionScope: candidate.positionScope ?? "",
+          employmentType: candidate.employmentType ?? "",
+          interactionType: candidate.interactionType ?? "",
+        });
+        setHideCurrentEmployer(Boolean(candidate.hideCurrentEmployer));
+      } catch {
+        if (!active) {
+          return;
+        }
+        setError("Unexpected network error while loading profile.");
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void loadProfile();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const completedCount = useMemo(
     () => Object.values(criteria).filter((value) => value.trim().length > 0).length,
     [criteria],
   );
 
-  const saveChanges = () => {
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2200);
+  const parseOptionalNumber = (value: string) => {
+    const normalized = value.replace(/,/g, "").trim();
+    if (!normalized) {
+      return null;
+    }
+
+    const parsed = Number(normalized);
+    if (!Number.isFinite(parsed)) {
+      return null;
+    }
+
+    return Math.max(0, Math.round(parsed));
+  };
+
+  const saveChanges = async () => {
+    if (saving) {
+      return;
+    }
+
+    setSaving(true);
+    setSaved(false);
+    setError("");
+
+    try {
+      const response = await fetch("/api/onboarding/candidate", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          agentType: criteria.agentType || null,
+          availability: criteria.availability || null,
+          leadTypes: criteria.leadTypes || null,
+          baseSalaryExpectation: parseOptionalNumber(criteria.baseSalary),
+          totalSalaryExpectation: parseOptionalNumber(criteria.totalSalary),
+          region: criteria.region || null,
+          city: criteria.city || null,
+          positionScope: criteria.positionScope || null,
+          employmentType: criteria.employmentType || null,
+          interactionType: criteria.interactionType || null,
+          hideCurrentEmployer,
+        }),
+      });
+
+      const payload = (await response.json()) as { error?: string };
+
+      if (response.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+
+      if (!response.ok) {
+        setError(payload.error ?? "Failed to save profile.");
+        return;
+      }
+
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2200);
+    } catch {
+      setError("Unexpected network error while saving profile.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -54,6 +196,12 @@ export default function CandidateProfilePage() {
             Update mandatory criteria and profile privacy behavior.
           </p>
         </div>
+
+        {error ? (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+            {error}
+          </div>
+        ) : null}
 
         <section className="rounded-xl border border-slate-200 bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -79,6 +227,9 @@ export default function CandidateProfilePage() {
               </label>
             ))}
           </div>
+          {loading ? (
+            <p className="mt-4 text-xs text-slate-500">Loading saved profile data...</p>
+          ) : null}
         </section>
 
         <section className="rounded-xl border border-slate-200 bg-white p-5">
@@ -114,9 +265,10 @@ export default function CandidateProfilePage() {
           <button
             type="button"
             onClick={saveChanges}
-            className="rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white"
+            disabled={saving}
+            className="rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
           >
-            Save updates
+            {saving ? "Saving..." : "Save updates"}
           </button>
         </div>
       </div>

@@ -1,10 +1,184 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BriefcaseBusiness, CreditCard, FileText, UploadCloud } from "lucide-react";
 
 export default function EmployerOnboardingStepTwoPage() {
   const router = useRouter();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [subscriptionActive, setSubscriptionActive] = useState(false);
+  const [companyName, setCompanyName] = useState("");
+  const [website, setWebsite] = useState("");
+  const [industry, setIndustry] = useState("");
+  const [companySize, setCompanySize] = useState("");
+  const [companyDescription, setCompanyDescription] = useState("");
+  const [logoName, setLogoName] = useState("");
+  const [planType, setPlanType] = useState<"BASIC" | "PREMIUM">("BASIC");
+  const [postingPackageSize, setPostingPackageSize] = useState(3);
+  const [durationWeeks, setDurationWeeks] = useState<2 | 4>(2);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadProfile = async () => {
+      setLoading(true);
+      setError("");
+
+      try {
+        const response = await fetch("/api/onboarding/employer", {
+          cache: "no-store",
+        });
+        const payload = (await response.json()) as {
+          error?: string;
+          employer?: {
+            companyName?: string | null;
+            website?: string | null;
+            industry?: string | null;
+            companySize?: string | null;
+            companyDescription?: string | null;
+            logoUrl?: string | null;
+            postingPackageSize?: number | null;
+            postingDurationWeeks?: number | null;
+          };
+          subscription?: {
+            active?: boolean;
+            planType?: "BASIC" | "PREMIUM";
+            tokensRemaining?: number;
+            durationWeeks?: number;
+          } | null;
+        };
+
+        if (!active) {
+          return;
+        }
+
+        if (response.status === 401) {
+          router.push("/");
+          return;
+        }
+
+        if (!response.ok || !payload.employer) {
+          setError(payload.error ?? "Failed to load onboarding data.");
+          return;
+        }
+
+        const employer = payload.employer;
+        const subscription = payload.subscription;
+        setSubscriptionActive(Boolean(subscription?.active));
+
+        setCompanyName(employer.companyName ?? "");
+        setWebsite(employer.website ?? "");
+        setIndustry(employer.industry ?? "");
+        setCompanySize(employer.companySize ?? "");
+        setCompanyDescription(employer.companyDescription ?? "");
+        setLogoName(employer.logoUrl ?? "");
+        const resolvedPackageSize =
+          subscription?.tokensRemaining ?? employer.postingPackageSize ?? 3;
+        setPostingPackageSize(
+          resolvedPackageSize > 0 ? resolvedPackageSize : 3,
+        );
+
+        const resolvedDuration =
+          subscription?.durationWeeks ?? employer.postingDurationWeeks ?? 2;
+        setDurationWeeks(resolvedDuration === 4 ? 4 : 2);
+
+        setPlanType(subscription?.planType ?? "BASIC");
+      } catch {
+        if (!active) {
+          return;
+        }
+        setError("Unexpected network error while loading onboarding data.");
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void loadProfile();
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  const handleComplete = async () => {
+    if (saving) {
+      return;
+    }
+
+    if (subscriptionActive) {
+      router.push("/dashboard/employer");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+
+    try {
+      const onboardingResponse = await fetch("/api/onboarding/employer", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          onboardingCompleted: false,
+          companyName: companyName || null,
+          website: website || null,
+          industry: industry || null,
+          companySize: companySize || null,
+          companyDescription: companyDescription || null,
+          logoUrl: logoName || null,
+          postingDurationWeeks: durationWeeks,
+          postingPackageSize: postingPackageSize,
+        }),
+      });
+
+      const onboardingPayload = (await onboardingResponse.json()) as { error?: string };
+
+      if (onboardingResponse.status === 401) {
+        router.push("/");
+        return;
+      }
+
+      if (!onboardingResponse.ok) {
+        setError(onboardingPayload.error ?? "Failed to save employer onboarding.");
+        return;
+      }
+
+      const checkoutResponse = await fetch("/api/payments/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          planType,
+          postingPackageSize,
+          durationWeeks,
+          context: "onboarding",
+        }),
+      });
+      const checkoutPayload = (await checkoutResponse.json()) as {
+        error?: string;
+        checkoutUrl?: string;
+      };
+
+      if (checkoutResponse.status === 401) {
+        router.push("/");
+        return;
+      }
+
+      if (!checkoutResponse.ok || !checkoutPayload.checkoutUrl) {
+        setError(checkoutPayload.error ?? "Failed to create checkout session.");
+        return;
+      }
+
+      window.location.href = checkoutPayload.checkoutUrl;
+    } catch {
+      setError("Unexpected network error while saving onboarding.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#F7F8FB] text-slate-900">
@@ -29,6 +203,12 @@ export default function EmployerOnboardingStepTwoPage() {
             </p>
           </div>
 
+          {error ? (
+            <div className="mx-auto mt-6 w-full max-w-[760px] rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+              {error}
+            </div>
+          ) : null}
+
           <div className="mx-auto mt-8 grid w-full max-w-[760px] gap-6">
             <div className="rounded-2xl border border-slate-200 bg-white p-6">
               <h2 className="text-base font-semibold text-slate-900">
@@ -37,32 +217,63 @@ export default function EmployerOnboardingStepTwoPage() {
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <label className="text-sm font-medium text-slate-700">
                   Company name
-                  <input className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none" />
+                  <input
+                    value={companyName}
+                    onChange={(event) => setCompanyName(event.target.value)}
+                    className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none"
+                  />
                 </label>
                 <label className="text-sm font-medium text-slate-700">
                   Website
-                  <input className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none" />
+                  <input
+                    value={website}
+                    onChange={(event) => setWebsite(event.target.value)}
+                    className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none"
+                  />
                 </label>
                 <label className="text-sm font-medium text-slate-700">
                   Industry
-                  <input className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none" />
+                  <input
+                    value={industry}
+                    onChange={(event) => setIndustry(event.target.value)}
+                    className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none"
+                  />
                 </label>
                 <label className="text-sm font-medium text-slate-700">
                   Company size
-                  <input className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none" />
+                  <input
+                    value={companySize}
+                    onChange={(event) => setCompanySize(event.target.value)}
+                    className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none"
+                  />
                 </label>
               </div>
               <label className="mt-4 block text-sm font-medium text-slate-700">
                 Company description
-                <textarea className="mt-2 min-h-[110px] w-full rounded-xl bg-[#EFF3F8] px-4 py-3 text-sm focus:outline-none" />
+                <textarea
+                  value={companyDescription}
+                  onChange={(event) => setCompanyDescription(event.target.value)}
+                  className="mt-2 min-h-[110px] w-full rounded-xl bg-[#EFF3F8] px-4 py-3 text-sm focus:outline-none"
+                />
               </label>
-              <button
-                type="button"
-                className="mt-4 inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700"
+              <label
+                htmlFor="company-logo-upload"
+                className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700"
               >
+                <input
+                  id="company-logo-upload"
+                  type="file"
+                  className="sr-only"
+                  onChange={(event) => {
+                    const fileName = event.target.files?.[0]?.name;
+                    if (fileName) {
+                      setLogoName(fileName);
+                    }
+                  }}
+                />
                 <UploadCloud className="h-4 w-4" />
-                Upload company logo
-              </button>
+                {logoName || "Upload company logo"}
+              </label>
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-white p-6">
@@ -72,25 +283,39 @@ export default function EmployerOnboardingStepTwoPage() {
               <div className="mt-4 grid gap-4 sm:grid-cols-3">
                 <label className="text-sm font-medium text-slate-700">
                   Plan type
-                  <select className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none">
-                    <option>Basic</option>
-                    <option>Premium</option>
+                  <select
+                    value={planType}
+                    onChange={(event) =>
+                      setPlanType(event.target.value === "PREMIUM" ? "PREMIUM" : "BASIC")
+                    }
+                    className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none"
+                  >
+                    <option value="BASIC">Basic</option>
+                    <option value="PREMIUM">Premium</option>
                   </select>
                 </label>
                 <label className="text-sm font-medium text-slate-700">
                   Number of postings
-                  <select className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none">
-                    <option>1 posting</option>
-                    <option>3 postings</option>
-                    <option>5 postings</option>
-                    <option>10 postings</option>
+                  <select
+                    value={postingPackageSize}
+                    onChange={(event) => setPostingPackageSize(Number(event.target.value))}
+                    className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none"
+                  >
+                    <option value={1}>1 posting</option>
+                    <option value={3}>3 postings</option>
+                    <option value={5}>5 postings</option>
+                    <option value={10}>10 postings</option>
                   </select>
                 </label>
                 <label className="text-sm font-medium text-slate-700">
                   Duration
-                  <select className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none">
-                    <option>2 weeks</option>
-                    <option>4 weeks</option>
+                  <select
+                    value={durationWeeks}
+                    onChange={(event) => setDurationWeeks(Number(event.target.value) === 4 ? 4 : 2)}
+                    className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none"
+                  >
+                    <option value={2}>2 weeks</option>
+                    <option value={4}>4 weeks</option>
                   </select>
                 </label>
               </div>
@@ -139,10 +364,15 @@ export default function EmployerOnboardingStepTwoPage() {
           <div className="mx-auto mt-10 flex w-full max-w-[760px] items-center gap-4">
             <button
               type="button"
-              onClick={() => router.push("/dashboard/employer")}
+              onClick={handleComplete}
+              disabled={saving || loading}
               className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white"
             >
-              Continue to employer dashboard
+              {saving
+                ? "Redirecting to payment..."
+                : subscriptionActive
+                  ? "Continue to employer dashboard"
+                  : "Proceed to secure payment"}
             </button>
             <button
               type="button"
