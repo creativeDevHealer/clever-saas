@@ -1,12 +1,22 @@
-import { UserRole } from "@prisma/client";
+import { JobStatus, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
+import {
+  createApiRequestContext,
+  jsonError,
+  logApiError,
+} from "@/lib/api-logger";
 import {
   forbiddenResponse,
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
+import {
+  countMandatoryCriteria,
+  normalizeNullableString,
+  validateMandatoryCriteria,
+} from "@/lib/job-posting";
 import { recalculateJobMatches } from "@/lib/match-service";
 import { prisma } from "@/lib/prisma";
 import { updateJobSchema } from "@/lib/validators";
@@ -18,6 +28,7 @@ type Params = {
 export const runtime = "nodejs";
 
 export async function GET(_request: Request, { params }: Params) {
+  const context = createApiRequestContext(_request, "/api/jobs/[id]");
   const auth = await requireSession();
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") {
@@ -56,14 +67,20 @@ export async function GET(_request: Request, { params }: Params) {
       return forbiddenResponse("Not allowed to access this job");
     }
 
-    return NextResponse.json({ job });
+    return NextResponse.json({
+      job: {
+        ...job,
+        missingMandatoryCriteria: validateMandatoryCriteria(job).missing,
+      },
+    });
   } catch (error) {
-    console.error("GET /api/jobs/[id] failed", error);
+    logApiError(context, error);
     return serverErrorResponse();
   }
 }
 
 export async function PATCH(request: Request, { params }: Params) {
+  const context = createApiRequestContext(request, "/api/jobs/[id]");
   const auth = await requireSession([UserRole.EMPLOYER]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") {
@@ -85,7 +102,24 @@ export async function PATCH(request: Request, { params }: Params) {
   try {
     const existing = await prisma.jobPosting.findUnique({
       where: { id },
-      select: { id: true, employerId: true },
+      select: {
+        id: true,
+        employerId: true,
+        status: true,
+        title: true,
+        description: true,
+        agentType: true,
+        availability: true,
+        leadTypes: true,
+        baseSalary: true,
+        totalSalary: true,
+        region: true,
+        city: true,
+        positionScope: true,
+        employmentType: true,
+        interactionType: true,
+        optionalFieldsJson: true,
+      },
     });
 
     if (!existing) {
@@ -96,21 +130,98 @@ export async function PATCH(request: Request, { params }: Params) {
       return forbiddenResponse("Not allowed to edit this job");
     }
 
+    const hasOwn = (key: keyof typeof parsed.data) =>
+      Object.prototype.hasOwnProperty.call(parsed.data, key);
+
+    const nextCriteria = {
+      agentType: hasOwn("agentType")
+        ? normalizeNullableString(parsed.data.agentType)
+        : existing.agentType,
+      availability: hasOwn("availability")
+        ? normalizeNullableString(parsed.data.availability)
+        : existing.availability,
+      leadTypes: hasOwn("leadTypes")
+        ? normalizeNullableString(parsed.data.leadTypes)
+        : existing.leadTypes,
+      baseSalary: hasOwn("baseSalary")
+        ? parsed.data.baseSalary ?? null
+        : existing.baseSalary,
+      totalSalary: hasOwn("totalSalary")
+        ? parsed.data.totalSalary ?? null
+        : existing.totalSalary,
+      region: hasOwn("region")
+        ? normalizeNullableString(parsed.data.region)
+        : existing.region,
+      city: hasOwn("city") ? normalizeNullableString(parsed.data.city) : existing.city,
+      positionScope: hasOwn("positionScope")
+        ? normalizeNullableString(parsed.data.positionScope)
+        : existing.positionScope,
+      employmentType: hasOwn("employmentType")
+        ? normalizeNullableString(parsed.data.employmentType)
+        : existing.employmentType,
+      interactionType: hasOwn("interactionType")
+        ? normalizeNullableString(parsed.data.interactionType)
+        : existing.interactionType,
+    };
+
+    if (
+      nextCriteria.baseSalary != null &&
+      nextCriteria.totalSalary != null &&
+      nextCriteria.totalSalary < nextCriteria.baseSalary
+    ) {
+      return jsonError(context, 400, "Total salary must be greater than or equal to base salary.");
+    }
+
+    const mandatoryCriteriaCount = countMandatoryCriteria(nextCriteria);
+    const inferredStatus =
+      existing.status === JobStatus.DRAFT || existing.status === JobStatus.PENDING_PAYMENT
+        ? mandatoryCriteriaCount >= 10
+          ? JobStatus.PENDING_PAYMENT
+          : JobStatus.DRAFT
+        : existing.status;
+
+    const requestedStatus = parsed.data.status as JobStatus | undefined;
+    if (requestedStatus === JobStatus.PENDING_PAYMENT && mandatoryCriteriaCount < 10) {
+      return jsonError(
+        context,
+        400,
+        "Cannot move to pending payment before all 10 mandatory criteria are complete.",
+        { missingMandatoryCriteria: validateMandatoryCriteria(nextCriteria).missing },
+      );
+    }
+
     const updated = await prisma.jobPosting.update({
       where: { id },
-      data: parsed.data,
+      data: {
+        ...(hasOwn("title")
+          ? { title: parsed.data.title ? parsed.data.title.trim() : existing.title }
+          : {}),
+        ...(hasOwn("description")
+          ? { description: normalizeNullableString(parsed.data.description) }
+          : {}),
+        ...(hasOwn("optionalFieldsJson")
+          ? { optionalFieldsJson: normalizeNullableString(parsed.data.optionalFieldsJson) }
+          : {}),
+        ...nextCriteria,
+        mandatoryCriteriaCount,
+        status: requestedStatus ?? inferredStatus,
+      },
     });
 
     await recalculateJobMatches(prisma, updated.id);
 
-    return NextResponse.json({ job: updated });
+    return NextResponse.json({
+      job: updated,
+      missingMandatoryCriteria: validateMandatoryCriteria(nextCriteria).missing,
+    });
   } catch (error) {
-    console.error("PATCH /api/jobs/[id] failed", error);
+    logApiError(context, error);
     return serverErrorResponse();
   }
 }
 
 export async function DELETE(_request: Request, { params }: Params) {
+  const context = createApiRequestContext(_request, "/api/jobs/[id]");
   const auth = await requireSession([UserRole.EMPLOYER]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") {
@@ -142,7 +253,7 @@ export async function DELETE(_request: Request, { params }: Params) {
     await prisma.jobPosting.delete({ where: { id } });
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("DELETE /api/jobs/[id] failed", error);
+    logApiError(context, error);
     return serverErrorResponse();
   }
 }

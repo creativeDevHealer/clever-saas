@@ -2,7 +2,8 @@ import { UserRole } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 
-import { parseBody, serverErrorResponse } from "@/lib/api";
+import { parseBody } from "@/lib/api";
+import { createApiRequestContext, jsonError, logApiError } from "@/lib/api-logger";
 import { setSessionCookie } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { registerSchema } from "@/lib/validators";
@@ -14,6 +15,7 @@ function getRoleOnboardingRoute(role: "CANDIDATE" | "EMPLOYER") {
 }
 
 export async function POST(request: Request) {
+  const context = createApiRequestContext(request, "/api/auth/register");
   const parsed = await parseBody(request, registerSchema);
   if (!parsed.ok) {
     return parsed.response;
@@ -27,7 +29,7 @@ export async function POST(request: Request) {
       select: { id: true },
     });
     if (existing) {
-      return NextResponse.json({ error: "Email already in use" }, { status: 409 });
+      return jsonError(context, 409, "Email already in use");
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
@@ -82,7 +84,7 @@ export async function POST(request: Request) {
     await setSessionCookie(response, { uid: createdUser.id, role: createdUser.role });
     return response;
   } catch (error) {
-    console.error("POST /api/auth/register failed", error);
-    return serverErrorResponse();
+    logApiError(context, error);
+    return jsonError(context, 500, "Internal server error");
   }
 }

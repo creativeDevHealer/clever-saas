@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
-  ArrowRight,
   Bell,
   BriefcaseBusiness,
   CheckCircle2,

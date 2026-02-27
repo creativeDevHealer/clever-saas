@@ -2,11 +2,13 @@ import { JobStatus, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
+import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import {
   forbiddenResponse,
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
+import { validateMandatoryCriteria } from "@/lib/job-posting";
 import { recalculateJobMatches } from "@/lib/match-service";
 import { prisma } from "@/lib/prisma";
 import { publishJobSchema } from "@/lib/validators";
@@ -18,6 +20,7 @@ type Params = {
 export const runtime = "nodejs";
 
 export async function POST(request: Request, { params }: Params) {
+  const context = createApiRequestContext(request, "/api/jobs/[id]/publish");
   const auth = await requireSession([UserRole.EMPLOYER]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
@@ -44,9 +47,13 @@ export async function POST(request: Request, { params }: Params) {
     if (job.employerId !== auth.user.employer.id) {
       return forbiddenResponse("Not allowed to publish this job");
     }
-    if (job.mandatoryCriteriaCount < 10) {
+    const criteriaState = validateMandatoryCriteria(job);
+    if (!criteriaState.complete) {
       return NextResponse.json(
-        { error: "All 10 mandatory criteria are required before publish" },
+        {
+          error: "All 10 mandatory criteria are required before publish",
+          missingMandatoryCriteria: criteriaState.missing,
+        },
         { status: 400 },
       );
     }
@@ -95,7 +102,7 @@ export async function POST(request: Request, { params }: Params) {
 
     return NextResponse.json({ job: updatedJob });
   } catch (error) {
-    console.error("POST /api/jobs/[id]/publish failed", error);
+    logApiError(context, error);
     return serverErrorResponse();
   }
 }

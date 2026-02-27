@@ -2,7 +2,8 @@ import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import { UserRole } from "@prisma/client";
 
-import { parseBody, serverErrorResponse } from "@/lib/api";
+import { parseBody } from "@/lib/api";
+import { createApiRequestContext, jsonError, logApiError } from "@/lib/api-logger";
 import { setSessionCookie } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { loginSchema } from "@/lib/validators";
@@ -35,6 +36,7 @@ function resolvePostAuthRoute(user: {
 }
 
 export async function POST(request: Request) {
+  const context = createApiRequestContext(request, "/api/auth/login");
   const parsed = await parseBody(request, loginSchema);
   if (!parsed.ok) {
     return parsed.response;
@@ -66,12 +68,12 @@ export async function POST(request: Request) {
     });
 
     if (!user) {
-      return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+      return jsonError(context, 401, "Invalid credentials");
     }
 
     const isValid = await bcrypt.compare(password, user.passwordHash);
     if (!isValid) {
-      return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+      return jsonError(context, 401, "Invalid credentials");
     }
 
     const dashboardRoute = resolvePostAuthRoute({
@@ -92,7 +94,7 @@ export async function POST(request: Request) {
     await setSessionCookie(response, { uid: user.id, role: user.role });
     return response;
   } catch (error) {
-    console.error("POST /api/auth/login failed", error);
-    return serverErrorResponse();
+    logApiError(context, error);
+    return jsonError(context, 500, "Internal server error");
   }
 }

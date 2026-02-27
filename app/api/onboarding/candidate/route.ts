@@ -2,6 +2,7 @@ import { UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
+import { createApiRequestContext, jsonError, logApiError } from "@/lib/api-logger";
 import {
   forbiddenResponse,
   requireSession,
@@ -13,7 +14,8 @@ import { candidateOnboardingSchema } from "@/lib/validators";
 
 export const runtime = "nodejs";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const context = createApiRequestContext(request, "/api/onboarding/candidate");
   const auth = await requireSession([UserRole.CANDIDATE]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") {
@@ -23,13 +25,19 @@ export async function GET() {
   }
 
   if (!auth.user.candidate) {
-    return NextResponse.json({ error: "Candidate profile not found" }, { status: 404 });
+    return jsonError(context, 404, "Candidate profile not found");
   }
 
-  return NextResponse.json({ candidate: auth.user.candidate });
+  try {
+    return NextResponse.json({ candidate: auth.user.candidate });
+  } catch (error) {
+    logApiError(context, error);
+    return serverErrorResponse();
+  }
 }
 
 export async function PATCH(request: Request) {
+  const context = createApiRequestContext(request, "/api/onboarding/candidate");
   const auth = await requireSession([UserRole.CANDIDATE]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") {
@@ -39,7 +47,7 @@ export async function PATCH(request: Request) {
   }
 
   if (!auth.user.candidate) {
-    return NextResponse.json({ error: "Candidate profile not found" }, { status: 404 });
+    return jsonError(context, 404, "Candidate profile not found");
   }
 
   const parsed = await parseBody(request, candidateOnboardingSchema);
@@ -58,7 +66,7 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json({ candidate: updated });
   } catch (error) {
-    console.error("PATCH /api/onboarding/candidate failed", error);
+    logApiError(context, error);
     return serverErrorResponse();
   }
 }

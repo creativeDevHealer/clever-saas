@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileUp, Shield } from "lucide-react";
 
-type UploadState = Record<"resume" | "cover" | "other", File | null>;
+type UploadKind = "resume" | "cover" | "other";
+type UploadState = Record<UploadKind, File | null>;
 
 const uploadCards: Array<{ id: keyof UploadState; title: string; hint: string }> = [
   { id: "resume", title: "Resume", hint: "PDF, DOCX" },
@@ -12,10 +13,28 @@ const uploadCards: Array<{ id: keyof UploadState; title: string; hint: string }>
   { id: "other", title: "Other file", hint: "Certification or reference" },
 ];
 
+function fileLabelFromUrl(value: string) {
+  if (!value) {
+    return "";
+  }
+
+  if (!value.includes("/")) {
+    return value;
+  }
+
+  try {
+    const decoded = decodeURIComponent(value);
+    return decoded.split("/").pop() ?? value;
+  } catch {
+    return value.split("/").pop() ?? value;
+  }
+}
+
 export default function CandidateOnboardingStepThreePage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingKind, setUploadingKind] = useState<UploadKind | null>(null);
   const [error, setError] = useState("");
   const [about, setAbout] = useState("");
   const [achievements, setAchievements] = useState("");
@@ -24,14 +43,15 @@ export default function CandidateOnboardingStepThreePage() {
     cover: null,
     other: null,
   });
-  const [existingUploadNames, setExistingUploadNames] = useState<
-    Record<keyof UploadState, string>
+  const [existingUploadUrls, setExistingUploadUrls] = useState<
+    Record<UploadKind, string>
   >({
     resume: "",
     cover: "",
     other: "",
   });
   const [hideCurrentEmployer, setHideCurrentEmployer] = useState(false);
+  const [assessmentCompleted, setAssessmentCompleted] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -41,9 +61,15 @@ export default function CandidateOnboardingStepThreePage() {
       setError("");
 
       try {
-        const response = await fetch("/api/onboarding/candidate", {
-          cache: "no-store",
-        });
+        const [response, assessmentResponse] = await Promise.all([
+          fetch("/api/onboarding/candidate", {
+            cache: "no-store",
+          }),
+          fetch("/api/assessment", {
+            cache: "no-store",
+          }),
+        ]);
+
         const payload = (await response.json()) as {
           error?: string;
           candidate?: {
@@ -54,6 +80,9 @@ export default function CandidateOnboardingStepThreePage() {
             coverLetterUrl?: string | null;
             otherFileUrl?: string | null;
           };
+        };
+        const assessmentPayload = (await assessmentResponse.json()) as {
+          completed?: boolean;
         };
 
         if (!active) {
@@ -74,11 +103,12 @@ export default function CandidateOnboardingStepThreePage() {
         setAbout(candidate.about ?? "");
         setAchievements(candidate.achievements ?? "");
         setHideCurrentEmployer(Boolean(candidate.hideCurrentEmployer));
-        setExistingUploadNames({
+        setExistingUploadUrls({
           resume: candidate.resumeUrl ?? "",
           cover: candidate.coverLetterUrl ?? "",
           other: candidate.otherFileUrl ?? "",
         });
+        setAssessmentCompleted(Boolean(assessmentPayload.completed));
       } catch {
         if (!active) {
           return;
@@ -98,6 +128,31 @@ export default function CandidateOnboardingStepThreePage() {
     };
   }, [router]);
 
+  const uploadSelectedFile = async (kind: UploadKind, file: File) => {
+    setUploadingKind(kind);
+    const formData = new FormData();
+    formData.set("kind", kind);
+    formData.set("file", file);
+
+    const response = await fetch("/api/uploads/candidate", {
+      method: "POST",
+      body: formData,
+    });
+
+    const payload = (await response.json()) as { error?: string; url?: string };
+
+    if (response.status === 401) {
+      router.push("/");
+      throw new Error("Unauthorized");
+    }
+
+    if (!response.ok || !payload.url) {
+      throw new Error(payload.error ?? `Failed to upload ${kind}.`);
+    }
+
+    return payload.url;
+  };
+
   const handleContinue = async () => {
     if (saving) {
       return;
@@ -106,11 +161,21 @@ export default function CandidateOnboardingStepThreePage() {
     setSaving(true);
     setError("");
 
-    const resumeUrl = uploads.resume?.name ?? existingUploadNames.resume;
-    const coverLetterUrl = uploads.cover?.name ?? existingUploadNames.cover;
-    const otherFileUrl = uploads.other?.name ?? existingUploadNames.other;
-
     try {
+      const uploadedUrls: Record<UploadKind, string> = {
+        resume: existingUploadUrls.resume,
+        cover: existingUploadUrls.cover,
+        other: existingUploadUrls.other,
+      };
+
+      for (const kind of Object.keys(uploads) as UploadKind[]) {
+        const file = uploads[kind];
+        if (!file) {
+          continue;
+        }
+        uploadedUrls[kind] = await uploadSelectedFile(kind, file);
+      }
+
       const response = await fetch("/api/onboarding/candidate", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -120,13 +185,20 @@ export default function CandidateOnboardingStepThreePage() {
           about: about || null,
           achievements: achievements || null,
           hideCurrentEmployer,
-          resumeUrl: resumeUrl || null,
-          coverLetterUrl: coverLetterUrl || null,
-          otherFileUrl: otherFileUrl || null,
+          resumeUrl: uploadedUrls.resume || null,
+          coverLetterUrl: uploadedUrls.cover || null,
+          otherFileUrl: uploadedUrls.other || null,
         }),
       });
 
-      const payload = (await response.json()) as { error?: string };
+      const payload = (await response.json()) as {
+        error?: string;
+        candidate?: {
+          resumeUrl?: string | null;
+          coverLetterUrl?: string | null;
+          otherFileUrl?: string | null;
+        };
+      };
 
       if (response.status === 401) {
         router.push("/");
@@ -138,10 +210,16 @@ export default function CandidateOnboardingStepThreePage() {
         return;
       }
 
+      setExistingUploadUrls({
+        resume: payload.candidate?.resumeUrl ?? "",
+        cover: payload.candidate?.coverLetterUrl ?? "",
+        other: payload.candidate?.otherFileUrl ?? "",
+      });
       router.push("/onboarding/candidate/step-4");
     } catch {
       setError("Unexpected network error while saving step 3.");
     } finally {
+      setUploadingKind(null);
       setSaving(false);
     }
   };
@@ -222,7 +300,7 @@ export default function CandidateOnboardingStepThreePage() {
               <div className="text-sm font-medium text-slate-700">Uploads</div>
               <div className="mt-3 grid gap-4 sm:grid-cols-3">
                 {uploadCards.map((card) => {
-                  const uploaded = Boolean(uploads[card.id]);
+                  const uploaded = Boolean(uploads[card.id] || existingUploadUrls[card.id]);
                   return (
                     <label
                       key={card.id}
@@ -240,12 +318,6 @@ export default function CandidateOnboardingStepThreePage() {
                         onChange={(event) => {
                           const file = event.target.files?.[0] ?? null;
                           setUploads((prev) => ({ ...prev, [card.id]: file }));
-                          if (file) {
-                            setExistingUploadNames((prev) => ({
-                              ...prev,
-                              [card.id]: file.name,
-                            }));
-                          }
                         }}
                       />
                       <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#2146f5]">
@@ -255,8 +327,18 @@ export default function CandidateOnboardingStepThreePage() {
                         {card.title}
                       </p>
                       <p className="mt-1 text-xs text-slate-500">
-                        {existingUploadNames[card.id] || card.hint}
+                        {uploads[card.id]?.name ||
+                          fileLabelFromUrl(existingUploadUrls[card.id]) ||
+                          card.hint}
                       </p>
+                      {uploadingKind === card.id ? (
+                        <p className="mt-1 text-[11px] font-semibold text-[#2146f5]">
+                          Uploading...
+                        </p>
+                      ) : null}
+                      {existingUploadUrls[card.id] ? (
+                        <p className="mt-1 text-[11px] text-emerald-600">Uploaded</p>
+                      ) : null}
                     </label>
                   );
                 })}
@@ -273,14 +355,15 @@ export default function CandidateOnboardingStepThreePage() {
                     Professional Sales Assessment
                   </h2>
                   <p className="mt-1 text-sm text-slate-600">
-                    Optional assessment with 15 questions. Can currently be
-                    completed only once and cannot be retaken or edited.
+                    Optional assessment with 15 questions. It can be completed once and
+                    scored immediately.
                   </p>
                   <button
                     type="button"
+                    onClick={() => router.push("/onboarding/candidate/assessment")}
                     className="mt-3 inline-flex rounded-full border border-[#2146f5] bg-white px-4 py-2 text-xs font-semibold text-[#2146f5]"
                   >
-                    Start assessment
+                    {assessmentCompleted ? "View completed assessment" : "Start assessment"}
                   </button>
                 </div>
               </div>
@@ -291,7 +374,7 @@ export default function CandidateOnboardingStepThreePage() {
             <button
               type="button"
               onClick={handleContinue}
-              disabled={saving || loading}
+              disabled={saving || loading || Boolean(uploadingKind)}
               className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white"
             >
               {saving ? "Saving..." : "Continue"}

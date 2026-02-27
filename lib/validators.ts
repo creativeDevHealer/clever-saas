@@ -38,6 +38,10 @@ export const candidateOnboardingSchema = z.object({
   certificationName: z.string().optional().nullable(),
   certificationStartYear: z.number().int().optional().nullable(),
   certificationEndYear: z.number().int().optional().nullable(),
+  resumeUrl: z.string().optional().nullable(),
+  coverLetterUrl: z.string().optional().nullable(),
+  otherFileUrl: z.string().optional().nullable(),
+  onboardingRole: z.enum(["candidate", "employer"]).optional(),
 });
 
 export const employerOnboardingSchema = z.object({
@@ -66,7 +70,6 @@ export const createJobSchema = z.object({
   description: z.string().optional().nullable(),
   region: z.string().optional().nullable(),
   city: z.string().optional().nullable(),
-  mandatoryCriteriaCount: z.number().int().min(0).max(10).default(0),
   agentType: z.string().optional().nullable(),
   availability: z.string().optional().nullable(),
   leadTypes: z.string().optional().nullable(),
@@ -80,6 +83,22 @@ export const createJobSchema = z.object({
 
 export const updateJobSchema = createJobSchema.partial().extend({
   status: z.enum(["DRAFT", "PENDING_PAYMENT", "LIVE", "EXPIRED"]).optional(),
+});
+
+export const fullJobPostingSchema = z.object({
+  title: z.string().min(2),
+  description: z.string().optional().nullable(),
+  agentType: z.string().min(1),
+  availability: z.string().min(1),
+  leadTypes: z.string().min(1),
+  baseSalary: z.number().int().nonnegative(),
+  totalSalary: z.number().int().nonnegative(),
+  region: z.string().min(1),
+  city: z.string().min(1),
+  positionScope: z.string().min(1),
+  employmentType: z.string().min(1),
+  interactionType: z.string().min(1),
+  optionalFieldsJson: z.string().optional().nullable(),
 });
 
 export const applyJobSchema = z.object({
@@ -113,4 +132,19 @@ export const createConversationSchema = z.object({
 
 export const messageSchema = z.object({
   body: z.string().min(1).max(2000),
+});
+
+export const assessmentSubmissionSchema = z.object({
+  answers: z
+    .array(
+      z.object({
+        questionId: z.number().int().positive(),
+        optionId: z.number().int().positive(),
+      }),
+    )
+    .min(1),
+});
+
+export const favoriteCandidateSchema = z.object({
+  candidateId: z.string().min(1),
 });

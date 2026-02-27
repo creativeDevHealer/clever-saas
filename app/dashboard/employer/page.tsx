@@ -5,6 +5,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import EmployerAdsTable from "./components/EmployerAdsTable";
 import EmployerAdsToolbar from "./components/EmployerAdsToolbar";
 import EmployerDashboardShell from "./components/EmployerDashboardShell";
+import EmployerJobPostingEditor, {
+  type EmployerJobPostingPayload,
+} from "./components/EmployerJobPostingEditor";
 import {
   type EmployerAdsSort,
   type EmployerAgentFilter,
@@ -38,6 +41,58 @@ function mapStatus(value: string): EmployerPosting["status"] {
   return "draft";
 }
 
+type JobApiItem = {
+  id: string;
+  title: string;
+  description?: string | null;
+  region?: string | null;
+  city?: string | null;
+  agentType?: string | null;
+  availability?: string | null;
+  leadTypes?: string | null;
+  baseSalary?: number | null;
+  totalSalary?: number | null;
+  positionScope?: string | null;
+  employmentType?: string | null;
+  interactionType?: string | null;
+  optionalFieldsJson?: string | null;
+  mandatoryCriteriaCount: number;
+  missingMandatoryCriteria?: string[];
+  status: "DRAFT" | "PENDING_PAYMENT" | "LIVE" | "EXPIRED";
+  createdAt: string;
+  publishedAt?: string | null;
+  expiresAt?: string | null;
+  applicantsCount?: number;
+  applications?: Array<unknown>;
+};
+
+function mapPostingFromApi(job: JobApiItem): EmployerPosting {
+  return {
+    id: job.id,
+    title: job.title,
+    description: job.description ?? null,
+    region: job.region ?? "-",
+    city: job.city ?? null,
+    rawAgentType: job.agentType ?? null,
+    availability: job.availability ?? null,
+    leadTypes: job.leadTypes ?? null,
+    baseSalary: job.baseSalary ?? null,
+    totalSalary: job.totalSalary ?? null,
+    positionScope: job.positionScope ?? null,
+    employmentType: job.employmentType ?? null,
+    interactionType: job.interactionType ?? null,
+    optionalFieldsJson: job.optionalFieldsJson ?? null,
+    agentType: mapAgentType(job.agentType),
+    mandatoryCount: job.mandatoryCriteriaCount,
+    missingMandatoryCriteria: job.missingMandatoryCriteria ?? [],
+    applicants: job.applicantsCount ?? job.applications?.length ?? 0,
+    createdAt: job.createdAt,
+    publishedAt: job.publishedAt ?? null,
+    expiresAt: job.expiresAt ?? null,
+    status: mapStatus(job.status),
+  };
+}
+
 export default function EmployerDashboard() {
   const [postings, setPostings] = useState<EmployerPosting[]>([]);
   const [subscription, setSubscription] = useState<EmployerSubscription>(fallbackSubscription);
@@ -53,6 +108,10 @@ export default function EmployerDashboard() {
   const [purchaseOpen, setPurchaseOpen] = useState(false);
   const [packagePostings, setPackagePostings] = useState(3);
   const [packageDuration, setPackageDuration] = useState<2 | 4>(2);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editorMode, setEditorMode] = useState<"create" | "edit">("create");
+  const [editingPostingId, setEditingPostingId] = useState<string | null>(null);
+  const [editorError, setEditorError] = useState("");
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -71,18 +130,7 @@ export default function EmployerDashboard() {
 
       const jobsPayload = (await jobsResponse.json()) as {
         error?: string;
-        jobs?: Array<{
-          id: string;
-          title: string;
-          region?: string | null;
-          agentType?: string | null;
-          mandatoryCriteriaCount: number;
-          status: "DRAFT" | "PENDING_PAYMENT" | "LIVE" | "EXPIRED";
-          applications?: Array<unknown>;
-          createdAt: string;
-          publishedAt?: string | null;
-          expiresAt?: string | null;
-        }>;
+        jobs?: JobApiItem[];
       };
 
       const employerPayload = (await employerResponse.json()) as {
@@ -110,20 +158,7 @@ export default function EmployerDashboard() {
         return;
       }
 
-      setPostings(
-        jobsPayload.jobs.map((job) => ({
-          id: job.id,
-          title: job.title,
-          region: job.region ?? "-",
-          agentType: mapAgentType(job.agentType),
-          mandatoryCount: job.mandatoryCriteriaCount,
-          applicants: job.applications?.length ?? 0,
-          createdAt: job.createdAt,
-          publishedAt: job.publishedAt ?? null,
-          expiresAt: job.expiresAt ?? null,
-          status: mapStatus(job.status),
-        })),
-      );
+      setPostings(jobsPayload.jobs.map(mapPostingFromApi));
 
       const subscriptionData = employerPayload.subscription;
       const employerData = employerPayload.employer;
@@ -282,6 +317,13 @@ export default function EmployerDashboard() {
     });
   }, [postings, searchValue, showDrafts, agentFilter, sortValue]);
 
+  const currentEditingPosting = useMemo(() => {
+    if (!editingPostingId) {
+      return null;
+    }
+    return postings.find((posting) => posting.id === editingPostingId) ?? null;
+  }, [postings, editingPostingId]);
+
   const runAction = useCallback(
     async (action: () => Promise<void>) => {
       if (submitting) {
@@ -300,30 +342,58 @@ export default function EmployerDashboard() {
     [submitting],
   );
 
-  const addDraft = () => {
+  const openCreateEditor = () => {
+    setEditorMode("create");
+    setEditingPostingId(null);
+    setEditorError("");
+    setEditorOpen(true);
+  };
+
+  const openEditEditor = (id: string) => {
+    setEditorMode("edit");
+    setEditingPostingId(id);
+    setEditorError("");
+    setEditorOpen(true);
+  };
+
+  const closeEditor = () => {
+    if (submitting) {
+      return;
+    }
+    setEditorOpen(false);
+    setEditingPostingId(null);
+    setEditorError("");
+  };
+
+  const savePosting = (payload: EmployerJobPostingPayload) => {
+    if (submitting) {
+      return;
+    }
+
     void runAction(async () => {
-      const response = await fetch("/api/jobs", {
-        method: "POST",
+      setEditorError("");
+      setError("");
+
+      const isEdit = editorMode === "edit";
+      const postingId = editingPostingId;
+      if (isEdit && !postingId) {
+        setEditorError("Missing posting id for update.");
+        return;
+      }
+
+      const endpoint = isEdit ? `/api/jobs/${postingId}` : "/api/jobs";
+      const method = isEdit ? "PATCH" : "POST";
+
+      const response = await fetch(endpoint, {
+        method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: "New sales posting draft",
-          region: "Not specified",
-          mandatoryCriteriaCount: 0,
-          agentType: "phone",
-          description: null,
-          city: null,
-          availability: null,
-          leadTypes: null,
-          baseSalary: null,
-          totalSalary: null,
-          positionScope: null,
-          employmentType: null,
-          interactionType: null,
-          optionalFieldsJson: null,
-        }),
+        body: JSON.stringify(payload),
       });
 
-      const payload = (await response.json()) as { error?: string };
+      const responsePayload = (await response.json()) as {
+        error?: string;
+        missingMandatoryCriteria?: string[];
+      };
 
       if (response.status === 401) {
         window.location.href = "/";
@@ -331,10 +401,18 @@ export default function EmployerDashboard() {
       }
 
       if (!response.ok) {
-        setError(payload.error ?? "Failed to create draft posting.");
+        const missing = responsePayload.missingMandatoryCriteria;
+        setEditorError(
+          missing && missing.length > 0
+            ? `${responsePayload.error ?? "Missing mandatory criteria."} (${missing.join(", ")})`
+            : responsePayload.error ?? "Failed to save posting.",
+        );
         return;
       }
 
+      setEditorOpen(false);
+      setEditingPostingId(null);
+      setNotice(isEdit ? "Job posting updated." : "Job posting created.");
       await fetchData();
     });
   };
@@ -353,29 +431,6 @@ export default function EmployerDashboard() {
 
       if (!response.ok) {
         setError(payload.error ?? "Failed to delete posting.");
-        return;
-      }
-
-      await fetchData();
-    });
-  };
-
-  const markCriteriaComplete = (id: string) => {
-    void runAction(async () => {
-      const response = await fetch(`/api/jobs/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mandatoryCriteriaCount: 10 }),
-      });
-      const payload = (await response.json()) as { error?: string };
-
-      if (response.status === 401) {
-        window.location.href = "/";
-        return;
-      }
-
-      if (!response.ok) {
-        setError(payload.error ?? "Failed to update mandatory criteria.");
         return;
       }
 
@@ -486,7 +541,7 @@ export default function EmployerDashboard() {
             showDrafts={showDrafts}
             onShowDraftsChange={setShowDrafts}
             stats={stats}
-            onCreateDraft={addDraft}
+            onCreateDraft={openCreateEditor}
             onOpenPurchase={() => setPurchaseOpen(true)}
           />
         }
@@ -515,14 +570,25 @@ export default function EmployerDashboard() {
           <EmployerAdsTable
             postings={visiblePostings}
             onDelete={deletePosting}
+            onEdit={openEditEditor}
             onPublish={publishPosting}
             onRenew={renewPosting}
-            onCompleteCriteria={markCriteriaComplete}
             onExpireNow={markExpired}
             onOpenPurchase={() => setPurchaseOpen(true)}
           />
         )}
       </EmployerDashboardShell>
+
+      <EmployerJobPostingEditor
+        key={`${editorMode}-${editingPostingId ?? "new"}-${editorOpen ? "open" : "closed"}`}
+        open={editorOpen}
+        mode={editorMode}
+        initialPosting={editorMode === "edit" ? currentEditingPosting : null}
+        submitting={submitting}
+        error={editorError}
+        onClose={closeEditor}
+        onSubmit={savePosting}
+      />
 
       {purchaseOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b102c]/55 p-4">

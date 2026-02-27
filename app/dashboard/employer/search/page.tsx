@@ -70,6 +70,7 @@ export default function EmployerSearchPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [shortlistUpdatingId, setShortlistUpdatingId] = useState<string | null>(null);
 
   const fetchCandidates = useCallback(async () => {
     setLoading(true);
@@ -79,6 +80,24 @@ export default function EmployerSearchPage() {
       const params = new URLSearchParams();
       if (query.trim()) {
         params.set("q", query.trim());
+      }
+      if (agentFilter !== "all") {
+        params.set("agentType", agentFilter);
+      }
+      if (availability !== "all") {
+        params.set("availability", availability);
+      }
+      if (salary === "8k") {
+        params.set("minSalary", "8000");
+      }
+      if (salary === "12k") {
+        params.set("minSalary", "12000");
+      }
+      if (salary === "16k") {
+        params.set("minSalary", "16000");
+      }
+      if (shortlistedOnly) {
+        params.set("shortlisted", "1");
       }
 
       const response = await fetch(`/api/candidates/search?${params.toString()}`, {
@@ -100,6 +119,7 @@ export default function EmployerSearchPage() {
             proactivityScore?: number;
             resilienceScore?: number;
           } | null;
+          shortlisted?: boolean;
         }>;
       };
 
@@ -126,7 +146,7 @@ export default function EmployerSearchPage() {
           availability: mapAvailability(candidate.availability),
           agentType: mapAgentType(candidate.agentType),
           fitPercent: deriveFitPercent(candidate.assessment),
-          shortlisted: false,
+          shortlisted: Boolean(candidate.shortlisted),
         })),
       );
     } catch {
@@ -135,7 +155,7 @@ export default function EmployerSearchPage() {
     } finally {
       setLoading(false);
     }
-  }, [query]);
+  }, [agentFilter, availability, query, salary, shortlistedOnly]);
 
   useEffect(() => {
     void fetchCandidates();
@@ -143,12 +163,6 @@ export default function EmployerSearchPage() {
 
   const filteredCandidates = useMemo(() => {
     return candidates.filter((candidate) => {
-      if (agentFilter !== "all" && candidate.agentType !== agentFilter) {
-        return false;
-      }
-      if (availability !== "all" && candidate.availability !== availability) {
-        return false;
-      }
       if (experience === "entry" && candidate.yearsExperience > 1) {
         return false;
       }
@@ -158,28 +172,51 @@ export default function EmployerSearchPage() {
       if (experience === "senior" && candidate.yearsExperience < 5) {
         return false;
       }
-      if (salary === "8k" && candidate.salaryExpectation < 8000) {
-        return false;
-      }
-      if (salary === "12k" && candidate.salaryExpectation < 12000) {
-        return false;
-      }
-      if (salary === "16k" && candidate.salaryExpectation < 16000) {
-        return false;
-      }
-      if (shortlistedOnly && !candidate.shortlisted) {
-        return false;
-      }
       return true;
     });
-  }, [candidates, agentFilter, availability, experience, salary, shortlistedOnly]);
+  }, [candidates, experience]);
 
   const toggleShortlist = (id: string) => {
-    setCandidates((prev) =>
-      prev.map((candidate) =>
-        candidate.id === id ? { ...candidate, shortlisted: !candidate.shortlisted } : candidate,
-      ),
-    );
+    const candidate = candidates.find((item) => item.id === id);
+    if (!candidate || shortlistUpdatingId) {
+      return;
+    }
+
+    setShortlistUpdatingId(id);
+    setError("");
+
+    void (async () => {
+      const nextState = !candidate.shortlisted;
+      try {
+        const response = await fetch("/api/employer/favorites", {
+          method: nextState ? "POST" : "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ candidateId: id }),
+        });
+
+        const payload = (await response.json()) as { error?: string; shortlisted?: boolean };
+
+        if (response.status === 401) {
+          window.location.href = "/";
+          return;
+        }
+
+        if (!response.ok) {
+          setError(payload.error ?? "Failed to update shortlist.");
+          return;
+        }
+
+        setCandidates((prev) =>
+          prev.map((item) =>
+            item.id === id ? { ...item, shortlisted: Boolean(payload.shortlisted) } : item,
+          ),
+        );
+      } catch {
+        setError("Unexpected network error while updating shortlist.");
+      } finally {
+        setShortlistUpdatingId(null);
+      }
+    })();
   };
 
   const messageCandidate = (id: string) => {

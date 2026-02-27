@@ -2,6 +2,7 @@ import { UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
+import { createApiRequestContext, jsonError, logApiError } from "@/lib/api-logger";
 import {
   forbiddenResponse,
   requireSession,
@@ -12,7 +13,8 @@ import { employerOnboardingSchema } from "@/lib/validators";
 
 export const runtime = "nodejs";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const context = createApiRequestContext(request, "/api/onboarding/employer");
   const auth = await requireSession([UserRole.EMPLOYER]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") {
@@ -22,7 +24,7 @@ export async function GET() {
   }
 
   if (!auth.user.employer) {
-    return NextResponse.json({ error: "Employer profile not found" }, { status: 404 });
+    return jsonError(context, 404, "Employer profile not found");
   }
 
   return NextResponse.json({
@@ -32,6 +34,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
+  const context = createApiRequestContext(request, "/api/onboarding/employer");
   const auth = await requireSession([UserRole.EMPLOYER]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") {
@@ -41,7 +44,7 @@ export async function PATCH(request: Request) {
   }
 
   if (!auth.user.employer) {
-    return NextResponse.json({ error: "Employer profile not found" }, { status: 404 });
+    return jsonError(context, 404, "Employer profile not found");
   }
 
   const parsed = await parseBody(request, employerOnboardingSchema);
@@ -83,7 +86,7 @@ export async function PATCH(request: Request) {
       subscription: updatedSubscription,
     });
   } catch (error) {
-    console.error("PATCH /api/onboarding/employer failed", error);
+    logApiError(context, error);
     return serverErrorResponse();
   }
 }

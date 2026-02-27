@@ -9,9 +9,9 @@ import {
 type EmployerAdsTableProps = {
   postings: EmployerPosting[];
   onDelete: (id: string) => void;
+  onEdit: (id: string) => void;
   onPublish: (id: string) => void;
   onRenew: (id: string) => void;
-  onCompleteCriteria: (id: string) => void;
   onExpireNow: (id: string) => void;
   onOpenPurchase: () => void;
 };
@@ -62,7 +62,7 @@ function renderPrimaryAction(
     EmployerAdsTableProps,
     | "onPublish"
     | "onRenew"
-    | "onCompleteCriteria"
+    | "onEdit"
     | "onOpenPurchase"
     | "onExpireNow"
   >,
@@ -71,7 +71,7 @@ function renderPrimaryAction(
     return (
       <button
         type="button"
-        onClick={() => handlers.onCompleteCriteria(posting.id)}
+        onClick={() => handlers.onEdit(posting.id)}
         className="inline-flex items-center justify-center rounded-lg border border-[#2146f5] px-3 py-1.5 text-xs font-semibold text-[#2146f5]"
       >
         Complete criteria
@@ -131,9 +131,9 @@ function renderPrimaryAction(
 export default function EmployerAdsTable({
   postings,
   onDelete,
+  onEdit,
   onPublish,
   onRenew,
-  onCompleteCriteria,
   onExpireNow,
   onOpenPurchase,
 }: EmployerAdsTableProps) {
@@ -211,14 +211,15 @@ export default function EmployerAdsTable({
                   <td className="px-4 py-4">
                     <div className="flex flex-wrap items-center justify-center gap-2">
                       {renderPrimaryAction(posting, {
+                        onEdit,
                         onPublish,
                         onRenew,
-                        onCompleteCriteria,
                         onOpenPurchase,
                         onExpireNow,
                       })}
                       <button
                         type="button"
+                        onClick={() => onEdit(posting.id)}
                         className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500"
                         aria-label="Edit posting"
                       >

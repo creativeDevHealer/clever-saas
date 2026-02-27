@@ -1,6 +1,7 @@
-import { SubscriptionType, UserRole } from "@prisma/client";
+import { Prisma, SubscriptionType, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
+import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import {
   forbiddenResponse,
   requireSession,
@@ -11,6 +12,69 @@ import { candidateSearchQuerySchema } from "@/lib/validators";
 
 export const runtime = "nodejs";
 
+function buildAgentTypeCondition(agentType: string | undefined) {
+  if (!agentType) {
+    return undefined;
+  }
+
+  const normalized = agentType.toLowerCase().trim();
+  if (!normalized) {
+    return undefined;
+  }
+
+  if (normalized === "front") {
+    return {
+      OR: [
+        { agentType: { contains: "front", mode: "insensitive" as const } },
+        { agentType: { contains: "person", mode: "insensitive" as const } },
+      ],
+    };
+  }
+
+  if (normalized === "commission") {
+    return {
+      agentType: { contains: "commission", mode: "insensitive" as const },
+    };
+  }
+
+  return {
+    agentType: { contains: normalized, mode: "insensitive" as const },
+  };
+}
+
+function buildAvailabilityCondition(availability: string | undefined) {
+  if (!availability) {
+    return undefined;
+  }
+
+  const normalized = availability.toLowerCase().trim();
+  if (!normalized || normalized === "all") {
+    return undefined;
+  }
+
+  if (normalized === "immediate") {
+    return {
+      availability: { contains: "immediate", mode: "insensitive" as const },
+    };
+  }
+
+  if (normalized === "week") {
+    return {
+      availability: { contains: "week", mode: "insensitive" as const },
+    };
+  }
+
+  if (normalized === "month") {
+    return {
+      availability: { contains: "month", mode: "insensitive" as const },
+    };
+  }
+
+  return {
+    availability: { contains: normalized, mode: "insensitive" as const },
+  };
+}
+
 function getPublicCandidateName(fullName: string, hideIdentity: boolean) {
   if (!hideIdentity) {
     return fullName;
@@ -20,6 +84,7 @@ function getPublicCandidateName(fullName: string, hideIdentity: boolean) {
 }
 
 export async function GET(request: Request) {
+  const context = createApiRequestContext(request, "/api/candidates/search");
   const auth = await requireSession([UserRole.EMPLOYER]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
@@ -54,60 +119,97 @@ export async function GET(request: Request) {
   }
 
   const { q, agentType, availability, minSalary, maxSalary } = parsed.data;
+  const agentTypeCondition = buildAgentTypeCondition(agentType);
+  const availabilityCondition = buildAvailabilityCondition(availability);
+  const shortlistedOnly =
+    searchParams.get("shortlisted") === "1" ||
+    searchParams.get("shortlisted") === "true";
 
-  const candidates = await prisma.candidateProfile.findMany({
-    where: {
-      onboardingCompleted: true,
-      agentType: agentType || undefined,
-      availability: availability || undefined,
-      baseSalaryExpectation:
-        minSalary || maxSalary
-          ? {
-              gte: minSalary ?? undefined,
-              lte: maxSalary ?? undefined,
-            }
-          : undefined,
-      OR: q
-        ? [
-            { user: { fullName: { contains: q, mode: "insensitive" } } },
-            { about: { contains: q, mode: "insensitive" } },
-            { region: { contains: q, mode: "insensitive" } },
-          ]
-        : undefined,
-    },
-    include: {
-      user: {
-        select: { id: true, fullName: true, email: true },
+  try {
+    const andConditions: Prisma.CandidateProfileWhereInput[] = [];
+    if (agentTypeCondition) {
+      andConditions.push(agentTypeCondition);
+    }
+    if (availabilityCondition) {
+      andConditions.push(availabilityCondition);
+    }
+    if (q) {
+      andConditions.push({
+        OR: [
+          { user: { fullName: { contains: q, mode: "insensitive" } } },
+          { about: { contains: q, mode: "insensitive" } },
+          { region: { contains: q, mode: "insensitive" } },
+        ],
+      });
+    }
+    if (shortlistedOnly) {
+      andConditions.push({
+        favorites: {
+          some: {
+            employerId: employer.id,
+          },
+        },
+      });
+    }
+
+    const candidates = await prisma.candidateProfile.findMany({
+      where: {
+        onboardingCompleted: true,
+        baseSalaryExpectation:
+          minSalary || maxSalary
+            ? {
+                gte: minSalary ?? undefined,
+                lte: maxSalary ?? undefined,
+              }
+            : undefined,
+        AND: andConditions.length > 0 ? andConditions : undefined,
       },
-      assessment: {
-        select: {
-          confidenceScore: true,
-          objectionHandlingScore: true,
-          proactivityScore: true,
-          resilienceScore: true,
+      include: {
+        user: {
+          select: { id: true, fullName: true, email: true },
+        },
+        assessment: {
+          select: {
+            confidenceScore: true,
+            objectionHandlingScore: true,
+            proactivityScore: true,
+            resilienceScore: true,
+          },
+        },
+        favorites: {
+          where: {
+            employerId: employer.id,
+          },
+          select: {
+            id: true,
+          },
         },
       },
-    },
-    orderBy: { updatedAt: "desc" },
-  });
+      orderBy: { updatedAt: "desc" },
+    });
 
-  return NextResponse.json({
-    candidates: candidates.map((candidate) => ({
-      id: candidate.id,
-      userId: candidate.user.id,
-      fullName: getPublicCandidateName(
-        candidate.user.fullName,
-        candidate.hideCurrentEmployer,
-      ),
-      email: candidate.hideCurrentEmployer ? null : candidate.user.email,
-      agentType: candidate.agentType,
-      availability: candidate.availability,
-      baseSalaryExpectation: candidate.baseSalaryExpectation,
-      totalSalaryExpectation: candidate.totalSalaryExpectation,
-      region: candidate.region,
-      city: candidate.city,
-      about: candidate.about,
-      assessment: candidate.assessment,
-    })),
-  });
+    return NextResponse.json({
+      candidates: candidates.map((candidate) => ({
+        id: candidate.id,
+        userId: candidate.user.id,
+        fullName: getPublicCandidateName(
+          candidate.user.fullName,
+          candidate.hideCurrentEmployer,
+        ),
+        email: candidate.hideCurrentEmployer ? null : candidate.user.email,
+        agentType: candidate.agentType,
+        availability: candidate.availability,
+        baseSalaryExpectation: candidate.baseSalaryExpectation,
+        totalSalaryExpectation: candidate.totalSalaryExpectation,
+        region: candidate.region,
+        city: candidate.city,
+        about: candidate.about,
+        assessment: candidate.assessment,
+        shortlisted: candidate.favorites.length > 0,
+      })),
+    });
+  } catch (error) {
+    logApiError(context, error);
+    return NextResponse.json({ error: "Failed to search candidates." }, { status: 500 });
+  }
 }

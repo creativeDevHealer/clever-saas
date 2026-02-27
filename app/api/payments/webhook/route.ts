@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 
+import { createApiRequestContext, jsonError, logApiError } from "@/lib/api-logger";
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
 import {
@@ -28,14 +29,12 @@ async function handleCheckoutFailed(session: Stripe.Checkout.Session) {
 }
 
 export async function POST(request: Request) {
+  const context = createApiRequestContext(request, "/api/payments/webhook");
   const signature = request.headers.get("stripe-signature");
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
   if (!signature || !webhookSecret) {
-    return NextResponse.json(
-      { error: "Missing Stripe webhook signature or secret." },
-      { status: 400 },
-    );
+    return jsonError(context, 400, "Missing Stripe webhook signature or secret.");
   }
 
   const payload = await request.text();
@@ -45,8 +44,8 @@ export async function POST(request: Request) {
     const stripe = getStripe();
     event = stripe.webhooks.constructEvent(payload, signature, webhookSecret);
   } catch (error) {
-    console.error("POST /api/payments/webhook signature verification failed", error);
-    return NextResponse.json({ error: "Invalid signature." }, { status: 400 });
+    logApiError(context, error, { phase: "verify-signature" });
+    return jsonError(context, 400, "Invalid signature.");
   }
 
   try {
@@ -63,10 +62,9 @@ export async function POST(request: Request) {
         break;
     }
   } catch (error) {
-    console.error("POST /api/payments/webhook processing failed", error);
-    return NextResponse.json({ error: "Webhook processing failed." }, { status: 500 });
+    logApiError(context, error, { phase: "process-event", eventType: event.type });
+    return jsonError(context, 500, "Webhook processing failed.");
   }
 
   return NextResponse.json({ received: true });
 }
-

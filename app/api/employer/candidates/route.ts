@@ -1,11 +1,13 @@
 import { CandidatePipelineStage, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
+import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import {
   forbiddenResponse,
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
+import { serverErrorResponse } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -27,6 +29,7 @@ const stageMap: Record<string, CandidatePipelineStage | undefined> = {
 };
 
 export async function GET(request: Request) {
+  const context = createApiRequestContext(request, "/api/employer/candidates");
   const auth = await requireSession([UserRole.EMPLOYER]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") {
@@ -39,47 +42,76 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Employer profile missing" }, { status: 404 });
   }
 
-  const { searchParams } = new URL(request.url);
-  const q = searchParams.get("q")?.toLowerCase().trim() ?? "";
-  const stage = stageMap[searchParams.get("stage") ?? "all"];
-  const agentType = searchParams.get("agentType") ?? "";
+  try {
+    const { searchParams } = new URL(request.url);
+    const q = searchParams.get("q")?.toLowerCase().trim() ?? "";
+    const stage = stageMap[searchParams.get("stage") ?? "all"];
+    const agentType = searchParams.get("agentType") ?? "";
+    const shortlistedOnly =
+      searchParams.get("shortlisted") === "1" ||
+      searchParams.get("shortlisted") === "true";
 
-  const applications = await prisma.application.findMany({
-    where: {
-      employerId: auth.user.employer.id,
-      stage: stage ?? undefined,
-      candidate: {
-        agentType: agentType || undefined,
-      },
-      OR: q
-        ? [
-            { candidateUser: { fullName: { contains: q, mode: "insensitive" } } },
-            { job: { title: { contains: q, mode: "insensitive" } } },
-          ]
-        : undefined,
-    },
-    include: {
-      candidate: true,
-      candidateUser: {
-        select: { fullName: true, email: true, id: true },
-      },
-      job: {
-        select: { title: true, id: true },
-      },
-    },
-    orderBy: { updatedAt: "desc" },
-  });
-
-  const rows = await Promise.all(
-    applications.map(async (application) => {
-      const match = await prisma.candidateJobMatch.findUnique({
-        where: {
-          candidateId_jobId: {
-            candidateId: application.candidateId,
-            jobId: application.jobId,
-          },
+    const applications = await prisma.application.findMany({
+      where: {
+        employerId: auth.user.employer.id,
+        stage: stage ?? undefined,
+        candidate: {
+          agentType: agentType || undefined,
+          favorites: shortlistedOnly
+            ? {
+                some: {
+                  employerId: auth.user.employer.id,
+                },
+              }
+            : undefined,
         },
-      });
+        OR: q
+          ? [
+              { candidateUser: { fullName: { contains: q, mode: "insensitive" } } },
+              { job: { title: { contains: q, mode: "insensitive" } } },
+            ]
+          : undefined,
+      },
+      include: {
+        candidate: true,
+        candidateUser: {
+          select: { fullName: true, email: true, id: true },
+        },
+        job: {
+          select: { title: true, id: true },
+        },
+      },
+      orderBy: { updatedAt: "desc" },
+    });
+
+    const candidateIds = Array.from(new Set(applications.map((application) => application.candidateId)));
+    const jobIds = Array.from(new Set(applications.map((application) => application.jobId)));
+
+    const [matches, favorites] = await Promise.all([
+      prisma.candidateJobMatch.findMany({
+        where: {
+          candidateId: { in: candidateIds },
+          jobId: { in: jobIds },
+        },
+      }),
+      prisma.employerCandidateFavorite.findMany({
+        where: {
+          employerId: auth.user.employer.id,
+          candidateId: { in: candidateIds },
+        },
+        select: { candidateId: true },
+      }),
+    ]);
+
+    const matchByPair = new Map<string, number>();
+    for (const match of matches) {
+      matchByPair.set(`${match.candidateId}:${match.jobId}`, match.scorePercent);
+    }
+
+    const shortlistedCandidateIds = new Set(favorites.map((favorite) => favorite.candidateId));
+
+    const rows = applications.map((application) => {
+      const matchKey = `${application.candidateId}:${application.jobId}`;
 
       return {
         applicationId: application.id,
@@ -97,16 +129,21 @@ export async function GET(request: Request) {
         jobTitle: application.job.title,
         stage: application.stage,
         note: application.note,
-        fitPercent: match?.scorePercent ?? 0,
+        fitPercent: matchByPair.get(matchKey) ?? 0,
         updatedAt: application.updatedAt,
+        shortlisted: shortlistedCandidateIds.has(application.candidate.id),
       };
-    }),
-  );
+    });
 
-  return NextResponse.json({ candidates: rows });
+    return NextResponse.json({ candidates: rows });
+  } catch (error) {
+    logApiError(context, error);
+    return serverErrorResponse();
+  }
 }
 
 export async function PATCH(request: Request) {
+  const context = createApiRequestContext(request, "/api/employer/candidates");
   const auth = await requireSession([UserRole.EMPLOYER]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") {
@@ -119,27 +156,32 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Employer profile missing" }, { status: 404 });
   }
 
-  const body = (await request.json()) as {
-    applicationId?: string;
-    stage?: CandidatePipelineStage;
-  };
-  if (!body.applicationId || !body.stage) {
-    return NextResponse.json({ error: "applicationId and stage are required" }, { status: 400 });
+  try {
+    const body = (await request.json()) as {
+      applicationId?: string;
+      stage?: CandidatePipelineStage;
+    };
+    if (!body.applicationId || !body.stage) {
+      return NextResponse.json({ error: "applicationId and stage are required" }, { status: 400 });
+    }
+
+    const updated = await prisma.application.updateMany({
+      where: {
+        id: body.applicationId,
+        employerId: auth.user.employer.id,
+      },
+      data: {
+        stage: body.stage,
+      },
+    });
+
+    if (updated.count === 0) {
+      return NextResponse.json({ error: "Application not found" }, { status: 404 });
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    logApiError(context, error);
+    return serverErrorResponse();
   }
-
-  const updated = await prisma.application.updateMany({
-    where: {
-      id: body.applicationId,
-      employerId: auth.user.employer.id,
-    },
-    data: {
-      stage: body.stage,
-    },
-  });
-
-  if (updated.count === 0) {
-    return NextResponse.json({ error: "Application not found" }, { status: 404 });
-  }
-
-  return NextResponse.json({ success: true });
 }

@@ -1,6 +1,7 @@
 import { UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
+import { createApiRequestContext, jsonError, logApiError } from "@/lib/api-logger";
 import {
   forbiddenResponse,
   requireSession,
@@ -13,6 +14,7 @@ import { finalizeCheckout, parseCheckoutMetadata } from "@/lib/subscription";
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
+  const context = createApiRequestContext(request, "/api/payments/checkout-status");
   const auth = await requireSession([UserRole.EMPLOYER]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
@@ -20,14 +22,14 @@ export async function GET(request: Request) {
   }
 
   if (!auth.user.employer) {
-    return NextResponse.json({ error: "Employer profile missing" }, { status: 404 });
+    return jsonError(context, 404, "Employer profile missing");
   }
 
   const { searchParams } = new URL(request.url);
   const sessionId = searchParams.get("session_id");
 
   if (!sessionId) {
-    return NextResponse.json({ error: "session_id is required" }, { status: 400 });
+    return jsonError(context, 400, "session_id is required");
   }
 
   const checkoutRecord = await prisma.stripeCheckoutSession.findUnique({
@@ -55,10 +57,7 @@ export async function GET(request: Request) {
     const metadata = parseCheckoutMetadata(session);
 
     if (!metadata) {
-      return NextResponse.json(
-        { error: "Invalid checkout metadata on Stripe session." },
-        { status: 400 },
-      );
+      return jsonError(context, 400, "Invalid checkout metadata on Stripe session.");
     }
 
     if (metadata.employerId !== auth.user.employer.id) {
@@ -92,10 +91,7 @@ export async function GET(request: Request) {
       status: "pending",
     });
   } catch (error) {
-    console.error("GET /api/payments/checkout-status failed", error);
-    return NextResponse.json(
-      { error: "Failed to verify checkout session status." },
-      { status: 500 },
-    );
+    logApiError(context, error);
+    return jsonError(context, 500, "Failed to verify checkout session status.");
   }
 }

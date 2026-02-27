@@ -2,6 +2,7 @@ import { UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
+import { createApiRequestContext, jsonError, logApiError } from "@/lib/api-logger";
 import {
   forbiddenResponse,
   requireSession,
@@ -15,6 +16,7 @@ import { checkoutSessionSchema } from "@/lib/validators";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
+  const context = createApiRequestContext(request, "/api/payments/checkout");
   const auth = await requireSession([UserRole.EMPLOYER]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
@@ -22,7 +24,7 @@ export async function POST(request: Request) {
   }
 
   if (!auth.user.employer) {
-    return NextResponse.json({ error: "Employer profile missing" }, { status: 404 });
+    return jsonError(context, 404, "Employer profile missing");
   }
 
   const parsed = await parseBody(request, checkoutSessionSchema);
@@ -38,13 +40,13 @@ export async function POST(request: Request) {
       parsed.data.durationWeeks as 2 | 4,
     );
     const currency = "usd";
-    const context = parsed.data.context ?? "onboarding";
+    const checkoutContext = parsed.data.context ?? "onboarding";
     const successUrl =
-      context === "dashboard"
+      checkoutContext === "dashboard"
         ? `${appUrl}/dashboard/employer?checkout_session={CHECKOUT_SESSION_ID}`
         : `${appUrl}/onboarding/employer/activation?session_id={CHECKOUT_SESSION_ID}`;
     const cancelUrl =
-      context === "dashboard"
+      checkoutContext === "dashboard"
         ? `${appUrl}/dashboard/employer?payment=cancelled`
         : `${appUrl}/onboarding/employer/step-2?payment=cancelled`;
 
@@ -81,10 +83,7 @@ export async function POST(request: Request) {
     });
 
     if (!session.url) {
-      return NextResponse.json(
-        { error: "Failed to initialize Stripe Checkout session." },
-        { status: 500 },
-      );
+      return jsonError(context, 500, "Failed to initialize Stripe Checkout session.");
     }
 
     await prisma.stripeCheckoutSession.upsert({
@@ -115,7 +114,7 @@ export async function POST(request: Request) {
       checkoutUrl: session.url,
     });
   } catch (error) {
-    console.error("POST /api/payments/checkout failed", error);
+    logApiError(context, error);
     return serverErrorResponse();
   }
 }
