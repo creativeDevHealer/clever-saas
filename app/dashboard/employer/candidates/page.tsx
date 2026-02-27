@@ -24,10 +24,11 @@ type CandidateRowWithMeta = EmployerCandidateRow & {
 function mapAgentType(value: string | null | undefined): EmployerAgentType {
   const normalized = value?.toLowerCase().trim() ?? "";
 
+  if (normalized.includes("frontline")) return "frontline";
+  if (normalized.includes("retail")) return "retail_floor";
+  if (normalized.includes("hybrid")) return "hybrid";
   if (normalized.includes("field")) return "field";
-  if (normalized.includes("front") || normalized.includes("person")) return "front";
-  if (normalized.includes("online") || normalized.includes("digital")) return "online";
-  if (normalized.includes("commission")) return "commission";
+  if (normalized.includes("manager")) return "manager";
   return "phone";
 }
 

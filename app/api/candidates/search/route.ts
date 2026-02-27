@@ -22,18 +22,27 @@ function buildAgentTypeCondition(agentType: string | undefined) {
     return undefined;
   }
 
-  if (normalized === "front") {
+  if (normalized === "frontline" || normalized === "front") {
     return {
-      OR: [
-        { agentType: { contains: "front", mode: "insensitive" as const } },
-        { agentType: { contains: "person", mode: "insensitive" as const } },
-      ],
+      agentType: { contains: "front", mode: "insensitive" as const },
     };
   }
 
-  if (normalized === "commission") {
+  if (normalized === "retail_floor") {
     return {
-      agentType: { contains: "commission", mode: "insensitive" as const },
+      agentType: { contains: "retail", mode: "insensitive" as const },
+    };
+  }
+
+  if (normalized === "hybrid") {
+    return {
+      agentType: { contains: "hybrid", mode: "insensitive" as const },
+    };
+  }
+
+  if (normalized === "manager") {
+    return {
+      agentType: { contains: "manager", mode: "insensitive" as const },
     };
   }
 
@@ -222,6 +231,8 @@ export async function GET(request: Request) {
         availability: candidate.availability,
         baseSalaryExpectation: candidate.baseSalaryExpectation,
         totalSalaryExpectation: candidate.totalSalaryExpectation,
+        experienceBracket: candidate.experienceBracket,
+        customerTypes: candidate.customerTypes,
         region: candidate.region,
         city: candidate.city,
         about: candidate.about,

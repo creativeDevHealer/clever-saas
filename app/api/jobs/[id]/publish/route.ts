@@ -10,6 +10,7 @@ import {
 } from "@/lib/auth";
 import { validateMandatoryCriteria } from "@/lib/job-posting";
 import { recalculateJobMatches } from "@/lib/match-service";
+import { getMatchThreshold } from "@/lib/matching";
 import { prisma } from "@/lib/prisma";
 import { publishJobSchema } from "@/lib/validators";
 
@@ -100,10 +101,11 @@ export async function POST(request: Request, { params }: Params) {
 
     await recalculateJobMatches(prisma, updatedJob.id);
 
+    const threshold = getMatchThreshold();
     const candidateMatches = await prisma.candidateJobMatch.findMany({
       where: {
         jobId: updatedJob.id,
-        scorePercent: { gte: 60 },
+        scorePercent: { gte: threshold },
       },
       include: {
         candidate: {

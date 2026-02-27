@@ -1,6 +1,10 @@
 import { Briefcase, CircleDollarSign, MessageSquare, User } from "lucide-react";
 
 import { type EmployerAgentType, AGENT_LABELS } from "./ads-types";
+import {
+  CUSTOMER_TYPE_OPTIONS,
+  EXPERIENCE_BRACKET_OPTIONS,
+} from "@/lib/matching-criteria";
 
 export type SearchCandidateCard = {
   id: string;
@@ -8,8 +12,9 @@ export type SearchCandidateCard = {
   headline: string;
   bio: string;
   salaryExpectation: number;
-  yearsExperience: number;
-  availability: "immediate" | "week" | "month";
+  experienceBracket: string;
+  customerTypes: string[];
+  availability: string | null;
   agentType: EmployerAgentType;
   fitPercent: number;
   shortlisted: boolean;
@@ -19,22 +24,22 @@ type EmployerSearchResultsProps = {
   candidates: SearchCandidateCard[];
   onToggleShortlist: (id: string) => void;
   onMessage: (id: string) => void;
-};
-
-const availabilityLabel: Record<SearchCandidateCard["availability"], string> = {
-  immediate: "Immediate",
-  week: "Within 1 week",
-  month: "Within 1 month",
+  onReport: (id: string) => void;
 };
 
 function formatSalary(value: number) {
   return value.toLocaleString("en-US");
 }
 
+function optionLabel(options: Array<{ value: string; label: string }>, value: string) {
+  return options.find((option) => option.value === value)?.label ?? value;
+}
+
 export default function EmployerSearchResults({
   candidates,
   onToggleShortlist,
   onMessage,
+  onReport,
 }: EmployerSearchResultsProps) {
   return (
     <section className="px-6 py-6">
@@ -82,12 +87,24 @@ export default function EmployerSearchResults({
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <Briefcase className="h-3.5 w-3.5 text-slate-400" />
-                  {candidate.yearsExperience}+ years
+                  {optionLabel(EXPERIENCE_BRACKET_OPTIONS, candidate.experienceBracket)}
                 </span>
               </div>
-              <div className="text-slate-500">
-                Availability: {availabilityLabel[candidate.availability]}
-              </div>
+              {candidate.customerTypes.length > 0 ? (
+                <div className="flex flex-wrap gap-2 text-[11px] text-slate-500">
+                  {candidate.customerTypes.map((value) => (
+                    <span
+                      key={`${candidate.id}-${value}`}
+                      className="rounded-full bg-[#F6F8FC] px-3 py-1 font-semibold text-slate-700"
+                    >
+                      {optionLabel(CUSTOMER_TYPE_OPTIONS, value)}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              {candidate.availability ? (
+                <div className="text-slate-500">Availability: {candidate.availability}</div>
+              ) : null}
             </div>
 
             <div className="mt-4 flex items-center justify-between gap-2">
@@ -107,6 +124,13 @@ export default function EmployerSearchResults({
                 {candidate.shortlisted ? "Remove" : "Shortlist"}
               </button>
             </div>
+            <button
+              type="button"
+              onClick={() => onReport(candidate.id)}
+              className="mt-3 text-xs font-semibold text-red-500"
+            >
+              Report candidate
+            </button>
           </article>
         ))}
       </div>

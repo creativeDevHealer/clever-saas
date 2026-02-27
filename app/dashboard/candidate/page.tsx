@@ -3,6 +3,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import CandidateDashboardShell from "./components/CandidateDashboardShell";
+import {
+  AGENT_TYPE_OPTIONS,
+  CUSTOMER_TYPE_OPTIONS,
+  EMPLOYMENT_EXTENT_OPTIONS,
+  EMPLOYMENT_TYPE_OPTIONS,
+  EXPERIENCE_BRACKET_OPTIONS,
+  GEOGRAPHIC_FOCUS_OPTIONS,
+  LANGUAGE_OPTIONS,
+  LEAD_ORIGIN_OPTIONS,
+  parseMultiSelect,
+} from "@/lib/matching-criteria";
 
 type RecommendedJob = {
   id: string;
@@ -10,7 +21,7 @@ type RecommendedJob = {
   title: string;
   location: string;
   agentType: string;
-  availability: string;
+  employment: string;
   salaryRange: string;
   match: number;
   postedAt: string | null;
@@ -30,11 +41,41 @@ function formatPostedAt(value: string | null) {
   return new Intl.DateTimeFormat("en-GB").format(date);
 }
 
+function optionLabel(options: Array<{ value: string; label: string }>, value: string) {
+  return options.find((option) => option.value === value)?.label ?? value;
+}
+
+function formatAgentType(value: string | null | undefined) {
+  const values = parseMultiSelect(value);
+  if (!values.length) return "-";
+  return values.map((item) => optionLabel(AGENT_TYPE_OPTIONS, item)).join(", ");
+}
+
+function formatEmployment(
+  employmentType: string | null | undefined,
+  employmentExtent: string | null | undefined,
+) {
+  const parts: string[] = [];
+  if (employmentType) {
+    parts.push(optionLabel(EMPLOYMENT_TYPE_OPTIONS, employmentType));
+  }
+  if (employmentExtent) {
+    parts.push(optionLabel(EMPLOYMENT_EXTENT_OPTIONS, employmentExtent));
+  }
+  return parts.length > 0 ? parts.join(" / ") : "-";
+}
+
 export default function CandidateDashboardPage() {
   const [jobs, setJobs] = useState<RecommendedJob[]>([]);
   const [query, setQuery] = useState("");
   const [agentTypeFilter, setAgentTypeFilter] = useState("all");
-  const [availabilityFilter, setAvailabilityFilter] = useState("all");
+  const [employmentTypeFilter, setEmploymentTypeFilter] = useState("all");
+  const [geographicFocusFilter, setGeographicFocusFilter] = useState("all");
+  const [languageFilter, setLanguageFilter] = useState("all");
+  const [employmentExtentFilter, setEmploymentExtentFilter] = useState("all");
+  const [leadTypeFilter, setLeadTypeFilter] = useState("all");
+  const [experienceFilter, setExperienceFilter] = useState("all");
+  const [customerTypeFilter, setCustomerTypeFilter] = useState("all");
   const [minSalaryFilter, setMinSalaryFilter] = useState("");
   const [maxSalaryFilter, setMaxSalaryFilter] = useState("");
   const [assessmentScores, setAssessmentScores] = useState<
@@ -44,6 +85,7 @@ export default function CandidateDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [applyingJobId, setApplyingJobId] = useState<string | null>(null);
+  const [reportingJobId, setReportingJobId] = useState<string | null>(null);
 
   const fetchJobs = useCallback(async () => {
     setLoading(true);
@@ -53,7 +95,13 @@ export default function CandidateDashboardPage() {
       const params = new URLSearchParams();
       if (query.trim()) params.set("q", query.trim());
       if (agentTypeFilter !== "all") params.set("agentType", agentTypeFilter);
-      if (availabilityFilter !== "all") params.set("availability", availabilityFilter);
+      if (employmentTypeFilter !== "all") params.set("employmentType", employmentTypeFilter);
+      if (geographicFocusFilter !== "all") params.set("geographicFocus", geographicFocusFilter);
+      if (languageFilter !== "all") params.set("languages", languageFilter);
+      if (employmentExtentFilter !== "all") params.set("employmentExtent", employmentExtentFilter);
+      if (leadTypeFilter !== "all") params.set("leadTypes", leadTypeFilter);
+      if (experienceFilter !== "all") params.set("experienceBracket", experienceFilter);
+      if (customerTypeFilter !== "all") params.set("customerTypes", customerTypeFilter);
       if (minSalaryFilter.trim()) params.set("minSalary", minSalaryFilter.trim());
       if (maxSalaryFilter.trim()) params.set("maxSalary", maxSalaryFilter.trim());
 
@@ -68,7 +116,8 @@ export default function CandidateDashboardPage() {
           employerName: string;
           title: string;
           agentType?: string | null;
-          availability?: string | null;
+          employmentType?: string | null;
+          employmentExtent?: string | null;
           baseSalary?: number | null;
           totalSalary?: number | null;
           region?: string | null;
@@ -103,8 +152,8 @@ export default function CandidateDashboardPage() {
           id: job.id,
           company: job.employerName,
           title: job.title,
-          agentType: job.agentType ?? "-",
-          availability: job.availability ?? "-",
+          agentType: formatAgentType(job.agentType),
+          employment: formatEmployment(job.employmentType, job.employmentExtent),
           salaryRange:
             job.totalSalary != null || job.baseSalary != null
               ? `${job.baseSalary ?? 0} - ${job.totalSalary ?? job.baseSalary ?? 0}`
@@ -148,7 +197,19 @@ export default function CandidateDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [agentTypeFilter, availabilityFilter, maxSalaryFilter, minSalaryFilter, query]);
+  }, [
+    agentTypeFilter,
+    employmentTypeFilter,
+    geographicFocusFilter,
+    languageFilter,
+    employmentExtentFilter,
+    leadTypeFilter,
+    experienceFilter,
+    customerTypeFilter,
+    maxSalaryFilter,
+    minSalaryFilter,
+    query,
+  ]);
 
   useEffect(() => {
     void fetchJobs();
@@ -198,6 +259,53 @@ export default function CandidateDashboardPage() {
     }
   };
 
+  const reportJob = async (id: string) => {
+    if (reportingJobId) {
+      return;
+    }
+
+    const reason = window.prompt("Why are you reporting this job?");
+    if (!reason) {
+      return;
+    }
+
+    const details = window.prompt("Additional details (optional)") || null;
+
+    setReportingJobId(id);
+    setError("");
+
+    try {
+      const response = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          targetType: "JOB",
+          targetId: id,
+          reason,
+          details,
+        }),
+      });
+
+      const payload = (await response.json()) as { error?: string };
+
+      if (response.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+
+      if (!response.ok) {
+        setError(payload.error ?? "Failed to submit report.");
+        return;
+      }
+
+      window.alert("Report submitted. Thank you.");
+    } catch {
+      setError("Unexpected network error while submitting report.");
+    } finally {
+      setReportingJobId(null);
+    }
+  };
+
   return (
     <CandidateDashboardShell>
       <div className="space-y-6 px-6 py-6 text-slate-900 md:px-8 md:py-8" dir="rtl">
@@ -233,7 +341,7 @@ export default function CandidateDashboardPage() {
         </section>
 
         <section className="rounded-xl border border-slate-200 bg-white p-4">
-          <div className="grid gap-3 md:grid-cols-5">
+          <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -246,21 +354,95 @@ export default function CandidateDashboardPage() {
               className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
             >
               <option value="all">All agent types</option>
-              <option value="phone">Phone sales</option>
-              <option value="field">Field sales</option>
-              <option value="front">In-person sales</option>
-              <option value="online">Online sales</option>
-              <option value="commission">Commission-only</option>
+              {AGENT_TYPE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
             </select>
             <select
-              value={availabilityFilter}
-              onChange={(event) => setAvailabilityFilter(event.target.value)}
+              value={employmentTypeFilter}
+              onChange={(event) => setEmploymentTypeFilter(event.target.value)}
               className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
             >
-              <option value="all">All availability</option>
-              <option value="immediate">Immediate</option>
-              <option value="week">Within week</option>
-              <option value="month">Within month</option>
+              <option value="all">All employment types</option>
+              {EMPLOYMENT_TYPE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={geographicFocusFilter}
+              onChange={(event) => setGeographicFocusFilter(event.target.value)}
+              className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+            >
+              <option value="all">All regions</option>
+              {GEOGRAPHIC_FOCUS_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={languageFilter}
+              onChange={(event) => setLanguageFilter(event.target.value)}
+              className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+            >
+              <option value="all">All languages</option>
+              {LANGUAGE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={employmentExtentFilter}
+              onChange={(event) => setEmploymentExtentFilter(event.target.value)}
+              className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+            >
+              <option value="all">All employment extents</option>
+              {EMPLOYMENT_EXTENT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={leadTypeFilter}
+              onChange={(event) => setLeadTypeFilter(event.target.value)}
+              className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+            >
+              <option value="all">All lead types</option>
+              {LEAD_ORIGIN_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={experienceFilter}
+              onChange={(event) => setExperienceFilter(event.target.value)}
+              className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+            >
+              <option value="all">All experience</option>
+              {EXPERIENCE_BRACKET_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={customerTypeFilter}
+              onChange={(event) => setCustomerTypeFilter(event.target.value)}
+              className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+            >
+              <option value="all">All customer types</option>
+              {CUSTOMER_TYPE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
             </select>
             <input
               value={minSalaryFilter}
@@ -300,7 +482,7 @@ export default function CandidateDashboardPage() {
                   <th className="px-5 py-3 text-right font-medium">Role</th>
                   <th className="px-5 py-3 text-right font-medium">Location</th>
                   <th className="px-5 py-3 text-right font-medium">Agent type</th>
-                  <th className="px-5 py-3 text-right font-medium">Availability</th>
+                  <th className="px-5 py-3 text-right font-medium">Employment</th>
                   <th className="px-5 py-3 text-right font-medium">Salary</th>
                   <th className="px-5 py-3 text-right font-medium">Match</th>
                   <th className="px-5 py-3 text-right font-medium">Posted</th>
@@ -314,7 +496,7 @@ export default function CandidateDashboardPage() {
                     <td className="px-5 py-4">{job.title}</td>
                     <td className="px-5 py-4">{job.location}</td>
                     <td className="px-5 py-4">{job.agentType}</td>
-                    <td className="px-5 py-4">{job.availability}</td>
+                    <td className="px-5 py-4">{job.employment}</td>
                     <td className="px-5 py-4">{job.salaryRange}</td>
                     <td className="px-5 py-4">
                       <span className="rounded-full bg-[#E6F8F5] px-3 py-1 text-xs font-semibold text-[#0f8f7d]">
@@ -323,18 +505,28 @@ export default function CandidateDashboardPage() {
                     </td>
                     <td className="px-5 py-4 text-slate-500">{formatPostedAt(job.postedAt)}</td>
                     <td className="px-5 py-4">
-                      <button
-                        type="button"
-                        onClick={() => applyToJob(job.id)}
-                        disabled={job.applied || applyingJobId === job.id}
-                        className="rounded-full bg-[#2146f5] px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-300"
-                      >
-                        {job.applied
-                          ? "Applied"
-                          : applyingJobId === job.id
-                            ? "Applying..."
-                            : "Apply"}
-                      </button>
+                      <div className="flex flex-col items-start gap-2">
+                        <button
+                          type="button"
+                          onClick={() => applyToJob(job.id)}
+                          disabled={job.applied || applyingJobId === job.id}
+                          className="rounded-full bg-[#2146f5] px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-300"
+                        >
+                          {job.applied
+                            ? "Applied"
+                            : applyingJobId === job.id
+                              ? "Applying..."
+                              : "Apply"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => reportJob(job.id)}
+                          disabled={reportingJobId === job.id}
+                          className="text-xs font-semibold text-red-500 disabled:cursor-not-allowed disabled:text-red-300"
+                        >
+                          {reportingJobId === job.id ? "Reporting..." : "Report"}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

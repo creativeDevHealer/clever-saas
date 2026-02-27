@@ -8,29 +8,18 @@ import EmployerSearchResults, {
   type SearchCandidateCard,
 } from "../components/EmployerSearchResults";
 import EmployerSearchToolbar from "../components/EmployerSearchToolbar";
+import { parseMultiSelect } from "@/lib/matching-criteria";
 import { type EmployerAgentFilter, type EmployerAgentType } from "../components/ads-types";
-
-type AvailabilityFilter = "all" | "immediate" | "week" | "month";
-type ExperienceFilter = "all" | "entry" | "mid" | "senior";
-type SalaryFilter = "all" | "8k" | "12k" | "16k";
 
 function mapAgentType(value: string | null | undefined): EmployerAgentType {
   const normalized = value?.toLowerCase().trim() ?? "";
 
+  if (normalized.includes("frontline")) return "frontline";
+  if (normalized.includes("retail")) return "retail_floor";
+  if (normalized.includes("hybrid")) return "hybrid";
   if (normalized.includes("field")) return "field";
-  if (normalized.includes("front") || normalized.includes("person")) return "front";
-  if (normalized.includes("online") || normalized.includes("digital")) return "online";
-  if (normalized.includes("commission")) return "commission";
+  if (normalized.includes("manager")) return "manager";
   return "phone";
-}
-
-function mapAvailability(value: string | null | undefined): SearchCandidateCard["availability"] {
-  const normalized = value?.toLowerCase().trim() ?? "";
-
-  if (normalized.includes("immediate")) return "immediate";
-  if (normalized.includes("week")) return "week";
-  if (normalized.includes("month")) return "month";
-  return "month";
 }
 
 function deriveFitPercent(assessment?: {
@@ -62,9 +51,15 @@ export default function EmployerSearchPage() {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [agentFilter, setAgentFilter] = useState<EmployerAgentFilter>("all");
-  const [availability, setAvailability] = useState<AvailabilityFilter>("all");
-  const [experience, setExperience] = useState<ExperienceFilter>("all");
-  const [salary, setSalary] = useState<SalaryFilter>("all");
+  const [employmentType, setEmploymentType] = useState("all");
+  const [geographicFocus, setGeographicFocus] = useState("all");
+  const [languages, setLanguages] = useState("all");
+  const [employmentExtent, setEmploymentExtent] = useState("all");
+  const [leadTypes, setLeadTypes] = useState("all");
+  const [experienceBracket, setExperienceBracket] = useState("all");
+  const [customerTypes, setCustomerTypes] = useState("all");
+  const [minSalary, setMinSalary] = useState("");
+  const [maxSalary, setMaxSalary] = useState("");
   const [shortlistedOnly, setShortlistedOnly] = useState(false);
   const [candidates, setCandidates] = useState<SearchCandidateCard[]>([]);
   const [loading, setLoading] = useState(true);
@@ -84,17 +79,32 @@ export default function EmployerSearchPage() {
       if (agentFilter !== "all") {
         params.set("agentType", agentFilter);
       }
-      if (availability !== "all") {
-        params.set("availability", availability);
+      if (employmentType !== "all") {
+        params.set("employmentType", employmentType);
       }
-      if (salary === "8k") {
-        params.set("minSalary", "8000");
+      if (geographicFocus !== "all") {
+        params.set("geographicFocus", geographicFocus);
       }
-      if (salary === "12k") {
-        params.set("minSalary", "12000");
+      if (languages !== "all") {
+        params.set("languages", languages);
       }
-      if (salary === "16k") {
-        params.set("minSalary", "16000");
+      if (employmentExtent !== "all") {
+        params.set("employmentExtent", employmentExtent);
+      }
+      if (leadTypes !== "all") {
+        params.set("leadTypes", leadTypes);
+      }
+      if (experienceBracket !== "all") {
+        params.set("experienceBracket", experienceBracket);
+      }
+      if (customerTypes !== "all") {
+        params.set("customerTypes", customerTypes);
+      }
+      if (minSalary.trim()) {
+        params.set("minSalary", minSalary.trim());
+      }
+      if (maxSalary.trim()) {
+        params.set("maxSalary", maxSalary.trim());
       }
       if (shortlistedOnly) {
         params.set("shortlisted", "1");
@@ -112,6 +122,8 @@ export default function EmployerSearchPage() {
           availability?: string | null;
           baseSalaryExpectation?: number | null;
           totalSalaryExpectation?: number | null;
+          experienceBracket?: string | null;
+          customerTypes?: string | null;
           about?: string | null;
           assessment?: {
             confidenceScore?: number;
@@ -142,8 +154,9 @@ export default function EmployerSearchPage() {
           bio: candidate.about || "No profile summary yet.",
           salaryExpectation:
             candidate.totalSalaryExpectation ?? candidate.baseSalaryExpectation ?? 0,
-          yearsExperience: 0,
-          availability: mapAvailability(candidate.availability),
+          experienceBracket: candidate.experienceBracket ?? "no_experience",
+          customerTypes: parseMultiSelect(candidate.customerTypes ?? "none_unknown"),
+          availability: candidate.availability ?? null,
           agentType: mapAgentType(candidate.agentType),
           fitPercent: deriveFitPercent(candidate.assessment),
           shortlisted: Boolean(candidate.shortlisted),
@@ -155,26 +168,26 @@ export default function EmployerSearchPage() {
     } finally {
       setLoading(false);
     }
-  }, [agentFilter, availability, query, salary, shortlistedOnly]);
+  }, [
+    agentFilter,
+    employmentType,
+    geographicFocus,
+    languages,
+    employmentExtent,
+    leadTypes,
+    experienceBracket,
+    customerTypes,
+    minSalary,
+    maxSalary,
+    query,
+    shortlistedOnly,
+  ]);
 
   useEffect(() => {
     void fetchCandidates();
   }, [fetchCandidates]);
 
-  const filteredCandidates = useMemo(() => {
-    return candidates.filter((candidate) => {
-      if (experience === "entry" && candidate.yearsExperience > 1) {
-        return false;
-      }
-      if (experience === "mid" && (candidate.yearsExperience < 2 || candidate.yearsExperience > 4)) {
-        return false;
-      }
-      if (experience === "senior" && candidate.yearsExperience < 5) {
-        return false;
-      }
-      return true;
-    });
-  }, [candidates, experience]);
+  const filteredCandidates = useMemo(() => candidates, [candidates]);
 
   const toggleShortlist = (id: string) => {
     const candidate = candidates.find((item) => item.id === id);
@@ -267,6 +280,56 @@ export default function EmployerSearchPage() {
     })();
   };
 
+  const reportCandidate = (id: string) => {
+    const candidate = candidates.find((item) => item.id === id);
+    if (!candidate) {
+      return;
+    }
+
+    const reason = window.prompt("Why are you reporting this candidate?");
+    if (!reason) {
+      return;
+    }
+
+    const details = window.prompt("Additional details (optional)") || null;
+
+    setSubmitting(true);
+    setError("");
+
+    void (async () => {
+      try {
+        const response = await fetch("/api/reports", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            targetType: "CANDIDATE",
+            targetId: candidate.id,
+            reason,
+            details,
+          }),
+        });
+
+        const payload = (await response.json()) as { error?: string };
+
+        if (response.status === 401) {
+          window.location.href = "/";
+          return;
+        }
+
+        if (!response.ok) {
+          setError(payload.error ?? "Failed to submit report.");
+          return;
+        }
+
+        window.alert("Report submitted. Thank you.");
+      } catch {
+        setError("Unexpected network error while submitting report.");
+      } finally {
+        setSubmitting(false);
+      }
+    })();
+  };
+
   return (
     <EmployerDashboardShell
       toolbar={
@@ -276,12 +339,24 @@ export default function EmployerSearchPage() {
           onQueryChange={setQuery}
           agentFilter={agentFilter}
           onAgentFilterChange={setAgentFilter}
-          availability={availability}
-          onAvailabilityChange={setAvailability}
-          experience={experience}
-          onExperienceChange={setExperience}
-          salary={salary}
-          onSalaryChange={setSalary}
+          employmentType={employmentType}
+          onEmploymentTypeChange={setEmploymentType}
+          geographicFocus={geographicFocus}
+          onGeographicFocusChange={setGeographicFocus}
+          languages={languages}
+          onLanguagesChange={setLanguages}
+          employmentExtent={employmentExtent}
+          onEmploymentExtentChange={setEmploymentExtent}
+          leadTypes={leadTypes}
+          onLeadTypesChange={setLeadTypes}
+          experienceBracket={experienceBracket}
+          onExperienceBracketChange={setExperienceBracket}
+          customerTypes={customerTypes}
+          onCustomerTypesChange={setCustomerTypes}
+          minSalary={minSalary}
+          onMinSalaryChange={setMinSalary}
+          maxSalary={maxSalary}
+          onMaxSalaryChange={setMaxSalary}
           shortlistedOnly={shortlistedOnly}
           onShortlistedOnlyChange={setShortlistedOnly}
         />
@@ -304,6 +379,7 @@ export default function EmployerSearchPage() {
           candidates={filteredCandidates}
           onToggleShortlist={toggleShortlist}
           onMessage={messageCandidate}
+          onReport={reportCandidate}
         />
       )}
     </EmployerDashboardShell>

@@ -150,6 +150,8 @@ export async function GET(request: Request) {
           city: job.city,
           agentType: job.agentType,
           availability: job.availability,
+          employmentType: job.employmentType,
+          employmentExtent: job.employmentExtent,
           baseSalary: job.baseSalary,
           totalSalary: job.totalSalary,
           employerId: job.employerId,

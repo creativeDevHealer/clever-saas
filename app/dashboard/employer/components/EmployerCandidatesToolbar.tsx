@@ -1,12 +1,13 @@
 "use client";
 
 import {
-  BadgePercent,
+  BriefcaseBusiness,
   Car,
   LayoutGrid,
   Monitor,
   Phone,
   Search,
+  ShoppingBag,
   User,
 } from "lucide-react";
 
@@ -37,10 +38,11 @@ type EmployerCandidatesToolbarProps = {
 
 const agentButtons: Array<{ key: EmployerAgentType; Icon: typeof Phone }> = [
   { key: "phone", Icon: Phone },
+  { key: "frontline", Icon: User },
+  { key: "hybrid", Icon: Monitor },
   { key: "field", Icon: Car },
-  { key: "front", Icon: User },
-  { key: "online", Icon: Monitor },
-  { key: "commission", Icon: BadgePercent },
+  { key: "retail_floor", Icon: ShoppingBag },
+  { key: "manager", Icon: BriefcaseBusiness },
 ];
 
 const stageOptions: Array<{ value: CandidateStageFilter; label: string }> = [

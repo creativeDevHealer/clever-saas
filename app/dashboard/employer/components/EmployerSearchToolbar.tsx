@@ -1,21 +1,27 @@
 "use client";
 
 import {
-  BadgePercent,
+  BriefcaseBusiness,
   Car,
   LayoutGrid,
   Monitor,
   Phone,
   Search,
+  ShoppingBag,
   User,
 } from "lucide-react";
 
 import { type EmployerAgentFilter, type EmployerAgentType, AGENT_LABELS } from "./ads-types";
 import FilterSelect from "./FilterSelect";
-
-type AvailabilityFilter = "all" | "immediate" | "week" | "month";
-type ExperienceFilter = "all" | "entry" | "mid" | "senior";
-type SalaryFilter = "all" | "8k" | "12k" | "16k";
+import {
+  CUSTOMER_TYPE_OPTIONS,
+  EMPLOYMENT_EXTENT_OPTIONS,
+  EMPLOYMENT_TYPE_OPTIONS,
+  EXPERIENCE_BRACKET_OPTIONS,
+  GEOGRAPHIC_FOCUS_OPTIONS,
+  LANGUAGE_OPTIONS,
+  LEAD_ORIGIN_OPTIONS,
+} from "@/lib/matching-criteria";
 
 type EmployerSearchToolbarProps = {
   resultsCount: number;
@@ -23,44 +29,65 @@ type EmployerSearchToolbarProps = {
   onQueryChange: (value: string) => void;
   agentFilter: EmployerAgentFilter;
   onAgentFilterChange: (value: EmployerAgentFilter) => void;
-  availability: AvailabilityFilter;
-  onAvailabilityChange: (value: AvailabilityFilter) => void;
-  experience: ExperienceFilter;
-  onExperienceChange: (value: ExperienceFilter) => void;
-  salary: SalaryFilter;
-  onSalaryChange: (value: SalaryFilter) => void;
+  employmentType: string;
+  onEmploymentTypeChange: (value: string) => void;
+  geographicFocus: string;
+  onGeographicFocusChange: (value: string) => void;
+  languages: string;
+  onLanguagesChange: (value: string) => void;
+  employmentExtent: string;
+  onEmploymentExtentChange: (value: string) => void;
+  leadTypes: string;
+  onLeadTypesChange: (value: string) => void;
+  experienceBracket: string;
+  onExperienceBracketChange: (value: string) => void;
+  customerTypes: string;
+  onCustomerTypesChange: (value: string) => void;
+  minSalary: string;
+  onMinSalaryChange: (value: string) => void;
+  maxSalary: string;
+  onMaxSalaryChange: (value: string) => void;
   shortlistedOnly: boolean;
   onShortlistedOnlyChange: (next: boolean) => void;
 };
 
 const agentButtons: Array<{ key: EmployerAgentType; Icon: typeof Phone }> = [
   { key: "phone", Icon: Phone },
+  { key: "frontline", Icon: User },
+  { key: "hybrid", Icon: Monitor },
   { key: "field", Icon: Car },
-  { key: "front", Icon: User },
-  { key: "online", Icon: Monitor },
-  { key: "commission", Icon: BadgePercent },
+  { key: "retail_floor", Icon: ShoppingBag },
+  { key: "manager", Icon: BriefcaseBusiness },
 ];
 
-const availabilityOptions = [
+const employmentTypeOptions = [
   { value: "all", label: "All" },
-  { value: "immediate", label: "Immediate" },
-  { value: "week", label: "Within 1 week" },
-  { value: "month", label: "Within 1 month" },
-] as const;
+  ...EMPLOYMENT_TYPE_OPTIONS,
+];
+
+const geographicFocusOptions = [
+  { value: "all", label: "All" },
+  ...GEOGRAPHIC_FOCUS_OPTIONS,
+];
+
+const languageOptions = [{ value: "all", label: "All" }, ...LANGUAGE_OPTIONS];
+
+const employmentExtentOptions = [
+  { value: "all", label: "All" },
+  ...EMPLOYMENT_EXTENT_OPTIONS,
+];
+
+const leadTypeOptions = [{ value: "all", label: "All" }, ...LEAD_ORIGIN_OPTIONS];
 
 const experienceOptions = [
   { value: "all", label: "All" },
-  { value: "entry", label: "0-1 years" },
-  { value: "mid", label: "2-4 years" },
-  { value: "senior", label: "5+ years" },
-] as const;
+  ...EXPERIENCE_BRACKET_OPTIONS,
+];
 
-const salaryOptions = [
+const customerTypeOptions = [
   { value: "all", label: "All" },
-  { value: "8k", label: "From 8,000" },
-  { value: "12k", label: "From 12,000" },
-  { value: "16k", label: "From 16,000" },
-] as const;
+  ...CUSTOMER_TYPE_OPTIONS,
+];
 
 export default function EmployerSearchToolbar({
   resultsCount,
@@ -68,21 +95,39 @@ export default function EmployerSearchToolbar({
   onQueryChange,
   agentFilter,
   onAgentFilterChange,
-  availability,
-  onAvailabilityChange,
-  experience,
-  onExperienceChange,
-  salary,
-  onSalaryChange,
+  employmentType,
+  onEmploymentTypeChange,
+  geographicFocus,
+  onGeographicFocusChange,
+  languages,
+  onLanguagesChange,
+  employmentExtent,
+  onEmploymentExtentChange,
+  leadTypes,
+  onLeadTypesChange,
+  experienceBracket,
+  onExperienceBracketChange,
+  customerTypes,
+  onCustomerTypesChange,
+  minSalary,
+  onMinSalaryChange,
+  maxSalary,
+  onMaxSalaryChange,
   shortlistedOnly,
   onShortlistedOnlyChange,
 }: EmployerSearchToolbarProps) {
   const allSelected = agentFilter === "all";
   const activeFilters =
     (agentFilter !== "all" ? 1 : 0) +
-    (availability !== "all" ? 1 : 0) +
-    (experience !== "all" ? 1 : 0) +
-    (salary !== "all" ? 1 : 0) +
+    (employmentType !== "all" ? 1 : 0) +
+    (geographicFocus !== "all" ? 1 : 0) +
+    (languages !== "all" ? 1 : 0) +
+    (employmentExtent !== "all" ? 1 : 0) +
+    (leadTypes !== "all" ? 1 : 0) +
+    (experienceBracket !== "all" ? 1 : 0) +
+    (customerTypes !== "all" ? 1 : 0) +
+    (minSalary.trim().length > 0 ? 1 : 0) +
+    (maxSalary.trim().length > 0 ? 1 : 0) +
     (shortlistedOnly ? 1 : 0) +
     (query.trim().length > 0 ? 1 : 0);
 
@@ -157,28 +202,89 @@ export default function EmployerSearchToolbar({
 
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
             <FilterSelect
-              label="Availability"
-              value={availability}
-              options={availabilityOptions}
-              onChange={(value) => onAvailabilityChange(value as AvailabilityFilter)}
+              label="Employment type"
+              value={employmentType}
+              options={employmentTypeOptions}
+              onChange={onEmploymentTypeChange}
             />
           </div>
 
+          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
+            <FilterSelect
+              label="Employment extent"
+              value={employmentExtent}
+              options={employmentExtentOptions}
+              onChange={onEmploymentExtentChange}
+            />
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
+            <FilterSelect
+              label="Geographic focus"
+              value={geographicFocus}
+              options={geographicFocusOptions}
+              onChange={onGeographicFocusChange}
+            />
+          </div>
+        </div>
+
+        <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
+            <FilterSelect
+              label="Languages"
+              value={languages}
+              options={languageOptions}
+              onChange={onLanguagesChange}
+            />
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
+            <FilterSelect
+              label="Lead types"
+              value={leadTypes}
+              options={leadTypeOptions}
+              onChange={onLeadTypesChange}
+            />
+          </div>
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
             <FilterSelect
               label="Experience"
-              value={experience}
+              value={experienceBracket}
               options={experienceOptions}
-              onChange={(value) => onExperienceChange(value as ExperienceFilter)}
+              onChange={onExperienceBracketChange}
             />
           </div>
-
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
             <FilterSelect
-              label="Salary"
-              value={salary}
-              options={salaryOptions}
-              onChange={(value) => onSalaryChange(value as SalaryFilter)}
+              label="Customer types"
+              value={customerTypes}
+              options={customerTypeOptions}
+              onChange={onCustomerTypesChange}
+            />
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
+            <p className="mb-2 flex items-center justify-end gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+              Min salary
+            </p>
+            <input
+              value={minSalary}
+              onChange={(event) => onMinSalaryChange(event.target.value)}
+              className="h-11 w-full rounded-[10px] border border-slate-300 bg-[#FCFCFD] px-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
+              placeholder="e.g. 12000"
+              inputMode="numeric"
+              dir="rtl"
+            />
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
+            <p className="mb-2 flex items-center justify-end gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+              Max salary
+            </p>
+            <input
+              value={maxSalary}
+              onChange={(event) => onMaxSalaryChange(event.target.value)}
+              className="h-11 w-full rounded-[10px] border border-slate-300 bg-[#FCFCFD] px-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
+              placeholder="e.g. 20000"
+              inputMode="numeric"
+              dir="rtl"
             />
           </div>
         </div>

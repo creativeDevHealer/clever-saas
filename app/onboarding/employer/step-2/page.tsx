@@ -15,6 +15,11 @@ export default function EmployerOnboardingStepTwoPage() {
   const [industry, setIndustry] = useState("");
   const [companySize, setCompanySize] = useState("");
   const [companyDescription, setCompanyDescription] = useState("");
+  const [businessIdType, setBusinessIdType] = useState("");
+  const [businessIdValue, setBusinessIdValue] = useState("");
+  const [billingEmail, setBillingEmail] = useState("");
+  const [billingAddress, setBillingAddress] = useState("");
+  const [contactName, setContactName] = useState("");
   const [logoName, setLogoName] = useState("");
   const [planType, setPlanType] = useState<"BASIC" | "PREMIUM">("BASIC");
   const [postingPackageSize, setPostingPackageSize] = useState(3);
@@ -39,6 +44,11 @@ export default function EmployerOnboardingStepTwoPage() {
             industry?: string | null;
             companySize?: string | null;
             companyDescription?: string | null;
+            businessIdType?: string | null;
+            businessIdValue?: string | null;
+            billingEmail?: string | null;
+            billingAddress?: string | null;
+            contactName?: string | null;
             logoUrl?: string | null;
             postingPackageSize?: number | null;
             postingDurationWeeks?: number | null;
@@ -74,6 +84,11 @@ export default function EmployerOnboardingStepTwoPage() {
         setIndustry(employer.industry ?? "");
         setCompanySize(employer.companySize ?? "");
         setCompanyDescription(employer.companyDescription ?? "");
+        setBusinessIdType(employer.businessIdType ?? "");
+        setBusinessIdValue(employer.businessIdValue ?? "");
+        setBillingEmail(employer.billingEmail ?? "");
+        setBillingAddress(employer.billingAddress ?? "");
+        setContactName(employer.contactName ?? "");
         setLogoName(employer.logoUrl ?? "");
         const resolvedPackageSize =
           subscription?.tokensRemaining ?? employer.postingPackageSize ?? 3;
@@ -129,6 +144,11 @@ export default function EmployerOnboardingStepTwoPage() {
           industry: industry || null,
           companySize: companySize || null,
           companyDescription: companyDescription || null,
+          businessIdType: businessIdType || null,
+          businessIdValue: businessIdValue || null,
+          billingEmail: billingEmail || null,
+          billingAddress: billingAddress || null,
+          contactName: contactName || null,
           logoUrl: logoName || null,
           postingDurationWeeks: durationWeeks,
           postingPackageSize: postingPackageSize,
@@ -274,6 +294,59 @@ export default function EmployerOnboardingStepTwoPage() {
                 <UploadCloud className="h-4 w-4" />
                 {logoName || "Upload company logo"}
               </label>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-6">
+              <h2 className="text-base font-semibold text-slate-900">
+                Business & billing details
+              </h2>
+              <p className="mt-2 text-sm text-slate-600">
+                These details appear on invoices and billing communication.
+              </p>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <label className="text-sm font-medium text-slate-700">
+                  Primary contact name
+                  <input
+                    value={contactName}
+                    onChange={(event) => setContactName(event.target.value)}
+                    className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none"
+                  />
+                </label>
+                <label className="text-sm font-medium text-slate-700">
+                  Billing email
+                  <input
+                    type="email"
+                    value={billingEmail}
+                    onChange={(event) => setBillingEmail(event.target.value)}
+                    className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none"
+                  />
+                </label>
+                <label className="text-sm font-medium text-slate-700">
+                  Business ID type
+                  <input
+                    value={businessIdType}
+                    onChange={(event) => setBusinessIdType(event.target.value)}
+                    className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none"
+                    placeholder="e.g. VAT / Company ID"
+                  />
+                </label>
+                <label className="text-sm font-medium text-slate-700">
+                  Business ID value
+                  <input
+                    value={businessIdValue}
+                    onChange={(event) => setBusinessIdValue(event.target.value)}
+                    className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none"
+                  />
+                </label>
+                <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+                  Billing address
+                  <textarea
+                    value={billingAddress}
+                    onChange={(event) => setBillingAddress(event.target.value)}
+                    className="mt-2 min-h-[90px] w-full rounded-xl bg-[#EFF3F8] px-4 py-3 text-sm focus:outline-none"
+                  />
+                </label>
+              </div>
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-white p-6">

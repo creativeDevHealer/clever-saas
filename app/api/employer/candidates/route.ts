@@ -46,7 +46,7 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const q = searchParams.get("q")?.toLowerCase().trim() ?? "";
     const stage = stageMap[searchParams.get("stage") ?? "all"];
-    const agentType = searchParams.get("agentType") ?? "";
+    const agentType = searchParams.get("agentType")?.trim() ?? "";
     const shortlistedOnly =
       searchParams.get("shortlisted") === "1" ||
       searchParams.get("shortlisted") === "true";
@@ -56,7 +56,9 @@ export async function GET(request: Request) {
         employerId: auth.user.employer.id,
         stage: stage ?? undefined,
         candidate: {
-          agentType: agentType || undefined,
+          agentType: agentType
+            ? { contains: agentType, mode: "insensitive" as const }
+            : undefined,
           favorites: shortlistedOnly
             ? {
                 some: {

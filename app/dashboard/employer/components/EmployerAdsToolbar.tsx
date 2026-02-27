@@ -1,13 +1,14 @@
 "use client";
 
 import {
-  BadgePercent,
+  BriefcaseBusiness,
   Car,
   LayoutGrid,
   Monitor,
   Phone,
   Plus,
   Search,
+  ShoppingBag,
   User,
 } from "lucide-react";
 
@@ -44,10 +45,11 @@ const agentButtons: Array<{
   Icon: typeof Phone;
 }> = [
   { key: "phone", Icon: Phone },
+  { key: "frontline", Icon: User },
+  { key: "hybrid", Icon: Monitor },
   { key: "field", Icon: Car },
-  { key: "front", Icon: User },
-  { key: "online", Icon: Monitor },
-  { key: "commission", Icon: BadgePercent },
+  { key: "retail_floor", Icon: ShoppingBag },
+  { key: "manager", Icon: BriefcaseBusiness },
 ];
 
 const sortOptions: Array<{ value: EmployerAdsSort; label: string }> = [

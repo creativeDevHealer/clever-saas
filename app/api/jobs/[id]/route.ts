@@ -18,6 +18,7 @@ import {
   validateMandatoryCriteria,
 } from "@/lib/job-posting";
 import { recalculateJobMatches } from "@/lib/match-service";
+import { getMatchThreshold } from "@/lib/matching";
 import { prisma } from "@/lib/prisma";
 import { updateJobSchema } from "@/lib/validators";
 
@@ -244,10 +245,11 @@ export async function PATCH(request: Request, { params }: Params) {
       }> = [];
 
       if (updated.status === JobStatus.LIVE && existing.status !== JobStatus.LIVE) {
+        const threshold = getMatchThreshold();
         const candidateMatches = await prisma.candidateJobMatch.findMany({
           where: {
             jobId: updated.id,
-            scorePercent: { gte: 60 },
+            scorePercent: { gte: threshold },
           },
           include: {
             candidate: {
