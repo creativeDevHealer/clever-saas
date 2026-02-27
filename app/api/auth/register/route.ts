@@ -6,6 +6,7 @@ import { parseBody } from "@/lib/api";
 import { createApiRequestContext, jsonError, logApiError } from "@/lib/api-logger";
 import { setSessionCookie } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
 import { registerSchema } from "@/lib/validators";
 
 export const runtime = "nodejs";
@@ -16,6 +17,13 @@ function getRoleOnboardingRoute(role: "CANDIDATE" | "EMPLOYER") {
 
 export async function POST(request: Request) {
   const context = createApiRequestContext(request, "/api/auth/register");
+  const ip = getClientIp(request);
+  const rateKey = `auth:register:${ip}`;
+  const rateCheck = consumeRateLimit(rateKey, 20, 10 * 60 * 1000);
+  if (!rateCheck.allowed) {
+    return jsonError(context, 429, "Too many registration attempts. Try again later.");
+  }
+
   const parsed = await parseBody(request, registerSchema);
   if (!parsed.ok) {
     return parsed.response;

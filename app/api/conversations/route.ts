@@ -2,6 +2,7 @@ import { NotificationType, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
+import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import {
   forbiddenResponse,
   requireSession,
@@ -12,7 +13,8 @@ import { createConversationSchema } from "@/lib/validators";
 
 export const runtime = "nodejs";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const context = createApiRequestContext(request, "/api/conversations");
   const auth = await requireSession();
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
@@ -77,12 +79,13 @@ export async function GET() {
       })),
     });
   } catch (error) {
-    console.error("GET /api/conversations failed", error);
+    logApiError(context, error);
     return serverErrorResponse();
   }
 }
 
 export async function POST(request: Request) {
+  const context = createApiRequestContext(request, "/api/conversations");
   const auth = await requireSession([UserRole.EMPLOYER]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
@@ -152,7 +155,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ conversation, message }, { status: 201 });
   } catch (error) {
-    console.error("POST /api/conversations failed", error);
+    logApiError(context, error);
     return serverErrorResponse();
   }
 }

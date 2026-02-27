@@ -1,29 +1,29 @@
 const mandatoryCriteriaKeys = [
   "agentType",
-  "availability",
-  "leadTypes",
+  "employmentType",
+  "geographicFocus",
+  "languages",
+  "employmentExtent",
   "baseSalary",
   "totalSalary",
-  "region",
-  "city",
-  "positionScope",
-  "employmentType",
-  "interactionType",
+  "leadTypes",
+  "experienceBracket",
+  "customerTypes",
 ] as const;
 
 export type MandatoryCriteriaKey = (typeof mandatoryCriteriaKeys)[number];
 
 export type JobMandatoryCriteriaInput = {
   agentType?: string | null;
-  availability?: string | null;
-  leadTypes?: string | null;
+  employmentType?: string | null;
+  geographicFocus?: string | null;
+  languages?: string | null;
+  employmentExtent?: string | null;
   baseSalary?: number | null;
   totalSalary?: number | null;
-  region?: string | null;
-  city?: string | null;
-  positionScope?: string | null;
-  employmentType?: string | null;
-  interactionType?: string | null;
+  leadTypes?: string | null;
+  experienceBracket?: string | null;
+  customerTypes?: string | null;
 };
 
 export function getMandatoryCriteriaKeys() {
@@ -49,15 +49,15 @@ export function countMandatoryCriteria(input: JobMandatoryCriteriaInput) {
   let count = 0;
 
   if (isNonEmptyString(input.agentType)) count += 1;
-  if (isNonEmptyString(input.availability)) count += 1;
-  if (isNonEmptyString(input.leadTypes)) count += 1;
+  if (isNonEmptyString(input.employmentType)) count += 1;
+  if (isNonEmptyString(input.geographicFocus)) count += 1;
+  if (isNonEmptyString(input.languages)) count += 1;
+  if (isNonEmptyString(input.employmentExtent)) count += 1;
   if (hasNumber(input.baseSalary)) count += 1;
   if (hasNumber(input.totalSalary)) count += 1;
-  if (isNonEmptyString(input.region)) count += 1;
-  if (isNonEmptyString(input.city)) count += 1;
-  if (isNonEmptyString(input.positionScope)) count += 1;
-  if (isNonEmptyString(input.employmentType)) count += 1;
-  if (isNonEmptyString(input.interactionType)) count += 1;
+  if (isNonEmptyString(input.leadTypes)) count += 1;
+  if (isNonEmptyString(input.experienceBracket)) count += 1;
+  if (isNonEmptyString(input.customerTypes)) count += 1;
 
   return count;
 }
@@ -66,15 +66,15 @@ export function validateMandatoryCriteria(input: JobMandatoryCriteriaInput) {
   const missing: MandatoryCriteriaKey[] = [];
 
   if (!isNonEmptyString(input.agentType)) missing.push("agentType");
-  if (!isNonEmptyString(input.availability)) missing.push("availability");
-  if (!isNonEmptyString(input.leadTypes)) missing.push("leadTypes");
+  if (!isNonEmptyString(input.employmentType)) missing.push("employmentType");
+  if (!isNonEmptyString(input.geographicFocus)) missing.push("geographicFocus");
+  if (!isNonEmptyString(input.languages)) missing.push("languages");
+  if (!isNonEmptyString(input.employmentExtent)) missing.push("employmentExtent");
   if (!hasNumber(input.baseSalary)) missing.push("baseSalary");
   if (!hasNumber(input.totalSalary)) missing.push("totalSalary");
-  if (!isNonEmptyString(input.region)) missing.push("region");
-  if (!isNonEmptyString(input.city)) missing.push("city");
-  if (!isNonEmptyString(input.positionScope)) missing.push("positionScope");
-  if (!isNonEmptyString(input.employmentType)) missing.push("employmentType");
-  if (!isNonEmptyString(input.interactionType)) missing.push("interactionType");
+  if (!isNonEmptyString(input.leadTypes)) missing.push("leadTypes");
+  if (!isNonEmptyString(input.experienceBracket)) missing.push("experienceBracket");
+  if (!isNonEmptyString(input.customerTypes)) missing.push("customerTypes");
 
   return {
     missing,

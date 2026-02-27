@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 
+import { parseBody, serverErrorResponse } from "@/lib/api";
+import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import {
   forbiddenResponse,
   requireSession,
@@ -9,51 +12,76 @@ import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
-export async function GET() {
+const notificationsPatchSchema = z.object({
+  notificationId: z.string().min(1).optional(),
+  markAll: z.boolean().optional(),
+});
+
+export async function GET(request: Request) {
+  const context = createApiRequestContext(request, "/api/notifications");
   const auth = await requireSession();
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
     return forbiddenResponse();
   }
 
-  const notifications = await prisma.notification.findMany({
-    where: { userId: auth.user.id },
-    orderBy: { createdAt: "desc" },
-    take: 100,
-  });
+  try {
+    const notifications = await prisma.notification.findMany({
+      where: { userId: auth.user.id },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
 
-  return NextResponse.json({ notifications });
+    return NextResponse.json({ notifications });
+  } catch (error) {
+    logApiError(context, error);
+    return serverErrorResponse();
+  }
 }
 
 export async function PATCH(request: Request) {
+  const context = createApiRequestContext(request, "/api/notifications");
   const auth = await requireSession();
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
     return forbiddenResponse();
   }
 
-  const body = (await request.json()) as { notificationId?: string; markAll?: boolean };
+  const parsed = await parseBody(request, notificationsPatchSchema);
+  if (!parsed.ok) {
+    return parsed.response;
+  }
 
-  if (body.markAll) {
-    await prisma.notification.updateMany({
-      where: { userId: auth.user.id, readAt: null },
+  try {
+    const body = parsed.data;
+
+    if (body.markAll) {
+      await prisma.notification.updateMany({
+        where: { userId: auth.user.id, readAt: null },
+        data: { readAt: new Date() },
+      });
+      return NextResponse.json({ success: true });
+    }
+
+    if (!body.notificationId) {
+      return NextResponse.json(
+        { error: "notificationId or markAll is required" },
+        { status: 400 },
+      );
+    }
+
+    const updated = await prisma.notification.updateMany({
+      where: { id: body.notificationId, userId: auth.user.id },
       data: { readAt: new Date() },
     });
+
+    if (updated.count === 0) {
+      return NextResponse.json({ error: "Notification not found" }, { status: 404 });
+    }
+
     return NextResponse.json({ success: true });
+  } catch (error) {
+    logApiError(context, error);
+    return serverErrorResponse();
   }
-
-  if (!body.notificationId) {
-    return NextResponse.json({ error: "notificationId or markAll is required" }, { status: 400 });
-  }
-
-  const updated = await prisma.notification.updateMany({
-    where: { id: body.notificationId, userId: auth.user.id },
-    data: { readAt: new Date() },
-  });
-
-  if (updated.count === 0) {
-    return NextResponse.json({ error: "Notification not found" }, { status: 404 });
-  }
-
-  return NextResponse.json({ success: true });
 }

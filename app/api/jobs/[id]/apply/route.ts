@@ -2,6 +2,7 @@ import { CandidatePipelineStage, JobStatus, NotificationType, UserRole } from "@
 import { NextResponse } from "next/server";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
+import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import {
   forbiddenResponse,
   requireSession,
@@ -17,6 +18,7 @@ type Params = {
 export const runtime = "nodejs";
 
 export async function POST(request: Request, { params }: Params) {
+  const context = createApiRequestContext(request, "/api/jobs/[id]/apply");
   const auth = await requireSession([UserRole.CANDIDATE]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") {
@@ -84,7 +86,7 @@ export async function POST(request: Request, { params }: Params) {
 
     return NextResponse.json({ application }, { status: 201 });
   } catch (error) {
-    console.error("POST /api/jobs/[id]/apply failed", error);
+    logApiError(context, error);
     return serverErrorResponse();
   }
 }

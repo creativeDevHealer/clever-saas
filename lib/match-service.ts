@@ -1,6 +1,6 @@
 import { JobStatus, PrismaClient } from "@prisma/client";
 
-import { calculateMatchPercent } from "./matching";
+import { calculateMatchPercent, isCandidateMatchingEligible } from "./matching";
 
 export async function recalculateCandidateMatches(
   prisma: PrismaClient,
@@ -10,6 +10,7 @@ export async function recalculateCandidateMatches(
     where: { id: candidateId },
   });
   if (!candidate) return;
+  if (!isCandidateMatchingEligible(candidate)) return;
 
   const liveJobs = await prisma.jobPosting.findMany({
     where: { status: JobStatus.LIVE },
@@ -52,6 +53,9 @@ export async function recalculateJobMatches(
   });
 
   for (const candidate of candidates) {
+    if (!isCandidateMatchingEligible(candidate)) {
+      continue;
+    }
     const scorePercent = calculateMatchPercent({ candidate, job });
     await prisma.candidateJobMatch.upsert({
       where: {

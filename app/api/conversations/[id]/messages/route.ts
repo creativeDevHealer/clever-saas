@@ -2,6 +2,7 @@ import { NotificationType, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
+import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import {
   forbiddenResponse,
   requireSession,
@@ -30,6 +31,7 @@ async function getConversationForUser(conversationId: string, userRole: UserRole
 }
 
 export async function GET(_request: Request, { params }: Params) {
+  const context = createApiRequestContext(_request, "/api/conversations/[id]/messages");
   const auth = await requireSession();
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
@@ -44,32 +46,34 @@ export async function GET(_request: Request, { params }: Params) {
     return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
   }
 
-  const messages = await prisma.message.findMany({
-    where: { conversationId: id },
-    orderBy: { createdAt: "asc" },
-    include: {
-      sender: {
-        select: {
-          id: true,
-          fullName: true,
-          role: true,
+  try {
+    const messages = await prisma.message.findMany({
+      where: { conversationId: id },
+      orderBy: { createdAt: "asc" },
+      include: {
+        sender: {
+          select: {
+            id: true,
+            fullName: true,
+            role: true,
+          },
         },
       },
-    },
-  });
+    });
 
-  return NextResponse.json({ messages });
+    return NextResponse.json({ messages });
+  } catch (error) {
+    logApiError(context, error);
+    return serverErrorResponse();
+  }
 }
 
 export async function POST(request: Request, { params }: Params) {
+  const context = createApiRequestContext(request, "/api/conversations/[id]/messages");
   const auth = await requireSession();
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
     return forbiddenResponse();
-  }
-
-  if (auth.user.role !== UserRole.EMPLOYER) {
-    return forbiddenResponse("Only employers can send messages.");
   }
 
   const { id } = await params;
@@ -137,7 +141,7 @@ export async function POST(request: Request, { params }: Params) {
 
     return NextResponse.json({ message }, { status: 201 });
   } catch (error) {
-    console.error("POST /api/conversations/[id]/messages failed", error);
+    logApiError(context, error);
     return serverErrorResponse();
   }
 }

@@ -1,9 +1,10 @@
 export type EmployerAgentType =
   | "phone"
+  | "frontline"
+  | "hybrid"
   | "field"
-  | "front"
-  | "online"
-  | "commission";
+  | "retail_floor"
+  | "manager";
 
 export type EmployerAgentFilter = EmployerAgentType | "all";
 
@@ -11,6 +12,7 @@ export type EmployerPostingStatus =
   | "draft"
   | "pending_payment"
   | "live"
+  | "closed"
   | "expired";
 
 export type EmployerAdsSort = "none" | "newest" | "oldest" | "expiry";
@@ -18,11 +20,17 @@ export type EmployerAdsSort = "none" | "newest" | "oldest" | "expiry";
 export type EmployerPosting = {
   id: string;
   title: string;
+  anonymous: boolean;
   region: string;
   agentType: EmployerAgentType;
   rawAgentType: string | null;
   availability: string | null;
   leadTypes: string | null;
+  employmentExtent: string | null;
+  geographicFocus: string | null;
+  languages: string | null;
+  experienceBracket: string | null;
+  customerTypes: string | null;
   baseSalary: number | null;
   totalSalary: number | null;
   city: string | null;
@@ -50,8 +58,9 @@ export type EmployerSubscription = {
 
 export const AGENT_LABELS: Record<EmployerAgentType, string> = {
   phone: "Phone Sales",
+  frontline: "Frontline",
+  hybrid: "Hybrid",
   field: "Field Sales",
-  front: "In-Person Sales",
-  online: "Online Sales",
-  commission: "Commission-Only",
+  retail_floor: "Retail floor",
+  manager: "Manager",
 };

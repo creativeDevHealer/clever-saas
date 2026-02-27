@@ -7,6 +7,7 @@ import { type EmployerPosting } from "./ads-types";
 export type EmployerJobPostingPayload = {
   title: string;
   description: string | null;
+  anonymous: boolean;
   agentType: string;
   availability: string;
   leadTypes: string;
@@ -53,6 +54,7 @@ const interactionTypeOptions = ["Phone", "Zoom", "Face-to-face", "Mixed"];
 type FormState = {
   title: string;
   description: string;
+  anonymous: boolean;
   agentType: string;
   availability: string;
   leadTypes: string[];
@@ -69,6 +71,7 @@ type FormState = {
 const emptyState: FormState = {
   title: "",
   description: "",
+  anonymous: false,
   agentType: "",
   availability: "",
   leadTypes: [],
@@ -102,6 +105,7 @@ function buildInitialForm(initialPosting?: EmployerPosting | null): FormState {
   return {
     title: initialPosting.title,
     description: initialPosting.description ?? "",
+    anonymous: initialPosting.anonymous,
     agentType: initialPosting.rawAgentType ?? "",
     availability: initialPosting.availability ?? "",
     leadTypes: parseLeadTypes(initialPosting.leadTypes),
@@ -185,6 +189,7 @@ export default function EmployerJobPostingEditor({
     onSubmit({
       title: form.title.trim(),
       description: hasText(form.description) ? form.description.trim() : null,
+      anonymous: form.anonymous,
       agentType: form.agentType.trim(),
       availability: form.availability.trim(),
       leadTypes: form.leadTypes.join(", "),
@@ -246,6 +251,19 @@ export default function EmployerJobPostingEditor({
                 }
                 className="mt-2 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
               />
+            </label>
+            <label className="text-sm font-medium text-slate-700 md:col-span-2">
+              <span className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={form.anonymous}
+                  onChange={(event) =>
+                    setForm((prev) => ({ ...prev, anonymous: event.target.checked }))
+                  }
+                  className="h-4 w-4 rounded border-slate-300"
+                />
+                Hide company identity for this posting
+              </span>
             </label>
 
             <label className="text-sm font-medium text-slate-700">

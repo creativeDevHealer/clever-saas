@@ -12,7 +12,7 @@ type EmployerAdsTableProps = {
   onEdit: (id: string) => void;
   onPublish: (id: string) => void;
   onRenew: (id: string) => void;
-  onExpireNow: (id: string) => void;
+  onClose: (id: string) => void;
   onOpenPurchase: () => void;
 };
 
@@ -34,6 +34,11 @@ const statusUi: Record<
     label: "Live",
     className: "bg-[#E8F7F5] text-[#12B29C]",
     hint: "Live postings cannot be paused/frozen.",
+  },
+  closed: {
+    label: "Closed",
+    className: "bg-[#EEF1FF] text-[#4B62D6]",
+    hint: "Closed postings are archived and hidden from matches.",
   },
   expired: {
     label: "Expired",
@@ -64,7 +69,7 @@ function renderPrimaryAction(
     | "onRenew"
     | "onEdit"
     | "onOpenPurchase"
-    | "onExpireNow"
+    | "onClose"
   >,
 ) {
   if (posting.status === "draft" && posting.mandatoryCount < 10) {
@@ -108,11 +113,19 @@ function renderPrimaryAction(
     return (
       <button
         type="button"
-        onClick={() => handlers.onExpireNow(posting.id)}
+        onClick={() => handlers.onClose(posting.id)}
         className="inline-flex items-center justify-center rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600"
       >
-        Mark expired
+        Close ad
       </button>
+    );
+  }
+
+  if (posting.status === "closed") {
+    return (
+      <span className="inline-flex items-center justify-center rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-400">
+        Closed
+      </span>
     );
   }
 
@@ -134,7 +147,7 @@ export default function EmployerAdsTable({
   onEdit,
   onPublish,
   onRenew,
-  onExpireNow,
+  onClose,
   onOpenPurchase,
 }: EmployerAdsTableProps) {
   return (
@@ -163,6 +176,11 @@ export default function EmployerAdsTable({
                   <td className="px-4 py-4">
                     <p className="font-semibold text-slate-900">{posting.title}</p>
                     <p className="mt-1 text-xs text-slate-500">{posting.region}</p>
+                    {posting.anonymous ? (
+                      <p className="mt-1 inline-flex rounded-full bg-[#EEF1FF] px-2.5 py-1 text-[11px] font-semibold text-[#4B62D6]">
+                        Anonymous posting
+                      </p>
+                    ) : null}
                     <p className="mt-1 text-xs text-slate-400">
                       Created: {formatDate(posting.createdAt)}
                     </p>
@@ -215,7 +233,7 @@ export default function EmployerAdsTable({
                         onPublish,
                         onRenew,
                         onOpenPurchase,
-                        onExpireNow,
+                        onClose,
                       })}
                       <button
                         type="button"

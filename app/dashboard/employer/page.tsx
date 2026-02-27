@@ -27,15 +27,17 @@ const fallbackSubscription: EmployerSubscription = {
 function mapAgentType(value: string | null | undefined): EmployerAgentType {
   const normalized = value?.toLowerCase().trim() ?? "";
 
+  if (normalized.includes("frontline")) return "frontline";
+  if (normalized.includes("retail")) return "retail_floor";
+  if (normalized.includes("hybrid")) return "hybrid";
   if (normalized.includes("field")) return "field";
-  if (normalized.includes("front") || normalized.includes("person")) return "front";
-  if (normalized.includes("online") || normalized.includes("digital")) return "online";
-  if (normalized.includes("commission")) return "commission";
+  if (normalized.includes("manager")) return "manager";
   return "phone";
 }
 
 function mapStatus(value: string): EmployerPosting["status"] {
   if (value === "LIVE") return "live";
+  if (value === "CLOSED") return "closed";
   if (value === "EXPIRED") return "expired";
   if (value === "PENDING_PAYMENT") return "pending_payment";
   return "draft";
@@ -45,11 +47,17 @@ type JobApiItem = {
   id: string;
   title: string;
   description?: string | null;
+  anonymous?: boolean;
   region?: string | null;
   city?: string | null;
   agentType?: string | null;
   availability?: string | null;
   leadTypes?: string | null;
+  employmentExtent?: string | null;
+  geographicFocus?: string | null;
+  languages?: string | null;
+  experienceBracket?: string | null;
+  customerTypes?: string | null;
   baseSalary?: number | null;
   totalSalary?: number | null;
   positionScope?: string | null;
@@ -58,7 +66,7 @@ type JobApiItem = {
   optionalFieldsJson?: string | null;
   mandatoryCriteriaCount: number;
   missingMandatoryCriteria?: string[];
-  status: "DRAFT" | "PENDING_PAYMENT" | "LIVE" | "EXPIRED";
+  status: "DRAFT" | "PENDING_PAYMENT" | "LIVE" | "CLOSED" | "EXPIRED";
   createdAt: string;
   publishedAt?: string | null;
   expiresAt?: string | null;
@@ -71,11 +79,17 @@ function mapPostingFromApi(job: JobApiItem): EmployerPosting {
     id: job.id,
     title: job.title,
     description: job.description ?? null,
+    anonymous: Boolean(job.anonymous),
     region: job.region ?? "-",
     city: job.city ?? null,
     rawAgentType: job.agentType ?? null,
     availability: job.availability ?? null,
     leadTypes: job.leadTypes ?? null,
+    employmentExtent: job.employmentExtent ?? null,
+    geographicFocus: job.geographicFocus ?? null,
+    languages: job.languages ?? null,
+    experienceBracket: job.experienceBracket ?? null,
+    customerTypes: job.customerTypes ?? null,
     baseSalary: job.baseSalary ?? null,
     totalSalary: job.totalSalary ?? null,
     positionScope: job.positionScope ?? null,
@@ -473,12 +487,10 @@ export default function EmployerDashboard() {
     publishPosting(id);
   };
 
-  const markExpired = (id: string) => {
+  const closePosting = (id: string) => {
     void runAction(async () => {
-      const response = await fetch(`/api/jobs/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "EXPIRED" }),
+      const response = await fetch(`/api/jobs/${id}/close`, {
+        method: "POST",
       });
       const payload = (await response.json()) as { error?: string };
 
@@ -488,7 +500,7 @@ export default function EmployerDashboard() {
       }
 
       if (!response.ok) {
-        setError(payload.error ?? "Failed to mark posting as expired.");
+        setError(payload.error ?? "Failed to close posting.");
         return;
       }
 
@@ -573,7 +585,7 @@ export default function EmployerDashboard() {
             onEdit={openEditEditor}
             onPublish={publishPosting}
             onRenew={renewPosting}
-            onExpireNow={markExpired}
+            onClose={closePosting}
             onOpenPurchase={() => setPurchaseOpen(true)}
           />
         )}

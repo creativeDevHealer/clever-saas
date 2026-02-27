@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
+import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import { setSessionCookie } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -107,11 +108,12 @@ function resolvePostAuthRoute(user: {
 }
 
 export async function GET(request: Request) {
+  const context = createApiRequestContext(request, "/api/auth/google/callback");
   let baseUrl: string;
   try {
     baseUrl = resolveBaseUrl(request);
   } catch (error) {
-    console.error("GET /api/auth/google/callback base url failed", error);
+    logApiError(context, error, { phase: "resolve-base-url" });
     return NextResponse.redirect(new URL("/", "http://localhost:3000"));
   }
 
@@ -267,7 +269,7 @@ export async function GET(request: Request) {
     clearOAuthCookie(response);
     return response;
   } catch (error) {
-    console.error("GET /api/auth/google/callback failed", error);
+    logApiError(context, error, { phase: "oauth-callback" });
     return redirectWithError(baseUrl, "google_callback_failed");
   }
 }

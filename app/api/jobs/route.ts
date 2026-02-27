@@ -18,6 +18,7 @@ import {
   validateMandatoryCriteria,
 } from "@/lib/job-posting";
 import { recalculateCandidateMatches } from "@/lib/match-service";
+import { getMatchThreshold } from "@/lib/matching";
 import { prisma } from "@/lib/prisma";
 import { createJobSchema } from "@/lib/validators";
 
@@ -44,17 +45,80 @@ export async function GET(request: Request) {
       await recalculateCandidateMatches(prisma, auth.user.candidate.id);
 
       const q = searchParams.get("q")?.toLowerCase().trim() ?? "";
+      const agentType = searchParams.get("agentType")?.trim() ?? "";
+      const employmentType = searchParams.get("employmentType")?.trim() ?? "";
+      const geographicFocus = searchParams.get("geographicFocus")?.trim() ?? "";
+      const languages = searchParams.get("languages")?.trim() ?? "";
+      const employmentExtent = searchParams.get("employmentExtent")?.trim() ?? "";
+      const leadTypes = searchParams.get("leadTypes")?.trim() ?? "";
+      const experienceBracket = searchParams.get("experienceBracket")?.trim() ?? "";
+      const customerTypes = searchParams.get("customerTypes")?.trim() ?? "";
+      const region = searchParams.get("region")?.trim() ?? "";
+      const city = searchParams.get("city")?.trim() ?? "";
+      const minSalary = Number(searchParams.get("minSalary") ?? "");
+      const maxSalary = Number(searchParams.get("maxSalary") ?? "");
 
       const jobs = await prisma.jobPosting.findMany({
         where: {
           status: JobStatus.LIVE,
-          OR: q
-            ? [
-                { title: { contains: q, mode: "insensitive" } },
-                { description: { contains: q, mode: "insensitive" } },
-                { region: { contains: q, mode: "insensitive" } },
-              ]
-            : undefined,
+          AND: [
+            q
+              ? {
+                  OR: [
+                    { title: { contains: q, mode: "insensitive" } },
+                    { description: { contains: q, mode: "insensitive" } },
+                    { region: { contains: q, mode: "insensitive" } },
+                    { city: { contains: q, mode: "insensitive" } },
+                  ],
+                }
+              : {},
+            agentType
+              ? { agentType: { contains: agentType, mode: "insensitive" } }
+              : {},
+            employmentType
+              ? { employmentType: { contains: employmentType, mode: "insensitive" } }
+              : {},
+            geographicFocus
+              ? { geographicFocus: { contains: geographicFocus, mode: "insensitive" } }
+              : {},
+            languages
+              ? { languages: { contains: languages, mode: "insensitive" } }
+              : {},
+            employmentExtent
+              ? { employmentExtent: { contains: employmentExtent, mode: "insensitive" } }
+              : {},
+            leadTypes
+              ? { leadTypes: { contains: leadTypes, mode: "insensitive" } }
+              : {},
+            experienceBracket
+              ? { experienceBracket: { contains: experienceBracket, mode: "insensitive" } }
+              : {},
+            customerTypes
+              ? { customerTypes: { contains: customerTypes, mode: "insensitive" } }
+              : {},
+            region
+              ? { region: { contains: region, mode: "insensitive" } }
+              : {},
+            city
+              ? { city: { contains: city, mode: "insensitive" } }
+              : {},
+            Number.isFinite(minSalary) && minSalary > 0
+              ? {
+                  OR: [
+                    { baseSalary: { gte: Math.round(minSalary) } },
+                    { totalSalary: { gte: Math.round(minSalary) } },
+                  ],
+                }
+              : {},
+            Number.isFinite(maxSalary) && maxSalary > 0
+              ? {
+                  OR: [
+                    { baseSalary: { lte: Math.round(maxSalary) } },
+                    { totalSalary: { lte: Math.round(maxSalary) } },
+                  ],
+                }
+              : {},
+          ],
         },
         include: {
           matches: {
@@ -75,16 +139,22 @@ export async function GET(request: Request) {
         },
       });
 
+      const threshold = getMatchThreshold();
       const mapped = jobs
         .map((job) => ({
           id: job.id,
           title: job.title,
           description: job.description,
+          anonymous: job.anonymous,
           region: job.region,
           city: job.city,
+          agentType: job.agentType,
+          availability: job.availability,
+          baseSalary: job.baseSalary,
+          totalSalary: job.totalSalary,
           employerId: job.employerId,
           employerName:
-            job.employer.companyAnonymous === true
+            job.anonymous === true || job.employer.companyAnonymous === true
               ? "Anonymous employer"
               : job.employer.companyName ?? job.employer.user.fullName,
           scorePercent: job.matches[0]?.scorePercent ?? 0,
@@ -92,6 +162,7 @@ export async function GET(request: Request) {
           expiresAt: job.expiresAt,
           applied: Boolean(job.applications[0]),
         }))
+        .filter((job) => job.scorePercent >= threshold)
         .sort((a, b) => b.scorePercent - a.scorePercent);
 
       return NextResponse.json({ jobs: mapped });
@@ -182,14 +253,19 @@ export async function POST(request: Request) {
 
     const criteriaData = {
       agentType: normalizeNullableString(parsed.data.agentType),
-      availability: normalizeNullableString(parsed.data.availability),
       leadTypes: normalizeNullableString(parsed.data.leadTypes),
+      employmentExtent: normalizeNullableString(parsed.data.employmentExtent),
+      geographicFocus: normalizeNullableString(parsed.data.geographicFocus),
+      languages: normalizeNullableString(parsed.data.languages),
+      experienceBracket: normalizeNullableString(parsed.data.experienceBracket),
+      customerTypes: normalizeNullableString(parsed.data.customerTypes),
       baseSalary: parsed.data.baseSalary ?? null,
       totalSalary: parsed.data.totalSalary ?? null,
+      employmentType: normalizeNullableString(parsed.data.employmentType),
       region: normalizeNullableString(parsed.data.region),
       city: normalizeNullableString(parsed.data.city),
+      availability: normalizeNullableString(parsed.data.availability),
       positionScope: normalizeNullableString(parsed.data.positionScope),
-      employmentType: normalizeNullableString(parsed.data.employmentType),
       interactionType: normalizeNullableString(parsed.data.interactionType),
     };
 
@@ -200,6 +276,7 @@ export async function POST(request: Request) {
         employerId: auth.user.employer.id,
         title: parsed.data.title.trim(),
         description: normalizeNullableString(parsed.data.description),
+        anonymous: parsed.data.anonymous ?? false,
         optionalFieldsJson: normalizeNullableString(parsed.data.optionalFieldsJson),
         ...criteriaData,
         mandatoryCriteriaCount,

@@ -1,51 +1,101 @@
 import { CandidateProfile, JobPosting } from "@prisma/client";
 
+import { parseMultiSelect } from "./matching-criteria";
+
 type MatchInput = {
   candidate: CandidateProfile;
   job: JobPosting;
 };
 
+const MATCH_THRESHOLD_DEFAULT = 50;
+
+export function getMatchThreshold() {
+  const raw = process.env.MATCH_THRESHOLD;
+  if (!raw) return MATCH_THRESHOLD_DEFAULT;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return MATCH_THRESHOLD_DEFAULT;
+  return Math.max(0, Math.min(100, Math.round(parsed)));
+}
+
+function normalizeValue(value: string | null | undefined) {
+  return value?.trim().toLowerCase() ?? "";
+}
+
 function normalizeList(value: string | null | undefined) {
-  if (!value) return [];
-  return value
-    .split(",")
+  return parseMultiSelect(value)
     .map((item) => item.trim().toLowerCase())
     .filter(Boolean);
 }
 
-function compareText(left: string | null | undefined, right: string | null | undefined) {
-  if (!left || !right) return false;
-  return left.trim().toLowerCase() === right.trim().toLowerCase();
+function scoreSingleSelect(candidate: string | null | undefined, employer: string | null | undefined) {
+  const left = normalizeValue(candidate);
+  const right = normalizeValue(employer);
+  if (!left || !right) return 0;
+  if (left === "flexible" || right === "flexible") return 1;
+  return left === right ? 1 : 0;
 }
 
-function compareSalary(candidate: number | null, job: number | null, tolerance = 0.2) {
-  if (!candidate || !job) return false;
-  const min = job * (1 - tolerance);
-  const max = job * (1 + tolerance);
-  return candidate >= min && candidate <= max;
-}
-
-function compareLeadTypes(candidate: string | null, job: string | null) {
+function scoreMultiSelect(candidate: string | null | undefined, employer: string | null | undefined) {
   const left = normalizeList(candidate);
-  const right = normalizeList(job);
-  if (!left.length || !right.length) return false;
-  return left.some((item) => right.includes(item));
+  const right = normalizeList(employer);
+  if (!right.length) return 0;
+  if (!left.length) return 0;
+  const missing = right.filter((item) => !left.includes(item));
+  const score = 1 - missing.length / right.length;
+  return Math.max(0, Math.min(1, score));
+}
+
+function scoreSalary(candidateMin: number | null | undefined, employerOffer: number | null | undefined) {
+  if (candidateMin == null || employerOffer == null) return 0;
+  if (candidateMin <= 0) return 1;
+  const floor = candidateMin * 0.8;
+  if (employerOffer < floor) return 0;
+  if (employerOffer >= candidateMin) return 1;
+  return (employerOffer - floor) / (candidateMin - floor);
+}
+
+function scoreExperience(candidateBracket: string | null | undefined, employerBrackets: string | null | undefined) {
+  const candidateValue = normalizeValue(candidateBracket || "no_experience");
+  const employerValues = normalizeList(employerBrackets);
+  if (!employerValues.length) return 0;
+  if (employerValues.includes("no_experience")) return 1;
+  return employerValues.includes(candidateValue) ? 1 : 0;
 }
 
 export function calculateMatchPercent({ candidate, job }: MatchInput) {
-  const checks = [
-    compareText(candidate.agentType, job.agentType),
-    compareText(candidate.availability, job.availability),
-    compareLeadTypes(candidate.leadTypes, job.leadTypes),
-    compareSalary(candidate.baseSalaryExpectation, job.baseSalary),
-    compareSalary(candidate.totalSalaryExpectation, job.totalSalary),
-    compareText(candidate.region, job.region),
-    compareText(candidate.city, job.city),
-    compareText(candidate.positionScope, job.positionScope),
-    compareText(candidate.employmentType, job.employmentType),
-    compareText(candidate.interactionType, job.interactionType),
+  const scores = [
+    scoreMultiSelect(candidate.agentType, job.agentType),
+    scoreSingleSelect(candidate.employmentType, job.employmentType),
+    scoreMultiSelect(candidate.geographicFocus, job.geographicFocus),
+    scoreMultiSelect(candidate.languages, job.languages),
+    scoreSingleSelect(candidate.employmentExtent, job.employmentExtent),
+    scoreSalary(candidate.baseSalaryExpectation, job.baseSalary),
+    scoreSalary(candidate.totalSalaryExpectation, job.totalSalary),
+    scoreMultiSelect(candidate.leadTypes, job.leadTypes),
+    scoreExperience(candidate.experienceBracket, job.experienceBracket),
+    scoreMultiSelect(candidate.customerTypes ?? "none_unknown", job.customerTypes),
   ];
 
-  const matched = checks.filter(Boolean).length;
-  return Math.round((matched / checks.length) * 100);
+  const avg = scores.reduce((sum, value) => sum + value, 0) / scores.length;
+  return Math.round(avg * 100);
+}
+
+export function isCandidateMatchingEligible(candidate: CandidateProfile) {
+  const required = [
+    candidate.agentType,
+    candidate.employmentType,
+    candidate.geographicFocus,
+    candidate.languages,
+    candidate.employmentExtent,
+    candidate.baseSalaryExpectation,
+    candidate.totalSalaryExpectation,
+    candidate.leadTypes,
+  ];
+
+  const hasAll = required.every((value) => {
+    if (typeof value === "number") return Number.isFinite(value);
+    return typeof value === "string" && value.trim().length > 0;
+  });
+
+  return hasAll;
 }

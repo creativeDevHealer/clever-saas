@@ -1,4 +1,4 @@
-import { JobStatus, UserRole } from "@prisma/client";
+import { JobStatus, NotificationType, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
@@ -99,6 +99,39 @@ export async function POST(request: Request, { params }: Params) {
     ]);
 
     await recalculateJobMatches(prisma, updatedJob.id);
+
+    const candidateMatches = await prisma.candidateJobMatch.findMany({
+      where: {
+        jobId: updatedJob.id,
+        scorePercent: { gte: 60 },
+      },
+      include: {
+        candidate: {
+          select: { userId: true },
+        },
+      },
+      take: 200,
+    });
+
+    if (candidateMatches.length > 0) {
+      await prisma.notification.createMany({
+        data: candidateMatches.map((match) => ({
+          userId: match.candidate.userId,
+          type: NotificationType.MATCH_UPDATE,
+          title: "A matching job was published",
+          body: `A new job is now live: "${updatedJob.title}".`,
+        })),
+      });
+    }
+
+    await prisma.notification.create({
+      data: {
+        userId: auth.user.id,
+        type: NotificationType.APPLICATION,
+        title: "Job published successfully",
+        body: `Your job "${updatedJob.title}" is now live.`,
+      },
+    });
 
     return NextResponse.json({ job: updatedJob });
   } catch (error) {

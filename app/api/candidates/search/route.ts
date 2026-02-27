@@ -42,36 +42,15 @@ function buildAgentTypeCondition(agentType: string | undefined) {
   };
 }
 
-function buildAvailabilityCondition(availability: string | undefined) {
-  if (!availability) {
-    return undefined;
-  }
-
-  const normalized = availability.toLowerCase().trim();
-  if (!normalized || normalized === "all") {
-    return undefined;
-  }
-
-  if (normalized === "immediate") {
-    return {
-      availability: { contains: "immediate", mode: "insensitive" as const },
-    };
-  }
-
-  if (normalized === "week") {
-    return {
-      availability: { contains: "week", mode: "insensitive" as const },
-    };
-  }
-
-  if (normalized === "month") {
-    return {
-      availability: { contains: "month", mode: "insensitive" as const },
-    };
-  }
-
+function buildContainsCondition(
+  field: "employmentType" | "geographicFocus" | "languages" | "employmentExtent" | "leadTypes" | "experienceBracket" | "customerTypes",
+  value: string | undefined,
+) {
+  if (!value) return undefined;
+  const normalized = value.toLowerCase().trim();
+  if (!normalized || normalized === "all") return undefined;
   return {
-    availability: { contains: normalized, mode: "insensitive" as const },
+    [field]: { contains: normalized, mode: "insensitive" as const },
   };
 }
 
@@ -106,7 +85,13 @@ export async function GET(request: Request) {
   const parsed = candidateSearchQuerySchema.safeParse({
     q: searchParams.get("q") ?? undefined,
     agentType: searchParams.get("agentType") ?? undefined,
-    availability: searchParams.get("availability") ?? undefined,
+    employmentType: searchParams.get("employmentType") ?? undefined,
+    geographicFocus: searchParams.get("geographicFocus") ?? undefined,
+    languages: searchParams.get("languages") ?? undefined,
+    employmentExtent: searchParams.get("employmentExtent") ?? undefined,
+    leadTypes: searchParams.get("leadTypes") ?? undefined,
+    experienceBracket: searchParams.get("experienceBracket") ?? undefined,
+    customerTypes: searchParams.get("customerTypes") ?? undefined,
     minSalary: searchParams.get("minSalary") ?? undefined,
     maxSalary: searchParams.get("maxSalary") ?? undefined,
   });
@@ -118,9 +103,27 @@ export async function GET(request: Request) {
     );
   }
 
-  const { q, agentType, availability, minSalary, maxSalary } = parsed.data;
+  const {
+    q,
+    agentType,
+    employmentType,
+    geographicFocus,
+    languages,
+    employmentExtent,
+    leadTypes,
+    experienceBracket,
+    customerTypes,
+    minSalary,
+    maxSalary,
+  } = parsed.data;
   const agentTypeCondition = buildAgentTypeCondition(agentType);
-  const availabilityCondition = buildAvailabilityCondition(availability);
+  const employmentTypeCondition = buildContainsCondition("employmentType", employmentType);
+  const geographicFocusCondition = buildContainsCondition("geographicFocus", geographicFocus);
+  const languagesCondition = buildContainsCondition("languages", languages);
+  const employmentExtentCondition = buildContainsCondition("employmentExtent", employmentExtent);
+  const leadTypesCondition = buildContainsCondition("leadTypes", leadTypes);
+  const experienceCondition = buildContainsCondition("experienceBracket", experienceBracket);
+  const customerTypesCondition = buildContainsCondition("customerTypes", customerTypes);
   const shortlistedOnly =
     searchParams.get("shortlisted") === "1" ||
     searchParams.get("shortlisted") === "true";
@@ -130,8 +133,26 @@ export async function GET(request: Request) {
     if (agentTypeCondition) {
       andConditions.push(agentTypeCondition);
     }
-    if (availabilityCondition) {
-      andConditions.push(availabilityCondition);
+    if (employmentTypeCondition) {
+      andConditions.push(employmentTypeCondition);
+    }
+    if (geographicFocusCondition) {
+      andConditions.push(geographicFocusCondition);
+    }
+    if (languagesCondition) {
+      andConditions.push(languagesCondition);
+    }
+    if (employmentExtentCondition) {
+      andConditions.push(employmentExtentCondition);
+    }
+    if (leadTypesCondition) {
+      andConditions.push(leadTypesCondition);
+    }
+    if (experienceCondition) {
+      andConditions.push(experienceCondition);
+    }
+    if (customerTypesCondition) {
+      andConditions.push(customerTypesCondition);
     }
     if (q) {
       andConditions.push({

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Star } from "lucide-react";
 
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
 
@@ -13,6 +14,7 @@ type JobApplication = {
   matchPercent: number;
   status: ApplicationStatus;
   updatedAt: string;
+  bookmarked: boolean;
 };
 
 const statusUi: Record<ApplicationStatus, { label: string; className: string }> = {
@@ -29,6 +31,8 @@ export default function CandidateJobsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
+  const [bookmarkingId, setBookmarkingId] = useState<string | null>(null);
+  const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
 
   const fetchApplications = useCallback(async () => {
     setLoading(true);
@@ -44,6 +48,7 @@ export default function CandidateJobsPage() {
           id: string;
           fitPercent: number;
           stage: "NEW" | "CONTACTED" | "INTERVIEW" | "HIRED";
+          bookmarked: boolean;
           updatedAt: string;
           job: {
             title: string;
@@ -76,6 +81,7 @@ export default function CandidateJobsPage() {
           matchPercent: application.fitPercent,
           status: application.stage.toLowerCase() as ApplicationStatus,
           updatedAt: formatter.format(new Date(application.updatedAt)),
+          bookmarked: application.bookmarked,
         })),
       );
     } catch {
@@ -95,12 +101,15 @@ export default function CandidateJobsPage() {
       if (statusFilter !== "all" && job.status !== statusFilter) {
         return false;
       }
+      if (bookmarkedOnly && !job.bookmarked) {
+        return false;
+      }
       if (!q) {
         return true;
       }
       return `${job.title} ${job.company}`.toLowerCase().includes(q);
     });
-  }, [applications, statusFilter, search]);
+  }, [applications, statusFilter, search, bookmarkedOnly]);
 
   const withdraw = async (id: string) => {
     if (withdrawingId) {
@@ -134,6 +143,48 @@ export default function CandidateJobsPage() {
     }
   };
 
+  const toggleBookmark = async (id: string) => {
+    if (bookmarkingId) {
+      return;
+    }
+
+    const row = applications.find((job) => job.id === id);
+    if (!row) {
+      return;
+    }
+
+    setBookmarkingId(id);
+    setError("");
+    const nextState = !row.bookmarked;
+
+    try {
+      const response = await fetch(`/api/candidate/applications/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookmarked: nextState }),
+      });
+      const payload = (await response.json()) as { error?: string };
+
+      if (response.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+
+      if (!response.ok) {
+        setError(payload.error ?? "Failed to update bookmarked state.");
+        return;
+      }
+
+      setApplications((prev) =>
+        prev.map((job) => (job.id === id ? { ...job, bookmarked: nextState } : job)),
+      );
+    } catch {
+      setError("Unexpected network error while saving bookmark.");
+    } finally {
+      setBookmarkingId(null);
+    }
+  };
+
   return (
     <CandidateDashboardShell>
       <div className="space-y-4 px-6 py-6 md:px-8 md:py-8" dir="rtl">
@@ -162,6 +213,15 @@ export default function CandidateJobsPage() {
               <option value="interview">Interview scheduled</option>
               <option value="hired">Hired</option>
             </select>
+            <label className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-600">
+              <input
+                type="checkbox"
+                checked={bookmarkedOnly}
+                onChange={(event) => setBookmarkedOnly(event.target.checked)}
+                className="h-4 w-4"
+              />
+              Starred only
+            </label>
           </div>
         </div>
 
@@ -184,10 +244,23 @@ export default function CandidateJobsPage() {
                 <p className="text-xs text-slate-500">{job.company}</p>
                 <p className="mt-1 text-[11px] text-slate-400">Updated: {job.updatedAt}</p>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="rounded-full bg-[#E6F8F5] px-3 py-1 text-xs font-semibold text-[#0f8f7d]">
-                  Match {job.matchPercent}%
-                </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleBookmark(job.id)}
+                      disabled={bookmarkingId === job.id}
+                      className="rounded-lg border border-slate-200 p-1.5 text-slate-500"
+                      aria-label={job.bookmarked ? "Remove bookmark" : "Bookmark application"}
+                    >
+                      <Star
+                        className={`h-4 w-4 ${
+                          job.bookmarked ? "fill-[#F5B942] text-[#F5B942]" : ""
+                        }`}
+                      />
+                    </button>
+                    <span className="rounded-full bg-[#E6F8F5] px-3 py-1 text-xs font-semibold text-[#0f8f7d]">
+                      Match {job.matchPercent}%
+                    </span>
                 <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusUi[job.status].className}`}>
                   {statusUi[job.status].label}
                 </span>

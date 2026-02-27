@@ -1,4 +1,4 @@
-import { CandidatePipelineStage, UserRole } from "@prisma/client";
+import { CandidatePipelineStage, NotificationType, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
@@ -165,18 +165,40 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "applicationId and stage are required" }, { status: 400 });
     }
 
-    const updated = await prisma.application.updateMany({
+    const application = await prisma.application.findFirst({
       where: {
         id: body.applicationId,
         employerId: auth.user.employer.id,
+      },
+      select: {
+        id: true,
+        candidateUserId: true,
+        stage: true,
+      },
+    });
+
+    if (!application) {
+      return NextResponse.json({ error: "Application not found" }, { status: 404 });
+    }
+
+    await prisma.application.update({
+      where: {
+        id: application.id,
       },
       data: {
         stage: body.stage,
       },
     });
 
-    if (updated.count === 0) {
-      return NextResponse.json({ error: "Application not found" }, { status: 404 });
+    if (application.stage !== body.stage) {
+      await prisma.notification.create({
+        data: {
+          userId: application.candidateUserId,
+          type: NotificationType.APPLICATION,
+          title: "Application status updated",
+          body: `Your application moved to: ${body.stage.toLowerCase()}.`,
+        },
+      });
     }
 
     return NextResponse.json({ success: true });

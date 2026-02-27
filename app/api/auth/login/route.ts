@@ -6,6 +6,7 @@ import { parseBody } from "@/lib/api";
 import { createApiRequestContext, jsonError, logApiError } from "@/lib/api-logger";
 import { setSessionCookie } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
 import { loginSchema } from "@/lib/validators";
 
 export const runtime = "nodejs";
@@ -37,6 +38,13 @@ function resolvePostAuthRoute(user: {
 
 export async function POST(request: Request) {
   const context = createApiRequestContext(request, "/api/auth/login");
+  const ip = getClientIp(request);
+  const rateKey = `auth:login:${ip}`;
+  const rateCheck = consumeRateLimit(rateKey, 40, 10 * 60 * 1000);
+  if (!rateCheck.allowed) {
+    return jsonError(context, 429, "Too many login attempts. Try again later.");
+  }
+
   const parsed = await parseBody(request, loginSchema);
   if (!parsed.ok) {
     return parsed.response;

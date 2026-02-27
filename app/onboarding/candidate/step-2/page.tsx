@@ -1,35 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { useRouter } from "next/navigation";
 
-const agentTypeOptions = [
-  "Phone Sales",
-  "Field Sales",
-  "Inbound Sales",
-  "Account Executive",
-  "Digital Sales",
-];
-
-const availabilityOptions = [
-  "Immediate",
-  "Within 1 week",
-  "Within 2 weeks",
-  "Within 1 month",
-  "More than 1 month",
-];
-
-const positionScopeOptions = ["Full-time", "Part-time", "Shift-based"];
-const employmentTypeOptions = ["Employee", "Freelancer", "Hybrid"];
-const interactionTypeOptions = ["Phone", "Zoom", "Face-to-face", "Mixed"];
-
-const leadTypeOptions = [
-  "Hot leads",
-  "Warm leads",
-  "Cold leads",
-  "Self-generated",
-  "Retention leads",
-];
+import {
+  AGENT_TYPE_OPTIONS,
+  CUSTOMER_TYPE_OPTIONS,
+  EMPLOYMENT_EXTENT_OPTIONS,
+  EMPLOYMENT_TYPE_OPTIONS,
+  EXPERIENCE_BRACKET_OPTIONS,
+  GEOGRAPHIC_FOCUS_OPTIONS,
+  LANGUAGE_OPTIONS,
+  LEAD_ORIGIN_OPTIONS,
+  parseMultiSelect,
+  serializeMultiSelect,
+} from "@/lib/matching-criteria";
 
 export default function CandidateOnboardingStepTwoPage() {
   const router = useRouter();
@@ -37,16 +22,18 @@ export default function CandidateOnboardingStepTwoPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [agentType, setAgentType] = useState("");
-  const [availability, setAvailability] = useState("");
-  const [selectedLeadTypes, setSelectedLeadTypes] = useState<string[]>([]);
+  const [agentTypes, setAgentTypes] = useState<string[]>([]);
+  const [employmentType, setEmploymentType] = useState("");
+  const [geographicFocus, setGeographicFocus] = useState<string[]>([]);
+  const [languages, setLanguages] = useState<string[]>([]);
+  const [employmentExtent, setEmploymentExtent] = useState("");
+  const [leadOrigins, setLeadOrigins] = useState<string[]>([]);
   const [baseSalary, setBaseSalary] = useState("");
   const [totalSalary, setTotalSalary] = useState("");
-  const [region, setRegion] = useState("");
-  const [city, setCity] = useState("");
-  const [positionScope, setPositionScope] = useState("");
-  const [employmentType, setEmploymentType] = useState("");
-  const [interactionType, setInteractionType] = useState("");
+  const [residenceCity, setResidenceCity] = useState("");
+  const [availability, setAvailability] = useState("");
+  const [experienceBracket, setExperienceBracket] = useState("no_experience");
+  const [customerTypes, setCustomerTypes] = useState("none_unknown");
 
   useEffect(() => {
     let active = true;
@@ -63,15 +50,18 @@ export default function CandidateOnboardingStepTwoPage() {
           error?: string;
           candidate?: {
             agentType?: string | null;
-            availability?: string | null;
+            employmentType?: string | null;
+            geographicFocus?: string | null;
+            languages?: string | null;
+            employmentExtent?: string | null;
             leadTypes?: string | null;
             baseSalaryExpectation?: number | null;
             totalSalaryExpectation?: number | null;
-            region?: string | null;
+            residenceCity?: string | null;
             city?: string | null;
-            positionScope?: string | null;
-            employmentType?: string | null;
-            interactionType?: string | null;
+            availability?: string | null;
+            experienceBracket?: string | null;
+            customerTypes?: string | null;
           };
         };
 
@@ -91,16 +81,12 @@ export default function CandidateOnboardingStepTwoPage() {
 
         const candidate = payload.candidate;
 
-        setAgentType(candidate.agentType ?? "");
-        setAvailability(candidate.availability ?? "");
-        setSelectedLeadTypes(
-          candidate.leadTypes
-            ? candidate.leadTypes
-                .split(",")
-                .map((item) => item.trim())
-                .filter(Boolean)
-            : [],
-        );
+        setAgentTypes(parseMultiSelect(candidate.agentType));
+        setEmploymentType(candidate.employmentType ?? "");
+        setGeographicFocus(parseMultiSelect(candidate.geographicFocus));
+        setLanguages(parseMultiSelect(candidate.languages));
+        setEmploymentExtent(candidate.employmentExtent ?? "");
+        setLeadOrigins(parseMultiSelect(candidate.leadTypes));
         setBaseSalary(
           candidate.baseSalaryExpectation != null
             ? String(candidate.baseSalaryExpectation)
@@ -111,11 +97,10 @@ export default function CandidateOnboardingStepTwoPage() {
             ? String(candidate.totalSalaryExpectation)
             : "",
         );
-        setRegion(candidate.region ?? "");
-        setCity(candidate.city ?? "");
-        setPositionScope(candidate.positionScope ?? "");
-        setEmploymentType(candidate.employmentType ?? "");
-        setInteractionType(candidate.interactionType ?? "");
+        setResidenceCity(candidate.residenceCity ?? candidate.city ?? "");
+        setAvailability(candidate.availability ?? "");
+        setExperienceBracket(candidate.experienceBracket ?? "no_experience");
+        setCustomerTypes(candidate.customerTypes ?? "none_unknown");
       } catch {
         if (!active) {
           return;
@@ -135,34 +120,31 @@ export default function CandidateOnboardingStepTwoPage() {
     };
   }, [router]);
 
-  const completedCount = useMemo(() => {
+  const completedMatchingCount = useMemo(() => {
     const checks = [
-      agentType.trim().length > 0,
-      availability.trim().length > 0,
-      selectedLeadTypes.length > 0,
+      agentTypes.length > 0,
+      employmentType.trim().length > 0,
+      geographicFocus.length > 0,
+      languages.length > 0,
+      employmentExtent.trim().length > 0,
+      leadOrigins.length > 0,
       baseSalary.trim().length > 0,
       totalSalary.trim().length > 0,
-      region.trim().length > 0,
-      city.trim().length > 0,
-      positionScope.trim().length > 0,
-      employmentType.trim().length > 0,
-      interactionType.trim().length > 0,
     ];
     return checks.filter(Boolean).length;
   }, [
-    agentType,
-    availability,
-    selectedLeadTypes,
+    agentTypes,
+    employmentType,
+    geographicFocus,
+    languages,
+    employmentExtent,
+    leadOrigins,
     baseSalary,
     totalSalary,
-    region,
-    city,
-    positionScope,
-    employmentType,
-    interactionType,
   ]);
 
-  const allRequiredComplete = completedCount === 10;
+  const allRequiredComplete =
+    completedMatchingCount === 8 && residenceCity.trim().length > 0;
 
   const parseOptionalNumber = (value: string) => {
     const normalized = value.replace(/,/g, "").trim();
@@ -178,11 +160,27 @@ export default function CandidateOnboardingStepTwoPage() {
     return Math.max(0, Math.round(parsed));
   };
 
-  const toggleLeadType = (value: string) => {
-    setSelectedLeadTypes((prev) =>
+  const toggleMulti = (
+    value: string,
+    setter: Dispatch<SetStateAction<string[]>>,
+  ) => {
+    setter((prev) =>
       prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value],
     );
   };
+
+  const optionLabel = (options: Array<{ value: string; label: string }>, value: string) =>
+    options.find((option) => option.value === value)?.label ?? value;
+
+  const experienceLabel = optionLabel(EXPERIENCE_BRACKET_OPTIONS, experienceBracket);
+
+  const customerTypeLabels = (() => {
+    const values = parseMultiSelect(customerTypes);
+    if (!values.length) {
+      return ["None/Unknown"];
+    }
+    return values.map((value) => optionLabel(CUSTOMER_TYPE_OPTIONS, value));
+  })();
 
   const handleContinue = async () => {
     if (!allRequiredComplete || saving) {
@@ -199,16 +197,16 @@ export default function CandidateOnboardingStepTwoPage() {
         body: JSON.stringify({
           onboardingStep: 2,
           onboardingCompleted: false,
-          agentType: agentType || null,
-          availability: availability || null,
-          leadTypes: selectedLeadTypes.length > 0 ? selectedLeadTypes.join(", ") : null,
+          agentType: serializeMultiSelect(agentTypes) || null,
+          employmentType: employmentType || null,
+          geographicFocus: serializeMultiSelect(geographicFocus) || null,
+          languages: serializeMultiSelect(languages) || null,
+          employmentExtent: employmentExtent || null,
+          leadTypes: serializeMultiSelect(leadOrigins) || null,
           baseSalaryExpectation: parseOptionalNumber(baseSalary),
           totalSalaryExpectation: parseOptionalNumber(totalSalary),
-          region: region || null,
-          city: city || null,
-          positionScope: positionScope || null,
-          employmentType: employmentType || null,
-          interactionType: interactionType || null,
+          residenceCity: residenceCity || null,
+          availability: availability || null,
         }),
       });
 
@@ -220,13 +218,13 @@ export default function CandidateOnboardingStepTwoPage() {
       }
 
       if (!response.ok) {
-        setError(payload.error ?? "Failed to save step 2.");
+        setError(payload.error ?? "Failed to save step 1.");
         return;
       }
 
       router.push("/onboarding/candidate/step-3");
     } catch {
-      setError("Unexpected network error while saving step 2.");
+      setError("Unexpected network error while saving step 1.");
     } finally {
       setSaving(false);
     }
@@ -242,210 +240,241 @@ export default function CandidateOnboardingStepTwoPage() {
             </span>
           </div>
 
-          <div className="mx-auto mt-12 w-full max-w-[700px] text-left">
+          <div className="mx-auto mt-12 w-full max-w-[760px] text-left">
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">
-              Step 2 - Mandatory Matching Criteria
+              Step 1 - Mandatory Matching Inputs
             </p>
             <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">
-              Complete all 10 required criteria
+              Complete all 8 matching criteria
             </h1>
             <p className="mt-3 text-sm leading-7 text-slate-600">
-              These fields directly affect your compatibility score and are
-              recalculated in real-time whenever you update them.
+              These fields determine your compatibility score. Residence city is
+              required but does not affect matching.
             </p>
             <div className="mt-4 inline-flex rounded-full bg-[#E8EEFF] px-4 py-2 text-xs font-semibold text-[#1C3ED6]">
-              Completed: {completedCount}/10
+              Completed: {completedMatchingCount}/8
             </div>
           </div>
 
           {error ? (
-            <div className="mx-auto mt-6 w-full max-w-[700px] rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+            <div className="mx-auto mt-6 w-full max-w-[760px] rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
               {error}
             </div>
           ) : null}
 
-          <div className="mx-auto mt-8 grid w-full max-w-[700px] gap-5 sm:grid-cols-2">
-            <label className="text-sm font-medium text-slate-700">
-              1. Agent type
-              <select
-                value={agentType}
-                onChange={(event) => setAgentType(event.target.value)}
-                className="mt-2 h-12 w-full rounded-2xl bg-[#EFF3F8] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30"
-              >
-                <option value="">Select</option>
-                {agentTypeOptions.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <div className="mx-auto mt-8 grid w-full max-w-[760px] gap-6">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6">
+              <h2 className="text-base font-semibold text-slate-900">
+                Mandatory matching inputs
+              </h2>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+                  Agent type (select all that apply)
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {AGENT_TYPE_OPTIONS.map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => toggleMulti(option.value, setAgentTypes)}
+                        className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                          agentTypes.includes(option.value)
+                            ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
+                            : "border-slate-200 text-slate-600"
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </label>
 
-            <label className="text-sm font-medium text-slate-700">
-              2. Availability
-              <select
-                value={availability}
-                onChange={(event) => setAvailability(event.target.value)}
-                className="mt-2 h-12 w-full rounded-2xl bg-[#EFF3F8] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30"
-              >
-                <option value="">Select</option>
-                {availabilityOptions.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <label className="text-sm font-medium text-slate-700">
+                  Employment type
+                  <select
+                    value={employmentType}
+                    onChange={(event) => setEmploymentType(event.target.value)}
+                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700"
+                  >
+                    <option value="">Select</option>
+                    {EMPLOYMENT_TYPE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
-            <label className="text-sm font-medium text-slate-700">
-              4. Base salary expectation
-              <input
-                value={baseSalary}
-                onChange={(event) => setBaseSalary(event.target.value)}
-                placeholder="e.g. 8,000"
-                className="mt-2 h-12 w-full rounded-2xl bg-[#EFF3F8] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30"
-              />
-            </label>
+                <label className="text-sm font-medium text-slate-700">
+                  Employment extent
+                  <select
+                    value={employmentExtent}
+                    onChange={(event) => setEmploymentExtent(event.target.value)}
+                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700"
+                  >
+                    <option value="">Select</option>
+                    {EMPLOYMENT_EXTENT_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
-            <label className="text-sm font-medium text-slate-700">
-              5. Total compensation expectation
-              <input
-                value={totalSalary}
-                onChange={(event) => setTotalSalary(event.target.value)}
-                placeholder="e.g. 16,000"
-                className="mt-2 h-12 w-full rounded-2xl bg-[#EFF3F8] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30"
-              />
-            </label>
+                <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+                  Geographic focus (select all that apply)
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {GEOGRAPHIC_FOCUS_OPTIONS.map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => toggleMulti(option.value, setGeographicFocus)}
+                        className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                          geographicFocus.includes(option.value)
+                            ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
+                            : "border-slate-200 text-slate-600"
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </label>
 
-            <label className="text-sm font-medium text-slate-700">
-              6. Region
-              <input
-                value={region}
-                onChange={(event) => setRegion(event.target.value)}
-                placeholder="e.g. Center"
-                className="mt-2 h-12 w-full rounded-2xl bg-[#EFF3F8] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30"
-              />
-            </label>
+                <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+                  Languages (select all that apply)
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {LANGUAGE_OPTIONS.map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => toggleMulti(option.value, setLanguages)}
+                        className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                          languages.includes(option.value)
+                            ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
+                            : "border-slate-200 text-slate-600"
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </label>
 
-            <label className="text-sm font-medium text-slate-700">
-              7. City
-              <input
-                value={city}
-                onChange={(event) => setCity(event.target.value)}
-                placeholder="e.g. Tel Aviv"
-                className="mt-2 h-12 w-full rounded-2xl bg-[#EFF3F8] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30"
-              />
-            </label>
+                <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+                  Lead origin (select all that apply)
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {LEAD_ORIGIN_OPTIONS.map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => toggleMulti(option.value, setLeadOrigins)}
+                        className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                          leadOrigins.includes(option.value)
+                            ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
+                            : "border-slate-200 text-slate-600"
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </label>
 
-            <label className="text-sm font-medium text-slate-700">
-              8. Position scope
-              <select
-                value={positionScope}
-                onChange={(event) => setPositionScope(event.target.value)}
-                className="mt-2 h-12 w-full rounded-2xl bg-[#EFF3F8] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30"
-              >
-                <option value="">Select</option>
-                {positionScopeOptions.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <label className="text-sm font-medium text-slate-700">
+                  Base salary minimum (ILS)
+                  <input
+                    value={baseSalary}
+                    onChange={(event) => setBaseSalary(event.target.value)}
+                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700"
+                    placeholder="e.g. 12000"
+                  />
+                </label>
 
-            <label className="text-sm font-medium text-slate-700">
-              9. Employment type
-              <select
-                value={employmentType}
-                onChange={(event) => setEmploymentType(event.target.value)}
-                className="mt-2 h-12 w-full rounded-2xl bg-[#EFF3F8] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30"
-              >
-                <option value="">Select</option>
-                {employmentTypeOptions.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="sm:col-span-2 text-sm font-medium text-slate-700">
-              10. Interaction type
-              <select
-                value={interactionType}
-                onChange={(event) => setInteractionType(event.target.value)}
-                className="mt-2 h-12 w-full rounded-2xl bg-[#EFF3F8] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30"
-              >
-                <option value="">Select</option>
-                {interactionTypeOptions.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <div className="sm:col-span-2 text-sm font-medium text-slate-700">
-              <div>3. Lead type preference (select at least one)</div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {leadTypeOptions.map((option) => {
-                  const selected = selectedLeadTypes.includes(option);
-                  return (
-                    <button
-                      key={option}
-                      type="button"
-                      onClick={() => toggleLeadType(option)}
-                      className={`rounded-full px-4 py-2 text-xs font-medium transition ${
-                        selected
-                          ? "bg-[#2146f5] text-white"
-                          : "bg-[#E8EEFF] text-[#2440D6]"
-                      }`}
-                    >
-                      {option}
-                    </button>
-                  );
-                })}
+                <label className="text-sm font-medium text-slate-700">
+                  Total compensation minimum (ILS)
+                  <input
+                    value={totalSalary}
+                    onChange={(event) => setTotalSalary(event.target.value)}
+                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700"
+                    placeholder="e.g. 18000"
+                  />
+                </label>
               </div>
             </div>
-          </div>
 
-          <div className="mx-auto mt-10 flex w-full max-w-[700px] items-center gap-4">
-            <button
-              type="button"
-              onClick={handleContinue}
-              disabled={!allRequiredComplete || saving || loading}
-              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-300"
-            >
-              {saving ? "Saving..." : "Continue"}
-            </button>
-            <button
-              type="button"
-              onClick={() => router.push("/onboarding")}
-              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5]"
-            >
-              Back
-            </button>
+            <div className="rounded-2xl border border-slate-200 bg-white p-6">
+              <h2 className="text-base font-semibold text-slate-900">Derived criteria</h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Calculated from your employment history after onboarding.
+              </p>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <p className="text-xs font-semibold text-slate-600">Experience bracket</p>
+                  <div className="mt-2 inline-flex rounded-full bg-[#F6F8FC] px-3 py-1 text-xs font-semibold text-slate-700">
+                    {experienceLabel}
+                  </div>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-slate-600">Customer types</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {customerTypeLabels.map((label) => (
+                      <span
+                        key={label}
+                        className="rounded-full bg-[#F6F8FC] px-3 py-1 text-xs font-semibold text-slate-700"
+                      >
+                        {label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-6">
+              <h2 className="text-base font-semibold text-slate-900">
+                Personal details (required)
+              </h2>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <label className="text-sm font-medium text-slate-700">
+                  City of residence
+                  <input
+                    value={residenceCity}
+                    onChange={(event) => setResidenceCity(event.target.value)}
+                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700"
+                    placeholder="e.g. Tel Aviv"
+                  />
+                </label>
+                <label className="text-sm font-medium text-slate-700">
+                  Availability to start (optional)
+                  <input
+                    value={availability}
+                    onChange={(event) => setAvailability(event.target.value)}
+                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700"
+                    placeholder="e.g. Immediate"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {loading ? (
+                <p className="text-xs text-slate-500">Loading saved data...</p>
+              ) : null}
+              <button
+                type="button"
+                disabled={!allRequiredComplete || saving}
+                onClick={handleContinue}
+                className={`inline-flex items-center justify-center rounded-full px-6 py-3 text-sm font-semibold text-white ${
+                  allRequiredComplete
+                    ? "bg-[#2146f5]"
+                    : "bg-slate-300 text-slate-600"
+                }`}
+              >
+                {saving ? "Saving..." : "Continue"}
+              </button>
+            </div>
           </div>
         </section>
-
-        <aside className="relative flex min-h-[320px] flex-[0_0_38%] items-start justify-end overflow-hidden bg-gradient-to-b from-[#171a3f] to-[#0c1030] px-10 py-12 text-white lg:min-h-screen">
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(96,106,194,0.45),transparent_55%)]" />
-          <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
-          <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
-            <div className="mt-6 w-full">
-              <div className="h-[6px] w-full rounded-full bg-white/80">
-                <div className="ml-auto h-[6px] w-1/2 rounded-full bg-[#12C7B1]" />
-              </div>
-            </div>
-            <p className="text-sm font-medium text-white/80">Step 2 of 4</p>
-            <div className="w-full space-y-2">
-              <p className="text-[26px] font-semibold">Mandatory criteria</p>
-              <p className="text-sm text-white/80">
-                Fill all 10 required matching fields to continue.
-              </p>
-            </div>
-          </div>
-        </aside>
       </div>
     </div>
   );

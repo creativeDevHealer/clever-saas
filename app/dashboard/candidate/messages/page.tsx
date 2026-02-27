@@ -29,7 +29,7 @@ export default function CandidateMessagesPage() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState("");
-  const canSendMessages = false;
+  const canSendMessages = true;
 
   const fetchConversations = useCallback(async () => {
     setThreadsLoading(true);
@@ -161,10 +161,6 @@ export default function CandidateMessagesPage() {
 
   const sendMessage = async () => {
     if (!canSendMessages) {
-      setError("Candidates can receive messages only. Replying is disabled.");
-      return;
-    }
-
     const body = draft.trim();
     if (!body || !selectedThread) return;
 

@@ -1,6 +1,8 @@
 import { UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
+import { createApiRequestContext, logApiError } from "@/lib/api-logger";
+
 export const runtime = "nodejs";
 
 const GOOGLE_OAUTH_COOKIE = "clever_google_oauth";
@@ -48,6 +50,7 @@ function redirectWithError(baseUrl: string, code: string) {
 }
 
 export async function GET(request: Request) {
+  const context = createApiRequestContext(request, "/api/auth/google/start");
   try {
     const baseUrl = resolveBaseUrl(request);
     const clientId = process.env.GOOGLE_CLIENT_ID;
@@ -97,7 +100,7 @@ export async function GET(request: Request) {
 
     return response;
   } catch (error) {
-    console.error("GET /api/auth/google/start failed", error);
+    logApiError(context, error);
     const baseUrl = resolveBaseUrl(request);
     return redirectWithError(baseUrl, "google_start_failed");
   }

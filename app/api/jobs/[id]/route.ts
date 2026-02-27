@@ -1,4 +1,4 @@
-import { JobStatus, UserRole } from "@prisma/client";
+import { JobStatus, NotificationType, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
@@ -106,6 +106,7 @@ export async function PATCH(request: Request, { params }: Params) {
         id: true,
         employerId: true,
         status: true,
+        anonymous: true,
         title: true,
         description: true,
         agentType: true,
@@ -113,6 +114,11 @@ export async function PATCH(request: Request, { params }: Params) {
         leadTypes: true,
         baseSalary: true,
         totalSalary: true,
+        employmentExtent: true,
+        geographicFocus: true,
+        languages: true,
+        experienceBracket: true,
+        customerTypes: true,
         region: true,
         city: true,
         positionScope: true,
@@ -137,12 +143,24 @@ export async function PATCH(request: Request, { params }: Params) {
       agentType: hasOwn("agentType")
         ? normalizeNullableString(parsed.data.agentType)
         : existing.agentType,
-      availability: hasOwn("availability")
-        ? normalizeNullableString(parsed.data.availability)
-        : existing.availability,
       leadTypes: hasOwn("leadTypes")
         ? normalizeNullableString(parsed.data.leadTypes)
         : existing.leadTypes,
+      employmentExtent: hasOwn("employmentExtent")
+        ? normalizeNullableString(parsed.data.employmentExtent)
+        : existing.employmentExtent,
+      geographicFocus: hasOwn("geographicFocus")
+        ? normalizeNullableString(parsed.data.geographicFocus)
+        : existing.geographicFocus,
+      languages: hasOwn("languages")
+        ? normalizeNullableString(parsed.data.languages)
+        : existing.languages,
+      experienceBracket: hasOwn("experienceBracket")
+        ? normalizeNullableString(parsed.data.experienceBracket)
+        : existing.experienceBracket,
+      customerTypes: hasOwn("customerTypes")
+        ? normalizeNullableString(parsed.data.customerTypes)
+        : existing.customerTypes,
       baseSalary: hasOwn("baseSalary")
         ? parsed.data.baseSalary ?? null
         : existing.baseSalary,
@@ -162,7 +180,13 @@ export async function PATCH(request: Request, { params }: Params) {
       interactionType: hasOwn("interactionType")
         ? normalizeNullableString(parsed.data.interactionType)
         : existing.interactionType,
+      availability: hasOwn("availability")
+        ? normalizeNullableString(parsed.data.availability)
+        : existing.availability,
     };
+    const nextAnonymous = hasOwn("anonymous")
+      ? parsed.data.anonymous ?? false
+      : existing.anonymous;
 
     if (
       nextCriteria.baseSalary != null &&
@@ -202,6 +226,7 @@ export async function PATCH(request: Request, { params }: Params) {
         ...(hasOwn("optionalFieldsJson")
           ? { optionalFieldsJson: normalizeNullableString(parsed.data.optionalFieldsJson) }
           : {}),
+        ...(hasOwn("anonymous") ? { anonymous: parsed.data.anonymous ?? false } : {}),
         ...nextCriteria,
         mandatoryCriteriaCount,
         status: requestedStatus ?? inferredStatus,
@@ -209,6 +234,83 @@ export async function PATCH(request: Request, { params }: Params) {
     });
 
     await recalculateJobMatches(prisma, updated.id);
+
+    if (existing.status !== updated.status || existing.title !== updated.title || existing.anonymous !== nextAnonymous) {
+      const notifications: Array<{
+        userId: string;
+        type: NotificationType;
+        title: string;
+        body: string;
+      }> = [];
+
+      if (updated.status === JobStatus.LIVE && existing.status !== JobStatus.LIVE) {
+        const candidateMatches = await prisma.candidateJobMatch.findMany({
+          where: {
+            jobId: updated.id,
+            scorePercent: { gte: 60 },
+          },
+          include: {
+            candidate: {
+              select: { userId: true },
+            },
+          },
+          take: 200,
+        });
+
+        for (const match of candidateMatches) {
+          notifications.push({
+            userId: match.candidate.userId,
+            type: NotificationType.MATCH_UPDATE,
+            title: "New matching job is now live",
+            body: `A role matching your profile is now live: "${updated.title}".`,
+          });
+        }
+      }
+
+      if (updated.status === JobStatus.EXPIRED && existing.status !== JobStatus.EXPIRED) {
+        const applicantUsers = await prisma.application.findMany({
+          where: { jobId: updated.id },
+          select: { candidateUserId: true },
+          distinct: ["candidateUserId"],
+        });
+
+        for (const applicant of applicantUsers) {
+          notifications.push({
+            userId: applicant.candidateUserId,
+            type: NotificationType.EXPIRY,
+            title: "Job posting expired",
+            body: `The job "${updated.title}" is no longer accepting applications.`,
+          });
+        }
+      }
+
+      if (
+        existing.status === JobStatus.LIVE &&
+        updated.status === JobStatus.LIVE &&
+        (existing.title !== updated.title || existing.anonymous !== nextAnonymous)
+      ) {
+        const applicantUsers = await prisma.application.findMany({
+          where: { jobId: updated.id },
+          select: { candidateUserId: true },
+          distinct: ["candidateUserId"],
+        });
+
+        for (const applicant of applicantUsers) {
+          notifications.push({
+            userId: applicant.candidateUserId,
+            type: NotificationType.MATCH_UPDATE,
+            title: "Job posting was updated",
+            body: `A posting you applied for was updated: "${updated.title}".`,
+          });
+        }
+      }
+
+      if (notifications.length > 0) {
+        await prisma.notification.createMany({
+          data: notifications,
+        });
+      }
+    }
 
     return NextResponse.json({
       job: updated,

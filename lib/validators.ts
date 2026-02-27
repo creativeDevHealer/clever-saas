@@ -26,6 +26,12 @@ export const candidateOnboardingSchema = z.object({
   positionScope: z.string().optional().nullable(),
   employmentType: z.string().optional().nullable(),
   interactionType: z.string().optional().nullable(),
+  employmentExtent: z.string().optional().nullable(),
+  geographicFocus: z.string().optional().nullable(),
+  languages: z.string().optional().nullable(),
+  experienceBracket: z.string().optional().nullable(),
+  customerTypes: z.string().optional().nullable(),
+  residenceCity: z.string().optional().nullable(),
   about: z.string().optional().nullable(),
   achievements: z.string().optional().nullable(),
   hideCurrentEmployer: z.boolean().optional(),
@@ -68,11 +74,17 @@ export const employerOnboardingSchema = z.object({
 export const createJobSchema = z.object({
   title: z.string().min(2),
   description: z.string().optional().nullable(),
+  anonymous: z.boolean().optional(),
   region: z.string().optional().nullable(),
   city: z.string().optional().nullable(),
   agentType: z.string().optional().nullable(),
   availability: z.string().optional().nullable(),
   leadTypes: z.string().optional().nullable(),
+  employmentExtent: z.string().optional().nullable(),
+  geographicFocus: z.string().optional().nullable(),
+  languages: z.string().optional().nullable(),
+  experienceBracket: z.string().optional().nullable(),
+  customerTypes: z.string().optional().nullable(),
   baseSalary: z.number().int().nonnegative().optional().nullable(),
   totalSalary: z.number().int().nonnegative().optional().nullable(),
   positionScope: z.string().optional().nullable(),
@@ -82,27 +94,54 @@ export const createJobSchema = z.object({
 });
 
 export const updateJobSchema = createJobSchema.partial().extend({
-  status: z.enum(["DRAFT", "PENDING_PAYMENT", "LIVE", "EXPIRED"]).optional(),
+  status: z.enum(["DRAFT", "PENDING_PAYMENT", "LIVE", "CLOSED", "EXPIRED"]).optional(),
 });
 
 export const fullJobPostingSchema = z.object({
   title: z.string().min(2),
   description: z.string().optional().nullable(),
+  anonymous: z.boolean().optional(),
   agentType: z.string().min(1),
-  availability: z.string().min(1),
   leadTypes: z.string().min(1),
+  employmentExtent: z.string().min(1),
+  geographicFocus: z.string().min(1),
+  languages: z.string().min(1),
+  experienceBracket: z.string().min(1),
+  customerTypes: z.string().min(1),
   baseSalary: z.number().int().nonnegative(),
   totalSalary: z.number().int().nonnegative(),
-  region: z.string().min(1),
-  city: z.string().min(1),
-  positionScope: z.string().min(1),
   employmentType: z.string().min(1),
-  interactionType: z.string().min(1),
   optionalFieldsJson: z.string().optional().nullable(),
 });
 
 export const applyJobSchema = z.object({
   note: z.string().max(1000).optional().nullable(),
+});
+
+const customerTypesInputSchema = z
+  .union([z.string().min(1), z.array(z.string().min(1))])
+  .optional()
+  .nullable();
+
+export const employmentHistoryCreateSchema = z.object({
+  startMonth: z.number().int().min(1).max(12),
+  startYear: z.number().int().min(1900),
+  endMonth: z.number().int().min(1).max(12).optional().nullable(),
+  endYear: z.number().int().min(1900).optional().nullable(),
+  isCurrent: z.boolean().optional(),
+  companyName: z.string().min(1).max(160),
+  companySells: z.string().min(1).max(160),
+  averageDealSize: z.string().min(1).max(160),
+  leadOrigin: z.string().min(1).max(160),
+  customerTypes: customerTypesInputSchema,
+  salesInteractionFormat: z.string().min(1).max(160),
+  roleTitle: z.string().min(1).max(160),
+});
+
+export const employmentHistoryUpdateSchema = employmentHistoryCreateSchema.partial();
+
+export const updateApplicationSchema = z.object({
+  bookmarked: z.boolean().optional(),
 });
 
 export const publishJobSchema = z.object({
@@ -119,7 +158,13 @@ export const checkoutSessionSchema = z.object({
 export const candidateSearchQuerySchema = z.object({
   q: z.string().optional(),
   agentType: z.string().optional(),
-  availability: z.string().optional(),
+  employmentType: z.string().optional(),
+  geographicFocus: z.string().optional(),
+  languages: z.string().optional(),
+  employmentExtent: z.string().optional(),
+  leadTypes: z.string().optional(),
+  experienceBracket: z.string().optional(),
+  customerTypes: z.string().optional(),
   minSalary: z.coerce.number().int().nonnegative().optional(),
   maxSalary: z.coerce.number().int().nonnegative().optional(),
 });
@@ -147,4 +192,13 @@ export const assessmentSubmissionSchema = z.object({
 
 export const favoriteCandidateSchema = z.object({
   candidateId: z.string().min(1),
+});
+
+export const contactRequestSchema = z.object({
+  fullName: z.string().min(2).max(120),
+  email: z.email(),
+  phone: z.string().min(6).max(40).optional().nullable(),
+  company: z.string().min(2).max(120).optional().nullable(),
+  source: z.enum(["candidate", "employer"]).optional(),
+  message: z.string().min(10).max(3000),
 });
