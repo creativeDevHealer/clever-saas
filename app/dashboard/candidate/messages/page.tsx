@@ -161,6 +161,9 @@ export default function CandidateMessagesPage() {
 
   const sendMessage = async () => {
     if (!canSendMessages) {
+      setError("Messaging is employer-initiated. You can receive updates here.");
+      return;
+    }
     const body = draft.trim();
     if (!body || !selectedThread) return;
 
