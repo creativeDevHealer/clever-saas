@@ -57,9 +57,9 @@ export const CUSTOMER_TYPE_OPTIONS = [
 
 export const EXPERIENCE_BRACKET_OPTIONS = [
   { value: "no_experience", label: "No experience" },
-  { value: "0-1", label: "0–1 years" },
-  { value: "1-2", label: "1–2 years" },
-  { value: "2-3", label: "2–3 years" },
+  { value: "0-1", label: "0-1 years" },
+  { value: "1-2", label: "1-2 years" },
+  { value: "2-3", label: "2-3 years" },
   { value: "3+", label: "3+ years" },
 ];
 
