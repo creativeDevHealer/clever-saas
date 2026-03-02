@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Building2, UserRound } from "lucide-react";
 
@@ -35,12 +35,10 @@ const roleContent = {
 
 export default function OnboardingStepOnePage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const roleParam = searchParams.get("role");
   const [selectedRole, setSelectedRole] = useState<OnboardingRole>(() => {
-    if (typeof window === "undefined") {
-      return "candidate";
-    }
-    const params = new URLSearchParams(window.location.search);
-    return params.get("role") === "employer" ? "employer" : "candidate";
+    return roleParam === "employer" ? "employer" : "candidate";
   });
 
   const selectedConfig = useMemo(
@@ -49,6 +47,45 @@ export default function OnboardingStepOnePage() {
   );
 
   const progressPercent = `${Math.round((1 / selectedConfig.totalSteps) * 100)}%`;
+
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleContinue = async () => {
+    if (saving) {
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+
+    try {
+      const roleToSave = selectedRole === "employer" ? "EMPLOYER" : "CANDIDATE";
+      const response = await fetch("/api/onboarding/role", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role: roleToSave }),
+      });
+
+      const payload = (await response.json()) as { error?: string };
+
+      if (response.status === 401) {
+        router.push("/");
+        return;
+      }
+
+      if (!response.ok) {
+        setError(payload.error ?? "Failed to save role selection.");
+        return;
+      }
+
+      router.push(selectedConfig.nextRoute);
+    } catch {
+      setError("Unexpected network error while saving role selection.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#F7F8FB] text-slate-900">
@@ -82,17 +119,15 @@ export default function OnboardingStepOnePage() {
                   key={role}
                   type="button"
                   onClick={() => setSelectedRole(role)}
-                  className={`rounded-2xl border bg-white p-6 text-left shadow-[0_12px_35px_rgba(15,23,42,0.08)] transition ${
-                    active
-                      ? "border-[#2146f5] ring-2 ring-[#2146f5]/15"
-                      : "border-slate-200 hover:border-slate-300"
-                  }`}
+                  className={`rounded-2xl border bg-white p-6 text-left shadow-[0_12px_35px_rgba(15,23,42,0.08)] transition ${active
+                    ? "border-[#2146f5] ring-2 ring-[#2146f5]/15"
+                    : "border-slate-200 hover:border-slate-300"
+                    }`}
                 >
                   <div className="flex items-start gap-4">
                     <span
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
-                        active ? "bg-[#E8EEFF] text-[#2146f5]" : "bg-slate-100 text-slate-600"
-                      }`}
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${active ? "bg-[#E8EEFF] text-[#2146f5]" : "bg-slate-100 text-slate-600"
+                        }`}
                     >
                       <config.Icon className="h-5 w-5" />
                     </span>
@@ -113,13 +148,20 @@ export default function OnboardingStepOnePage() {
             })}
           </div>
 
+          {error ? (
+            <div className="mx-auto mt-6 w-full max-w-[640px] rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+              {error}
+            </div>
+          ) : null}
+
           <div className="mx-auto mt-10 flex w-full max-w-[640px] items-center gap-4">
             <button
               type="button"
-              onClick={() => router.push(selectedConfig.nextRoute)}
-              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white"
+              onClick={handleContinue}
+              disabled={saving}
+              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
             >
-              Continue
+              {saving ? "Saving..." : "Continue"}
             </button>
             <button
               type="button"

@@ -10,7 +10,7 @@ const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 type SessionPayload = {
   uid: string;
-  role: UserRole;
+  role: UserRole | null;
 };
 
 function getSecret() {
@@ -33,7 +33,7 @@ export async function decodeSessionToken(token: string) {
   try {
     const verified = await jwtVerify(token, getSecret());
     const data = verified.payload as Partial<SessionPayload>;
-    if (!data.uid || !data.role) {
+    if (!data.uid) {
       return null;
     }
     return data as SessionPayload;
@@ -78,8 +78,10 @@ export async function requireSession(allowedRoles?: UserRole[]) {
     return { error: "UNAUTHORIZED" as const };
   }
 
-  if (allowedRoles && !allowedRoles.includes(session.role)) {
-    return { error: "FORBIDDEN" as const };
+  if (allowedRoles) {
+    if (!session.role || !allowedRoles.includes(session.role)) {
+      return { error: "FORBIDDEN" as const };
+    }
   }
 
   const user = await prisma.user.findUnique({

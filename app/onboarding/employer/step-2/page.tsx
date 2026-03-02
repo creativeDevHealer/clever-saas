@@ -21,9 +21,9 @@ export default function EmployerOnboardingStepTwoPage() {
   const [billingAddress, setBillingAddress] = useState("");
   const [contactName, setContactName] = useState("");
   const [logoName, setLogoName] = useState("");
-  const [planType, setPlanType] = useState<"BASIC" | "PREMIUM">("BASIC");
-  const [postingPackageSize, setPostingPackageSize] = useState(3);
-  const [durationWeeks, setDurationWeeks] = useState<2 | 4>(2);
+  // const [planType, setPlanType] = useState<"BASIC" | "PREMIUM">("BASIC");
+  // const [postingPackageSize, setPostingPackageSize] = useState(3);
+  // const [durationWeeks, setDurationWeeks] = useState<2 | 4>(2);
 
   useEffect(() => {
     let active = true;
@@ -90,17 +90,17 @@ export default function EmployerOnboardingStepTwoPage() {
         setBillingAddress(employer.billingAddress ?? "");
         setContactName(employer.contactName ?? "");
         setLogoName(employer.logoUrl ?? "");
-        const resolvedPackageSize =
-          subscription?.tokensRemaining ?? employer.postingPackageSize ?? 3;
-        setPostingPackageSize(
-          resolvedPackageSize > 0 ? resolvedPackageSize : 3,
-        );
+        // const resolvedPackageSize =
+        //   subscription?.tokensRemaining ?? employer.postingPackageSize ?? 3;
+        // setPostingPackageSize(
+        //   resolvedPackageSize > 0 ? resolvedPackageSize : 3,
+        // );
 
-        const resolvedDuration =
-          subscription?.durationWeeks ?? employer.postingDurationWeeks ?? 2;
-        setDurationWeeks(resolvedDuration === 4 ? 4 : 2);
+        // const resolvedDuration =
+        //   subscription?.durationWeeks ?? employer.postingDurationWeeks ?? 2;
+        // setDurationWeeks(resolvedDuration === 4 ? 4 : 2);
 
-        setPlanType(subscription?.planType ?? "BASIC");
+        // setPlanType(subscription?.planType ?? "BASIC");
       } catch {
         if (!active) {
           return;
@@ -138,7 +138,7 @@ export default function EmployerOnboardingStepTwoPage() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          onboardingCompleted: false,
+          onboardingCompleted: true,
           companyName: companyName || null,
           website: website || null,
           industry: industry || null,
@@ -150,8 +150,8 @@ export default function EmployerOnboardingStepTwoPage() {
           billingAddress: billingAddress || null,
           contactName: contactName || null,
           logoUrl: logoName || null,
-          postingDurationWeeks: durationWeeks,
-          postingPackageSize: postingPackageSize,
+          // postingDurationWeeks: durationWeeks,
+          // postingPackageSize: postingPackageSize,
         }),
       });
 
@@ -167,32 +167,34 @@ export default function EmployerOnboardingStepTwoPage() {
         return;
       }
 
-      const checkoutResponse = await fetch("/api/payments/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          planType,
-          postingPackageSize,
-          durationWeeks,
-          context: "onboarding",
-        }),
-      });
-      const checkoutPayload = (await checkoutResponse.json()) as {
-        error?: string;
-        checkoutUrl?: string;
-      };
+      // const checkoutResponse = await fetch("/api/payments/checkout", {
+      //   method: "POST",
+      //   headers: { "Content-Type": "application/json" },
+      //   body: JSON.stringify({
+      //     planType,
+      //     postingPackageSize,
+      //     durationWeeks,
+      //     context: "onboarding",
+      //   }),
+      // });
+      // const checkoutPayload = (await checkoutResponse.json()) as {
+      //   error?: string;
+      //   checkoutUrl?: string;
+      // };
 
-      if (checkoutResponse.status === 401) {
-        router.push("/");
-        return;
-      }
+      // if (checkoutResponse.status === 401) {
+      //   router.push("/");
+      //   return;
+      // }
 
-      if (!checkoutResponse.ok || !checkoutPayload.checkoutUrl) {
-        setError(checkoutPayload.error ?? "Failed to create checkout session.");
-        return;
-      }
+      // if (!checkoutResponse.ok || !checkoutPayload.checkoutUrl) {
+      //   setError(checkoutPayload.error ?? "Failed to create checkout session.");
+      //   return;
+      // }
 
-      window.location.href = checkoutPayload.checkoutUrl;
+      // window.location.href = checkoutPayload.checkoutUrl;
+
+      router.push("/dashboard/employer");
     } catch {
       setError("Unexpected network error while saving onboarding.");
     } finally {
@@ -349,7 +351,7 @@ export default function EmployerOnboardingStepTwoPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-6">
+            {/* <div className="rounded-2xl border border-slate-200 bg-white p-6">
               <h2 className="text-base font-semibold text-slate-900">
                 Subscription setup (required before publish)
               </h2>
@@ -392,7 +394,7 @@ export default function EmployerOnboardingStepTwoPage() {
                   </select>
                 </label>
               </div>
-            </div>
+            </div> */}
 
             <div className="rounded-2xl border border-[#2146f5]/20 bg-[#F3F6FF] p-6">
               <h2 className="text-base font-semibold text-slate-900">
@@ -442,10 +444,10 @@ export default function EmployerOnboardingStepTwoPage() {
               className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white"
             >
               {saving
-                ? "Redirecting to payment..."
+                ? "Saving..."
                 : subscriptionActive
                   ? "Continue to employer dashboard"
-                  : "Proceed to secure payment"}
+                  : "Continue to employer dashboard"}
             </button>
             <button
               type="button"

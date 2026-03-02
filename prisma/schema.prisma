@@ -54,7 +54,7 @@ model User {
   phone          String?
   fullName       String
   passwordHash   String
-  role           UserRole
+  role           UserRole?
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   candidate      CandidateProfile?

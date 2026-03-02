@@ -48,35 +48,8 @@ export async function POST(request: Request) {
         email: email.toLowerCase(),
         phone: phone ?? null,
         passwordHash,
-        role: role as UserRole,
-        candidate:
-          role === "CANDIDATE"
-            ? {
-                create: {
-                  onboardingStep: 1,
-                  onboardingCompleted: false,
-                },
-              }
-            : undefined,
-        employer:
-          role === "EMPLOYER"
-            ? {
-                create: {
-                  onboardingCompleted: false,
-                  postingDurationWeeks: 2,
-                  postingPackageSize: 0,
-                  subscription: {
-                    create: {
-                      active: false,
-                      planType: "BASIC",
-                      tokensRemaining: 0,
-                      durationWeeks: 2,
-                    },
-                  },
-                },
-              }
-            : undefined,
-      },
+        role: null,
+      } as any,
       select: {
         id: true,
         role: true,
@@ -89,7 +62,7 @@ export async function POST(request: Request) {
       user: createdUser,
       nextRoute: getRoleOnboardingRoute(role),
     });
-    await setSessionCookie(response, { uid: createdUser.id, role: createdUser.role });
+    await setSessionCookie(response, { uid: createdUser.id, role: null });
     return response;
   } catch (error) {
     logApiError(context, error);
