@@ -32,6 +32,7 @@ export const candidateOnboardingSchema = z.object({
   experienceBracket: z.string().optional().nullable(),
   customerTypes: z.string().optional().nullable(),
   residenceCity: z.string().optional().nullable(),
+  candidateExpectations: z.string().optional().nullable(),
   about: z.string().optional().nullable(),
   achievements: z.string().optional().nullable(),
   hideCurrentEmployer: z.boolean().optional(),
@@ -46,7 +47,11 @@ export const candidateOnboardingSchema = z.object({
   certificationEndYear: z.number().int().optional().nullable(),
   resumeUrl: z.string().optional().nullable(),
   coverLetterUrl: z.string().optional().nullable(),
+  introVideoUrl: z.string().optional().nullable(),
+  salesCallRecordingUrl: z.string().optional().nullable(),
   otherFileUrl: z.string().optional().nullable(),
+  firstName: z.string().optional().nullable(),
+  lastName: z.string().optional().nullable(),
   onboardingRole: z.enum(["candidate", "employer"]).optional(),
 });
 

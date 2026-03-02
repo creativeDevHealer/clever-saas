@@ -52,81 +52,87 @@ export default function CandidateOnboardingStepThreePage() {
   });
   const [hideCurrentEmployer, setHideCurrentEmployer] = useState(false);
   const [assessmentCompleted, setAssessmentCompleted] = useState(false);
+  const [introVideoUrl, setIntroVideoUrl] = useState("");
+  const [salesCallRecordingUrl, setSalesCallRecordingUrl] = useState("");
 
-  useEffect(() => {
-    let active = true;
+  // useEffect(() => {
+  //   let active = true;
 
-    const loadProfile = async () => {
-      setLoading(true);
-      setError("");
+  //   const loadProfile = async () => {
+  //     setLoading(true);
+  //     setError("");
 
-      try {
-        const [response, assessmentResponse] = await Promise.all([
-          fetch("/api/onboarding/candidate", {
-            cache: "no-store",
-          }),
-          fetch("/api/assessment", {
-            cache: "no-store",
-          }),
-        ]);
+  //     try {
+  //       const [response, assessmentResponse] = await Promise.all([
+  //         fetch("/api/onboarding/candidate", {
+  //           cache: "no-store",
+  //         }),
+  //         fetch("/api/assessment", {
+  //           cache: "no-store",
+  //         }),
+  //       ]);
 
-        const payload = (await response.json()) as {
-          error?: string;
-          candidate?: {
-            about?: string | null;
-            achievements?: string | null;
-            hideCurrentEmployer?: boolean;
-            resumeUrl?: string | null;
-            coverLetterUrl?: string | null;
-            otherFileUrl?: string | null;
-          };
-        };
-        const assessmentPayload = (await assessmentResponse.json()) as {
-          completed?: boolean;
-        };
+  //       const payload = (await response.json()) as {
+  //         error?: string;
+  //         candidate?: {
+  //           about?: string | null;
+  //           achievements?: string | null;
+  //           hideCurrentEmployer?: boolean;
+  //           resumeUrl?: string | null;
+  //           coverLetterUrl?: string | null;
+  //           introVideoUrl?: string | null;
+  //           salesCallRecordingUrl?: string | null;
+  //           otherFileUrl?: string | null;
+  //         };
+  //       };
+  //       const assessmentPayload = (await assessmentResponse.json()) as {
+  //         completed?: boolean;
+  //       };
 
-        if (!active) {
-          return;
-        }
+  //       if (!active) {
+  //         return;
+  //       }
 
-        if (response.status === 401) {
-          router.push("/");
-          return;
-        }
+  //       if (response.status === 401) {
+  //         router.push("/");
+  //         return;
+  //       }
 
-        if (!response.ok || !payload.candidate) {
-          setError(payload.error ?? "Failed to load onboarding data.");
-          return;
-        }
+  //       if (!response.ok || !payload.candidate) {
+  //         setError(payload.error ?? "Failed to load onboarding data.");
+  //         return;
+  //       }
 
-        const candidate = payload.candidate;
-        setAbout(candidate.about ?? "");
-        setAchievements(candidate.achievements ?? "");
-        setHideCurrentEmployer(Boolean(candidate.hideCurrentEmployer));
-        setExistingUploadUrls({
-          resume: candidate.resumeUrl ?? "",
-          cover: candidate.coverLetterUrl ?? "",
-          other: candidate.otherFileUrl ?? "",
-        });
-        setAssessmentCompleted(Boolean(assessmentPayload.completed));
-      } catch {
-        if (!active) {
-          return;
-        }
-        setError("Unexpected network error while loading onboarding data.");
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    };
+  //       const candidate = payload.candidate;
+  //       setAbout(candidate.about ?? "");
+  //       setAchievements(candidate.achievements ?? "");
+  //       setHideCurrentEmployer(Boolean(candidate.hideCurrentEmployer));
+  //       setIntroVideoUrl(candidate.introVideoUrl ?? "");
+  //       setSalesCallRecordingUrl(candidate.salesCallRecordingUrl ?? "");
+  //       setExistingUploadUrls({
+  //         resume: candidate.resumeUrl ?? "",
+  //         cover: candidate.coverLetterUrl ?? "",
+  //         other: candidate.otherFileUrl ?? "",
+  //       });
+  //       setAssessmentCompleted(Boolean(assessmentPayload.completed));
+  //     } catch {
+  //       if (!active) {
+  //         return;
+  //       }
+  //       setError("Unexpected network error while loading onboarding data.");
+  //     } finally {
+  //       if (active) {
+  //         setLoading(false);
+  //       }
+  //     }
+  //   };
 
-    void loadProfile();
+  //   void loadProfile();
 
-    return () => {
-      active = false;
-    };
-  }, [router]);
+  //   return () => {
+  //     active = false;
+  //   };
+  // }, [router]);
 
   const uploadSelectedFile = async (kind: UploadKind, file: File) => {
     setUploadingKind(kind);
@@ -187,6 +193,8 @@ export default function CandidateOnboardingStepThreePage() {
           hideCurrentEmployer,
           resumeUrl: uploadedUrls.resume || null,
           coverLetterUrl: uploadedUrls.cover || null,
+          introVideoUrl: introVideoUrl.trim() || null,
+          salesCallRecordingUrl: salesCallRecordingUrl.trim() || null,
           otherFileUrl: uploadedUrls.other || null,
         }),
       });
@@ -305,11 +313,10 @@ export default function CandidateOnboardingStepThreePage() {
                     <label
                       key={card.id}
                       htmlFor={`upload-${card.id}`}
-                      className={`cursor-pointer rounded-2xl border p-4 text-center transition ${
-                        uploaded
-                          ? "border-[#2146f5] bg-white shadow-[0_10px_24px_rgba(33,70,245,0.14)]"
-                          : "border-slate-200 bg-[#EFF3F8] hover:border-slate-300"
-                      }`}
+                      className={`cursor-pointer rounded-2xl border p-4 text-center transition ${uploaded
+                        ? "border-[#2146f5] bg-white shadow-[0_10px_24px_rgba(33,70,245,0.14)]"
+                        : "border-slate-200 bg-[#EFF3F8] hover:border-slate-300"
+                        }`}
                     >
                       <input
                         id={`upload-${card.id}`}
@@ -342,6 +349,37 @@ export default function CandidateOnboardingStepThreePage() {
                     </label>
                   );
                 })}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-6">
+              <h2 className="text-base font-semibold text-slate-900">
+                Direct impression (optional)
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Share intro video and/or sales call recording to showcase your communication skills.
+              </p>
+              <div className="mt-4 grid gap-4">
+                <label className="text-sm font-medium text-slate-700">
+                  Intro video URL
+                  <input
+                    type="url"
+                    value={introVideoUrl}
+                    onChange={(event) => setIntroVideoUrl(event.target.value)}
+                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30"
+                    placeholder="https://..."
+                  />
+                </label>
+                <label className="text-sm font-medium text-slate-700">
+                  Sales call recording URL
+                  <input
+                    type="url"
+                    value={salesCallRecordingUrl}
+                    onChange={(event) => setSalesCallRecordingUrl(event.target.value)}
+                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30"
+                    placeholder="https://..."
+                  />
+                </label>
               </div>
             </div>
 

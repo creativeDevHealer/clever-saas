@@ -34,6 +34,9 @@ export default function CandidateOnboardingStepTwoPage() {
   const [availability, setAvailability] = useState("");
   const [experienceBracket, setExperienceBracket] = useState("no_experience");
   const [customerTypes, setCustomerTypes] = useState("none_unknown");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [candidateExpectations, setCandidateExpectations] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -62,6 +65,12 @@ export default function CandidateOnboardingStepTwoPage() {
             availability?: string | null;
             experienceBracket?: string | null;
             customerTypes?: string | null;
+            candidateExpectations?: string | null;
+          };
+          user?: {
+            firstName?: string | null;
+            lastName?: string | null;
+            phone?: string | null;
           };
         };
 
@@ -80,6 +89,7 @@ export default function CandidateOnboardingStepTwoPage() {
         }
 
         const candidate = payload.candidate;
+        const user = payload.user;
 
         setAgentTypes(parseMultiSelect(candidate.agentType));
         setEmploymentType(candidate.employmentType ?? "");
@@ -101,6 +111,9 @@ export default function CandidateOnboardingStepTwoPage() {
         setAvailability(candidate.availability ?? "");
         setExperienceBracket(candidate.experienceBracket ?? "no_experience");
         setCustomerTypes(candidate.customerTypes ?? "none_unknown");
+        setFirstName(user?.firstName ?? "");
+        setLastName(user?.lastName ?? "");
+        setCandidateExpectations(candidate.candidateExpectations ?? "");
       } catch {
         if (!active) {
           return;
@@ -144,7 +157,10 @@ export default function CandidateOnboardingStepTwoPage() {
   ]);
 
   const allRequiredComplete =
-    completedMatchingCount === 8 && residenceCity.trim().length > 0;
+    completedMatchingCount === 8 &&
+    residenceCity.trim().length > 0 &&
+    firstName.trim().length > 0 &&
+    lastName.trim().length > 0;
 
   const parseOptionalNumber = (value: string) => {
     const normalized = value.replace(/,/g, "").trim();
@@ -207,6 +223,9 @@ export default function CandidateOnboardingStepTwoPage() {
           totalSalaryExpectation: parseOptionalNumber(totalSalary),
           residenceCity: residenceCity || null,
           availability: availability || null,
+          firstName: firstName.trim() || null,
+          lastName: lastName.trim() || null,
+          candidateExpectations: candidateExpectations.trim() || null,
         }),
       });
 
@@ -276,11 +295,10 @@ export default function CandidateOnboardingStepTwoPage() {
                         key={option.value}
                         type="button"
                         onClick={() => toggleMulti(option.value, setAgentTypes)}
-                        className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-                          agentTypes.includes(option.value)
-                            ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
-                            : "border-slate-200 text-slate-600"
-                        }`}
+                        className={`rounded-full border px-3 py-1 text-xs font-semibold ${agentTypes.includes(option.value)
+                          ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
+                          : "border-slate-200 text-slate-600"
+                          }`}
                       >
                         {option.label}
                       </button>
@@ -328,11 +346,10 @@ export default function CandidateOnboardingStepTwoPage() {
                         key={option.value}
                         type="button"
                         onClick={() => toggleMulti(option.value, setGeographicFocus)}
-                        className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-                          geographicFocus.includes(option.value)
-                            ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
-                            : "border-slate-200 text-slate-600"
-                        }`}
+                        className={`rounded-full border px-3 py-1 text-xs font-semibold ${geographicFocus.includes(option.value)
+                          ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
+                          : "border-slate-200 text-slate-600"
+                          }`}
                       >
                         {option.label}
                       </button>
@@ -348,11 +365,10 @@ export default function CandidateOnboardingStepTwoPage() {
                         key={option.value}
                         type="button"
                         onClick={() => toggleMulti(option.value, setLanguages)}
-                        className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-                          languages.includes(option.value)
-                            ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
-                            : "border-slate-200 text-slate-600"
-                        }`}
+                        className={`rounded-full border px-3 py-1 text-xs font-semibold ${languages.includes(option.value)
+                          ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
+                          : "border-slate-200 text-slate-600"
+                          }`}
                       >
                         {option.label}
                       </button>
@@ -368,11 +384,10 @@ export default function CandidateOnboardingStepTwoPage() {
                         key={option.value}
                         type="button"
                         onClick={() => toggleMulti(option.value, setLeadOrigins)}
-                        className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-                          leadOrigins.includes(option.value)
-                            ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
-                            : "border-slate-200 text-slate-600"
-                        }`}
+                        className={`rounded-full border px-3 py-1 text-xs font-semibold ${leadOrigins.includes(option.value)
+                          ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
+                          : "border-slate-200 text-slate-600"
+                          }`}
                       >
                         {option.label}
                       </button>
@@ -436,6 +451,24 @@ export default function CandidateOnboardingStepTwoPage() {
               </h2>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <label className="text-sm font-medium text-slate-700">
+                  First name
+                  <input
+                    value={firstName}
+                    onChange={(event) => setFirstName(event.target.value)}
+                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700"
+                    placeholder="e.g. John"
+                  />
+                </label>
+                <label className="text-sm font-medium text-slate-700">
+                  Last name
+                  <input
+                    value={lastName}
+                    onChange={(event) => setLastName(event.target.value)}
+                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700"
+                    placeholder="e.g. Doe"
+                  />
+                </label>
+                <label className="text-sm font-medium text-slate-700">
                   City of residence
                   <input
                     value={residenceCity}
@@ -456,6 +489,23 @@ export default function CandidateOnboardingStepTwoPage() {
               </div>
             </div>
 
+            <div className="rounded-2xl border border-slate-200 bg-white p-6">
+              <h2 className="text-base font-semibold text-slate-900">
+                Candidate expectations (optional)
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Share your preferences (e.g., student role, parent role, hybrid preference, team events, gym, meal card, parking, training fund, relocation, company size preferences, etc.)
+              </p>
+              <label className="mt-4 block text-sm font-medium text-slate-700">
+                <textarea
+                  value={candidateExpectations}
+                  onChange={(event) => setCandidateExpectations(event.target.value)}
+                  className="mt-2 min-h-[100px] w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 py-3 text-sm text-slate-700 focus:outline-none"
+                  placeholder="e.g. Looking for hybrid work, prefer small companies, interested in training fund..."
+                />
+              </label>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-3">
               {loading ? (
                 <p className="text-xs text-slate-500">Loading saved data...</p>
@@ -464,11 +514,10 @@ export default function CandidateOnboardingStepTwoPage() {
                 type="button"
                 disabled={!allRequiredComplete || saving}
                 onClick={handleContinue}
-                className={`inline-flex items-center justify-center rounded-full px-6 py-3 text-sm font-semibold text-white ${
-                  allRequiredComplete
-                    ? "bg-[#2146f5]"
-                    : "bg-slate-300 text-slate-600"
-                }`}
+                className={`inline-flex items-center justify-center rounded-full px-6 py-3 text-sm font-semibold text-white ${allRequiredComplete
+                  ? "bg-[#2146f5]"
+                  : "bg-slate-300 text-slate-600"
+                  }`}
               >
                 {saving ? "Saving..." : "Continue"}
               </button>

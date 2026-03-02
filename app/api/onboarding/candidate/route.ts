@@ -29,7 +29,43 @@ export async function GET(request: Request) {
   }
 
   try {
-    return NextResponse.json({ candidate: auth.user.candidate });
+    const user = await prisma.user.findUnique({
+      where: { id: auth.user.id },
+      select: {
+        firstName: true,
+        lastName: true,
+        fullName: true,
+        phone: true,
+      },
+    } as any);
+
+    const parseNameFromFullName = (fullName: string) => {
+      const parts = fullName.trim().split(/\s+/);
+      if (parts.length === 0) return { firstName: "", lastName: "" };
+      if (parts.length === 1) return { firstName: parts[0], lastName: "" };
+      return {
+        firstName: parts[0],
+        lastName: parts.slice(1).join(" "),
+      };
+    };
+
+    const userFirstName = (user as any)?.firstName;
+    const userLastName = (user as any)?.lastName;
+    const userFullName = (user as any)?.fullName ?? "";
+
+    const { firstName: parsedFirstName, lastName: parsedLastName } =
+      userFirstName || userLastName
+        ? { firstName: userFirstName ?? "", lastName: userLastName ?? "" }
+        : parseNameFromFullName(userFullName);
+
+    return NextResponse.json({
+      candidate: auth.user.candidate,
+      user: {
+        firstName: parsedFirstName || null,
+        lastName: parsedLastName || null,
+        phone: user?.phone ?? null,
+      },
+    });
   } catch (error) {
     logApiError(context, error);
     return serverErrorResponse();
@@ -56,15 +92,35 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    const data = parsed.data;
-    const updated = await prisma.candidateProfile.update({
-      where: { id: auth.user.candidate.id },
-      data,
-    });
+    const { firstName, lastName, ...candidateData } = parsed.data;
 
-    await recalculateCandidateMatches(prisma, updated.id);
+    const updatePromises: Array<Promise<unknown>> = [];
 
-    return NextResponse.json({ candidate: updated });
+    if (firstName !== undefined || lastName !== undefined) {
+      const userUpdate: { firstName?: string | null; lastName?: string | null } = {};
+      if (firstName !== undefined) userUpdate.firstName = firstName || null;
+      if (lastName !== undefined) userUpdate.lastName = lastName || null;
+
+      updatePromises.push(
+        prisma.user.update({
+          where: { id: auth.user.id },
+          data: userUpdate,
+        }),
+      );
+    }
+
+    updatePromises.push(
+      prisma.candidateProfile.update({
+        where: { id: auth.user.candidate.id },
+        data: candidateData,
+      }),
+    );
+
+    const [, updated] = await Promise.all(updatePromises);
+
+    await recalculateCandidateMatches(prisma, auth.user.candidate.id);
+
+    return NextResponse.json({ candidate: updated as typeof auth.user.candidate });
   } catch (error) {
     logApiError(context, error);
     return serverErrorResponse();

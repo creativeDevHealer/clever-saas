@@ -53,6 +53,8 @@ model User {
   email          String           @unique
   phone          String?
   fullName       String
+  firstName      String?
+  lastName       String?
   passwordHash   String
   role           UserRole?
   createdAt      DateTime         @default(now())
@@ -91,9 +93,12 @@ model CandidateProfile {
   hideCurrentEmployer           Boolean            @default(false)
   currentEmployerName           String?
   residenceCity                 String?
+  candidateExpectations         String?
   profilePictureUrl             String?
   resumeUrl                     String?
   coverLetterUrl                String?
+  introVideoUrl                 String?
+  salesCallRecordingUrl         String?
   otherFileUrl                  String?
   educationInstitution          String?
   educationProgram              String?
