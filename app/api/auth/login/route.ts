@@ -84,11 +84,13 @@ export async function POST(request: Request) {
       return jsonError(context, 401, "Invalid credentials");
     }
 
-    const dashboardRoute = resolvePostAuthRoute({
-      role: user.role,
-      candidate: user.candidate,
-      employer: user.employer,
-    });
+    const dashboardRoute = user.role
+      ? resolvePostAuthRoute({
+        role: user.role,
+        candidate: user.candidate,
+        employer: user.employer,
+      })
+      : "/onboarding";
 
     const response = NextResponse.json({
       user: {

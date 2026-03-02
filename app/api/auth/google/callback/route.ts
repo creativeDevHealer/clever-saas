@@ -214,29 +214,29 @@ export async function GET(request: Request) {
           candidate:
             oauthPayload.role === UserRole.CANDIDATE
               ? {
-                  create: {
-                    onboardingStep: 1,
-                    onboardingCompleted: false,
-                  },
-                }
+                create: {
+                  onboardingStep: 1,
+                  onboardingCompleted: false,
+                },
+              }
               : undefined,
           employer:
             oauthPayload.role === UserRole.EMPLOYER
               ? {
-                  create: {
-                    onboardingCompleted: false,
-                    postingDurationWeeks: 2,
-                    postingPackageSize: 0,
-                    subscription: {
-                      create: {
-                        active: false,
-                        planType: "BASIC",
-                        tokensRemaining: 0,
-                        durationWeeks: 2,
-                      },
+                create: {
+                  onboardingCompleted: false,
+                  postingDurationWeeks: 2,
+                  postingPackageSize: 0,
+                  subscription: {
+                    create: {
+                      active: false,
+                      planType: "BASIC",
+                      tokensRemaining: 0,
+                      durationWeeks: 2,
                     },
                   },
-                }
+                },
+              }
               : undefined,
         },
         include: {
@@ -246,18 +246,25 @@ export async function GET(request: Request) {
       });
     }
 
-    let nextRoute = resolvePostAuthRoute({
-      role: user.role,
-      candidate: user.candidate,
-      employer: user.employer,
-    });
+    let nextRoute: string;
 
-    if (oauthPayload.intent === "signup") {
-      if (user.role === UserRole.EMPLOYER && !user.employer?.onboardingCompleted) {
-        nextRoute = "/onboarding?role=employer";
-      }
-      if (user.role === UserRole.CANDIDATE && !user.candidate?.onboardingCompleted) {
-        nextRoute = "/onboarding?role=candidate";
+    if (!user.role) {
+      // User doesn't have a role set, redirect to onboarding to select one
+      nextRoute = "/onboarding";
+    } else {
+      nextRoute = resolvePostAuthRoute({
+        role: user.role,
+        candidate: user.candidate,
+        employer: user.employer,
+      });
+
+      if (oauthPayload.intent === "signup") {
+        if (user.role === UserRole.EMPLOYER && !user.employer?.onboardingCompleted) {
+          nextRoute = "/onboarding?role=employer";
+        }
+        if (user.role === UserRole.CANDIDATE && !user.candidate?.onboardingCompleted) {
+          nextRoute = "/onboarding?role=candidate";
+        }
       }
     }
 
