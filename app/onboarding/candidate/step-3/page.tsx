@@ -55,85 +55,85 @@ export default function CandidateOnboardingStepThreePage() {
   const [introVideoUrl, setIntroVideoUrl] = useState("");
   const [salesCallRecordingUrl, setSalesCallRecordingUrl] = useState("");
 
-  // useEffect(() => {
-  //   let active = true;
+  useEffect(() => {
+    let active = true;
 
-  //   const loadProfile = async () => {
-  //     setLoading(true);
-  //     setError("");
+    const loadProfile = async () => {
+      setLoading(true);
+      setError("");
 
-  //     try {
-  //       const [response, assessmentResponse] = await Promise.all([
-  //         fetch("/api/onboarding/candidate", {
-  //           cache: "no-store",
-  //         }),
-  //         fetch("/api/assessment", {
-  //           cache: "no-store",
-  //         }),
-  //       ]);
+      try {
+        const [response] = await Promise.all([
+          fetch("/api/onboarding/candidate", {
+            cache: "no-store",
+          }),
+          // fetch("/api/assessment", {
+          //   cache: "no-store",
+          // }),
+        ]);
 
 
-  //       const payload = (await response.json()) as {
-  //         error?: string;
-  //         candidate?: {
-  //           about?: string | null;
-  //           achievements?: string | null;
-  //           hideCurrentEmployer?: boolean;
-  //           resumeUrl?: string | null;
-  //           coverLetterUrl?: string | null;
-  //           introVideoUrl?: string | null;
-  //           salesCallRecordingUrl?: string | null;
-  //           otherFileUrl?: string | null;
-  //         };
-  //       };
-  //       const assessmentPayload = (await assessmentResponse.json()) as {
-  //         completed?: boolean;
-  //       };
+        const payload = (await response.json()) as {
+          error?: string;
+          candidate?: {
+            about?: string | null;
+            achievements?: string | null;
+            hideCurrentEmployer?: boolean;
+            resumeUrl?: string | null;
+            coverLetterUrl?: string | null;
+            introVideoUrl?: string | null;
+            salesCallRecordingUrl?: string | null;
+            otherFileUrl?: string | null;
+          };
+        };
+        // const assessmentPayload = (await assessmentResponse.json()) as {
+        //   completed?: boolean;
+        // };
 
-  //       if (!active) {
-  //         return;
-  //       }
+        if (!active) {
+          return;
+        }
 
-  //       if (response.status === 401) {
-  //         router.push("/");
-  //         return;
-  //       }
+        if (response.status === 401) {
+          router.push("/");
+          return;
+        }
 
-  //       if (!response.ok || !payload.candidate) {
-  //         setError(payload.error ?? "Failed to load onboarding data.");
-  //         return;
-  //       }
+        if (!response.ok || !payload.candidate) {
+          setError(payload.error ?? "Failed to load onboarding data.");
+          return;
+        }
 
-  //       const candidate = payload.candidate;
-  //       setAbout(candidate.about ?? "");
-  //       setAchievements(candidate.achievements ?? "");
-  //       setHideCurrentEmployer(Boolean(candidate.hideCurrentEmployer));
-  //       setIntroVideoUrl(candidate.introVideoUrl ?? "");
-  //       setSalesCallRecordingUrl(candidate.salesCallRecordingUrl ?? "");
-  //       setExistingUploadUrls({
-  //         resume: candidate.resumeUrl ?? "",
-  //         cover: candidate.coverLetterUrl ?? "",
-  //         other: candidate.otherFileUrl ?? "",
-  //       });
-  //       setAssessmentCompleted(Boolean(assessmentPayload.completed));
-  //     } catch {
-  //       if (!active) {
-  //         return;
-  //       }
-  //       setError("Unexpected network error while loading onboarding data.");
-  //     } finally {
-  //       if (active) {
-  //         setLoading(false);
-  //       }
-  //     }
-  //   };
+        const candidate = payload.candidate;
+        setAbout(candidate.about ?? "");
+        setAchievements(candidate.achievements ?? "");
+        setHideCurrentEmployer(Boolean(candidate.hideCurrentEmployer));
+        setIntroVideoUrl(candidate.introVideoUrl ?? "");
+        setSalesCallRecordingUrl(candidate.salesCallRecordingUrl ?? "");
+        setExistingUploadUrls({
+          resume: candidate.resumeUrl ?? "",
+          cover: candidate.coverLetterUrl ?? "",
+          other: candidate.otherFileUrl ?? "",
+        });
+        // setAssessmentCompleted(Boolean(assessmentPayload.completed));
+      } catch {
+        if (!active) {
+          return;
+        }
+        setError("Unexpected network error while loading onboarding data.");
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
 
-  //   void loadProfile();
+    void loadProfile();
 
-  //   return () => {
-  //     active = false;
-  //   };
-  // }, [router]);
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   const uploadSelectedFile = async (kind: UploadKind, file: File) => {
     setUploadingKind(kind);
@@ -161,6 +161,7 @@ export default function CandidateOnboardingStepThreePage() {
   };
 
   const handleContinue = async () => {
+    console.log("handleContinue");
     if (saving) {
       return;
     }

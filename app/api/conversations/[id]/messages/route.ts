@@ -38,6 +38,10 @@ export async function GET(_request: Request, { params }: Params) {
     return forbiddenResponse();
   }
 
+  if (!auth.user.role) {
+    return forbiddenResponse("User role not set");
+  }
+
   const { id } = await params;
   const scopeId = auth.user.role === UserRole.EMPLOYER ? auth.user.employer?.id : auth.user.candidate?.id;
 
@@ -74,6 +78,10 @@ export async function POST(request: Request, { params }: Params) {
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
     return forbiddenResponse();
+  }
+
+  if (!auth.user.role) {
+    return forbiddenResponse("User role not set");
   }
 
   const { id } = await params;

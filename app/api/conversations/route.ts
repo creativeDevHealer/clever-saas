@@ -21,6 +21,10 @@ export async function GET(request: Request) {
     return forbiddenResponse();
   }
 
+  if (!auth.user.role) {
+    return forbiddenResponse("User role not set");
+  }
+
   try {
     const conversations = await prisma.conversation.findMany({
       where:
