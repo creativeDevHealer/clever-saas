@@ -37,20 +37,20 @@ type EmployerAdsToolbarProps = {
     pendingPayment: number;
   };
   onCreateDraft: () => void;
-  onOpenPurchase: () => void;
+  // onOpenPurchase?: () => void; // Commented out - purchase feature skipped (made optional)
 };
 
 const agentButtons: Array<{
   key: EmployerAgentType;
   Icon: typeof Phone;
 }> = [
-  { key: "phone", Icon: Phone },
-  { key: "frontline", Icon: User },
-  { key: "hybrid", Icon: Monitor },
-  { key: "field", Icon: Car },
-  { key: "retail_floor", Icon: ShoppingBag },
-  { key: "manager", Icon: BriefcaseBusiness },
-];
+    { key: "phone", Icon: Phone },
+    { key: "frontline", Icon: User },
+    { key: "hybrid", Icon: Monitor },
+    { key: "field", Icon: Car },
+    { key: "retail_floor", Icon: ShoppingBag },
+    { key: "manager", Icon: BriefcaseBusiness },
+  ];
 
 const sortOptions: Array<{ value: EmployerAdsSort; label: string }> = [
   { value: "none", label: "None" },
@@ -76,7 +76,7 @@ export default function EmployerAdsToolbar({
   onShowDraftsChange,
   stats,
   onCreateDraft,
-  onOpenPurchase,
+  // onOpenPurchase, // Commented out - purchase feature skipped
 }: EmployerAdsToolbarProps) {
   const allSelected = agentFilter === "all";
 
@@ -84,11 +84,10 @@ export default function EmployerAdsToolbar({
     <section className="space-y-4 px-6 py-4 text-slate-900">
       <div className="flex flex-wrap items-center justify-end gap-2" dir="rtl">
         <button
-          className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${
-            allSelected
-              ? "border-slate-700 bg-slate-700 text-white"
-              : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
-          }`}
+          className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${allSelected
+            ? "border-slate-700 bg-slate-700 text-white"
+            : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+            }`}
           type="button"
           onClick={() => onAgentFilterChange("all")}
           aria-pressed={allSelected}
@@ -101,11 +100,10 @@ export default function EmployerAdsToolbar({
           return (
             <button
               key={key}
-              className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${
-                selected
-                  ? "border-slate-700 bg-slate-700 text-white"
-                  : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
-              }`}
+              className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${selected
+                ? "border-slate-700 bg-slate-700 text-white"
+                : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
               type="button"
               onClick={() => onAgentFilterChange(key)}
               aria-pressed={selected}
@@ -124,6 +122,7 @@ export default function EmployerAdsToolbar({
             <p className="text-xs text-slate-500">Live: {stats.live} | Pending payment: {stats.pendingPayment}</p>
           </div>
           <div className="flex items-center gap-2">
+            {/* Purchase button commented out - purchase feature skipped
             <button
               className="inline-flex h-10 items-center justify-center rounded-[10px] border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-700"
               type="button"
@@ -131,6 +130,7 @@ export default function EmployerAdsToolbar({
             >
               Purchase postings
             </button>
+            */}
             <button
               className="inline-flex h-10 items-center justify-center gap-1 rounded-[10px] bg-[#2146f5] px-4 text-xs font-semibold text-white"
               type="button"
@@ -188,11 +188,10 @@ export default function EmployerAdsToolbar({
           </div>
           <div className="flex items-center gap-2 text-xs">
             <span
-              className={`rounded-full px-3 py-1 font-semibold ${
-                subscription.active
-                  ? "bg-[#E6F8F5] text-[#0f8f7d]"
-                  : "bg-[#FCE9E7] text-[#b5534b]"
-              }`}
+              className={`rounded-full px-3 py-1 font-semibold ${subscription.active
+                ? "bg-[#E6F8F5] text-[#0f8f7d]"
+                : "bg-[#FCE9E7] text-[#b5534b]"
+                }`}
             >
               {subscription.active ? "Active" : "Inactive"}
             </span>

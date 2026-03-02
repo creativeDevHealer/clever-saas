@@ -59,45 +59,56 @@ export async function POST(request: Request, { params }: Params) {
       );
     }
 
-    const subscription = await prisma.employerSubscription.findUnique({
-      where: { employerId: auth.user.employer.id },
-    });
-    if (!subscription || !subscription.active || subscription.tokensRemaining <= 0) {
-      await prisma.jobPosting.update({
-        where: { id: job.id },
-        data: { status: JobStatus.PENDING_PAYMENT },
-      });
-      return NextResponse.json(
-        { error: "Active posting package required before publish" },
-        { status: 402 },
-      );
-    }
+    // Subscription check commented out - purchase feature skipped
+    // const subscription = await prisma.employerSubscription.findUnique({
+    //   where: { employerId: auth.user.employer.id },
+    // });
+    // if (!subscription || !subscription.active || subscription.tokensRemaining <= 0) {
+    //   await prisma.jobPosting.update({
+    //     where: { id: job.id },
+    //     data: { status: JobStatus.PENDING_PAYMENT },
+    //   });
+    //   return NextResponse.json(
+    //     { error: "Active posting package required before publish" },
+    //     { status: 402 },
+    //   );
+    // }
 
-    const durationWeeks = parsed.data.durationWeeks ?? subscription.durationWeeks;
+    const durationWeeks = parsed.data.durationWeeks ?? 2; // Default to 2 weeks if not provided
     const publishedAt = new Date();
     const expiresAt = new Date(
       publishedAt.getTime() + durationWeeks * 7 * 24 * 60 * 60 * 1000,
     );
 
-    const [updatedJob] = await prisma.$transaction([
-      prisma.jobPosting.update({
-        where: { id: job.id },
-        data: {
-          status: JobStatus.LIVE,
-          publishedAt,
-          expiresAt,
-        },
-      }),
-      prisma.employerSubscription.update({
-        where: { employerId: auth.user.employer.id },
-        data: {
-          tokensRemaining: {
-            decrement: 1,
-          },
-          durationWeeks,
-        },
-      }),
-    ]);
+    const updatedJob = await prisma.jobPosting.update({
+      where: { id: job.id },
+      data: {
+        status: JobStatus.LIVE,
+        publishedAt,
+        expiresAt,
+      },
+    });
+
+    // Subscription update commented out - purchase feature skipped
+    // const [updatedJob] = await prisma.$transaction([
+    //   prisma.jobPosting.update({
+    //     where: { id: job.id },
+    //     data: {
+    //       status: JobStatus.LIVE,
+    //       publishedAt,
+    //       expiresAt,
+    //     },
+    //   }),
+    //   prisma.employerSubscription.update({
+    //     where: { employerId: auth.user.employer.id },
+    //     data: {
+    //       tokensRemaining: {
+    //         decrement: 1,
+    //       },
+    //       durationWeeks,
+    //     },
+    //   }),
+    // ]);
 
     await recalculateJobMatches(prisma, updatedJob.id);
 

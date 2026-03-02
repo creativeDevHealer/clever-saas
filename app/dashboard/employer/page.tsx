@@ -1,8 +1,10 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 
-import EmployerAdsTable from "./components/EmployerAdsTable";
+import EmployerAdsGrid from "./components/EmployerAdsGrid";
 import EmployerAdsToolbar from "./components/EmployerAdsToolbar";
 import EmployerDashboardShell from "./components/EmployerDashboardShell";
 import EmployerJobPostingEditor, {
@@ -112,16 +114,18 @@ export default function EmployerDashboard() {
   const [subscription, setSubscription] = useState<EmployerSubscription>(fallbackSubscription);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
 
   const [searchValue, setSearchValue] = useState("");
   const [sortValue, setSortValue] = useState<EmployerAdsSort>("none");
   const [agentFilter, setAgentFilter] = useState<EmployerAgentFilter>("all");
   const [showDrafts, setShowDrafts] = useState(true);
-  const [purchaseOpen, setPurchaseOpen] = useState(false);
-  const [packagePostings, setPackagePostings] = useState(3);
-  const [packageDuration, setPackageDuration] = useState<2 | 4>(2);
+  // const [purchaseOpen, setPurchaseOpen] = useState(false); // Commented out - purchase feature skipped
+  // const [packagePostings, setPackagePostings] = useState(3); // Commented out - purchase feature skipped
+  // const [packageDuration, setPackageDuration] = useState<2 | 4>(2); // Commented out - purchase feature skipped
+  const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
+  const [postingToPublish, setPostingToPublish] = useState<string | null>(null);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [postingToDelete, setPostingToDelete] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editorMode, setEditorMode] = useState<"create" | "edit">("create");
   const [editingPostingId, setEditingPostingId] = useState<string | null>(null);
@@ -129,7 +133,6 @@ export default function EmployerDashboard() {
 
   const fetchData = useCallback(async () => {
     setLoading(true);
-    setError("");
 
     try {
       const [jobsResponse, employerResponse] = await Promise.all([
@@ -163,12 +166,12 @@ export default function EmployerDashboard() {
       };
 
       if (!jobsResponse.ok || !jobsPayload.jobs) {
-        setError(jobsPayload.error ?? "Failed to load job postings.");
+        toast.error(jobsPayload.error ?? "Failed to load job postings.");
         return;
       }
 
       if (!employerResponse.ok) {
-        setError(employerPayload.error ?? "Failed to load subscription data.");
+        toast.error(employerPayload.error ?? "Failed to load subscription data.");
         return;
       }
 
@@ -189,7 +192,7 @@ export default function EmployerDashboard() {
         expiresAt: subscriptionData?.expiresAt ?? null,
       });
     } catch {
-      setError("Unexpected network error while loading dashboard data.");
+      toast.error("Unexpected network error while loading dashboard data.");
     } finally {
       setLoading(false);
     }
@@ -205,7 +208,7 @@ export default function EmployerDashboard() {
     const paymentState = params.get("payment");
 
     if (paymentState === "cancelled") {
-      setError("Payment was cancelled.");
+      toast.error("Payment was cancelled.");
       params.delete("payment");
       const nextQuery = params.toString();
       window.history.replaceState(
@@ -241,13 +244,13 @@ export default function EmployerDashboard() {
         }
 
         if (!response.ok) {
-          setError(payload.error ?? "Failed to verify payment.");
+          toast.error(payload.error ?? "Failed to verify payment.");
           return;
         }
 
         if (payload.status === "paid") {
-          setPurchaseOpen(false);
-          setNotice("Payment confirmed. Your subscription was updated.");
+          // setPurchaseOpen(false); // Commented out - purchase feature skipped
+          toast.success("Payment confirmed. Your subscription was updated.");
           params.delete("checkout_session");
           const nextQuery = params.toString();
           window.history.replaceState(
@@ -260,7 +263,7 @@ export default function EmployerDashboard() {
         }
 
         if (payload.status === "failed") {
-          setError("Payment failed. Please try again.");
+          toast.error("Payment failed. Please try again.");
           return;
         }
 
@@ -269,10 +272,10 @@ export default function EmployerDashboard() {
             void pollStatus(attempt + 1);
           }, 2000);
         } else {
-          setError("Payment is still processing. Please refresh in a few seconds.");
+          toast.error("Payment is still processing. Please refresh in a few seconds.");
         }
       } catch {
-        setError("Failed to verify payment status.");
+        toast.error("Failed to verify payment status.");
       }
     };
 
@@ -345,7 +348,6 @@ export default function EmployerDashboard() {
       }
 
       setSubmitting(true);
-      setError("");
 
       try {
         await action();
@@ -386,7 +388,6 @@ export default function EmployerDashboard() {
 
     void runAction(async () => {
       setEditorError("");
-      setError("");
 
       const isEdit = editorMode === "edit";
       const postingId = editingPostingId;
@@ -416,24 +417,34 @@ export default function EmployerDashboard() {
 
       if (!response.ok) {
         const missing = responsePayload.missingMandatoryCriteria;
-        setEditorError(
+        const errorMessage =
           missing && missing.length > 0
             ? `${responsePayload.error ?? "Missing mandatory criteria."} (${missing.join(", ")})`
-            : responsePayload.error ?? "Failed to save posting.",
-        );
+            : responsePayload.error ?? "Failed to save posting.";
+        toast.error(errorMessage);
+        setEditorError(errorMessage);
         return;
       }
 
       setEditorOpen(false);
       setEditingPostingId(null);
-      setNotice(isEdit ? "Job posting updated." : "Job posting created.");
+      toast.success(isEdit ? "Job posting updated." : "Job posting created.");
       await fetchData();
     });
   };
 
   const deletePosting = (id: string) => {
+    setPostingToDelete(id);
+    setDeleteConfirmOpen(true);
+  };
+
+  const confirmDeletePosting = () => {
+    if (!postingToDelete) {
+      return;
+    }
+
     void runAction(async () => {
-      const response = await fetch(`/api/jobs/${id}`, {
+      const response = await fetch(`/api/jobs/${postingToDelete}`, {
         method: "DELETE",
       });
       const payload = (await response.json()) as { error?: string };
@@ -444,17 +455,29 @@ export default function EmployerDashboard() {
       }
 
       if (!response.ok) {
-        setError(payload.error ?? "Failed to delete posting.");
+        toast.error(payload.error ?? "Failed to delete posting.");
         return;
       }
 
+      setDeleteConfirmOpen(false);
+      setPostingToDelete(null);
+      toast.success("Job posting deleted.");
       await fetchData();
     });
   };
 
   const publishPosting = (id: string) => {
+    setPostingToPublish(id);
+    setPublishConfirmOpen(true);
+  };
+
+  const confirmPublishPosting = () => {
+    if (!postingToPublish) {
+      return;
+    }
+
     void runAction(async () => {
-      const response = await fetch(`/api/jobs/${id}/publish`, {
+      const response = await fetch(`/api/jobs/${postingToPublish}/publish`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ durationWeeks: subscription.durationWeeks }),
@@ -467,18 +490,21 @@ export default function EmployerDashboard() {
         return;
       }
 
-      if (response.status === 402) {
-        setPurchaseOpen(true);
-        setError(payload.error ?? "Subscription package required before publish.");
-        await fetchData();
-        return;
-      }
+      // if (response.status === 402) {
+      //   setPurchaseOpen(true);
+      //   toast.error(payload.error ?? "Subscription package required before publish.");
+      //   await fetchData();
+      //   return;
+      // } // Commented out - purchase feature skipped
 
       if (!response.ok) {
-        setError(payload.error ?? "Failed to publish posting.");
+        toast.error(payload.error ?? "Failed to publish posting.");
         return;
       }
 
+      setPublishConfirmOpen(false);
+      setPostingToPublish(null);
+      toast.success("Job posting published.");
       await fetchData();
     });
   };
@@ -500,43 +526,44 @@ export default function EmployerDashboard() {
       }
 
       if (!response.ok) {
-        setError(payload.error ?? "Failed to close posting.");
+        toast.error(payload.error ?? "Failed to close posting.");
         return;
       }
 
+      toast.success("Job posting closed.");
       await fetchData();
     });
   };
 
-  const purchasePostings = () => {
-    void runAction(async () => {
-      const nextPlanType = packagePostings >= 5 ? "PREMIUM" : "BASIC";
-      const response = await fetch("/api/payments/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          planType: nextPlanType,
-          postingPackageSize: packagePostings,
-          durationWeeks: packageDuration,
-          context: "dashboard",
-        }),
-      });
-
-      const payload = (await response.json()) as { error?: string; checkoutUrl?: string };
-
-      if (response.status === 401) {
-        window.location.href = "/";
-        return;
-      }
-
-      if (!response.ok || !payload.checkoutUrl) {
-        setError(payload.error ?? "Failed to initialize payment.");
-        return;
-      }
-
-      window.location.href = payload.checkoutUrl;
-    });
-  };
+  // const purchasePostings = () => {
+  //   void runAction(async () => {
+  //     const nextPlanType = packagePostings >= 5 ? "PREMIUM" : "BASIC";
+  //     const response = await fetch("/api/payments/checkout", {
+  //       method: "POST",
+  //       headers: { "Content-Type": "application/json" },
+  //       body: JSON.stringify({
+  //         planType: nextPlanType,
+  //         postingPackageSize: packagePostings,
+  //         durationWeeks: packageDuration,
+  //         context: "dashboard",
+  //       }),
+  //     });
+  //
+  //     const payload = (await response.json()) as { error?: string; checkoutUrl?: string };
+  //
+  //     if (response.status === 401) {
+  //       window.location.href = "/";
+  //       return;
+  //     }
+  //
+  //     if (!response.ok || !payload.checkoutUrl) {
+  //       toast.error(payload.error ?? "Failed to initialize payment.");
+  //       return;
+  //     }
+  //
+  //     window.location.href = payload.checkoutUrl;
+  //   });
+  // }; // Commented out - purchase feature skipped
 
   return (
     <>
@@ -554,41 +581,20 @@ export default function EmployerDashboard() {
             onShowDraftsChange={setShowDrafts}
             stats={stats}
             onCreateDraft={openCreateEditor}
-            onOpenPurchase={() => setPurchaseOpen(true)}
+          // onOpenPurchase={() => setPurchaseOpen(true)} // Commented out - purchase feature skipped
           />
         }
       >
-        {notice ? (
-          <div className="px-6 pt-6">
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
-              {notice}
-            </div>
-          </div>
-        ) : null}
-
-        {error ? (
-          <div className="px-6 pt-6">
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
-              {error}
-            </div>
-          </div>
-        ) : null}
-
-        {loading ? (
-          <div className="px-6 py-6 text-center text-sm text-slate-500">
-            Loading employer dashboard data...
-          </div>
-        ) : (
-          <EmployerAdsTable
-            postings={visiblePostings}
-            onDelete={deletePosting}
-            onEdit={openEditEditor}
-            onPublish={publishPosting}
-            onRenew={renewPosting}
-            onClose={closePosting}
-            onOpenPurchase={() => setPurchaseOpen(true)}
-          />
-        )}
+        <EmployerAdsGrid
+          postings={visiblePostings}
+          loading={loading}
+          onDelete={deletePosting}
+          onEdit={openEditEditor}
+          onPublish={publishPosting}
+          onRenew={renewPosting}
+          onClose={closePosting}
+        // onOpenPurchase={() => setPurchaseOpen(true)} // Commented out - purchase feature skipped
+        />
       </EmployerDashboardShell>
 
       <EmployerJobPostingEditor
@@ -602,6 +608,7 @@ export default function EmployerDashboard() {
         onSubmit={savePosting}
       />
 
+      {/* Purchase modal commented out - purchase feature skipped
       {purchaseOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b102c]/55 p-4">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]">
@@ -650,6 +657,79 @@ export default function EmployerDashboard() {
                 className="rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {submitting ? "Processing..." : "Proceed to payment"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      */}
+
+      {publishConfirmOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b102c]/55 p-4">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]">
+            <h2 className="text-lg font-semibold">Publish Job Posting</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Are you sure you want to publish this job posting? Once published, it will be visible to candidates.
+            </p>
+
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setPublishConfirmOpen(false);
+                  setPostingToPublish(null);
+                }}
+                className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmPublishPosting}
+                disabled={submitting}
+                className="inline-flex min-w-[90px] min-h-[38px] items-center justify-center rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {submitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  "Publish"
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {deleteConfirmOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b102c]/55 p-4">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]">
+            <h2 className="text-lg font-semibold">Delete Job Posting</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Are you sure you want to delete this job posting? This action cannot be undone.
+            </p>
+
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteConfirmOpen(false);
+                  setPostingToDelete(null);
+                }}
+                className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeletePosting}
+                disabled={submitting}
+                className="inline-flex min-w-[90px] min-h-[38px] items-center justify-center rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {submitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  "Delete"
+                )}
               </button>
             </div>
           </div>
