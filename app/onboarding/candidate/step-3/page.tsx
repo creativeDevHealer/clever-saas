@@ -72,6 +72,7 @@ export default function CandidateOnboardingStepThreePage() {
   //         }),
   //       ]);
 
+
   //       const payload = (await response.json()) as {
   //         error?: string;
   //         candidate?: {

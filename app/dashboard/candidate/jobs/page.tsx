@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Star } from "lucide-react";
 
+import CandidateApplicationsGrid from "../components/CandidateApplicationsGrid";
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
 
 type ApplicationStatus = "new" | "contacted" | "interview" | "hired";
@@ -15,14 +15,9 @@ type JobApplication = {
   status: ApplicationStatus;
   updatedAt: string;
   bookmarked: boolean;
+  note: string | null;
 };
 
-const statusUi: Record<ApplicationStatus, { label: string; className: string }> = {
-  new: { label: "Application sent", className: "bg-[#EEF1FF] text-[#4B62D6]" },
-  contacted: { label: "Contacted", className: "bg-[#E6F8F5] text-[#0f8f7d]" },
-  interview: { label: "Interview scheduled", className: "bg-[#FFF4DE] text-[#A26A0A]" },
-  hired: { label: "Hired", className: "bg-[#E7F8EA] text-[#3B8A4B]" },
-};
 
 export default function CandidateJobsPage() {
   const [applications, setApplications] = useState<JobApplication[]>([]);
@@ -33,6 +28,8 @@ export default function CandidateJobsPage() {
   const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
   const [bookmarkingId, setBookmarkingId] = useState<string | null>(null);
   const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
+  const [noteModalOpen, setNoteModalOpen] = useState(false);
+  const [selectedNote, setSelectedNote] = useState<string | null>(null);
 
   const fetchApplications = useCallback(async () => {
     setLoading(true);
@@ -49,6 +46,7 @@ export default function CandidateJobsPage() {
           fitPercent: number;
           stage: "NEW" | "CONTACTED" | "INTERVIEW" | "HIRED";
           bookmarked: boolean;
+          note: string | null;
           updatedAt: string;
           job: {
             title: string;
@@ -82,6 +80,7 @@ export default function CandidateJobsPage() {
           status: application.stage.toLowerCase() as ApplicationStatus,
           updatedAt: formatter.format(new Date(application.updatedAt)),
           bookmarked: application.bookmarked,
+          note: application.note,
         })),
       );
     } catch {
@@ -231,61 +230,44 @@ export default function CandidateJobsPage() {
           </div>
         ) : null}
 
-        <div className="rounded-xl border border-slate-200 bg-white">
-          {visibleApplications.map((job, index) => (
-            <div
-              key={job.id}
-              className={`flex flex-wrap items-center justify-between gap-3 px-5 py-4 ${
-                index === 0 ? "" : "border-t border-slate-200"
-              }`}
-            >
-              <div className="text-right">
-                <p className="text-sm font-semibold text-slate-900">{job.title}</p>
-                <p className="text-xs text-slate-500">{job.company}</p>
-                <p className="mt-1 text-[11px] text-slate-400">Updated: {job.updatedAt}</p>
+        <CandidateApplicationsGrid
+          applications={visibleApplications}
+          loading={loading}
+          onWithdraw={withdraw}
+          onToggleBookmark={toggleBookmark}
+          onViewNote={(note) => {
+            setSelectedNote(note);
+            setNoteModalOpen(true);
+          }}
+          withdrawingId={withdrawingId}
+          bookmarkingId={bookmarkingId}
+        />
+
+        {noteModalOpen ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b102c]/55 p-4">
+            <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]">
+              <h2 className="text-lg font-semibold">Application Note</h2>
+              <p className="mt-2 text-sm text-slate-600">
+                Note sent to the employer with your application:
+              </p>
+              <div className="mt-4 rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3 text-sm text-slate-700 min-h-[120px]">
+                {selectedNote || "No note provided."}
               </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleBookmark(job.id)}
-                      disabled={bookmarkingId === job.id}
-                      className="rounded-lg border border-slate-200 p-1.5 text-slate-500"
-                      aria-label={job.bookmarked ? "Remove bookmark" : "Bookmark application"}
-                    >
-                      <Star
-                        className={`h-4 w-4 ${
-                          job.bookmarked ? "fill-[#F5B942] text-[#F5B942]" : ""
-                        }`}
-                      />
-                    </button>
-                    <span className="rounded-full bg-[#E6F8F5] px-3 py-1 text-xs font-semibold text-[#0f8f7d]">
-                      Match {job.matchPercent}%
-                    </span>
-                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusUi[job.status].className}`}>
-                  {statusUi[job.status].label}
-                </span>
+              <div className="mt-6 flex items-center justify-end">
                 <button
                   type="button"
-                  onClick={() => withdraw(job.id)}
-                  disabled={withdrawingId === job.id}
-                  className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600"
+                  onClick={() => {
+                    setNoteModalOpen(false);
+                    setSelectedNote(null);
+                  }}
+                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600"
                 >
-                  {withdrawingId === job.id ? "Withdrawing..." : "Withdraw"}
+                  Close
                 </button>
               </div>
             </div>
-          ))}
-          {!loading && visibleApplications.length === 0 ? (
-            <div className="px-5 py-10 text-center text-sm text-slate-500">
-              No applications match the current filters.
-            </div>
-          ) : null}
-          {loading ? (
-            <div className="border-t border-slate-200 px-5 py-6 text-center text-sm text-slate-500">
-              Loading applications...
-            </div>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </div>
     </CandidateDashboardShell>
   );

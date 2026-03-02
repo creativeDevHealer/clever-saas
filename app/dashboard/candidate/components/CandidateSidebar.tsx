@@ -10,6 +10,10 @@ import {
   Search,
   User,
   CheckCircle2,
+  X,
+  UserRound,
+  ClipboardCheck,
+  FileText,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
@@ -25,6 +29,22 @@ const profileMenuItems = [
   { id: "logout", label: "Sign out", tone: "danger" as const },
 ];
 
+type SidebarNotification = {
+  id: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  readAt: string | null;
+  type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY";
+};
+
+const iconMap = {
+  MATCH_UPDATE: { bg: "#14B8A6", Icon: UserRound },
+  APPLICATION: { bg: "#3B82F6", Icon: ClipboardCheck },
+  MESSAGE: { bg: "#3B82F6", Icon: ClipboardCheck },
+  EXPIRY: { bg: "#F97373", Icon: FileText },
+};
+
 function getInitials(name: string) {
   const chunks = name.trim().split(/\s+/).filter(Boolean);
   if (chunks.length === 0) return "U";
@@ -35,7 +55,10 @@ function getInitials(name: string) {
 export default function CandidateSidebar() {
   const router = useRouter();
   const pathname = usePathname();
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [notifications, setNotifications] = useState<SidebarNotification[]>([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [profileName, setProfileName] = useState("Candidate");
   const [profileEmail, setProfileEmail] = useState("candidate@clever.co");
   const [unreadNotifications, setUnreadNotifications] = useState(0);
@@ -57,12 +80,74 @@ export default function CandidateSidebar() {
       const notificationsResponse = await fetch("/api/notifications", { cache: "no-store" });
       if (notificationsResponse.ok) {
         const payload = (await notificationsResponse.json()) as {
-          notifications?: Array<{ readAt: string | null }>;
+          notifications?: Array<{
+            id: string;
+            title: string;
+            body: string;
+            createdAt: string;
+            readAt: string | null;
+            type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY";
+          }>;
         };
-        setUnreadNotifications((payload.notifications ?? []).filter((item) => !item.readAt).length);
+        const notificationsList = payload.notifications ?? [];
+        setUnreadNotifications(notificationsList.filter((item) => !item.readAt).length);
+        setNotifications(notificationsList);
       }
     })();
   }, []);
+
+  const loadNotifications = async () => {
+    setNotificationsLoading(true);
+    try {
+      const response = await fetch("/api/notifications", { cache: "no-store" });
+      const payload = (await response.json()) as {
+        notifications?: SidebarNotification[];
+      };
+
+      if (response.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+
+      if (!response.ok || !payload.notifications) {
+        return;
+      }
+
+      setNotifications(payload.notifications);
+      setUnreadNotifications(payload.notifications.filter((item) => !item.readAt).length);
+    } finally {
+      setNotificationsLoading(false);
+    }
+  };
+
+  const toggleNotifications = () => {
+    setProfileOpen(false);
+    setNotificationsOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        void loadNotifications();
+      }
+      return next;
+    });
+  };
+
+  const toggleProfileMenu = () => {
+    setNotificationsOpen(false);
+    setProfileOpen((prev) => !prev);
+  };
+
+  const markNotificationRead = async (id: string) => {
+    await fetch("/api/notifications", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ notificationId: id }),
+    });
+
+    setNotifications((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, readAt: new Date().toISOString() } : item)),
+    );
+    setUnreadNotifications((prev) => Math.max(0, prev - 1));
+  };
 
   const handleProfileAction = async (id: string) => {
     if (id === "profile") {
@@ -92,6 +177,7 @@ export default function CandidateSidebar() {
               className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10"
               type="button"
               aria-label="Notifications"
+              onClick={toggleNotifications}
             >
               <Bell className="h-4 w-4" />
               {unreadNotifications > 0 ? (
@@ -151,7 +237,7 @@ export default function CandidateSidebar() {
               type="button"
               aria-haspopup="menu"
               aria-expanded={profileOpen}
-              onClick={() => setProfileOpen((prev) => !prev)}
+              onClick={toggleProfileMenu}
             >
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#4f68ff] to-[#8ca5ff] text-[11px] font-semibold text-white ring-2 ring-white/20">
                 {profileInitials}
@@ -190,6 +276,93 @@ export default function CandidateSidebar() {
 
       {profileOpen ? (
         <div className="fixed inset-0 z-30" onClick={() => setProfileOpen(false)} />
+      ) : null}
+
+      {notificationsOpen ? (
+        <>
+          <div
+            className="fixed inset-0 z-40 bg-[#0b0f2d]/60 backdrop-blur-sm"
+            onClick={() => setNotificationsOpen(false)}
+          />
+          <aside className="fixed left-6 top-6 z-50 h-[calc(100vh-48px)] w-[360px] overflow-hidden rounded-3xl bg-white shadow-[0_25px_70px_rgba(10,15,40,0.45)]">
+            <div className="flex items-center justify-between bg-[#171a3a] px-6 py-4 text-white" dir="rtl">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <Bell className="h-4 w-4" />
+                <span>Notifications</span>
+              </div>
+              <button
+                className="flex h-8 w-8 items-center justify-center text-white"
+                type="button"
+                onClick={() => setNotificationsOpen(false)}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="h-[calc(100%-64px)] overflow-y-auto">
+              {notificationsLoading ? (
+                <div className="space-y-0">
+                  {Array.from({ length: 5 }).map((_, index) => (
+                    <div
+                      key={index}
+                      className="flex items-start gap-4 border-b border-slate-100 px-5 py-4 animate-pulse"
+                      dir="rtl"
+                    >
+                      <div className="h-10 w-10 rounded-full bg-slate-200 flex-shrink-0" />
+                      <div className="flex-1 space-y-2">
+                        <div className="h-4 w-3/4 rounded bg-slate-200" />
+                        <div className="h-3 w-full rounded bg-slate-200" />
+                        <div className="h-3 w-1/2 rounded bg-slate-200" />
+                      </div>
+                      <div className="h-6 w-20 rounded bg-slate-200" />
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
+              {!notificationsLoading && notifications.length === 0 ? (
+                <div className="px-5 py-5 text-center text-sm text-slate-500">
+                  No notifications yet.
+                </div>
+              ) : null}
+
+              {!notificationsLoading && notifications.map((item) => {
+                const { Icon, bg } = iconMap[item.type];
+                const formattedAt = new Intl.DateTimeFormat("en-GB", {
+                  dateStyle: "short",
+                  timeStyle: "short",
+                }).format(new Date(item.createdAt));
+
+                return (
+                  <div
+                    key={item.id}
+                    className="flex items-start gap-4 border-b border-slate-100 px-5 py-4"
+                    dir="rtl"
+                  >
+                    <div
+                      className="flex h-10 w-10 items-center justify-center rounded-full text-white"
+                      style={{ backgroundColor: bg }}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </div>
+                    <div className="flex-1 text-right">
+                      <p className="text-[13px] font-semibold text-slate-800">{item.title}</p>
+                      <p className="mt-1 text-xs text-slate-500">{item.body}</p>
+                      <p className="mt-2 text-[11px] text-slate-400">{formattedAt}</p>
+                    </div>
+                    <button
+                      className="mt-1 min-w-[90px] self-center text-left text-xs font-semibold text-[#2146f5]"
+                      type="button"
+                      onClick={() => void markNotificationRead(item.id)}
+                    >
+                      {item.readAt ? "Read" : "Mark read"}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </aside>
+        </>
       ) : null}
     </>
   );

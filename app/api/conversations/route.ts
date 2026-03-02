@@ -57,12 +57,12 @@ export async function GET(request: Request) {
           userId: conversation.candidate.user.id,
           fullName:
             auth.user.role === UserRole.EMPLOYER &&
-            conversation.candidate.hideCurrentEmployer
+              conversation.candidate.hideCurrentEmployer
               ? conversation.candidate.user.fullName.trim().split(/\s+/)[0] || "Anonymous"
               : conversation.candidate.user.fullName,
           email:
             auth.user.role === UserRole.EMPLOYER &&
-            conversation.candidate.hideCurrentEmployer
+              conversation.candidate.hideCurrentEmployer
               ? null
               : conversation.candidate.user.email,
         },

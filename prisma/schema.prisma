@@ -116,6 +116,7 @@ model CandidateProfile {
   conversations                 Conversation[]
   candidateJobMatches           CandidateJobMatch[]
   favorites                     EmployerCandidateFavorite[]
+  jobFavorites                  CandidateJobFavorite[]
   reports                       Report[]
   updatedAt                     DateTime           @updatedAt
   createdAt                     DateTime           @default(now())
@@ -228,6 +229,7 @@ model JobPosting {
   matches                   CandidateJobMatch[]
   conversations             Conversation[]
   reports                   Report[]
+  favorites                 CandidateJobFavorite[]
 }
 
 model CandidateJobMatch {
@@ -241,6 +243,19 @@ model CandidateJobMatch {
   job           JobPosting        @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
   @@unique([candidateId, jobId])
+}
+
+model CandidateJobFavorite {
+  id          String           @id @default(cuid())
+  candidateId String
+  jobId       String
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job         JobPosting       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([candidateId, jobId])
+  @@index([candidateId])
 }
 
 model EmploymentHistory {

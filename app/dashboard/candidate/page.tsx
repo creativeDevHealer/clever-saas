@@ -1,8 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
 
 import CandidateDashboardShell from "./components/CandidateDashboardShell";
+import CandidateJobsGrid from "./components/CandidateJobsGrid";
 import {
   AGENT_TYPE_OPTIONS,
   CUSTOMER_TYPE_OPTIONS,
@@ -26,6 +29,7 @@ type RecommendedJob = {
   match: number;
   postedAt: string | null;
   applied: boolean;
+  favorited?: boolean;
 };
 
 function formatPostedAt(value: string | null) {
@@ -86,6 +90,16 @@ export default function CandidateDashboardPage() {
   const [error, setError] = useState("");
   const [applyingJobId, setApplyingJobId] = useState<string | null>(null);
   const [reportingJobId, setReportingJobId] = useState<string | null>(null);
+  const [applyModalOpen, setApplyModalOpen] = useState(false);
+  const [applyNote, setApplyNote] = useState("");
+  const [jobToApply, setJobToApply] = useState<string | null>(null);
+  const [favoritedJobIds, setFavoritedJobIds] = useState<Set<string>>(new Set());
+  const [favoritingJobId, setFavoritingJobId] = useState<string | null>(null);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [jobDetailsModalOpen, setJobDetailsModalOpen] = useState(false);
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [jobDetails, setJobDetails] = useState<any>(null);
+  const [loadingJobDetails, setLoadingJobDetails] = useState(false);
 
   const fetchJobs = useCallback(async () => {
     setLoading(true);
@@ -105,9 +119,9 @@ export default function CandidateDashboardPage() {
       if (minSalaryFilter.trim()) params.set("minSalary", minSalaryFilter.trim());
       if (maxSalaryFilter.trim()) params.set("maxSalary", maxSalaryFilter.trim());
 
-      const [jobsResponse, assessmentResponse] = await Promise.all([
+      const [jobsResponse] = await Promise.all([
         fetch(`/api/jobs?${params.toString()}`, { cache: "no-store" }),
-        fetch("/api/assessment", { cache: "no-store" }),
+        // fetch("/api/assessment", { cache: "no-store" }),
       ]);
       const payload = (await jobsResponse.json()) as {
         error?: string;
@@ -127,15 +141,15 @@ export default function CandidateDashboardPage() {
           applied: boolean;
         }>;
       };
-      const assessmentPayload = (await assessmentResponse.json()) as {
-        completed?: boolean;
-        scores?: {
-          confidenceScore: number;
-          objectionHandlingScore: number;
-          proactivityScore: number;
-          resilienceScore: number;
-        } | null;
-      };
+      // const assessmentPayload = (await assessmentResponse.json()) as {
+      //   completed?: boolean;
+      //   scores?: {
+      //     confidenceScore: number;
+      //     objectionHandlingScore: number;
+      //     proactivityScore: number;
+      //     resilienceScore: number;
+      //   } | null;
+      // };
 
       if (jobsResponse.status === 401) {
         window.location.href = "/";
@@ -147,8 +161,17 @@ export default function CandidateDashboardPage() {
         return;
       }
 
-      setJobs(
-        payload.jobs.map((job) => ({
+      // const favoriteResponse = await fetch("/api/candidate/favorites", {
+      //   cache: "no-store",
+      // });
+      // const favoritePayload = (await favoriteResponse.json()) as {
+      //   error?: string;
+      //   jobIds?: string[];
+      // };
+      // const favoriteIds = new Set(favoritePayload.jobIds ?? []);
+
+      const mappedJobs = payload.jobs
+        .map((job) => ({
           id: job.id,
           company: job.employerName,
           title: job.title,
@@ -162,36 +185,40 @@ export default function CandidateDashboardPage() {
           match: job.scorePercent,
           postedAt: job.publishedAt ?? null,
           applied: job.applied,
-        })),
-      );
+          // favorited: favoriteIds.has(job.id),
+        }))
+        .sort((a, b) => b.match - a.match);
 
-      setAssessmentCompleted(Boolean(assessmentPayload.completed));
-      if (assessmentPayload.scores) {
-        setAssessmentScores([
-          {
-            name: "Confidence",
-            score: assessmentPayload.scores.confidenceScore,
-            average: 66,
-          },
-          {
-            name: "Objection Handling",
-            score: assessmentPayload.scores.objectionHandlingScore,
-            average: 63,
-          },
-          {
-            name: "Proactivity",
-            score: assessmentPayload.scores.proactivityScore,
-            average: 68,
-          },
-          {
-            name: "Resilience",
-            score: assessmentPayload.scores.resilienceScore,
-            average: 69,
-          },
-        ]);
-      } else {
-        setAssessmentScores([]);
-      }
+      setJobs(mappedJobs);
+      // setFavoritedJobIds(favoriteIds);
+
+      // setAssessmentCompleted(Boolean(assessmentPayload.completed));
+      // if (assessmentPayload.scores) {
+      //   setAssessmentScores([
+      //     {
+      //       name: "Confidence",
+      //       score: assessmentPayload.scores.confidenceScore,
+      //       average: 66,
+      //     },
+      //     {
+      //       name: "Objection Handling",
+      //       score: assessmentPayload.scores.objectionHandlingScore,
+      //       average: 63,
+      //     },
+      //     {
+      //       name: "Proactivity",
+      //       score: assessmentPayload.scores.proactivityScore,
+      //       average: 68,
+      //     },
+      //     {
+      //       name: "Resilience",
+      //       score: assessmentPayload.scores.resilienceScore,
+      //       average: 69,
+      //     },
+      //   ]);
+      // } else {
+      //   setAssessmentScores([]);
+      // }
     } catch {
       setError("Unexpected network error while loading jobs.");
     } finally {
@@ -220,19 +247,25 @@ export default function CandidateDashboardPage() {
     [jobs],
   );
 
-  const applyToJob = async (id: string) => {
-    if (applyingJobId) {
+  const openApplyModal = (id: string) => {
+    setJobToApply(id);
+    setApplyNote("");
+    setApplyModalOpen(true);
+  };
+
+  const applyToJob = async () => {
+    if (!jobToApply || applyingJobId) {
       return;
     }
 
-    setApplyingJobId(id);
+    setApplyingJobId(jobToApply);
     setError("");
 
     try {
-      const response = await fetch(`/api/jobs/${id}/apply`, {
+      const response = await fetch(`/api/jobs/${jobToApply}/apply`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ note: null }),
+        body: JSON.stringify({ note: applyNote.trim() || null }),
       });
 
       const payload = (await response.json()) as { error?: string };
@@ -243,19 +276,109 @@ export default function CandidateDashboardPage() {
       }
 
       if (!response.ok) {
-        setError(payload.error ?? "Failed to apply for this job.");
+        toast.error(payload.error ?? "Failed to apply for this job.");
         return;
       }
 
       setJobs((prev) =>
         prev.map((job) =>
-          job.id === id ? { ...job, applied: true } : job,
+          job.id === jobToApply ? { ...job, applied: true } : job,
+        ),
+      );
+
+      setApplyModalOpen(false);
+      setJobToApply(null);
+      setApplyNote("");
+      toast.success("Application submitted successfully!");
+    } catch {
+      toast.error("Unexpected network error while applying.");
+    } finally {
+      setApplyingJobId(null);
+    }
+  };
+
+  const viewJobDetails = async (id: string) => {
+    setSelectedJobId(id);
+    setJobDetailsModalOpen(true);
+    setLoadingJobDetails(true);
+    setError("");
+
+    try {
+      const response = await fetch(`/api/jobs/${id}`, {
+        cache: "no-store",
+      });
+
+      const payload = (await response.json()) as {
+        error?: string;
+        job?: any;
+      };
+
+      if (response.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+
+      if (!response.ok || !payload.job) {
+        toast.error(payload.error ?? "Failed to load job details.");
+        return;
+      }
+
+      setJobDetails(payload.job);
+    } catch {
+      toast.error("Unexpected network error while loading job details.");
+    } finally {
+      setLoadingJobDetails(false);
+    }
+  };
+
+  const toggleFavorite = async (id: string) => {
+    if (favoritingJobId) {
+      return;
+    }
+
+    const isFavorited = favoritedJobIds.has(id);
+    setFavoritingJobId(id);
+
+    try {
+      const response = isFavorited
+        ? await fetch(`/api/candidate/favorites?jobId=${id}`, {
+          method: "DELETE",
+        })
+        : await fetch("/api/candidate/favorites", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jobId: id }),
+        });
+
+      if (response.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+
+      if (!response.ok) {
+        toast.error("Failed to update favorite.");
+        return;
+      }
+
+      setFavoritedJobIds((prev) => {
+        const next = new Set(prev);
+        if (isFavorited) {
+          next.delete(id);
+        } else {
+          next.add(id);
+        }
+        return next;
+      });
+
+      setJobs((prev) =>
+        prev.map((job) =>
+          job.id === id ? { ...job, favorited: !isFavorited } : job,
         ),
       );
     } catch {
-      setError("Unexpected network error while applying.");
+      toast.error("Unexpected network error while updating favorite.");
     } finally {
-      setApplyingJobId(null);
+      setFavoritingJobId(null);
     }
   };
 
@@ -458,6 +581,15 @@ export default function CandidateDashboardPage() {
               inputMode="numeric"
               className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
             />
+            <label className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-600">
+              <input
+                type="checkbox"
+                checked={favoritesOnly}
+                onChange={(event) => setFavoritesOnly(event.target.checked)}
+                className="h-4 w-4"
+              />
+              Starred only
+            </label>
           </div>
         </section>
 
@@ -467,85 +599,266 @@ export default function CandidateDashboardPage() {
           </div>
         ) : null}
 
-        <section className="rounded-xl border border-slate-200 bg-white">
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-            <h2 className="text-base font-semibold">Recommended Jobs</h2>
-            <p className="text-xs text-slate-500">
-              Ranked by mandatory-criteria compatibility
-            </p>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead className="bg-slate-50 text-slate-600">
-                <tr>
-                  <th className="px-5 py-3 text-right font-medium">Company</th>
-                  <th className="px-5 py-3 text-right font-medium">Role</th>
-                  <th className="px-5 py-3 text-right font-medium">Location</th>
-                  <th className="px-5 py-3 text-right font-medium">Agent type</th>
-                  <th className="px-5 py-3 text-right font-medium">Employment</th>
-                  <th className="px-5 py-3 text-right font-medium">Salary</th>
-                  <th className="px-5 py-3 text-right font-medium">Match</th>
-                  <th className="px-5 py-3 text-right font-medium">Posted</th>
-                  <th className="px-5 py-3 text-right font-medium">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {jobs.map((job) => (
-                  <tr key={job.id} className="border-t border-slate-200">
-                    <td className="px-5 py-4">{job.company}</td>
-                    <td className="px-5 py-4">{job.title}</td>
-                    <td className="px-5 py-4">{job.location}</td>
-                    <td className="px-5 py-4">{job.agentType}</td>
-                    <td className="px-5 py-4">{job.employment}</td>
-                    <td className="px-5 py-4">{job.salaryRange}</td>
-                    <td className="px-5 py-4">
-                      <span className="rounded-full bg-[#E6F8F5] px-3 py-1 text-xs font-semibold text-[#0f8f7d]">
-                        {job.match}%
-                      </span>
-                    </td>
-                    <td className="px-5 py-4 text-slate-500">{formatPostedAt(job.postedAt)}</td>
-                    <td className="px-5 py-4">
-                      <div className="flex flex-col items-start gap-2">
-                        <button
-                          type="button"
-                          onClick={() => applyToJob(job.id)}
-                          disabled={job.applied || applyingJobId === job.id}
-                          className="rounded-full bg-[#2146f5] px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-300"
-                        >
-                          {job.applied
-                            ? "Applied"
-                            : applyingJobId === job.id
-                              ? "Applying..."
-                              : "Apply"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => reportJob(job.id)}
-                          disabled={reportingJobId === job.id}
-                          className="text-xs font-semibold text-red-500 disabled:cursor-not-allowed disabled:text-red-300"
-                        >
-                          {reportingJobId === job.id ? "Reporting..." : "Report"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {loading ? (
-              <div className="border-t border-slate-200 px-5 py-6 text-center text-sm text-slate-500">
-                Loading jobs...
-              </div>
-            ) : null}
-            {!loading && jobs.length === 0 ? (
-              <div className="border-t border-slate-200 px-5 py-6 text-center text-sm text-slate-500">
-                No matched jobs yet.
-              </div>
-            ) : null}
-          </div>
-        </section>
+        <CandidateJobsGrid
+          jobs={favoritesOnly ? jobs.filter((job) => job.favorited) : jobs}
+          loading={loading}
+          onApply={openApplyModal}
+          onReport={reportJob}
+          onFavorite={toggleFavorite}
+          onViewDetails={viewJobDetails}
+          applyingJobId={applyingJobId}
+          reportingJobId={reportingJobId}
+          favoritingJobId={favoritingJobId}
+        />
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5">
+        {applyModalOpen ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b102c]/55 p-4">
+            <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]">
+              <h2 className="text-lg font-semibold">Apply to Job</h2>
+              <p className="mt-2 text-sm text-slate-600">
+                Add an optional note to the employer (optional)
+              </p>
+              <textarea
+                value={applyNote}
+                onChange={(event) => setApplyNote(event.target.value)}
+                className="mt-4 min-h-[120px] w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3 text-sm focus:outline-none"
+                placeholder="e.g. I'm particularly interested in this role because..."
+              />
+              <div className="mt-6 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setApplyModalOpen(false);
+                    setJobToApply(null);
+                    setApplyNote("");
+                  }}
+                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={applyToJob}
+                  disabled={applyingJobId !== null}
+                  className="inline-flex min-w-[90px] min-h-[38px] items-center justify-center rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  {applyingJobId ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    "Send"
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {jobDetailsModalOpen ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b102c]/55 p-4">
+            <div className="flex h-full max-h-[90vh] w-full max-w-4xl flex-col rounded-[32px] bg-white text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]">
+              <div className="flex items-start justify-between gap-4 border-b border-slate-200 p-6" dir="rtl">
+                <div className="text-right">
+                  <h2 className="text-xl font-semibold">Job Details</h2>
+                  {loadingJobDetails ? (
+                    <div className="mt-1 h-4 w-32 rounded bg-slate-200 animate-pulse" />
+                  ) : (
+                    <p className="mt-1 text-sm text-slate-600">
+                      {jobDetails?.title ?? ""}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setJobDetailsModalOpen(false);
+                    setSelectedJobId(null);
+                    setJobDetails(null);
+                  }}
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600"
+                >
+                  Close
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-6">
+                {loadingJobDetails ? (
+                  <div className="space-y-6" dir="rtl">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6 animate-pulse">
+                      <div className="h-5 w-40 rounded bg-slate-200 mb-4" />
+                      <div className="space-y-2">
+                        <div className="h-4 w-full rounded bg-slate-200" />
+                        <div className="h-4 w-5/6 rounded bg-slate-200" />
+                      </div>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6 animate-pulse">
+                      <div className="h-5 w-32 rounded bg-slate-200 mb-4" />
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="space-y-2">
+                          <div className="h-3 w-20 rounded bg-slate-200" />
+                          <div className="h-4 w-40 rounded bg-slate-200" />
+                        </div>
+                        <div className="space-y-2">
+                          <div className="h-3 w-16 rounded bg-slate-200" />
+                          <div className="h-4 w-48 rounded bg-slate-200" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : jobDetails ? (
+                  <div className="space-y-6" dir="rtl">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6">
+                      <h3 className="text-base font-semibold text-slate-900 mb-4">Job Information</h3>
+                      <div className="space-y-4">
+                        <div>
+                          <p className="text-xs font-medium text-slate-500">Title</p>
+                          <p className="mt-1 text-sm text-slate-900">{jobDetails.title}</p>
+                        </div>
+                        {jobDetails.description ? (
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">Description</p>
+                            <p className="mt-1 text-sm text-slate-700 whitespace-pre-wrap">{jobDetails.description}</p>
+                          </div>
+                        ) : null}
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          {jobDetails.region || jobDetails.city ? (
+                            <div>
+                              <p className="text-xs font-medium text-slate-500">Location</p>
+                              <p className="mt-1 text-sm text-slate-900">
+                                {[jobDetails.city, jobDetails.region].filter(Boolean).join(", ") || "-"}
+                              </p>
+                            </div>
+                          ) : null}
+                          {jobDetails.anonymous ? (
+                            <div>
+                              <p className="text-xs font-medium text-slate-500">Company</p>
+                              <p className="mt-1 text-sm text-slate-900">Anonymous employer</p>
+                            </div>
+                          ) : jobDetails.employer?.companyName || jobDetails.employer?.user?.fullName ? (
+                            <div>
+                              <p className="text-xs font-medium text-slate-500">Company</p>
+                              <p className="mt-1 text-sm text-slate-900">
+                                {jobDetails.employer.companyName ?? jobDetails.employer.user.fullName}
+                              </p>
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6">
+                      <h3 className="text-base font-semibold text-slate-900 mb-4">Job Requirements</h3>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {jobDetails.agentType ? (
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">Agent Type</p>
+                            <p className="mt-1 text-sm text-slate-900">{formatAgentType(jobDetails.agentType)}</p>
+                          </div>
+                        ) : null}
+                        {jobDetails.employmentType ? (
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">Employment Type</p>
+                            <p className="mt-1 text-sm text-slate-900">
+                              {optionLabel(EMPLOYMENT_TYPE_OPTIONS, jobDetails.employmentType)}
+                            </p>
+                          </div>
+                        ) : null}
+                        {jobDetails.employmentExtent ? (
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">Employment Extent</p>
+                            <p className="mt-1 text-sm text-slate-900">
+                              {optionLabel(EMPLOYMENT_EXTENT_OPTIONS, jobDetails.employmentExtent)}
+                            </p>
+                          </div>
+                        ) : null}
+                        {jobDetails.geographicFocus ? (
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">Geographic Focus</p>
+                            <p className="mt-1 text-sm text-slate-900">
+                              {parseMultiSelect(jobDetails.geographicFocus)
+                                .map((item) => optionLabel(GEOGRAPHIC_FOCUS_OPTIONS, item))
+                                .join(", ")}
+                            </p>
+                          </div>
+                        ) : null}
+                        {jobDetails.languages ? (
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">Languages</p>
+                            <p className="mt-1 text-sm text-slate-900">
+                              {parseMultiSelect(jobDetails.languages)
+                                .map((item) => optionLabel(LANGUAGE_OPTIONS, item))
+                                .join(", ")}
+                            </p>
+                          </div>
+                        ) : null}
+                        {jobDetails.leadTypes ? (
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">Prospect's Origin</p>
+                            <p className="mt-1 text-sm text-slate-900">
+                              {parseMultiSelect(jobDetails.leadTypes)
+                                .map((item) => optionLabel(LEAD_ORIGIN_OPTIONS, item))
+                                .join(", ")}
+                            </p>
+                          </div>
+                        ) : null}
+                        {jobDetails.experienceBracket ? (
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">Experience Bracket</p>
+                            <p className="mt-1 text-sm text-slate-900">
+                              {parseMultiSelect(jobDetails.experienceBracket)
+                                .map((item) => optionLabel(EXPERIENCE_BRACKET_OPTIONS, item))
+                                .join(", ")}
+                            </p>
+                          </div>
+                        ) : null}
+                        {jobDetails.customerTypes ? (
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">Customer Types</p>
+                            <p className="mt-1 text-sm text-slate-900">
+                              {parseMultiSelect(jobDetails.customerTypes)
+                                .map((item) => optionLabel(CUSTOMER_TYPE_OPTIONS, item))
+                                .join(", ")}
+                            </p>
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6">
+                      <h3 className="text-base font-semibold text-slate-900 mb-4">Compensation</h3>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {jobDetails.baseSalary != null ? (
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">Base Salary (Monthly)</p>
+                            <p className="mt-1 text-sm text-slate-900">
+                              {jobDetails.baseSalary.toLocaleString()} ILS
+                            </p>
+                          </div>
+                        ) : null}
+                        {jobDetails.totalSalary != null ? (
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">Total Compensation (Monthly)</p>
+                            <p className="mt-1 text-sm text-slate-900">
+                              {jobDetails.totalSalary.toLocaleString()} ILS
+                            </p>
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    {jobDetails.availability ? (
+                      <div className="rounded-2xl border border-slate-200 bg-white p-6">
+                        <h3 className="text-base font-semibold text-slate-900 mb-4">Availability</h3>
+                        <p className="text-sm text-slate-700">{jobDetails.availability}</p>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {/* <section className="rounded-xl border border-slate-200 bg-white p-5">
           <h2 className="text-base font-semibold">Professional Sales Assessment</h2>
           <p className="mt-1 text-xs text-slate-500">
             Candidate score vs national average. No ranking and no pass/fail.
@@ -574,7 +887,7 @@ export default function CandidateDashboardPage() {
               Assessment not completed yet.
             </p>
           )}
-        </section>
+        </section> */}
       </div>
     </CandidateDashboardShell>
   );

@@ -223,9 +223,8 @@ export default function CandidateMessagesPage() {
                   key={thread.id}
                   type="button"
                   onClick={() => selectThread(thread.id)}
-                  className={`w-full px-5 py-4 text-right ${
-                    thread.id === selectedThread?.id ? "bg-[#F5F7FF]" : "bg-white"
-                  }`}
+                  className={`w-full px-5 py-4 text-right ${thread.id === selectedThread?.id ? "bg-[#F5F7FF]" : "bg-white"
+                    }`}
                 >
                   <p className="text-sm font-semibold text-slate-800">{thread.employer}</p>
                   <p className="mt-1 text-xs text-slate-500">{thread.role}</p>
@@ -259,11 +258,10 @@ export default function CandidateMessagesPage() {
                         className={`flex ${message.from === "candidate" ? "justify-end" : "justify-start"}`}
                       >
                         <div
-                          className={`max-w-[65%] rounded-2xl px-4 py-2 text-sm ${
-                            message.from === "candidate"
+                          className={`max-w-[65%] rounded-2xl px-4 py-2 text-sm ${message.from === "candidate"
                               ? "bg-[#2146f5] text-white"
                               : "bg-[#D7F7F4] text-[#0f8f7d]"
-                          }`}
+                            }`}
                         >
                           <p>{message.body}</p>
                           <p className={`mt-1 text-[11px] ${message.from === "candidate" ? "text-white/70" : "text-[#0f8f7d]/70"}`}>

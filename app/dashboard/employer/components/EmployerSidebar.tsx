@@ -341,8 +341,22 @@ export default function EmployerSidebar() {
 
             <div className="h-[calc(100%-64px)] overflow-y-auto">
               {notificationsLoading ? (
-                <div className="px-5 py-5 text-center text-sm text-slate-500">
-                  Loading notifications...
+                <div className="space-y-0">
+                  {Array.from({ length: 5 }).map((_, index) => (
+                    <div
+                      key={index}
+                      className="flex items-start gap-4 border-b border-slate-100 px-5 py-4 animate-pulse"
+                      dir="rtl"
+                    >
+                      <div className="h-10 w-10 rounded-full bg-slate-200 flex-shrink-0" />
+                      <div className="flex-1 space-y-2">
+                        <div className="h-4 w-3/4 rounded bg-slate-200" />
+                        <div className="h-3 w-full rounded bg-slate-200" />
+                        <div className="h-3 w-1/2 rounded bg-slate-200" />
+                      </div>
+                      <div className="h-6 w-20 rounded bg-slate-200" />
+                    </div>
+                  ))}
                 </div>
               ) : null}
 
@@ -352,7 +366,7 @@ export default function EmployerSidebar() {
                 </div>
               ) : null}
 
-              {notifications.map((item) => {
+              {!notificationsLoading && notifications.map((item) => {
                 const { Icon, bg } = iconMap[item.type];
                 const formattedAt = new Intl.DateTimeFormat("en-GB", {
                   dateStyle: "short",
