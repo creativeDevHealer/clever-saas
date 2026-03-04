@@ -19,20 +19,44 @@ type LandingShellProps = {
 };
 
 function AuthDialog({ open, onClose, children }: AuthDialogProps) {
-  if (!open) {
+  const [isVisible, setIsVisible] = useState(false);
+  const [shouldRender, setShouldRender] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setShouldRender(true);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setIsVisible(true);
+        });
+      });
+    } else {
+      setIsVisible(false);
+      const timer = setTimeout(() => {
+        setShouldRender(false);
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+  }, [open]);
+
+  if (!shouldRender) {
     return null;
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center">
+    <div className="fixed inset-0 z-50 grid place-items-center p-4">
       <button
-        className="absolute inset-0 cursor-default bg-slate-900/45"
+        className={`absolute inset-0 cursor-default bg-slate-900/45 transition-opacity duration-300 ${isVisible ? "opacity-100" : "opacity-0"
+          }`}
         type="button"
         onClick={onClose}
         aria-label="Close dialog"
       />
       <div
-        className="relative z-10 w-full max-w-[640px]"
+        className={`relative z-10 w-full max-w-[640px] transition-all duration-300 ${isVisible
+          ? "translate-y-0 scale-100 opacity-100"
+          : "translate-y-4 scale-95 opacity-0"
+          }`}
         role="dialog"
         aria-modal="true"
         onClick={(event) => event.stopPropagation()}
@@ -58,8 +82,13 @@ export default function LandingShell({ variant }: LandingShellProps) {
       }
     };
 
+    document.body.style.overflow = "hidden";
+
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = "";
+    };
   }, [activeDialog]);
 
   return (

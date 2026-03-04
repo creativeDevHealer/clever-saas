@@ -106,8 +106,8 @@ export async function PATCH(request: Request) {
           where: { id: auth.user.id },
           data: userUpdate,
         }),
-      );
-    }
+          );
+        }
 
     updatePromises.push(
       prisma.candidateProfile.update({
