@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { Loader2, Rocket, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -48,7 +48,38 @@ function mapStatus(value: string): EmployerPosting["status"] {
 type JobApiItem = {
   id: string;
   title: string;
+  iconUrl?: string | null;
   description?: string | null;
+  requiredExperience?: string | null;
+  adVisibility?: string | null;
+  adDuration?: number | null;
+  keyResponsibilities?: string | null;
+  minimumRequirements?: string | null;
+  jobRegion?: string | null;
+  workLocation?: string | null;
+  salesInteractionFormat?: string | null;
+  employmentScope?: string | null;
+  daysWorkingHoursRange?: string | null;
+  languagesRequired?: string | null;
+  employmentType?: string | null;
+  productsServicesSold?: string | null;
+  customerTypes?: string | null;
+  leadOrigin?: string | null;
+  averageTenureSalesReps?: string | null;
+  averageDealSize?: number | null;
+  baseSalary?: number | null;
+  averageTotalCompensation?: number | null;
+  maximumTotalCompensation?: number | null;
+  trainingProgramAvailable?: string | null;
+  trainingProgramDuration?: string | null;
+  salesDepartmentTenure?: string | null;
+  salesDepartmentSize?: string | null;
+  salesManagerTenure?: string | null;
+  companyTenure?: string | null;
+  salesMethodology?: string | null;
+  salesRepBenefitsPerks?: string | null;
+  kpisMeasurements?: string | null;
+  coachingRoutineCoachType?: string | null;
   anonymous?: boolean;
   region?: string | null;
   city?: string | null;
@@ -59,11 +90,8 @@ type JobApiItem = {
   geographicFocus?: string | null;
   languages?: string | null;
   experienceBracket?: string | null;
-  customerTypes?: string | null;
-  baseSalary?: number | null;
   totalSalary?: number | null;
   positionScope?: string | null;
-  employmentType?: string | null;
   interactionType?: string | null;
   optionalFieldsJson?: string | null;
   mandatoryCriteriaCount: number;
@@ -80,7 +108,38 @@ function mapPostingFromApi(job: JobApiItem): EmployerPosting {
   return {
     id: job.id,
     title: job.title,
+    iconUrl: job.iconUrl ?? null,
     description: job.description ?? null,
+    requiredExperience: (job as any).requiredExperience ?? job.experienceBracket ?? null,
+    adVisibility: (job as any).adVisibility ?? (job.anonymous ? "Anonymous" : "Public"),
+    adDuration: (job as any).adDuration ?? null,
+    keyResponsibilities: (job as any).keyResponsibilities ?? null,
+    minimumRequirements: (job as any).minimumRequirements ?? null,
+    jobRegion: (job as any).jobRegion ?? job.region ?? "-",
+    workLocation: (job as any).workLocation ?? job.city ?? null,
+    salesInteractionFormat: (job as any).salesInteractionFormat ?? job.agentType ?? job.interactionType ?? null,
+    employmentScope: (job as any).employmentScope ?? job.employmentExtent ?? null,
+    daysWorkingHoursRange: (job as any).daysWorkingHoursRange ?? null,
+    languagesRequired: (job as any).languagesRequired ?? job.languages ?? null,
+    employmentType: job.employmentType ?? null,
+    productsServicesSold: (job as any).productsServicesSold ?? null,
+    customerTypes: job.customerTypes ?? null,
+    leadOrigin: (job as any).leadOrigin ?? job.leadTypes ?? null,
+    averageTenureSalesReps: (job as any).averageTenureSalesReps ?? null,
+    averageDealSize: (job as any).averageDealSize ?? null,
+    baseSalary: job.baseSalary ?? null,
+    averageTotalCompensation: (job as any).averageTotalCompensation ?? job.totalSalary ?? null,
+    maximumTotalCompensation: (job as any).maximumTotalCompensation ?? null,
+    trainingProgramAvailable: (job as any).trainingProgramAvailable ?? null,
+    trainingProgramDuration: (job as any).trainingProgramDuration ?? null,
+    salesDepartmentTenure: (job as any).salesDepartmentTenure ?? null,
+    salesDepartmentSize: (job as any).salesDepartmentSize ?? null,
+    salesManagerTenure: (job as any).salesManagerTenure ?? null,
+    companyTenure: (job as any).companyTenure ?? null,
+    salesMethodology: (job as any).salesMethodology ?? null,
+    salesRepBenefitsPerks: (job as any).salesRepBenefitsPerks ?? null,
+    kpisMeasurements: (job as any).kpisMeasurements ?? null,
+    coachingRoutineCoachType: (job as any).coachingRoutineCoachType ?? null,
     anonymous: Boolean(job.anonymous),
     region: job.region ?? "-",
     city: job.city ?? null,
@@ -91,11 +150,8 @@ function mapPostingFromApi(job: JobApiItem): EmployerPosting {
     geographicFocus: job.geographicFocus ?? null,
     languages: job.languages ?? null,
     experienceBracket: job.experienceBracket ?? null,
-    customerTypes: job.customerTypes ?? null,
-    baseSalary: job.baseSalary ?? null,
     totalSalary: job.totalSalary ?? null,
     positionScope: job.positionScope ?? null,
-    employmentType: job.employmentType ?? null,
     interactionType: job.interactionType ?? null,
     optionalFieldsJson: job.optionalFieldsJson ?? null,
     agentType: mapAgentType(job.agentType),
@@ -717,32 +773,37 @@ export default function EmployerDashboard() {
       {publishConfirmOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b102c]/55 p-4">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]">
-            <h2 className="text-lg font-semibold">Publish Job Posting</h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Are you sure you want to publish this job posting? Once published, it will be visible to candidates.
-            </p>
+            <div className="flex flex-col items-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-purple-400 to-blue-500">
+                <Rocket className="h-8 w-8 text-white" />
+              </div>
+              <h2 className="mt-4 text-center text-lg font-semibold">Are You Sure You Want To Publish The Job Posting?</h2>
+              <p className="mt-2 text-center text-sm text-slate-600">
+                Once published, it will be visible to candidates and go live automatically.
+              </p>
+            </div>
 
-            <div className="mt-6 flex items-center justify-end gap-3">
+            <div className="mt-6 flex items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => {
                   setPublishConfirmOpen(false);
                   setPostingToPublish(null);
                 }}
-                className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600"
+                className="rounded-xl border border-[#2146f5] bg-white px-4 py-2 text-sm font-semibold text-[#2146f5]"
               >
-                Cancel
+                Go back to editing
               </button>
               <button
                 type="button"
                 onClick={confirmPublishPosting}
                 disabled={submitting}
-                className="inline-flex min-w-[90px] min-h-[38px] items-center justify-center rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
+                className="inline-flex min-w-[90px] min-h-[40px] items-center justify-center rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {submitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  "Publish"
+                  "Yes, publish"
                 )}
               </button>
             </div>
@@ -753,19 +814,24 @@ export default function EmployerDashboard() {
       {deleteConfirmOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b102c]/55 p-4">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]">
-            <h2 className="text-lg font-semibold">Delete Job Posting</h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Are you sure you want to delete this job posting? This action cannot be undone.
-            </p>
+            <div className="flex flex-col items-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-pink-500">
+                <Trash2 className="h-8 w-8 text-white" />
+              </div>
+              <h2 className="mt-4 text-center text-lg font-semibold">Are You Sure You Want To Delete The Job Posting?</h2>
+              <p className="mt-2 text-center text-sm text-slate-600">
+                This action cannot be undone.
+              </p>
+            </div>
 
-            <div className="mt-6 flex items-center justify-end gap-3">
+            <div className="mt-6 flex items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => {
                   setDeleteConfirmOpen(false);
                   setPostingToDelete(null);
                 }}
-                className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600"
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-600"
               >
                 Cancel
               </button>
@@ -773,7 +839,7 @@ export default function EmployerDashboard() {
                 type="button"
                 onClick={confirmDeletePosting}
                 disabled={submitting}
-                className="inline-flex min-w-[90px] min-h-[38px] items-center justify-center rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
+                className="inline-flex min-w-[90px] min-h-[40px] items-center justify-center rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {submitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

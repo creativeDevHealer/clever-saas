@@ -109,18 +109,6 @@ function renderPrimaryAction(
     );
   }
 
-  if (posting.status === "live") {
-    return (
-      <button
-        type="button"
-        onClick={() => handlers.onClose(posting.id)}
-        className="inline-flex items-center justify-center rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600"
-      >
-        Close ad
-      </button>
-    );
-  }
-
   if (posting.status === "closed") {
     return (
       <span className="inline-flex items-center justify-center rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-400">
@@ -196,9 +184,8 @@ export default function EmployerAdsTable({
                   <td className="px-4 py-4 text-center">
                     <div className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
                       <Circle
-                        className={`h-2.5 w-2.5 fill-current ${
-                          criteriaValid ? "text-[#12B29C]" : "text-[#F06C63]"
-                        }`}
+                        className={`h-2.5 w-2.5 fill-current ${criteriaValid ? "text-[#12B29C]" : "text-[#F06C63]"
+                          }`}
                       />
                       {posting.mandatoryCount}/10
                     </div>

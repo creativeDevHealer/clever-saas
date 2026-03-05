@@ -7,14 +7,14 @@ import { toast } from "sonner";
 import CandidateDashboardShell from "./components/CandidateDashboardShell";
 import CandidateJobsGrid from "./components/CandidateJobsGrid";
 import {
-  AGENT_TYPE_OPTIONS,
   CUSTOMER_TYPE_OPTIONS,
-  EMPLOYMENT_EXTENT_OPTIONS,
   EMPLOYMENT_TYPE_OPTIONS,
-  EXPERIENCE_BRACKET_OPTIONS,
-  GEOGRAPHIC_FOCUS_OPTIONS,
+  EMPLOYMENT_SCOPE_OPTIONS,
+  JOB_REGION_OPTIONS,
   LANGUAGE_OPTIONS,
   LEAD_ORIGIN_OPTIONS,
+  REQUIRED_EXPERIENCE_OPTIONS,
+  SALES_INTERACTION_FORMAT_OPTIONS,
   parseMultiSelect,
 } from "@/lib/matching-criteria";
 
@@ -22,10 +22,14 @@ type RecommendedJob = {
   id: string;
   company: string;
   title: string;
+  iconUrl: string | null;
+  description: string | null;
   location: string;
   agentType: string;
   employment: string;
-  salaryRange: string;
+  baseSalary: number | null;
+  averageTotalCompensation: number | null;
+  languagesRequired: string | null;
   match: number;
   postedAt: string | null;
   applied: boolean;
@@ -49,22 +53,22 @@ function optionLabel(options: Array<{ value: string; label: string }>, value: st
   return options.find((option) => option.value === value)?.label ?? value;
 }
 
-function formatAgentType(value: string | null | undefined) {
+function formatSalesInteractionFormat(value: string | null | undefined) {
   const values = parseMultiSelect(value);
   if (!values.length) return "-";
-  return values.map((item) => optionLabel(AGENT_TYPE_OPTIONS, item)).join(", ");
+  return values.map((item) => optionLabel(SALES_INTERACTION_FORMAT_OPTIONS, item)).join(", ");
 }
 
 function formatEmployment(
   employmentType: string | null | undefined,
-  employmentExtent: string | null | undefined,
+  employmentScope: string | null | undefined,
 ) {
   const parts: string[] = [];
   if (employmentType) {
     parts.push(optionLabel(EMPLOYMENT_TYPE_OPTIONS, employmentType));
   }
-  if (employmentExtent) {
-    parts.push(optionLabel(EMPLOYMENT_EXTENT_OPTIONS, employmentExtent));
+  if (employmentScope) {
+    parts.push(optionLabel(EMPLOYMENT_SCOPE_OPTIONS, employmentScope));
   }
   return parts.length > 0 ? parts.join(" / ") : "-";
 }
@@ -72,13 +76,13 @@ function formatEmployment(
 export default function CandidateDashboardPage() {
   const [jobs, setJobs] = useState<RecommendedJob[]>([]);
   const [query, setQuery] = useState("");
-  const [agentTypeFilter, setAgentTypeFilter] = useState("all");
+  const [salesInteractionFormatFilter, setSalesInteractionFormatFilter] = useState("all");
   const [employmentTypeFilter, setEmploymentTypeFilter] = useState("all");
-  const [geographicFocusFilter, setGeographicFocusFilter] = useState("all");
+  const [jobRegionFilter, setJobRegionFilter] = useState("all");
   const [languageFilter, setLanguageFilter] = useState("all");
-  const [employmentExtentFilter, setEmploymentExtentFilter] = useState("all");
-  const [leadTypeFilter, setLeadTypeFilter] = useState("all");
-  const [experienceFilter, setExperienceFilter] = useState("all");
+  const [employmentScopeFilter, setEmploymentScopeFilter] = useState("all");
+  const [leadOriginFilter, setLeadOriginFilter] = useState("all");
+  const [requiredExperienceFilter, setRequiredExperienceFilter] = useState("all");
   const [customerTypeFilter, setCustomerTypeFilter] = useState("all");
   const [minSalaryFilter, setMinSalaryFilter] = useState("");
   const [maxSalaryFilter, setMaxSalaryFilter] = useState("");
@@ -108,13 +112,13 @@ export default function CandidateDashboardPage() {
     try {
       const params = new URLSearchParams();
       if (query.trim()) params.set("q", query.trim());
-      if (agentTypeFilter !== "all") params.set("agentType", agentTypeFilter);
+      if (salesInteractionFormatFilter !== "all") params.set("salesInteractionFormat", salesInteractionFormatFilter);
       if (employmentTypeFilter !== "all") params.set("employmentType", employmentTypeFilter);
-      if (geographicFocusFilter !== "all") params.set("geographicFocus", geographicFocusFilter);
-      if (languageFilter !== "all") params.set("languages", languageFilter);
-      if (employmentExtentFilter !== "all") params.set("employmentExtent", employmentExtentFilter);
-      if (leadTypeFilter !== "all") params.set("leadTypes", leadTypeFilter);
-      if (experienceFilter !== "all") params.set("experienceBracket", experienceFilter);
+      if (jobRegionFilter !== "all") params.set("jobRegion", jobRegionFilter);
+      if (languageFilter !== "all") params.set("languagesRequired", languageFilter);
+      if (employmentScopeFilter !== "all") params.set("employmentScope", employmentScopeFilter);
+      if (leadOriginFilter !== "all") params.set("leadOrigin", leadOriginFilter);
+      if (requiredExperienceFilter !== "all") params.set("requiredExperience", requiredExperienceFilter);
       if (customerTypeFilter !== "all") params.set("customerTypes", customerTypeFilter);
       if (minSalaryFilter.trim()) params.set("minSalary", minSalaryFilter.trim());
       if (maxSalaryFilter.trim()) params.set("maxSalary", maxSalaryFilter.trim());
@@ -129,13 +133,16 @@ export default function CandidateDashboardPage() {
           id: string;
           employerName: string;
           title: string;
-          agentType?: string | null;
+          iconUrl?: string | null;
+          description?: string | null;
+          salesInteractionFormat?: string | null;
           employmentType?: string | null;
-          employmentExtent?: string | null;
+          employmentScope?: string | null;
           baseSalary?: number | null;
-          totalSalary?: number | null;
-          region?: string | null;
-          city?: string | null;
+          averageTotalCompensation?: number | null;
+          languagesRequired?: string | null;
+          jobRegion?: string | null;
+          workLocation?: string | null;
           scorePercent: number;
           publishedAt?: string | null;
           applied: boolean;
@@ -175,13 +182,14 @@ export default function CandidateDashboardPage() {
           id: job.id,
           company: job.employerName,
           title: job.title,
-          agentType: formatAgentType(job.agentType),
-          employment: formatEmployment(job.employmentType, job.employmentExtent),
-          salaryRange:
-            job.totalSalary != null || job.baseSalary != null
-              ? `${job.baseSalary ?? 0} - ${job.totalSalary ?? job.baseSalary ?? 0}`
-              : "-",
-          location: [job.city, job.region].filter(Boolean).join(", ") || "-",
+          iconUrl: job.iconUrl ?? null,
+          description: job.description ?? null,
+          agentType: formatSalesInteractionFormat(job.salesInteractionFormat),
+          employment: formatEmployment(job.employmentType, job.employmentScope),
+          baseSalary: job.baseSalary ?? null,
+          averageTotalCompensation: job.averageTotalCompensation ?? null,
+          languagesRequired: job.languagesRequired ?? null,
+          location: [job.workLocation, job.jobRegion].filter(Boolean).join(", ") || "-",
           match: job.scorePercent,
           postedAt: job.publishedAt ?? null,
           applied: job.applied,
@@ -225,13 +233,13 @@ export default function CandidateDashboardPage() {
       setLoading(false);
     }
   }, [
-    agentTypeFilter,
+    salesInteractionFormatFilter,
     employmentTypeFilter,
-    geographicFocusFilter,
+    jobRegionFilter,
     languageFilter,
-    employmentExtentFilter,
-    leadTypeFilter,
-    experienceFilter,
+    employmentScopeFilter,
+    leadOriginFilter,
+    requiredExperienceFilter,
     customerTypeFilter,
     maxSalaryFilter,
     minSalaryFilter,
@@ -472,12 +480,12 @@ export default function CandidateDashboardPage() {
               className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
             />
             <select
-              value={agentTypeFilter}
-              onChange={(event) => setAgentTypeFilter(event.target.value)}
+              value={salesInteractionFormatFilter}
+              onChange={(event) => setSalesInteractionFormatFilter(event.target.value)}
               className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
             >
-              <option value="all">All agent types</option>
-              {AGENT_TYPE_OPTIONS.map((option) => (
+              <option value="all">All interaction formats</option>
+              {SALES_INTERACTION_FORMAT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
@@ -496,12 +504,12 @@ export default function CandidateDashboardPage() {
               ))}
             </select>
             <select
-              value={geographicFocusFilter}
-              onChange={(event) => setGeographicFocusFilter(event.target.value)}
+              value={jobRegionFilter}
+              onChange={(event) => setJobRegionFilter(event.target.value)}
               className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
             >
               <option value="all">All regions</option>
-              {GEOGRAPHIC_FOCUS_OPTIONS.map((option) => (
+              {JOB_REGION_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
@@ -520,23 +528,23 @@ export default function CandidateDashboardPage() {
               ))}
             </select>
             <select
-              value={employmentExtentFilter}
-              onChange={(event) => setEmploymentExtentFilter(event.target.value)}
+              value={employmentScopeFilter}
+              onChange={(event) => setEmploymentScopeFilter(event.target.value)}
               className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
             >
-              <option value="all">All employment extents</option>
-              {EMPLOYMENT_EXTENT_OPTIONS.map((option) => (
+              <option value="all">All employment scopes</option>
+              {EMPLOYMENT_SCOPE_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
               ))}
             </select>
             <select
-              value={leadTypeFilter}
-              onChange={(event) => setLeadTypeFilter(event.target.value)}
+              value={leadOriginFilter}
+              onChange={(event) => setLeadOriginFilter(event.target.value)}
               className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
             >
-              <option value="all">All lead types</option>
+              <option value="all">All lead origins</option>
               {LEAD_ORIGIN_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
@@ -544,12 +552,12 @@ export default function CandidateDashboardPage() {
               ))}
             </select>
             <select
-              value={experienceFilter}
-              onChange={(event) => setExperienceFilter(event.target.value)}
+              value={requiredExperienceFilter}
+              onChange={(event) => setRequiredExperienceFilter(event.target.value)}
               className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
             >
               <option value="all">All experience</option>
-              {EXPERIENCE_BRACKET_OPTIONS.map((option) => (
+              {REQUIRED_EXPERIENCE_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
@@ -748,10 +756,12 @@ export default function CandidateDashboardPage() {
                     <div className="rounded-2xl border border-slate-200 bg-white p-6">
                       <h3 className="text-base font-semibold text-slate-900 mb-4">Job Requirements</h3>
                       <div className="grid gap-4 sm:grid-cols-2">
-                        {jobDetails.agentType ? (
+                        {jobDetails.salesInteractionFormat ? (
                           <div>
-                            <p className="text-xs font-medium text-slate-500">Agent Type</p>
-                            <p className="mt-1 text-sm text-slate-900">{formatAgentType(jobDetails.agentType)}</p>
+                            <p className="text-xs font-medium text-slate-500">Sales Interaction Format</p>
+                            <p className="mt-1 text-sm text-slate-900">
+                              {formatSalesInteractionFormat(jobDetails.salesInteractionFormat)}
+                            </p>
                           </div>
                         ) : null}
                         {jobDetails.employmentType ? (
@@ -762,51 +772,49 @@ export default function CandidateDashboardPage() {
                             </p>
                           </div>
                         ) : null}
-                        {jobDetails.employmentExtent ? (
+                        {jobDetails.employmentScope ? (
                           <div>
-                            <p className="text-xs font-medium text-slate-500">Employment Extent</p>
+                            <p className="text-xs font-medium text-slate-500">Employment Scope</p>
                             <p className="mt-1 text-sm text-slate-900">
-                              {optionLabel(EMPLOYMENT_EXTENT_OPTIONS, jobDetails.employmentExtent)}
+                              {optionLabel(EMPLOYMENT_SCOPE_OPTIONS, jobDetails.employmentScope)}
                             </p>
                           </div>
                         ) : null}
-                        {jobDetails.geographicFocus ? (
+                        {jobDetails.jobRegion ? (
                           <div>
-                            <p className="text-xs font-medium text-slate-500">Geographic Focus</p>
+                            <p className="text-xs font-medium text-slate-500">Job Region</p>
                             <p className="mt-1 text-sm text-slate-900">
-                              {parseMultiSelect(jobDetails.geographicFocus)
-                                .map((item) => optionLabel(GEOGRAPHIC_FOCUS_OPTIONS, item))
+                              {parseMultiSelect(jobDetails.jobRegion)
+                                .map((item) => optionLabel(JOB_REGION_OPTIONS, item))
                                 .join(", ")}
                             </p>
                           </div>
                         ) : null}
-                        {jobDetails.languages ? (
+                        {jobDetails.languagesRequired ? (
                           <div>
-                            <p className="text-xs font-medium text-slate-500">Languages</p>
+                            <p className="text-xs font-medium text-slate-500">Languages Required</p>
                             <p className="mt-1 text-sm text-slate-900">
-                              {parseMultiSelect(jobDetails.languages)
+                              {parseMultiSelect(jobDetails.languagesRequired)
                                 .map((item) => optionLabel(LANGUAGE_OPTIONS, item))
                                 .join(", ")}
                             </p>
                           </div>
                         ) : null}
-                        {jobDetails.leadTypes ? (
+                        {jobDetails.leadOrigin ? (
                           <div>
-                            <p className="text-xs font-medium text-slate-500">Prospect's Origin</p>
+                            <p className="text-xs font-medium text-slate-500">Lead Origin</p>
                             <p className="mt-1 text-sm text-slate-900">
-                              {parseMultiSelect(jobDetails.leadTypes)
+                              {parseMultiSelect(jobDetails.leadOrigin)
                                 .map((item) => optionLabel(LEAD_ORIGIN_OPTIONS, item))
                                 .join(", ")}
                             </p>
                           </div>
                         ) : null}
-                        {jobDetails.experienceBracket ? (
+                        {jobDetails.requiredExperience ? (
                           <div>
-                            <p className="text-xs font-medium text-slate-500">Experience Bracket</p>
+                            <p className="text-xs font-medium text-slate-500">Required Experience</p>
                             <p className="mt-1 text-sm text-slate-900">
-                              {parseMultiSelect(jobDetails.experienceBracket)
-                                .map((item) => optionLabel(EXPERIENCE_BRACKET_OPTIONS, item))
-                                .join(", ")}
+                              {optionLabel(REQUIRED_EXPERIENCE_OPTIONS, jobDetails.requiredExperience)}
                             </p>
                           </div>
                         ) : null}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Check, ChevronDown, Loader2, X } from "lucide-react";
+import { AlertCircle, Camera, Check, ChevronDown, Loader2, Rocket, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { useFormik } from "formik";
 import * as Yup from "yup";
@@ -19,6 +19,7 @@ import {
 export type EmployerJobPostingPayload = {
   title: string;
   description: string | null;
+  iconUrl: string | null;
   requiredExperience: string | null;
   adVisibility: string | null;
   adDuration: number | null;
@@ -148,6 +149,7 @@ const coachingRoutineCoachTypeOptions = [
 type FormState = {
   title: string;
   description: string;
+  iconUrl: string;
   requiredExperience: string;
   adVisibility: string;
   adDuration: string;
@@ -183,6 +185,7 @@ type FormState = {
 const emptyState: FormState = {
   title: "",
   description: "",
+  iconUrl: "",
   requiredExperience: "",
   adVisibility: "",
   adDuration: "",
@@ -535,37 +538,37 @@ function buildInitialForm(initialPosting?: EmployerPosting | null): FormState {
   return {
     title: initialPosting.title,
     description: initialPosting.description ?? "",
-    requiredExperience: "", // Will be mapped from experienceBracket
-    adVisibility: initialPosting.anonymous ? "Anonymous" : "Public",
-    adDuration: "",
-    minimumRequirements: "",
-    jobRegion: initialPosting.region === "-" ? "" : initialPosting.region ?? "",
-    salesInteractionFormat: "", // Will be mapped from interactionType
-    employmentScope: initialPosting.employmentExtent ?? "",
-    languagesRequired: parseMultiSelect(initialPosting.languages),
+    iconUrl: initialPosting.iconUrl ?? "",
+    requiredExperience: initialPosting.requiredExperience ?? "",
+    adVisibility: initialPosting.adVisibility ?? (initialPosting.anonymous ? "Anonymous" : "Public"),
+    adDuration: initialPosting.adDuration != null ? String(initialPosting.adDuration) : "",
+    minimumRequirements: initialPosting.minimumRequirements ?? "",
+    jobRegion: initialPosting.jobRegion && initialPosting.jobRegion !== "-" ? initialPosting.jobRegion : (initialPosting.region && initialPosting.region !== "-" ? initialPosting.region : ""),
+    salesInteractionFormat: initialPosting.salesInteractionFormat ?? "",
+    employmentScope: initialPosting.employmentScope ?? initialPosting.employmentExtent ?? "",
+    languagesRequired: parseMultiSelect(initialPosting.languagesRequired ?? initialPosting.languages),
     employmentType: initialPosting.employmentType ?? "",
     customerTypes: parseMultiSelect(initialPosting.customerTypes),
-    leadOrigin: parseMultiSelect(initialPosting.leadTypes),
+    leadOrigin: parseMultiSelect(initialPosting.leadOrigin ?? initialPosting.leadTypes),
     baseSalary: initialPosting.baseSalary != null ? String(initialPosting.baseSalary) : "",
-    averageTotalCompensation:
-      initialPosting.totalSalary != null ? String(initialPosting.totalSalary) : "",
-    keyResponsibilities: "",
-    workLocation: initialPosting.city ?? "",
-    daysWorkingHoursRange: [],
-    productsServicesSold: "",
-    averageTenureSalesReps: "",
-    averageDealSize: "",
-    maximumTotalCompensation: "",
-    trainingProgramAvailable: "",
-    trainingProgramDuration: "",
-    salesDepartmentTenure: "",
-    salesDepartmentSize: "",
-    salesManagerTenure: "",
-    companyTenure: "",
-    salesMethodology: "",
-    salesRepBenefitsPerks: "",
-    kpisMeasurements: [],
-    coachingRoutineCoachType: "",
+    averageTotalCompensation: initialPosting.averageTotalCompensation != null ? String(initialPosting.averageTotalCompensation) : (initialPosting.totalSalary != null ? String(initialPosting.totalSalary) : ""),
+    keyResponsibilities: initialPosting.keyResponsibilities ?? "",
+    workLocation: initialPosting.workLocation ?? initialPosting.city ?? "",
+    daysWorkingHoursRange: parseMultiSelect(initialPosting.daysWorkingHoursRange),
+    productsServicesSold: initialPosting.productsServicesSold ?? "",
+    averageTenureSalesReps: initialPosting.averageTenureSalesReps ?? "",
+    averageDealSize: initialPosting.averageDealSize != null ? String(initialPosting.averageDealSize) : "",
+    maximumTotalCompensation: initialPosting.maximumTotalCompensation != null ? String(initialPosting.maximumTotalCompensation) : "",
+    trainingProgramAvailable: initialPosting.trainingProgramAvailable ?? "",
+    trainingProgramDuration: initialPosting.trainingProgramDuration ?? "",
+    salesDepartmentTenure: initialPosting.salesDepartmentTenure ?? "",
+    salesDepartmentSize: initialPosting.salesDepartmentSize ?? "",
+    salesManagerTenure: initialPosting.salesManagerTenure ?? "",
+    companyTenure: initialPosting.companyTenure ?? "",
+    salesMethodology: initialPosting.salesMethodology ?? "",
+    salesRepBenefitsPerks: initialPosting.salesRepBenefitsPerks ?? "",
+    kpisMeasurements: parseMultiSelect(initialPosting.kpisMeasurements),
+    coachingRoutineCoachType: initialPosting.coachingRoutineCoachType ?? "",
   };
 }
 
@@ -583,6 +586,9 @@ export default function EmployerJobPostingEditor({
   const [shouldRender, setShouldRender] = useState(false);
   const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [uploadingIcon, setUploadingIcon] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const formik = useFormik<FormState>({
     initialValues: buildInitialForm(initialPosting),
@@ -606,6 +612,7 @@ export default function EmployerJobPostingEditor({
       onSubmit({
         title: values.title.trim(),
         description: hasText(values.description) ? values.description.trim() : null,
+        iconUrl: hasText(values.iconUrl) ? values.iconUrl.trim() : null,
         requiredExperience: hasText(values.requiredExperience) ? values.requiredExperience : null,
         adVisibility: hasText(values.adVisibility) ? values.adVisibility : null,
         adDuration: hasText(values.adDuration) ? Number(values.adDuration) : null,
@@ -672,7 +679,8 @@ export default function EmployerJobPostingEditor({
 
   useEffect(() => {
     if (open) {
-      formik.resetForm({ values: buildInitialForm(initialPosting) });
+      const initialValues = buildInitialForm(initialPosting);
+      formik.resetForm({ values: initialValues });
       setShouldRender(true);
       setIsVisible(false);
       const timer = setTimeout(() => {
@@ -692,7 +700,16 @@ export default function EmployerJobPostingEditor({
       }, 300);
       return () => clearTimeout(timer);
     }
-  }, [open, initialPosting]);
+  }, [open]);
+
+  useEffect(() => {
+    if (open && initialPosting) {
+      const initialValues = buildInitialForm(initialPosting);
+      formik.setValues(initialValues);
+      formik.setTouched({});
+      formik.setErrors({});
+    }
+  }, [initialPosting, open]);
 
   useEffect(() => {
     if (!open) {
@@ -775,13 +792,114 @@ export default function EmployerJobPostingEditor({
 
         <div className="flex-1 overflow-y-auto p-6">
           <form id="job-posting-form" className="space-y-5" onSubmit={formik.handleSubmit} dir="rtl">
+            <div className="flex flex-col items-center mb-6">
+              <div className="flex items-center gap-6">
+                <div className="relative">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+
+                      if (file.size > 5 * 1024 * 1024) {
+                        toast.error("File size must be less than 5MB");
+                        return;
+                      }
+
+                      setUploadingIcon(true);
+                      try {
+                        const formData = new FormData();
+                        formData.set("file", file);
+
+                        const response = await fetch("/api/uploads/job-icon", {
+                          method: "POST",
+                          body: formData,
+                        });
+
+                        const payload = (await response.json()) as { error?: string; url?: string };
+
+                        if (response.status === 401) {
+                          window.location.href = "/";
+                          return;
+                        }
+
+                        if (!response.ok || !payload.url) {
+                          throw new Error(payload.error ?? "Failed to upload icon");
+                        }
+
+                        formik.setFieldValue("iconUrl", payload.url);
+                        toast.success("Icon uploaded successfully");
+                      } catch (error) {
+                        toast.error(error instanceof Error ? error.message : "Failed to upload icon");
+                      } finally {
+                        setUploadingIcon(false);
+                      }
+                    }}
+                  />
+                  <div className="group relative h-20 w-20">
+                    <div className="h-20 w-20 overflow-hidden rounded-full border-2 border-purple-200 bg-gradient-to-br from-purple-100 to-purple-200">
+                      {uploadingIcon ? (
+                        <div className="flex h-full w-full items-center justify-center">
+                          <Loader2 className="h-8 w-8 animate-spin text-[#2146f5]" />
+                        </div>
+                      ) : formik.values.iconUrl ? (
+                        <img
+                          src={formik.values.iconUrl}
+                          alt="Job icon"
+                          className="h-full w-full object-cover"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Crect fill='%23e9d5ff' width='80' height='80'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2394a3b8' font-size='12'%3EInvalid%3C/text%3E%3C/svg%3E";
+                          }}
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center">
+                          <span className="text-2xl font-medium text-purple-300">Logo</span>
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploadingIcon}
+                      className="absolute -bottom-1 -left-1 flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-md transition-all hover:scale-110 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                    >
+                      <Camera className="h-4 w-4 text-[#2146f5]" />
+                    </button>
+                    {formik.values.iconUrl && !uploadingIcon && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          formik.setFieldValue("iconUrl", "");
+                        }}
+                        className="absolute -top-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 shadow-md transition-all hover:bg-slate-300 hover:scale-110"
+                      >
+                        <X className="h-3.5 w-3.5 text-slate-600" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <p className="mt-3 text-xs text-slate-500">PNG, JPG, GIF or WEBP (max. 5MB)</p>
+            </div>
+
             <div className="grid gap-4 md:grid-cols-2">
               <label>
                 <RequiredFieldLabel>Job Title</RequiredFieldLabel>
                 <input
                   name="title"
                   value={formik.values.title}
-                  onChange={formik.handleChange}
+                  onChange={async (e) => {
+                    formik.handleChange(e);
+                    formik.setFieldTouched("title", true);
+                    await formik.validateField("title");
+                    if (e.target.value.trim()) {
+                      formik.setFieldError("title", undefined);
+                    }
+                  }}
                   onBlur={formik.handleBlur}
                   className={`mt-2 h-11 w-full rounded-xl border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${formik.touched.title && formik.errors.title
                     ? "border-red-300 bg-red-50"
@@ -883,7 +1001,14 @@ export default function EmployerJobPostingEditor({
                   name="minimumRequirements"
                   rows={3}
                   value={formik.values.minimumRequirements}
-                  onChange={formik.handleChange}
+                  onChange={async (e) => {
+                    formik.handleChange(e);
+                    formik.setFieldTouched("minimumRequirements", true);
+                    await formik.validateField("minimumRequirements");
+                    if (e.target.value.trim()) {
+                      formik.setFieldError("minimumRequirements", undefined);
+                    }
+                  }}
                   onBlur={formik.handleBlur}
                   className={`mt-2 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${formik.touched.minimumRequirements && formik.errors.minimumRequirements
                     ? "border-red-300 bg-red-50"
@@ -892,7 +1017,9 @@ export default function EmployerJobPostingEditor({
                   placeholder="Type Here"
                 />
                 {formik.touched.minimumRequirements && formik.errors.minimumRequirements && (
-                  <p className="mt-1 text-xs text-red-600">{formik.errors.minimumRequirements}</p>
+                  <p className="mt-1 text-xs text-red-600">
+                    {String(formik.errors.minimumRequirements)}
+                  </p>
                 )}
               </label>
 
@@ -1096,7 +1223,14 @@ export default function EmployerJobPostingEditor({
                 <RequiredFieldLabel>Base Salary</RequiredFieldLabel>
                 <input
                   value={formik.values.baseSalary}
-                  onChange={formik.handleChange}
+                  onChange={async (e) => {
+                    formik.handleChange(e);
+                    formik.setFieldTouched("baseSalary", true);
+                    await formik.validateField("baseSalary");
+                    if (e.target.value.trim()) {
+                      formik.setFieldError("baseSalary", undefined);
+                    }
+                  }}
                   onBlur={formik.handleBlur}
                   name="baseSalary"
                   className={`mt-2 h-11 w-full rounded-xl border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${formik.touched.baseSalary && formik.errors.baseSalary
@@ -1115,7 +1249,14 @@ export default function EmployerJobPostingEditor({
                 <RequiredFieldLabel>Average Total Compensation</RequiredFieldLabel>
                 <input
                   value={formik.values.averageTotalCompensation}
-                  onChange={formik.handleChange}
+                  onChange={async (e) => {
+                    formik.handleChange(e);
+                    formik.setFieldTouched("averageTotalCompensation", true);
+                    await formik.validateField("averageTotalCompensation");
+                    if (e.target.value.trim()) {
+                      formik.setFieldError("averageTotalCompensation", undefined);
+                    }
+                  }}
                   onBlur={formik.handleBlur}
                   name="averageTotalCompensation"
                   className={`mt-2 h-11 w-full rounded-xl border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${formik.touched.averageTotalCompensation && formik.errors.averageTotalCompensation
@@ -1275,95 +1416,105 @@ export default function EmployerJobPostingEditor({
             >
               Cancel
             </button>
-            <button
-              type="button"
-              onClick={async () => {
-                const values = formik.values;
-                const baseSalary = Number(values.baseSalary.replace(/,/g, "").trim()) || 0;
-                const averageTotalCompensation = Number(
-                  values.averageTotalCompensation.replace(/,/g, "").trim(),
-                ) || 0;
+            {(!initialPosting || initialPosting.status === "draft") && (
+              <button
+                type="button"
+                onClick={async () => {
+                  setSavingDraft(true);
+                  try {
+                    const values = formik.values;
+                    const baseSalary = Number(values.baseSalary.replace(/,/g, "").trim()) || 0;
+                    const averageTotalCompensation = Number(
+                      values.averageTotalCompensation.replace(/,/g, "").trim(),
+                    ) || 0;
 
-                const maximumTotalCompensation = hasText(values.maximumTotalCompensation)
-                  ? Number(values.maximumTotalCompensation.replace(/,/g, "").trim())
-                  : null;
-                const averageDealSize = hasText(values.averageDealSize)
-                  ? Number(values.averageDealSize.replace(/,/g, "").trim())
-                  : null;
+                    const maximumTotalCompensation = hasText(values.maximumTotalCompensation)
+                      ? Number(values.maximumTotalCompensation.replace(/,/g, "").trim())
+                      : null;
+                    const averageDealSize = hasText(values.averageDealSize)
+                      ? Number(values.averageDealSize.replace(/,/g, "").trim())
+                      : null;
 
-                const payload: EmployerJobPostingPayload & { status?: "DRAFT" } = {
-                  title: values.title.trim() || "Untitled",
-                  description: hasText(values.description) ? values.description.trim() : null,
-                  requiredExperience: hasText(values.requiredExperience) ? values.requiredExperience : null,
-                  adVisibility: hasText(values.adVisibility) ? values.adVisibility : null,
-                  adDuration: hasText(values.adDuration) ? Number(values.adDuration) : null,
-                  minimumRequirements: hasText(values.minimumRequirements)
-                    ? values.minimumRequirements.trim()
-                    : null,
-                  jobRegion: hasText(values.jobRegion) ? values.jobRegion : null,
-                  salesInteractionFormat: hasText(values.salesInteractionFormat)
-                    ? values.salesInteractionFormat
-                    : null,
-                  employmentScope: hasText(values.employmentScope) ? values.employmentScope : null,
-                  languagesRequired: serializeMultiSelect(values.languagesRequired),
-                  employmentType: hasText(values.employmentType) ? values.employmentType : null,
-                  customerTypes: serializeMultiSelect(values.customerTypes),
-                  leadOrigin: serializeMultiSelect(values.leadOrigin),
-                  baseSalary: Math.round(baseSalary),
-                  averageTotalCompensation: Math.round(averageTotalCompensation),
-                  keyResponsibilities: hasText(values.keyResponsibilities)
-                    ? values.keyResponsibilities.trim()
-                    : null,
-                  workLocation: hasText(values.workLocation) ? values.workLocation.trim() : null,
-                  daysWorkingHoursRange: serializeMultiSelect(values.daysWorkingHoursRange),
-                  productsServicesSold: hasText(values.productsServicesSold)
-                    ? values.productsServicesSold.trim()
-                    : null,
-                  averageTenureSalesReps: hasText(values.averageTenureSalesReps)
-                    ? values.averageTenureSalesReps.trim()
-                    : null,
-                  averageDealSize: averageDealSize != null ? Math.round(averageDealSize) : null,
-                  maximumTotalCompensation:
-                    maximumTotalCompensation != null ? Math.round(maximumTotalCompensation) : null,
-                  trainingProgramAvailable: hasText(values.trainingProgramAvailable)
-                    ? values.trainingProgramAvailable.trim()
-                    : null,
-                  trainingProgramDuration: hasText(values.trainingProgramDuration)
-                    ? values.trainingProgramDuration.trim()
-                    : null,
-                  salesDepartmentTenure: hasText(values.salesDepartmentTenure)
-                    ? values.salesDepartmentTenure.trim()
-                    : null,
-                  salesDepartmentSize: hasText(values.salesDepartmentSize)
-                    ? values.salesDepartmentSize.trim()
-                    : null,
-                  salesManagerTenure: hasText(values.salesManagerTenure) ? values.salesManagerTenure.trim() : null,
-                  companyTenure: hasText(values.companyTenure) ? values.companyTenure.trim() : null,
-                  salesMethodology: hasText(values.salesMethodology) ? values.salesMethodology : null,
-                  salesRepBenefitsPerks: hasText(values.salesRepBenefitsPerks)
-                    ? values.salesRepBenefitsPerks.trim()
-                    : null,
-                  kpisMeasurements: serializeMultiSelect(values.kpisMeasurements),
-                  coachingRoutineCoachType: hasText(values.coachingRoutineCoachType)
-                    ? values.coachingRoutineCoachType
-                    : null,
-                  status: "DRAFT",
-                };
+                    const payload: EmployerJobPostingPayload & { status?: "DRAFT" } = {
+                      title: values.title.trim() || "Untitled",
+                      description: hasText(values.description) ? values.description.trim() : null,
+                      iconUrl: hasText(values.iconUrl) ? values.iconUrl.trim() : null,
+                      requiredExperience: hasText(values.requiredExperience) ? values.requiredExperience : null,
+                      adVisibility: hasText(values.adVisibility) ? values.adVisibility : null,
+                      adDuration: hasText(values.adDuration) ? Number(values.adDuration) : null,
+                      minimumRequirements: hasText(values.minimumRequirements)
+                        ? values.minimumRequirements.trim()
+                        : null,
+                      jobRegion: hasText(values.jobRegion) ? values.jobRegion : null,
+                      salesInteractionFormat: hasText(values.salesInteractionFormat)
+                        ? values.salesInteractionFormat
+                        : null,
+                      employmentScope: hasText(values.employmentScope) ? values.employmentScope : null,
+                      languagesRequired: serializeMultiSelect(values.languagesRequired),
+                      employmentType: hasText(values.employmentType) ? values.employmentType : null,
+                      customerTypes: serializeMultiSelect(values.customerTypes),
+                      leadOrigin: serializeMultiSelect(values.leadOrigin),
+                      baseSalary: Math.round(baseSalary),
+                      averageTotalCompensation: Math.round(averageTotalCompensation),
+                      keyResponsibilities: hasText(values.keyResponsibilities)
+                        ? values.keyResponsibilities.trim()
+                        : null,
+                      workLocation: hasText(values.workLocation) ? values.workLocation.trim() : null,
+                      daysWorkingHoursRange: serializeMultiSelect(values.daysWorkingHoursRange),
+                      productsServicesSold: hasText(values.productsServicesSold)
+                        ? values.productsServicesSold.trim()
+                        : null,
+                      averageTenureSalesReps: hasText(values.averageTenureSalesReps)
+                        ? values.averageTenureSalesReps.trim()
+                        : null,
+                      averageDealSize: averageDealSize != null ? Math.round(averageDealSize) : null,
+                      maximumTotalCompensation:
+                        maximumTotalCompensation != null ? Math.round(maximumTotalCompensation) : null,
+                      trainingProgramAvailable: hasText(values.trainingProgramAvailable)
+                        ? values.trainingProgramAvailable.trim()
+                        : null,
+                      trainingProgramDuration: hasText(values.trainingProgramDuration)
+                        ? values.trainingProgramDuration.trim()
+                        : null,
+                      salesDepartmentTenure: hasText(values.salesDepartmentTenure)
+                        ? values.salesDepartmentTenure.trim()
+                        : null,
+                      salesDepartmentSize: hasText(values.salesDepartmentSize)
+                        ? values.salesDepartmentSize.trim()
+                        : null,
+                      salesManagerTenure: hasText(values.salesManagerTenure) ? values.salesManagerTenure.trim() : null,
+                      companyTenure: hasText(values.companyTenure) ? values.companyTenure.trim() : null,
+                      salesMethodology: hasText(values.salesMethodology) ? values.salesMethodology : null,
+                      salesRepBenefitsPerks: hasText(values.salesRepBenefitsPerks)
+                        ? values.salesRepBenefitsPerks.trim()
+                        : null,
+                      kpisMeasurements: serializeMultiSelect(values.kpisMeasurements),
+                      coachingRoutineCoachType: hasText(values.coachingRoutineCoachType)
+                        ? values.coachingRoutineCoachType
+                        : null,
+                      status: "DRAFT",
+                    };
 
-                await onSubmit(payload);
-              }}
-              disabled={submitting}
-              className={`flex min-w-[120px] items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-70 ${submitting
-                ? "border-slate-400 bg-slate-400 text-white"
-                : "border-slate-300 text-slate-600"
-                }`}
-            >
-              {submitting ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                "Save as Draft"
-              )}
-            </button>
+                    await onSubmit(payload);
+                  } catch (error) {
+                    toast.error("Failed to save as draft");
+                  } finally {
+                    setSavingDraft(false);
+                  }
+                }}
+                disabled={savingDraft || publishing}
+                className={`flex min-w-[120px] items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-70 ${savingDraft
+                  ? "border-slate-400 bg-slate-400 text-white"
+                  : "border-slate-300 text-slate-600"
+                  }`}
+              >
+                {savingDraft ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  "Save as Draft"
+                )}
+              </button>
+            )}
             <button
               type="button"
               onClick={async () => {
@@ -1378,10 +1529,123 @@ export default function EmployerJobPostingEditor({
                 );
                 const errors = await formik.validateForm();
                 if (Object.keys(errors).length > 0) {
-                  toast.error("Please fix all errors before publishing");
                   return;
                 }
-                setPublishConfirmOpen(true);
+
+                const isPublished = initialPosting && (initialPosting.status === "live" || initialPosting.status === "closed" || initialPosting.status === "expired");
+                const isDraft = initialPosting && (initialPosting.status === "draft");
+                const isNewJob = !initialPosting;
+
+                setPublishing(true);
+                try {
+                  const values = formik.values;
+                  const baseSalary = Number(values.baseSalary.replace(/,/g, "").trim()) || 0;
+                  const averageTotalCompensation = Number(
+                    values.averageTotalCompensation.replace(/,/g, "").trim(),
+                  ) || 0;
+                  const maximumTotalCompensation = hasText(values.maximumTotalCompensation)
+                    ? Number(values.maximumTotalCompensation.replace(/,/g, "").trim())
+                    : null;
+                  const averageDealSize = hasText(values.averageDealSize)
+                    ? Number(values.averageDealSize.replace(/,/g, "").trim())
+                    : null;
+
+                  const payload: EmployerJobPostingPayload = {
+                    title: values.title.trim(),
+                    description: hasText(values.description) ? values.description.trim() : null,
+                    iconUrl: hasText(values.iconUrl) ? values.iconUrl.trim() : null,
+                    requiredExperience: hasText(values.requiredExperience) ? values.requiredExperience : null,
+                    adVisibility: hasText(values.adVisibility) ? values.adVisibility : null,
+                    adDuration: hasText(values.adDuration) ? Number(values.adDuration) : null,
+                    minimumRequirements: hasText(values.minimumRequirements)
+                      ? values.minimumRequirements.trim()
+                      : null,
+                    jobRegion: hasText(values.jobRegion) ? values.jobRegion : null,
+                    salesInteractionFormat: hasText(values.salesInteractionFormat)
+                      ? values.salesInteractionFormat
+                      : null,
+                    employmentScope: hasText(values.employmentScope) ? values.employmentScope : null,
+                    languagesRequired: serializeMultiSelect(values.languagesRequired),
+                    employmentType: hasText(values.employmentType) ? values.employmentType : null,
+                    customerTypes: serializeMultiSelect(values.customerTypes),
+                    leadOrigin: serializeMultiSelect(values.leadOrigin),
+                    baseSalary: Math.round(baseSalary),
+                    averageTotalCompensation: Math.round(averageTotalCompensation),
+                    keyResponsibilities: hasText(values.keyResponsibilities)
+                      ? values.keyResponsibilities.trim()
+                      : null,
+                    workLocation: hasText(values.workLocation) ? values.workLocation.trim() : null,
+                    daysWorkingHoursRange: serializeMultiSelect(values.daysWorkingHoursRange),
+                    productsServicesSold: hasText(values.productsServicesSold)
+                      ? values.productsServicesSold.trim()
+                      : null,
+                    averageTenureSalesReps: hasText(values.averageTenureSalesReps)
+                      ? values.averageTenureSalesReps.trim()
+                      : null,
+                    averageDealSize: averageDealSize != null ? Math.round(averageDealSize) : null,
+                    maximumTotalCompensation:
+                      maximumTotalCompensation != null ? Math.round(maximumTotalCompensation) : null,
+                    trainingProgramAvailable: hasText(values.trainingProgramAvailable)
+                      ? values.trainingProgramAvailable.trim()
+                      : null,
+                    trainingProgramDuration: hasText(values.trainingProgramDuration)
+                      ? values.trainingProgramDuration.trim()
+                      : null,
+                    salesDepartmentTenure: hasText(values.salesDepartmentTenure)
+                      ? values.salesDepartmentTenure.trim()
+                      : null,
+                    salesDepartmentSize: hasText(values.salesDepartmentSize)
+                      ? values.salesDepartmentSize.trim()
+                      : null,
+                    salesManagerTenure: hasText(values.salesManagerTenure) ? values.salesManagerTenure.trim() : null,
+                    companyTenure: hasText(values.companyTenure) ? values.companyTenure.trim() : null,
+                    salesMethodology: hasText(values.salesMethodology) ? values.salesMethodology : null,
+                    salesRepBenefitsPerks: hasText(values.salesRepBenefitsPerks)
+                      ? values.salesRepBenefitsPerks.trim()
+                      : null,
+                    kpisMeasurements: serializeMultiSelect(values.kpisMeasurements),
+                    coachingRoutineCoachType: hasText(values.coachingRoutineCoachType)
+                      ? values.coachingRoutineCoachType
+                      : null,
+                    // Don't include status - let API determine based on criteria
+                  };
+
+                  let jobId: string | null;
+
+                  if (isPublished) {
+                    await onSubmit(payload);
+                    jobId = initialPosting.id;
+                    onClose();
+                  } else if (isDraft) {
+                    await onSubmit(payload);
+                    jobId = initialPosting.id;
+
+                    if (onPublish && jobId) {
+                      await onPublish(jobId);
+                    }
+                    onClose();
+                  } else if (isNewJob) {
+                    const savedJobId = await onSubmit(payload);
+                    jobId = savedJobId;
+
+                    if (!jobId) {
+                      toast.error("Failed to create job posting. Please try again.");
+                      setPublishing(false);
+                      return;
+                    }
+
+                    if (onPublish) {
+                      await onPublish(jobId);
+                    } else {
+                      toast.error("Publish handler not available");
+                    }
+                    onClose();
+                  }
+                } catch (error) {
+                  toast.error(isPublished ? "Failed to update job posting" : "Failed to publish job posting");
+                } finally {
+                  setPublishing(false);
+                }
               }}
               disabled={submitting || publishing}
               className="flex min-w-[100px] items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
@@ -1389,7 +1653,9 @@ export default function EmployerJobPostingEditor({
               {publishing ? (
                 <Loader2 className="h-5 w-5 animate-spin" />
               ) : (
-                "Publish"
+                initialPosting && (initialPosting.status === "live" || initialPosting.status === "closed" || initialPosting.status === "expired")
+                  ? "Update"
+                  : "Publish"
               )}
             </button>
           </div>
@@ -1399,18 +1665,23 @@ export default function EmployerJobPostingEditor({
       {publishConfirmOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b102c]/55 p-4">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]">
-            <h2 className="text-lg font-semibold">Publish Job Posting</h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Are you sure you want to publish this job posting? Once published, it will be visible to candidates and go live automatically.
-            </p>
+            <div className="flex flex-col items-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-purple-400 to-blue-500">
+                <Rocket className="h-8 w-8 text-white" />
+              </div>
+              <h2 className="mt-4 text-center text-lg font-semibold">Are You Sure You Want To Publish The Job Posting?</h2>
+              <p className="mt-2 text-center text-sm text-slate-600">
+                Once published, it will be visible to candidates and go live automatically.
+              </p>
+            </div>
 
-            <div className="mt-6 flex items-center justify-end gap-3">
+            <div className="mt-6 flex items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => {
                   setPublishConfirmOpen(false);
                 }}
-                className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600"
+                className="rounded-xl border border-[#2146f5] bg-white px-4 py-2 text-sm font-semibold text-[#2146f5]"
               >
                 Go back to editing
               </button>
@@ -1434,6 +1705,7 @@ export default function EmployerJobPostingEditor({
                     const payload: EmployerJobPostingPayload & { status?: "DRAFT" } = {
                       title: values.title.trim(),
                       description: hasText(values.description) ? values.description.trim() : null,
+                      iconUrl: hasText(values.iconUrl) ? values.iconUrl.trim() : null,
                       requiredExperience: hasText(values.requiredExperience) ? values.requiredExperience : null,
                       adVisibility: hasText(values.adVisibility) ? values.adVisibility : null,
                       adDuration: hasText(values.adDuration) ? Number(values.adDuration) : null,

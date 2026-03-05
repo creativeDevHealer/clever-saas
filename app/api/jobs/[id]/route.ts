@@ -110,20 +110,77 @@ export async function PATCH(request: Request, { params }: Params) {
         adVisibility: true,
         title: true,
         description: true,
+        iconUrl: true,
+        adDuration: true,
+        requiredExperience: true,
+        keyResponsibilities: true,
+        minimumRequirements: true,
+        jobRegion: true,
+        workLocation: true,
         salesInteractionFormat: true,
+        employmentScope: true,
+        daysWorkingHoursRange: true,
+        languagesRequired: true,
+        employmentType: true,
+        productsServicesSold: true,
+        customerTypes: true,
         leadOrigin: true,
+        averageTenureSalesReps: true,
+        averageDealSize: true,
         baseSalary: true,
         averageTotalCompensation: true,
-        employmentScope: true,
-        jobRegion: true,
-        languagesRequired: true,
-        requiredExperience: true,
-        customerTypes: true,
-        workLocation: true,
-        employmentType: true,
-        optionalFieldsJson: true,
-      },
-    });
+        maximumTotalCompensation: true,
+        trainingProgramAvailable: true,
+        trainingProgramDuration: true,
+        salesDepartmentTenure: true,
+        salesDepartmentSize: true,
+        salesManagerTenure: true,
+        companyTenure: true,
+        salesMethodology: true,
+        salesRepBenefitsPerks: true,
+        kpisMeasurements: true,
+        coachingRoutineCoachType: true,
+        totalSalary: true,
+      } as any,
+    }) as {
+      id: string;
+      employerId: string;
+      status: JobStatus;
+      adVisibility: string | null;
+      title: string;
+      description: string | null;
+      iconUrl: string | null;
+      adDuration: number | null;
+      requiredExperience: string | null;
+      keyResponsibilities: string | null;
+      minimumRequirements: string | null;
+      jobRegion: string | null;
+      workLocation: string | null;
+      salesInteractionFormat: string | null;
+      employmentScope: string | null;
+      daysWorkingHoursRange: string | null;
+      languagesRequired: string | null;
+      employmentType: string | null;
+      productsServicesSold: string | null;
+      customerTypes: string | null;
+      leadOrigin: string | null;
+      averageTenureSalesReps: string | null;
+      averageDealSize: number | null;
+      baseSalary: number | null;
+      averageTotalCompensation: number | null;
+      maximumTotalCompensation: number | null;
+      trainingProgramAvailable: string | null;
+      trainingProgramDuration: string | null;
+      salesDepartmentTenure: string | null;
+      salesDepartmentSize: string | null;
+      salesManagerTenure: string | null;
+      companyTenure: string | null;
+      salesMethodology: string | null;
+      salesRepBenefitsPerks: string | null;
+      kpisMeasurements: string | null;
+      coachingRoutineCoachType: string | null;
+      totalSalary: number | null;
+    } | null;
 
     if (!existing) {
       return NextResponse.json({ error: "Job not found" }, { status: 404 });
@@ -210,13 +267,102 @@ export async function PATCH(request: Request, { params }: Params) {
         ...(hasOwn("description")
           ? { description: normalizeNullableString(parsed.data.description) }
           : {}),
-        ...(hasOwn("optionalFieldsJson")
-          ? { optionalFieldsJson: normalizeNullableString(parsed.data.optionalFieldsJson) }
+        ...(hasOwn("iconUrl")
+          ? { iconUrl: parsed.data.iconUrl && parsed.data.iconUrl.trim() ? parsed.data.iconUrl.trim() : null }
           : {}),
         ...(hasOwn("adVisibility") ? { adVisibility: parsed.data.adVisibility ?? "Public" } : {}),
-        ...nextCriteria,
+        ...(hasOwn("adDuration") ? { adDuration: parsed.data.adDuration ?? null } : {}),
+        ...(hasOwn("requiredExperience")
+          ? { requiredExperience: normalizeNullableString(parsed.data.requiredExperience) }
+          : {}),
+        ...(hasOwn("keyResponsibilities")
+          ? { keyResponsibilities: normalizeNullableString(parsed.data.keyResponsibilities) }
+          : {}),
+        ...(hasOwn("minimumRequirements")
+          ? { minimumRequirements: normalizeNullableString(parsed.data.minimumRequirements) }
+          : {}),
+        ...(hasOwn("jobRegion")
+          ? { jobRegion: normalizeNullableString(parsed.data.jobRegion) }
+          : {}),
+        ...(hasOwn("workLocation")
+          ? { workLocation: normalizeNullableString(parsed.data.workLocation) }
+          : {}),
+        ...(hasOwn("salesInteractionFormat")
+          ? { salesInteractionFormat: normalizeNullableString(parsed.data.salesInteractionFormat) }
+          : {}),
+        ...(hasOwn("employmentScope")
+          ? { employmentScope: normalizeNullableString(parsed.data.employmentScope) }
+          : {}),
+        ...(hasOwn("daysWorkingHoursRange")
+          ? { daysWorkingHoursRange: normalizeNullableString(parsed.data.daysWorkingHoursRange) }
+          : {}),
+        ...(hasOwn("languagesRequired")
+          ? { languagesRequired: normalizeNullableString(parsed.data.languagesRequired) }
+          : {}),
+        ...(hasOwn("employmentType")
+          ? { employmentType: normalizeNullableString(parsed.data.employmentType) }
+          : {}),
+        ...(hasOwn("productsServicesSold")
+          ? { productsServicesSold: normalizeNullableString(parsed.data.productsServicesSold) }
+          : {}),
+        ...(hasOwn("customerTypes")
+          ? { customerTypes: normalizeNullableString(parsed.data.customerTypes) }
+          : {}),
+        ...(hasOwn("leadOrigin")
+          ? { leadOrigin: normalizeNullableString(parsed.data.leadOrigin) }
+          : {}),
+        ...(hasOwn("averageTenureSalesReps")
+          ? { averageTenureSalesReps: normalizeNullableString(parsed.data.averageTenureSalesReps) }
+          : {}),
+        ...(hasOwn("averageDealSize")
+          ? { averageDealSize: parsed.data.averageDealSize ?? null }
+          : {}),
+        ...(hasOwn("baseSalary")
+          ? { baseSalary: parsed.data.baseSalary ?? null }
+          : {}),
+        ...(hasOwn("averageTotalCompensation")
+          ? { averageTotalCompensation: parsed.data.averageTotalCompensation ?? null }
+          : {}),
+        ...(hasOwn("maximumTotalCompensation")
+          ? { maximumTotalCompensation: parsed.data.maximumTotalCompensation ?? null }
+          : {}),
+        ...(hasOwn("trainingProgramAvailable")
+          ? { trainingProgramAvailable: normalizeNullableString(parsed.data.trainingProgramAvailable) }
+          : {}),
+        ...(hasOwn("trainingProgramDuration")
+          ? { trainingProgramDuration: normalizeNullableString(parsed.data.trainingProgramDuration) }
+          : {}),
+        ...(hasOwn("salesDepartmentTenure")
+          ? { salesDepartmentTenure: normalizeNullableString(parsed.data.salesDepartmentTenure) }
+          : {}),
+        ...(hasOwn("salesDepartmentSize")
+          ? { salesDepartmentSize: normalizeNullableString(parsed.data.salesDepartmentSize) }
+          : {}),
+        ...(hasOwn("salesManagerTenure")
+          ? { salesManagerTenure: normalizeNullableString(parsed.data.salesManagerTenure) }
+          : {}),
+        ...(hasOwn("companyTenure")
+          ? { companyTenure: normalizeNullableString(parsed.data.companyTenure) }
+          : {}),
+        ...(hasOwn("salesMethodology")
+          ? { salesMethodology: normalizeNullableString(parsed.data.salesMethodology) }
+          : {}),
+        ...(hasOwn("salesRepBenefitsPerks")
+          ? { salesRepBenefitsPerks: normalizeNullableString(parsed.data.salesRepBenefitsPerks) }
+          : {}),
+        ...(hasOwn("kpisMeasurements")
+          ? { kpisMeasurements: normalizeNullableString(parsed.data.kpisMeasurements) }
+          : {}),
+        ...(hasOwn("coachingRoutineCoachType")
+          ? { coachingRoutineCoachType: normalizeNullableString(parsed.data.coachingRoutineCoachType) }
+          : {}),
+        ...(hasOwn("totalSalary")
+          ? { totalSalary: parsed.data.totalSalary ?? null }
+          : {}),
         mandatoryCriteriaCount,
-        status: requestedStatus ?? inferredStatus,
+        status: requestedStatus === JobStatus.DRAFT
+          ? JobStatus.DRAFT
+          : (requestedStatus ?? inferredStatus),
       },
     });
 

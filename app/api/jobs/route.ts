@@ -140,6 +140,7 @@ export async function GET(request: Request) {
         .map((job) => ({
           id: job.id,
           title: job.title,
+          iconUrl: (job as any).iconUrl ?? null,
           description: job.description,
           adVisibility: job.adVisibility,
           jobRegion: job.jobRegion,
@@ -149,6 +150,7 @@ export async function GET(request: Request) {
           employmentScope: job.employmentScope,
           baseSalary: job.baseSalary,
           averageTotalCompensation: job.averageTotalCompensation,
+          languagesRequired: job.languagesRequired,
           employerId: job.employerId,
           employerName:
             job.adVisibility === "Anonymous" || job.employer.companyAnonymous === true
@@ -264,16 +266,50 @@ export async function POST(request: Request) {
 
     const mandatoryCriteriaCount = countMandatoryCriteria(criteriaData);
 
+    const finalStatus = parsed.data.status === "DRAFT"
+      ? JobStatus.DRAFT
+      : (mandatoryCriteriaCount >= 10 ? JobStatus.PENDING_PAYMENT : JobStatus.DRAFT);
+
     const created = await prisma.jobPosting.create({
       data: {
         employerId: auth.user.employer.id,
         title: parsed.data.title.trim(),
         description: normalizeNullableString(parsed.data.description),
+        iconUrl: parsed.data.iconUrl && parsed.data.iconUrl.trim() ? parsed.data.iconUrl.trim() : null,
         adVisibility: parsed.data.adVisibility ?? "Public",
-        ...criteriaData,
+        adDuration: parsed.data.adDuration ?? null,
+        requiredExperience: normalizeNullableString(parsed.data.requiredExperience),
+        keyResponsibilities: normalizeNullableString(parsed.data.keyResponsibilities),
+        minimumRequirements: normalizeNullableString(parsed.data.minimumRequirements),
+        jobRegion: normalizeNullableString(parsed.data.jobRegion),
+        workLocation: normalizeNullableString(parsed.data.workLocation),
+        salesInteractionFormat: normalizeNullableString(parsed.data.salesInteractionFormat),
+        employmentScope: normalizeNullableString(parsed.data.employmentScope),
+        daysWorkingHoursRange: normalizeNullableString(parsed.data.daysWorkingHoursRange),
+        languagesRequired: normalizeNullableString(parsed.data.languagesRequired),
+        employmentType: normalizeNullableString(parsed.data.employmentType),
+        productsServicesSold: normalizeNullableString(parsed.data.productsServicesSold),
+        customerTypes: normalizeNullableString(parsed.data.customerTypes),
+        leadOrigin: normalizeNullableString(parsed.data.leadOrigin),
+        averageTenureSalesReps: normalizeNullableString(parsed.data.averageTenureSalesReps),
+        averageDealSize: parsed.data.averageDealSize ?? null,
+        baseSalary: parsed.data.baseSalary ?? null,
+        averageTotalCompensation: parsed.data.averageTotalCompensation ?? null,
+        maximumTotalCompensation: parsed.data.maximumTotalCompensation ?? null,
+        trainingProgramAvailable: normalizeNullableString(parsed.data.trainingProgramAvailable),
+        trainingProgramDuration: normalizeNullableString(parsed.data.trainingProgramDuration),
+        salesDepartmentTenure: normalizeNullableString(parsed.data.salesDepartmentTenure),
+        salesDepartmentSize: normalizeNullableString(parsed.data.salesDepartmentSize),
+        salesManagerTenure: normalizeNullableString(parsed.data.salesManagerTenure),
+        companyTenure: normalizeNullableString(parsed.data.companyTenure),
+        salesMethodology: normalizeNullableString(parsed.data.salesMethodology),
+        salesRepBenefitsPerks: normalizeNullableString(parsed.data.salesRepBenefitsPerks),
+        kpisMeasurements: normalizeNullableString(parsed.data.kpisMeasurements),
+        coachingRoutineCoachType: normalizeNullableString(parsed.data.coachingRoutineCoachType),
+        totalSalary: parsed.data.totalSalary ?? null,
         mandatoryCriteriaCount,
-        status: mandatoryCriteriaCount >= 10 ? JobStatus.PENDING_PAYMENT : JobStatus.DRAFT,
-      },
+        status: finalStatus,
+      } as any,
     });
 
     return NextResponse.json(
