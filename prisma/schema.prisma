@@ -199,26 +199,40 @@ model JobPosting {
   id                        String                 @id @default(cuid())
   employerId                String
   title                     String
+  requiredExperience        String?
+  adVisibility              String?
+  adDuration                Int?
   description               String?
-  anonymous                 Boolean                @default(false)
-  region                    String?
-  city                      String?
+  keyResponsibilities       String?
+  minimumRequirements       String?
+  jobRegion                 String?
+  workLocation              String?
+  salesInteractionFormat    String?
+  employmentScope           String?
+  daysWorkingHoursRange     String?
+  languagesRequired         String?
+  employmentType            String?
+  productsServicesSold      String?
+  customerTypes             String?
+  leadOrigin                String?
+  averageTenureSalesReps    String?
+  averageDealSize           Int?
+  baseSalary                Int?
+  averageTotalCompensation  Int?
+  maximumTotalCompensation  Int?
+  trainingProgramAvailable  String?
+  trainingProgramDuration   String?
+  salesDepartmentTenure     String?
+  salesDepartmentSize       String?
+  salesManagerTenure        String?
+  companyTenure             String?
+  salesMethodology          String?
+  salesRepBenefitsPerks     String?
+  kpisMeasurements         String?
+  coachingRoutineCoachType  String?
+  totalSalary               Int?
   status                    JobStatus              @default(DRAFT)
   mandatoryCriteriaCount    Int                    @default(0)
-  agentType                 String?
-  availability              String?
-  leadTypes                 String?
-  baseSalary                Int?
-  totalSalary               Int?
-  positionScope             String?
-  employmentType            String?
-  interactionType           String?
-  employmentExtent          String?
-  geographicFocus           String?
-  languages                 String?
-  experienceBracket         String?
-  customerTypes             String?
-  optionalFieldsJson        String?
   publishedAt               DateTime?
   expiresAt                 DateTime?
   viewsCount                Int                    @default(0)

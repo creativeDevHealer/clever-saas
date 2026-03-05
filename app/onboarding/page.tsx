@@ -120,14 +120,14 @@ export default function OnboardingStepOnePage() {
                   type="button"
                   onClick={() => setSelectedRole(role)}
                   className={`rounded-2xl border bg-white p-6 text-left shadow-[0_12px_35px_rgba(15,23,42,0.08)] transition ${active
-                    ? "border-[#2146f5] ring-2 ring-[#2146f5]/15"
-                    : "border-slate-200 hover:border-slate-300"
-                    }`}
+                      ? "border-[#2146f5] ring-2 ring-[#2146f5]/15"
+                      : "border-slate-200 hover:border-slate-300"
+                  }`}
                 >
                   <div className="flex items-start gap-4">
                     <span
                       className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${active ? "bg-[#E8EEFF] text-[#2146f5]" : "bg-slate-100 text-slate-600"
-                        }`}
+                      }`}
                     >
                       <config.Icon className="h-5 w-5" />
                     </span>

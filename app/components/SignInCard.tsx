@@ -37,32 +37,32 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
     },
     validationSchema,
     onSubmit: async (values, { setSubmitting, setFieldError }) => {
-      try {
-        const response = await fetch("/api/auth/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
             email: values.email.trim(),
             password: values.password,
-          }),
-        });
+        }),
+      });
 
-        const payload = (await response.json()) as {
-          error?: string;
-          dashboardRoute?: string;
-        };
+      const payload = (await response.json()) as {
+        error?: string;
+        dashboardRoute?: string;
+      };
 
-        if (!response.ok) {
+      if (!response.ok) {
           setFieldError("password", payload.error ?? "Sign in failed. Please try again.");
-          return;
-        }
-
-        router.push(payload.dashboardRoute ?? "/dashboard/candidate");
-      } catch {
-        setFieldError("password", "Unexpected network error. Please try again.");
-      } finally {
-        setSubmitting(false);
+        return;
       }
+
+      router.push(payload.dashboardRoute ?? "/dashboard/candidate");
+    } catch {
+        setFieldError("password", "Unexpected network error. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
     },
   });
 
@@ -71,37 +71,37 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
       <div className="flex-1 overflow-y-auto p-10 sm:p-12 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
         <div className="flex items-center justify-end gap-3">
           <h2 className="text-3xl font-semibold text-slate-800">Login</h2>
-          <button
-            className="rounded-full p-1 text-slate-500 transition hover:text-slate-700"
-            type="button"
-            onClick={onBack}
-            aria-label="Back"
-          >
+        <button
+          className="rounded-full p-1 text-slate-500 transition hover:text-slate-700"
+          type="button"
+          onClick={onBack}
+          aria-label="Back"
+        >
             <ChevronRight className="h-5 w-5" />
-          </button>
-        </div>
+        </button>
+      </div>
 
         <div className="mt-3 flex justify-end items-center gap-2 text-sm text-slate-500">
-          <span>No account yet?</span>
-          <button
-            className="font-semibold text-[#2146f5] hover:underline"
-            type="button"
-            onClick={onSwitchToSignUp}
-          >
-            Create one
-          </button>
-        </div>
-
-        <form
-          className="mt-10 flex flex-col gap-6"
-          onSubmit={formik.handleSubmit}
+        <span>No account yet?</span>
+        <button
+          className="font-semibold text-[#2146f5] hover:underline"
+          type="button"
+          onClick={onSwitchToSignUp}
         >
+          Create one
+        </button>
+      </div>
+
+      <form
+        className="mt-10 flex flex-col gap-6"
+          onSubmit={formik.handleSubmit}
+      >
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
-            <span>Email address</span>
-            <input
-              type="email"
+          <span>Email address</span>
+          <input
+            type="email"
               name="email"
-              placeholder="name@company.com"
+            placeholder="name@company.com"
               value={formik.values.email}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
@@ -115,14 +115,14 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
                 {formik.errors.email}
               </p>
             ) : null}
-          </label>
+        </label>
 
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
-            <span>Password</span>
-            <input
-              type="password"
+          <span>Password</span>
+          <input
+            type="password"
               name="password"
-              placeholder="Enter password"
+            placeholder="Enter password"
               value={formik.values.password}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
@@ -136,21 +136,21 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
                 {formik.errors.password}
               </p>
             ) : null}
-          </label>
+        </label>
 
-          <button
+        <button
             className="mt-2 h-14 min-w-full flex justify-center items-center rounded-full bg-[#2146f5] text-base font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
-            type="submit"
+          type="submit"
             disabled={formik.isSubmitting}
-          >
+        >
             {formik.isSubmitting ? <Loader2 className="h-6 w-6 animate-spin" /> : "Continue"}
-          </button>
-        </form>
+        </button>
+      </form>
 
-        <AuthSocialSection
-          title="Or continue with"
-          googleHref="/api/auth/google/start?intent=signin"
-        />
+      <AuthSocialSection
+        title="Or continue with"
+        googleHref="/api/auth/google/start?intent=signin"
+      />
       </div>
     </section>
   );

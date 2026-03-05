@@ -253,336 +253,336 @@ export default function EmployerJobPostingEditor({
 
         <div className="flex-1 overflow-y-auto p-6">
           <form id="job-posting-form" className="space-y-5" onSubmit={handleSubmit} dir="rtl">
-            <div className="grid gap-4 md:grid-cols-2">
-              <label className="text-sm font-medium text-slate-700 md:col-span-2">
-                Job title
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="text-sm font-medium text-slate-700 md:col-span-2">
+              Job title
+              <input
+                value={form.title}
+                onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))}
+                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700 md:col-span-2">
+              Description
+              <textarea
+                rows={3}
+                value={form.description}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, description: event.target.value }))
+                }
+                className="mt-2 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700 md:col-span-2">
+              <span className="inline-flex items-center gap-2">
                 <input
-                  value={form.title}
-                  onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))}
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                  type="checkbox"
+                  checked={form.anonymous}
+                  onChange={(event) =>
+                    setForm((prev) => ({ ...prev, anonymous: event.target.checked }))
+                  }
+                  className="h-4 w-4 rounded border-slate-300"
                 />
-              </label>
-              <label className="text-sm font-medium text-slate-700 md:col-span-2">
-                Description
-                <textarea
-                  rows={3}
-                  value={form.description}
-                  onChange={(event) =>
-                    setForm((prev) => ({ ...prev, description: event.target.value }))
-                  }
-                  className="mt-2 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                />
-              </label>
-              <label className="text-sm font-medium text-slate-700 md:col-span-2">
-                <span className="inline-flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={form.anonymous}
-                    onChange={(event) =>
-                      setForm((prev) => ({ ...prev, anonymous: event.target.checked }))
-                    }
-                    className="h-4 w-4 rounded border-slate-300"
-                  />
-                  Hide company identity for this posting
-                </span>
-              </label>
+                Hide company identity for this posting
+              </span>
+            </label>
 
-              <div className="text-sm font-medium text-slate-700 md:col-span-2">
-                1. Agent type (select all that apply)
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {AGENT_TYPE_OPTIONS.map((option) => {
-                    const selected = form.agentTypes.includes(option.value);
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() =>
-                          setForm((prev) => ({
-                            ...prev,
-                            agentTypes: toggleValue(prev.agentTypes, option.value),
-                          }))
-                        }
-                        className={`rounded-full px-3 py-1.5 text-xs font-semibold ${selected
-                          ? "bg-[#2146f5] text-white"
-                          : "bg-[#E8EEFF] text-[#1c3ed6]"
-                          }`}
-                      >
-                        {option.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <label className="text-sm font-medium text-slate-700">
-                2. Employment type
-                <select
-                  value={form.employmentType}
-                  onChange={(event) =>
-                    setForm((prev) => ({ ...prev, employmentType: event.target.value }))
-                  }
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none"
-                >
-                  <option value="">Select</option>
-                  {EMPLOYMENT_TYPE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="text-sm font-medium text-slate-700 md:col-span-2">
-                3. Geographic focus
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {GEOGRAPHIC_FOCUS_OPTIONS.map((option) => {
-                    const selected = form.geographicFocus.includes(option.value);
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() =>
-                          setForm((prev) => ({
-                            ...prev,
-                            geographicFocus: toggleValue(prev.geographicFocus, option.value),
-                          }))
-                        }
-                        className={`rounded-full px-3 py-1.5 text-xs font-semibold ${selected
-                          ? "bg-[#2146f5] text-white"
-                          : "bg-[#E8EEFF] text-[#1c3ed6]"
-                          }`}
-                      >
-                        {option.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </label>
-
-              <label className="text-sm font-medium text-slate-700 md:col-span-2">
-                4. Languages
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {LANGUAGE_OPTIONS.map((option) => {
-                    const selected = form.languages.includes(option.value);
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() =>
-                          setForm((prev) => ({
-                            ...prev,
-                            languages: toggleValue(prev.languages, option.value),
-                          }))
-                        }
-                        className={`rounded-full px-3 py-1.5 text-xs font-semibold ${selected
-                          ? "bg-[#2146f5] text-white"
-                          : "bg-[#E8EEFF] text-[#1c3ed6]"
-                          }`}
-                      >
-                        {option.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </label>
-
-              <label className="text-sm font-medium text-slate-700">
-                5. Employment extent
-                <select
-                  value={form.employmentExtent}
-                  onChange={(event) =>
-                    setForm((prev) => ({ ...prev, employmentExtent: event.target.value }))
-                  }
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none"
-                >
-                  <option value="">Select</option>
-                  {EMPLOYMENT_EXTENT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="text-sm font-medium text-slate-700">
-                6. Base salary
-                <input
-                  value={form.baseSalary}
-                  onChange={(event) =>
-                    setForm((prev) => ({ ...prev, baseSalary: event.target.value }))
-                  }
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none"
-                  inputMode="numeric"
-                />
-              </label>
-
-              <label className="text-sm font-medium text-slate-700">
-                7. Total salary
-                <input
-                  value={form.totalSalary}
-                  onChange={(event) =>
-                    setForm((prev) => ({ ...prev, totalSalary: event.target.value }))
-                  }
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none"
-                  inputMode="numeric"
-                />
-              </label>
-
-              <div className="text-sm font-medium text-slate-700 md:col-span-2">
-                8. Lead origin (select all that apply)
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {LEAD_ORIGIN_OPTIONS.map((option) => {
-                    const selected = form.leadTypes.includes(option.value);
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() =>
-                          setForm((prev) => ({
-                            ...prev,
-                            leadTypes: toggleValue(prev.leadTypes, option.value),
-                          }))
-                        }
-                        className={`rounded-full px-3 py-1.5 text-xs font-semibold ${selected
-                          ? "bg-[#2146f5] text-white"
-                          : "bg-[#E8EEFF] text-[#1c3ed6]"
-                          }`}
-                      >
-                        {option.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="text-sm font-medium text-slate-700 md:col-span-2">
-                9. Experience bracket
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {EXPERIENCE_BRACKET_OPTIONS.map((option) => {
-                    const selected = form.experienceBracket.includes(option.value);
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() =>
-                          setForm((prev) => ({
-                            ...prev,
-                            experienceBracket: toggleValue(
-                              prev.experienceBracket,
-                              option.value,
-                            ),
-                          }))
-                        }
-                        className={`rounded-full px-3 py-1.5 text-xs font-semibold ${selected
-                          ? "bg-[#2146f5] text-white"
-                          : "bg-[#E8EEFF] text-[#1c3ed6]"
-                          }`}
-                      >
-                        {option.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="text-sm font-medium text-slate-700 md:col-span-2">
-                10. Customer types
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {CUSTOMER_TYPE_OPTIONS.map((option) => {
-                    const selected = form.customerTypes.includes(option.value);
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() =>
-                          setForm((prev) => ({
-                            ...prev,
-                            customerTypes: toggleValue(prev.customerTypes, option.value),
-                          }))
-                        }
-                        className={`rounded-full px-3 py-1.5 text-xs font-semibold ${selected
-                          ? "bg-[#2146f5] text-white"
-                          : "bg-[#E8EEFF] text-[#1c3ed6]"
-                          }`}
-                      >
-                        {option.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 md:col-span-2">
-                <p className="text-sm font-semibold text-slate-900">Optional details</p>
-                <p className="mt-1 text-xs text-slate-500">
-                  These fields are optional and do not affect the mandatory criteria count.
-                </p>
-                <div className="mt-3 grid gap-4 md:grid-cols-2">
-                  <label className="text-sm font-medium text-slate-700">
-                    Availability
-                    <select
-                      value={form.availability}
-                      onChange={(event) =>
-                        setForm((prev) => ({ ...prev, availability: event.target.value }))
+            <div className="text-sm font-medium text-slate-700 md:col-span-2">
+              1. Agent type (select all that apply)
+              <div className="mt-2 flex flex-wrap gap-2">
+                {AGENT_TYPE_OPTIONS.map((option) => {
+                  const selected = form.agentTypes.includes(option.value);
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          agentTypes: toggleValue(prev.agentTypes, option.value),
+                        }))
                       }
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm focus:outline-none"
+                        className={`rounded-full px-3 py-1.5 text-xs font-semibold ${selected
+                          ? "bg-[#2146f5] text-white"
+                          : "bg-[#E8EEFF] text-[#1c3ed6]"
+                      }`}
                     >
-                      <option value="">Select</option>
-                      {availabilityOptions.map((option) => (
-                        <option key={option} value={option}>
-                          {option}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="text-sm font-medium text-slate-700">
-                    Region
-                    <input
-                      value={form.region}
-                      onChange={(event) =>
-                        setForm((prev) => ({ ...prev, region: event.target.value }))
-                      }
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm focus:outline-none"
-                    />
-                  </label>
-                  <label className="text-sm font-medium text-slate-700">
-                    City
-                    <input
-                      value={form.city}
-                      onChange={(event) =>
-                        setForm((prev) => ({ ...prev, city: event.target.value }))
-                      }
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm focus:outline-none"
-                    />
-                  </label>
-                  <label className="text-sm font-medium text-slate-700 md:col-span-2">
-                    Optional structured metadata (JSON)
-                    <textarea
-                      rows={2}
-                      value={form.optionalFieldsJson}
-                      onChange={(event) =>
-                        setForm((prev) => ({ ...prev, optionalFieldsJson: event.target.value }))
-                      }
-                      className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none"
-                      placeholder='{"language":"he","priority":"high"}'
-                    />
-                  </label>
-                </div>
+                      {option.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-[#dbe4ff] bg-[#f8faff] px-4 py-3 text-sm">
-              <p className="font-semibold text-slate-900">
-                Mandatory criteria: {completedMandatoryCount}/10
-              </p>
-              <p className="text-xs text-slate-500">
-                Posting can be published only when all mandatory criteria are completed.
-              </p>
+            <label className="text-sm font-medium text-slate-700">
+              2. Employment type
+              <select
+                value={form.employmentType}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, employmentType: event.target.value }))
+                }
+                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none"
+              >
+                <option value="">Select</option>
+                {EMPLOYMENT_TYPE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="text-sm font-medium text-slate-700 md:col-span-2">
+              3. Geographic focus
+              <div className="mt-2 flex flex-wrap gap-2">
+                {GEOGRAPHIC_FOCUS_OPTIONS.map((option) => {
+                  const selected = form.geographicFocus.includes(option.value);
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          geographicFocus: toggleValue(prev.geographicFocus, option.value),
+                        }))
+                      }
+                        className={`rounded-full px-3 py-1.5 text-xs font-semibold ${selected
+                          ? "bg-[#2146f5] text-white"
+                          : "bg-[#E8EEFF] text-[#1c3ed6]"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </label>
+
+            <label className="text-sm font-medium text-slate-700 md:col-span-2">
+              4. Languages
+              <div className="mt-2 flex flex-wrap gap-2">
+                {LANGUAGE_OPTIONS.map((option) => {
+                  const selected = form.languages.includes(option.value);
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          languages: toggleValue(prev.languages, option.value),
+                        }))
+                      }
+                        className={`rounded-full px-3 py-1.5 text-xs font-semibold ${selected
+                          ? "bg-[#2146f5] text-white"
+                          : "bg-[#E8EEFF] text-[#1c3ed6]"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </label>
+
+            <label className="text-sm font-medium text-slate-700">
+              5. Employment extent
+              <select
+                value={form.employmentExtent}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, employmentExtent: event.target.value }))
+                }
+                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none"
+              >
+                <option value="">Select</option>
+                {EMPLOYMENT_EXTENT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="text-sm font-medium text-slate-700">
+              6. Base salary
+              <input
+                value={form.baseSalary}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, baseSalary: event.target.value }))
+                }
+                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none"
+                inputMode="numeric"
+              />
+            </label>
+
+            <label className="text-sm font-medium text-slate-700">
+              7. Total salary
+              <input
+                value={form.totalSalary}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, totalSalary: event.target.value }))
+                }
+                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none"
+                inputMode="numeric"
+              />
+            </label>
+
+            <div className="text-sm font-medium text-slate-700 md:col-span-2">
+              8. Lead origin (select all that apply)
+              <div className="mt-2 flex flex-wrap gap-2">
+                {LEAD_ORIGIN_OPTIONS.map((option) => {
+                  const selected = form.leadTypes.includes(option.value);
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          leadTypes: toggleValue(prev.leadTypes, option.value),
+                        }))
+                      }
+                        className={`rounded-full px-3 py-1.5 text-xs font-semibold ${selected
+                          ? "bg-[#2146f5] text-white"
+                          : "bg-[#E8EEFF] text-[#1c3ed6]"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+
+            <div className="text-sm font-medium text-slate-700 md:col-span-2">
+              9. Experience bracket
+              <div className="mt-2 flex flex-wrap gap-2">
+                {EXPERIENCE_BRACKET_OPTIONS.map((option) => {
+                  const selected = form.experienceBracket.includes(option.value);
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          experienceBracket: toggleValue(
+                            prev.experienceBracket,
+                            option.value,
+                          ),
+                        }))
+                      }
+                        className={`rounded-full px-3 py-1.5 text-xs font-semibold ${selected
+                          ? "bg-[#2146f5] text-white"
+                          : "bg-[#E8EEFF] text-[#1c3ed6]"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="text-sm font-medium text-slate-700 md:col-span-2">
+              10. Customer types
+              <div className="mt-2 flex flex-wrap gap-2">
+                {CUSTOMER_TYPE_OPTIONS.map((option) => {
+                  const selected = form.customerTypes.includes(option.value);
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          customerTypes: toggleValue(prev.customerTypes, option.value),
+                        }))
+                      }
+                        className={`rounded-full px-3 py-1.5 text-xs font-semibold ${selected
+                          ? "bg-[#2146f5] text-white"
+                          : "bg-[#E8EEFF] text-[#1c3ed6]"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 md:col-span-2">
+              <p className="text-sm font-semibold text-slate-900">Optional details</p>
+              <p className="mt-1 text-xs text-slate-500">
+                These fields are optional and do not affect the mandatory criteria count.
+              </p>
+              <div className="mt-3 grid gap-4 md:grid-cols-2">
+                <label className="text-sm font-medium text-slate-700">
+                  Availability
+                  <select
+                    value={form.availability}
+                    onChange={(event) =>
+                      setForm((prev) => ({ ...prev, availability: event.target.value }))
+                    }
+                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm focus:outline-none"
+                  >
+                    <option value="">Select</option>
+                    {availabilityOptions.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="text-sm font-medium text-slate-700">
+                  Region
+                  <input
+                    value={form.region}
+                    onChange={(event) =>
+                      setForm((prev) => ({ ...prev, region: event.target.value }))
+                    }
+                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm focus:outline-none"
+                  />
+                </label>
+                <label className="text-sm font-medium text-slate-700">
+                  City
+                  <input
+                    value={form.city}
+                    onChange={(event) =>
+                      setForm((prev) => ({ ...prev, city: event.target.value }))
+                    }
+                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm focus:outline-none"
+                  />
+                </label>
+                <label className="text-sm font-medium text-slate-700 md:col-span-2">
+                  Optional structured metadata (JSON)
+                  <textarea
+                    rows={2}
+                    value={form.optionalFieldsJson}
+                    onChange={(event) =>
+                      setForm((prev) => ({ ...prev, optionalFieldsJson: event.target.value }))
+                    }
+                    className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none"
+                    placeholder='{"language":"he","priority":"high"}'
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl border border-[#dbe4ff] bg-[#f8faff] px-4 py-3 text-sm">
+            <p className="font-semibold text-slate-900">
+              Mandatory criteria: {completedMandatoryCount}/10
+            </p>
+            <p className="text-xs text-slate-500">
+              Posting can be published only when all mandatory criteria are completed.
+            </p>
+          </div>
 
             {localError ? (
               <p className="text-sm font-medium text-red-600">{localError}</p>
-            ) : null}
+          ) : null}
           </form>
         </div>
 

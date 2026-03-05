@@ -194,9 +194,9 @@ export default function CandidateSidebar() {
                   key={id}
                   href={href}
                   className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all ${active
-                    ? "bg-white/10 text-white font-semibold"
-                    : "text-white/70 hover:bg-white/5 hover:text-white"
-                    }`}
+                      ? "bg-white/10 text-white font-semibold"
+                      : "text-white/70 hover:bg-white/5 hover:text-white"
+                  }`}
                 >
                   {active ? (
                     <span className="absolute right-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-l-full bg-white" />
@@ -263,7 +263,7 @@ export default function CandidateSidebar() {
                     type="button"
                     onClick={() => void handleProfileAction(item.id)}
                     className={`flex w-full items-center justify-start px-4 py-3 text-sm font-semibold transition-colors ${item.tone === "danger" ? "text-[#ff6b6b]" : "text-slate-700"
-                      } ${index === 0 ? "" : "border-t border-slate-100"}`}
+                    } ${index === 0 ? "" : "border-t border-slate-100"}`}
                   >
                     {item.label}
                   </button>
