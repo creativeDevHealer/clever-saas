@@ -4,14 +4,14 @@ import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from
 import { useRouter } from "next/navigation";
 
 import {
-  AGENT_TYPE_OPTIONS,
   CUSTOMER_TYPE_OPTIONS,
-  EMPLOYMENT_EXTENT_OPTIONS,
+  EMPLOYMENT_SCOPE_OPTIONS,
   EMPLOYMENT_TYPE_OPTIONS,
-  EXPERIENCE_BRACKET_OPTIONS,
-  GEOGRAPHIC_FOCUS_OPTIONS,
+  JOB_REGION_OPTIONS,
   LANGUAGE_OPTIONS,
   LEAD_ORIGIN_OPTIONS,
+  REQUIRED_EXPERIENCE_OPTIONS,
+  SALES_INTERACTION_FORMAT_OPTIONS,
   parseMultiSelect,
   serializeMultiSelect,
 } from "@/lib/matching-criteria";
@@ -188,7 +188,7 @@ export default function CandidateOnboardingStepTwoPage() {
   const optionLabel = (options: Array<{ value: string; label: string }>, value: string) =>
     options.find((option) => option.value === value)?.label ?? value;
 
-  const experienceLabel = optionLabel(EXPERIENCE_BRACKET_OPTIONS, experienceBracket);
+  const experienceLabel = optionLabel(REQUIRED_EXPERIENCE_OPTIONS, experienceBracket);
 
   const customerTypeLabels = (() => {
     const values = parseMultiSelect(customerTypes);
@@ -290,7 +290,7 @@ export default function CandidateOnboardingStepTwoPage() {
                 <label className="text-sm font-medium text-slate-700 sm:col-span-2">
                   Agent type (select all that apply)
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {AGENT_TYPE_OPTIONS.map((option) => (
+                    {SALES_INTERACTION_FORMAT_OPTIONS.map((option) => (
                       <button
                         key={option.value}
                         type="button"
@@ -330,7 +330,7 @@ export default function CandidateOnboardingStepTwoPage() {
                     className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700"
                   >
                     <option value="">Select</option>
-                    {EMPLOYMENT_EXTENT_OPTIONS.map((option) => (
+                    {EMPLOYMENT_SCOPE_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}
                       </option>
@@ -341,7 +341,7 @@ export default function CandidateOnboardingStepTwoPage() {
                 <label className="text-sm font-medium text-slate-700 sm:col-span-2">
                   Geographic focus (select all that apply)
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {GEOGRAPHIC_FOCUS_OPTIONS.map((option) => (
+                    {JOB_REGION_OPTIONS.map((option) => (
                       <button
                         key={option.value}
                         type="button"

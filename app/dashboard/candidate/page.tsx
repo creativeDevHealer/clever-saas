@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import CandidateDashboardShell from "./components/CandidateDashboardShell";
 import CandidateJobsGrid from "./components/CandidateJobsGrid";
+import CandidateFilterSelect from "./components/CandidateFilterSelect";
 import {
   CUSTOMER_TYPE_OPTIONS,
   EMPLOYMENT_TYPE_OPTIONS,
@@ -479,102 +480,70 @@ export default function CandidateDashboardPage() {
               placeholder="Search job title / city"
               className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
             />
-            <select
+            <CandidateFilterSelect
               value={salesInteractionFormatFilter}
-              onChange={(event) => setSalesInteractionFormatFilter(event.target.value)}
-              className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-            >
-              <option value="all">All interaction formats</option>
-              {SALES_INTERACTION_FORMAT_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <select
+              options={[
+                { value: "all", label: "All interaction formats" },
+                ...SALES_INTERACTION_FORMAT_OPTIONS,
+              ]}
+              onChange={setSalesInteractionFormatFilter}
+            />
+            <CandidateFilterSelect
               value={employmentTypeFilter}
-              onChange={(event) => setEmploymentTypeFilter(event.target.value)}
-              className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-            >
-              <option value="all">All employment types</option>
-              {EMPLOYMENT_TYPE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <select
+              options={[
+                { value: "all", label: "All employment types" },
+                ...EMPLOYMENT_TYPE_OPTIONS,
+              ]}
+              onChange={setEmploymentTypeFilter}
+            />
+            <CandidateFilterSelect
               value={jobRegionFilter}
-              onChange={(event) => setJobRegionFilter(event.target.value)}
-              className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-            >
-              <option value="all">All regions</option>
-              {JOB_REGION_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <select
+              options={[
+                { value: "all", label: "All regions" },
+                ...JOB_REGION_OPTIONS,
+              ]}
+              onChange={setJobRegionFilter}
+            />
+            <CandidateFilterSelect
               value={languageFilter}
-              onChange={(event) => setLanguageFilter(event.target.value)}
-              className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-            >
-              <option value="all">All languages</option>
-              {LANGUAGE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <select
+              options={[
+                { value: "all", label: "All languages" },
+                ...LANGUAGE_OPTIONS,
+              ]}
+              onChange={setLanguageFilter}
+            />
+            <CandidateFilterSelect
               value={employmentScopeFilter}
-              onChange={(event) => setEmploymentScopeFilter(event.target.value)}
-              className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-            >
-              <option value="all">All employment scopes</option>
-              {EMPLOYMENT_SCOPE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <select
+              options={[
+                { value: "all", label: "All employment scopes" },
+                ...EMPLOYMENT_SCOPE_OPTIONS,
+              ]}
+              onChange={setEmploymentScopeFilter}
+            />
+            <CandidateFilterSelect
               value={leadOriginFilter}
-              onChange={(event) => setLeadOriginFilter(event.target.value)}
-              className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-            >
-              <option value="all">All lead origins</option>
-              {LEAD_ORIGIN_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <select
+              options={[
+                { value: "all", label: "All lead origins" },
+                ...LEAD_ORIGIN_OPTIONS,
+              ]}
+              onChange={setLeadOriginFilter}
+            />
+            <CandidateFilterSelect
               value={requiredExperienceFilter}
-              onChange={(event) => setRequiredExperienceFilter(event.target.value)}
-              className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-            >
-              <option value="all">All experience</option>
-              {REQUIRED_EXPERIENCE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <select
+              options={[
+                { value: "all", label: "All experience" },
+                ...REQUIRED_EXPERIENCE_OPTIONS,
+              ]}
+              onChange={setRequiredExperienceFilter}
+            />
+            <CandidateFilterSelect
               value={customerTypeFilter}
-              onChange={(event) => setCustomerTypeFilter(event.target.value)}
-              className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-            >
-              <option value="all">All customer types</option>
-              {CUSTOMER_TYPE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: "all", label: "All customer types" },
+                ...CUSTOMER_TYPE_OPTIONS,
+              ]}
+              onChange={setCustomerTypeFilter}
+            />
             <input
               value={minSalaryFilter}
               onChange={(event) => setMinSalaryFilter(event.target.value)}
