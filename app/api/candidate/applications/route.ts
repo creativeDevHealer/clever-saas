@@ -73,11 +73,10 @@ export async function GET(request: Request) {
         employer: {
           id: application.job.employer.id,
           name:
-            application.job.anonymous === true ||
             application.job.employer.companyAnonymous === true
               ? "Anonymous employer"
               : application.job.employer.companyName ??
-                application.job.employer.user.fullName,
+              application.job.employer.user.fullName,
         },
       })),
     });

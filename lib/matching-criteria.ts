@@ -57,15 +57,38 @@ export const REQUIRED_EXPERIENCE_OPTIONS = [
 ];
 
 export const JOB_REGION_OPTIONS = [
-  { value: "north", label: "North" },
-  { value: "center", label: "Center" },
-  { value: "south", label: "South" },
+  { value: "center", label: "Central Israel" },
+  { value: "north", label: "Northern Israel" },
+  { value: "south", label: "Southern Israel" },
   { value: "jerusalem", label: "Jerusalem" },
   { value: "haifa", label: "Haifa" },
   { value: "tel_aviv", label: "Tel Aviv" },
   { value: "beer_sheva", label: "Beer Sheva" },
   { value: "nationwide", label: "Nationwide" },
   { value: "remote", label: "Remote" },
+];
+
+export const AVAILABILITY_OPTIONS = [
+  { value: "immediate", label: "Available immediately" },
+  { value: "within_1_week", label: "Available within 1 week" },
+  { value: "within_2_weeks", label: "Available within 2 weeks" },
+];
+
+export const CANDIDATE_BENEFITS_PERKS_OPTIONS = [
+  { value: "boutique_company", label: "Boutique company" },
+  { value: "small_company", label: "Small company" },
+  { value: "large_company", label: "Large company" },
+  { value: "startup", label: "Startup" },
+  { value: "established_company", label: "Established company" },
+  { value: "hybrid_work", label: "Hybrid work" },
+  { value: "remote_work", label: "Remote work" },
+  { value: "flexible_hours", label: "Flexible hours" },
+  { value: "training_fund", label: "Training fund" },
+  { value: "gym", label: "Gym" },
+  { value: "meal_card", label: "Meal card" },
+  { value: "parking", label: "Parking" },
+  { value: "relocation", label: "Relocation" },
+  { value: "team_events", label: "Team events" },
 ];
 
 export function parseMultiSelect(value: string | null | undefined) {

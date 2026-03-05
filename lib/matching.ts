@@ -63,17 +63,17 @@ function scoreExperience(candidateBracket: string | null | undefined, employerBr
 }
 
 export function calculateMatchPercent({ candidate, job }: MatchInput) {
+  // Type assertion needed until TypeScript server picks up regenerated Prisma types
+  const c = candidate as any;
   const scores = [
-    scoreMultiSelect(candidate.agentType, job.salesInteractionFormat),
-    scoreSingleSelect(candidate.employmentType, job.employmentType),
-    scoreMultiSelect(candidate.geographicFocus, job.jobRegion),
-    scoreMultiSelect(candidate.languages, job.languagesRequired),
-    scoreSingleSelect(candidate.employmentExtent, job.employmentScope),
-    scoreSalary(candidate.baseSalaryExpectation, job.baseSalary),
-    scoreSalary(candidate.totalSalaryExpectation, job.averageTotalCompensation),
-    scoreMultiSelect(candidate.leadTypes, job.leadOrigin),
-    scoreExperience(candidate.experienceBracket, job.requiredExperience),
-    scoreMultiSelect(candidate.customerTypes ?? "none_unknown", job.customerTypes),
+    scoreMultiSelect(c.agentType, job.salesInteractionFormat),
+    scoreSingleSelect(c.employmentType, job.employmentType),
+    scoreMultiSelect(c.jobRegion, job.jobRegion),
+    scoreMultiSelect(c.languages, job.languagesRequired),
+    scoreMultiSelect(c.employmentScope, job.employmentScope),
+    scoreSalary(c.baseSalaryExpectation, job.baseSalary),
+    scoreSalary(c.totalSalaryExpectation, job.averageTotalCompensation),
+    scoreMultiSelect(c.leadTypes, job.leadOrigin),
   ];
 
   const avg = scores.reduce((sum, value) => sum + value, 0) / scores.length;
@@ -81,15 +81,17 @@ export function calculateMatchPercent({ candidate, job }: MatchInput) {
 }
 
 export function isCandidateMatchingEligible(candidate: CandidateProfile) {
+  // Type assertion needed until TypeScript server picks up regenerated Prisma types
+  const c = candidate as any;
   const required = [
-    candidate.agentType,
-    candidate.employmentType,
-    candidate.geographicFocus,
-    candidate.languages,
-    candidate.employmentExtent,
-    candidate.baseSalaryExpectation,
-    candidate.totalSalaryExpectation,
-    candidate.leadTypes,
+    c.agentType,
+    c.employmentType,
+    c.jobRegion,
+    c.languages,
+    c.employmentScope,
+    c.baseSalaryExpectation,
+    c.totalSalaryExpectation,
+    c.leadTypes,
   ];
 
   const hasAll = required.every((value) => {

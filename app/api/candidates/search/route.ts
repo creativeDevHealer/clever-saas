@@ -52,7 +52,7 @@ function buildAgentTypeCondition(agentType: string | undefined) {
 }
 
 function buildContainsCondition(
-  field: "employmentType" | "geographicFocus" | "languages" | "employmentExtent" | "leadTypes" | "experienceBracket" | "customerTypes",
+  field: "employmentType" | "jobRegion" | "languages" | "employmentScope" | "leadTypes",
   value: string | undefined,
 ) {
   if (!value) return undefined;
@@ -60,7 +60,7 @@ function buildContainsCondition(
   if (!normalized || normalized === "all") return undefined;
   return {
     [field]: { contains: normalized, mode: "insensitive" as const },
-  };
+  } as any;
 }
 
 function getPublicCandidateName(fullName: string, hideIdentity: boolean) {
@@ -127,12 +127,10 @@ export async function GET(request: Request) {
   } = parsed.data;
   const agentTypeCondition = buildAgentTypeCondition(agentType);
   const employmentTypeCondition = buildContainsCondition("employmentType", employmentType);
-  const geographicFocusCondition = buildContainsCondition("geographicFocus", geographicFocus);
+  const geographicFocusCondition = buildContainsCondition("jobRegion", geographicFocus);
   const languagesCondition = buildContainsCondition("languages", languages);
-  const employmentExtentCondition = buildContainsCondition("employmentExtent", employmentExtent);
+  const employmentExtentCondition = buildContainsCondition("employmentScope", employmentExtent);
   const leadTypesCondition = buildContainsCondition("leadTypes", leadTypes);
-  const experienceCondition = buildContainsCondition("experienceBracket", experienceBracket);
-  const customerTypesCondition = buildContainsCondition("customerTypes", customerTypes);
   const shortlistedOnly =
     searchParams.get("shortlisted") === "1" ||
     searchParams.get("shortlisted") === "true";
@@ -157,18 +155,12 @@ export async function GET(request: Request) {
     if (leadTypesCondition) {
       andConditions.push(leadTypesCondition);
     }
-    if (experienceCondition) {
-      andConditions.push(experienceCondition);
-    }
-    if (customerTypesCondition) {
-      andConditions.push(customerTypesCondition);
-    }
     if (q) {
       andConditions.push({
         OR: [
           { user: { fullName: { contains: q, mode: "insensitive" } } },
-          { about: { contains: q, mode: "insensitive" } },
-          { region: { contains: q, mode: "insensitive" } },
+          { residenceCity: { contains: q, mode: "insensitive" } },
+          { jobRegion: { contains: q, mode: "insensitive" } } as any,
         ],
       });
     }
@@ -188,9 +180,9 @@ export async function GET(request: Request) {
         baseSalaryExpectation:
           minSalary || maxSalary
             ? {
-                gte: minSalary ?? undefined,
-                lte: maxSalary ?? undefined,
-              }
+              gte: minSalary ?? undefined,
+              lte: maxSalary ?? undefined,
+            }
             : undefined,
         AND: andConditions.length > 0 ? andConditions : undefined,
       },
@@ -224,18 +216,15 @@ export async function GET(request: Request) {
         userId: candidate.user.id,
         fullName: getPublicCandidateName(
           candidate.user.fullName,
-          candidate.hideCurrentEmployer,
+          false,
         ),
-        email: candidate.hideCurrentEmployer ? null : candidate.user.email,
+        email: candidate.user.email,
         agentType: candidate.agentType,
         availability: candidate.availability,
         baseSalaryExpectation: candidate.baseSalaryExpectation,
         totalSalaryExpectation: candidate.totalSalaryExpectation,
-        experienceBracket: candidate.experienceBracket,
-        customerTypes: candidate.customerTypes,
-        region: candidate.region,
-        city: candidate.city,
-        about: candidate.about,
+        jobRegion: (candidate as any).jobRegion,
+        residenceCity: (candidate as any).residenceCity,
         assessment: candidate.assessment,
         shortlisted: candidate.favorites.length > 0,
       })),

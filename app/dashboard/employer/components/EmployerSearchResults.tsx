@@ -3,7 +3,7 @@ import { Briefcase, CircleDollarSign, MessageSquare, User } from "lucide-react";
 import { type EmployerAgentType, AGENT_LABELS } from "./ads-types";
 import {
   CUSTOMER_TYPE_OPTIONS,
-  EXPERIENCE_BRACKET_OPTIONS,
+  REQUIRED_EXPERIENCE_OPTIONS,
 } from "@/lib/matching-criteria";
 
 export type SearchCandidateCard = {
@@ -54,11 +54,10 @@ export default function EmployerSearchResults({
               <button
                 type="button"
                 onClick={() => onToggleShortlist(candidate.id)}
-                className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
-                  candidate.shortlisted
-                    ? "bg-[#E7F8EA] text-[#3B8A4B]"
-                    : "bg-[#D7F7F4] text-[#16B8A7]"
-                }`}
+                className={`rounded-full px-3 py-1 text-[11px] font-semibold ${candidate.shortlisted
+                  ? "bg-[#E7F8EA] text-[#3B8A4B]"
+                  : "bg-[#D7F7F4] text-[#16B8A7]"
+                  }`}
               >
                 {candidate.shortlisted ? "Shortlisted" : "Actively looking"}
               </button>
@@ -87,7 +86,7 @@ export default function EmployerSearchResults({
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <Briefcase className="h-3.5 w-3.5 text-slate-400" />
-                  {optionLabel(EXPERIENCE_BRACKET_OPTIONS, candidate.experienceBracket)}
+                  {optionLabel(REQUIRED_EXPERIENCE_OPTIONS, candidate.experienceBracket)}
                 </span>
               </div>
               {candidate.customerTypes.length > 0 ? (

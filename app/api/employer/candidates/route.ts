@@ -61,17 +61,17 @@ export async function GET(request: Request) {
             : undefined,
           favorites: shortlistedOnly
             ? {
-                some: {
-                  employerId: auth.user.employer.id,
-                },
-              }
+              some: {
+                employerId: auth.user.employer.id,
+              },
+            }
             : undefined,
         },
         OR: q
           ? [
-              { candidateUser: { fullName: { contains: q, mode: "insensitive" } } },
-              { job: { title: { contains: q, mode: "insensitive" } } },
-            ]
+            { candidateUser: { fullName: { contains: q, mode: "insensitive" } } },
+            { job: { title: { contains: q, mode: "insensitive" } } },
+          ]
           : undefined,
       },
       include: {
@@ -119,13 +119,8 @@ export async function GET(request: Request) {
         applicationId: application.id,
         candidateId: application.candidate.id,
         candidateUserId: application.candidateUser.id,
-        candidateName: getPublicCandidateName(
-          application.candidateUser.fullName,
-          application.candidate.hideCurrentEmployer,
-        ),
-        candidateEmail: application.candidate.hideCurrentEmployer
-          ? null
-          : application.candidateUser.email,
+        candidateName: application.candidateUser.fullName,
+        candidateEmail: application.candidateUser.email,
         agentType: application.candidate.agentType,
         jobId: application.job.id,
         jobTitle: application.job.title,

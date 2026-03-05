@@ -73,28 +73,18 @@ model CandidateProfile {
   userId                        String             @unique
   onboardingCompleted           Boolean            @default(false)
   onboardingStep                Int                @default(1)
+  profilePictureUrl             String?
+  jobRegion                     String?
   agentType                     String?
+  residenceCity                 String?
   availability                  String?
+  employmentScope               String?
+  employmentType                String?
   leadTypes                     String?
   baseSalaryExpectation         Int?
   totalSalaryExpectation        Int?
-  region                        String?
-  city                          String?
-  positionScope                 String?
-  employmentType                String?
-  interactionType               String?
-  employmentExtent              String?
-  geographicFocus               String?
   languages                     String?
-  experienceBracket             String?
-  customerTypes                 String?
-  about                         String?
-  achievements                  String?
-  hideCurrentEmployer           Boolean            @default(false)
-  currentEmployerName           String?
-  residenceCity                 String?
-  candidateExpectations         String?
-  profilePictureUrl             String?
+  candidateBenefitsPerks        String?
   resumeUrl                     String?
   coverLetterUrl                String?
   introVideoUrl                 String?

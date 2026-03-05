@@ -36,6 +36,7 @@ export async function GET(request: Request) {
         lastName: true,
         fullName: true,
         phone: true,
+        email: true,
       },
     } as any);
 
@@ -64,6 +65,7 @@ export async function GET(request: Request) {
         firstName: parsedFirstName || null,
         lastName: parsedLastName || null,
         phone: user?.phone ?? null,
+        email: user?.email ?? null,
       },
     });
   } catch (error) {
@@ -92,22 +94,29 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    const { firstName, lastName, ...candidateData } = parsed.data;
+    const { firstName, lastName, phone, email, ...candidateData } = parsed.data;
 
     const updatePromises: Array<Promise<unknown>> = [];
 
-    if (firstName !== undefined || lastName !== undefined) {
-      const userUpdate: { firstName?: string | null; lastName?: string | null } = {};
+    if (firstName !== undefined || lastName !== undefined || phone !== undefined || email !== undefined) {
+      const userUpdate: {
+        firstName?: string | null;
+        lastName?: string | null;
+        phone?: string | null;
+        email?: string;
+      } = {};
       if (firstName !== undefined) userUpdate.firstName = firstName || null;
       if (lastName !== undefined) userUpdate.lastName = lastName || null;
+      if (phone !== undefined) userUpdate.phone = phone || null;
+      if (email !== undefined && email !== null) userUpdate.email = email;
 
       updatePromises.push(
         prisma.user.update({
           where: { id: auth.user.id },
           data: userUpdate,
         }),
-          );
-        }
+      );
+    }
 
     updatePromises.push(
       prisma.candidateProfile.update({

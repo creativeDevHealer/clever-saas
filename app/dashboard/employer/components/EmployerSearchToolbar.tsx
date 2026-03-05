@@ -15,12 +15,12 @@ import { type EmployerAgentFilter, type EmployerAgentType, AGENT_LABELS } from "
 import FilterSelect from "./FilterSelect";
 import {
   CUSTOMER_TYPE_OPTIONS,
-  EMPLOYMENT_EXTENT_OPTIONS,
+  EMPLOYMENT_SCOPE_OPTIONS,
   EMPLOYMENT_TYPE_OPTIONS,
-  EXPERIENCE_BRACKET_OPTIONS,
-  GEOGRAPHIC_FOCUS_OPTIONS,
+  JOB_REGION_OPTIONS,
   LANGUAGE_OPTIONS,
   LEAD_ORIGIN_OPTIONS,
+  REQUIRED_EXPERIENCE_OPTIONS,
 } from "@/lib/matching-criteria";
 
 type EmployerSearchToolbarProps = {
@@ -67,21 +67,21 @@ const employmentTypeOptions = [
 
 const geographicFocusOptions = [
   { value: "all", label: "All" },
-  ...GEOGRAPHIC_FOCUS_OPTIONS,
+  ...JOB_REGION_OPTIONS,
 ];
 
 const languageOptions = [{ value: "all", label: "All" }, ...LANGUAGE_OPTIONS];
 
 const employmentExtentOptions = [
   { value: "all", label: "All" },
-  ...EMPLOYMENT_EXTENT_OPTIONS,
+  ...EMPLOYMENT_SCOPE_OPTIONS,
 ];
 
 const leadTypeOptions = [{ value: "all", label: "All" }, ...LEAD_ORIGIN_OPTIONS];
 
 const experienceOptions = [
   { value: "all", label: "All" },
-  ...EXPERIENCE_BRACKET_OPTIONS,
+  ...REQUIRED_EXPERIENCE_OPTIONS,
 ];
 
 const customerTypeOptions = [
@@ -135,11 +135,10 @@ export default function EmployerSearchToolbar({
     <section className="space-y-4 px-6 py-4 text-slate-900">
       <div className="flex flex-wrap items-center justify-end gap-2" dir="rtl">
         <button
-          className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${
-            allSelected
-              ? "border-slate-700 bg-slate-700 text-white"
-              : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
-          }`}
+          className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${allSelected
+            ? "border-slate-700 bg-slate-700 text-white"
+            : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+            }`}
           type="button"
           onClick={() => onAgentFilterChange("all")}
           aria-pressed={allSelected}
@@ -152,11 +151,10 @@ export default function EmployerSearchToolbar({
           return (
             <button
               key={key}
-              className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${
-                selected
-                  ? "border-slate-700 bg-slate-700 text-white"
-                  : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
-              }`}
+              className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${selected
+                ? "border-slate-700 bg-slate-700 text-white"
+                : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
               type="button"
               onClick={() => onAgentFilterChange(key)}
               aria-pressed={selected}

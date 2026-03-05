@@ -29,18 +29,7 @@ export async function refreshCandidateExperience(
     customerTypes: entry.customerTypes,
   }));
 
-  const experienceBracket = computeExperienceBracket(history);
-  const customerTypes = computeCustomerTypes(history);
-
-  await prisma.candidateProfile.update({
-    where: { id: candidateId },
-    data: {
-      experienceBracket,
-      customerTypes,
-    },
-  });
-
   await recalculateCandidateMatches(prisma, candidateId);
 
-  return { experienceBracket, customerTypes };
+  return { experienceBracket: null, customerTypes: null };
 }

@@ -59,16 +59,8 @@ export async function GET(request: Request) {
         candidate: {
           id: conversation.candidate.id,
           userId: conversation.candidate.user.id,
-          fullName:
-            auth.user.role === UserRole.EMPLOYER &&
-              conversation.candidate.hideCurrentEmployer
-              ? conversation.candidate.user.fullName.trim().split(/\s+/)[0] || "Anonymous"
-              : conversation.candidate.user.fullName,
-          email:
-            auth.user.role === UserRole.EMPLOYER &&
-              conversation.candidate.hideCurrentEmployer
-              ? null
-              : conversation.candidate.user.email,
+          fullName: conversation.candidate.user.fullName,
+          email: conversation.candidate.user.email,
         },
         employer: {
           id: conversation.employer.id,

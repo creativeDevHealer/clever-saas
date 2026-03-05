@@ -4,14 +4,14 @@ import { useEffect, useMemo, useState } from "react";
 
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
 import {
-  AGENT_TYPE_OPTIONS,
   CUSTOMER_TYPE_OPTIONS,
-  EMPLOYMENT_EXTENT_OPTIONS,
+  EMPLOYMENT_SCOPE_OPTIONS,
   EMPLOYMENT_TYPE_OPTIONS,
-  EXPERIENCE_BRACKET_OPTIONS,
-  GEOGRAPHIC_FOCUS_OPTIONS,
+  JOB_REGION_OPTIONS,
   LANGUAGE_OPTIONS,
   LEAD_ORIGIN_OPTIONS,
+  REQUIRED_EXPERIENCE_OPTIONS,
+  SALES_INTERACTION_FORMAT_OPTIONS,
   parseMultiSelect,
   serializeMultiSelect,
 } from "@/lib/matching-criteria";
@@ -103,18 +103,16 @@ export default function CandidateProfilePage() {
           candidate?: {
             agentType?: string | null;
             employmentType?: string | null;
-            geographicFocus?: string | null;
+            jobRegion?: string | null;
             languages?: string | null;
-            employmentExtent?: string | null;
+            employmentScope?: string | null;
             leadTypes?: string | null;
             baseSalaryExpectation?: number | null;
             totalSalaryExpectation?: number | null;
             residenceCity?: string | null;
             city?: string | null;
             availability?: string | null;
-            experienceBracket?: string | null;
             customerTypes?: string | null;
-            hideCurrentEmployer?: boolean;
           };
         };
 
@@ -136,9 +134,9 @@ export default function CandidateProfilePage() {
         setCriteria({
           agentTypes: parseMultiSelect(candidate.agentType),
           employmentType: candidate.employmentType ?? "",
-          geographicFocus: parseMultiSelect(candidate.geographicFocus),
+          geographicFocus: parseMultiSelect(candidate.jobRegion),
           languages: parseMultiSelect(candidate.languages),
-          employmentExtent: candidate.employmentExtent ?? "",
+          employmentExtent: candidate.employmentScope ?? "",
           leadOrigins: parseMultiSelect(candidate.leadTypes),
           baseSalary:
             candidate.baseSalaryExpectation != null
@@ -149,11 +147,9 @@ export default function CandidateProfilePage() {
               ? String(candidate.totalSalaryExpectation)
               : "",
         });
-        setExperienceBracket(candidate.experienceBracket ?? "no_experience");
         setCustomerTypes(candidate.customerTypes ?? "none_unknown");
         setResidenceCity(candidate.residenceCity ?? candidate.city ?? "");
         setAvailability(candidate.availability ?? "");
-        setHideCurrentEmployer(Boolean(candidate.hideCurrentEmployer));
       } catch {
         if (!active) {
           return;
@@ -254,7 +250,7 @@ export default function CandidateProfilePage() {
     options.find((option) => option.value === value)?.label ?? value;
 
   const experienceLabel = useMemo(
-    () => optionLabel(EXPERIENCE_BRACKET_OPTIONS, experienceBracket),
+    () => optionLabel(REQUIRED_EXPERIENCE_OPTIONS, experienceBracket),
     [experienceBracket],
   );
 
@@ -528,15 +524,14 @@ export default function CandidateProfilePage() {
         body: JSON.stringify({
           agentType: serializeMultiSelect(criteria.agentTypes) || null,
           employmentType: criteria.employmentType || null,
-          geographicFocus: serializeMultiSelect(criteria.geographicFocus) || null,
+          jobRegion: serializeMultiSelect(criteria.geographicFocus) || null,
           languages: serializeMultiSelect(criteria.languages) || null,
-          employmentExtent: criteria.employmentExtent || null,
+          employmentScope: criteria.employmentExtent || null,
           leadTypes: serializeMultiSelect(criteria.leadOrigins) || null,
           baseSalaryExpectation: parseOptionalNumber(criteria.baseSalary),
           totalSalaryExpectation: parseOptionalNumber(criteria.totalSalary),
           residenceCity: residenceCity || null,
           availability: availability || null,
-          hideCurrentEmployer,
         }),
       });
 
@@ -591,7 +586,7 @@ export default function CandidateProfilePage() {
             <label className="text-sm font-medium text-slate-700 md:col-span-2">
               Agent type (select all that apply)
               <div className="mt-2 flex flex-wrap gap-2">
-                {AGENT_TYPE_OPTIONS.map((option) => (
+                {SALES_INTERACTION_FORMAT_OPTIONS.map((option) => (
                   <button
                     key={option.value}
                     type="button"
@@ -601,11 +596,10 @@ export default function CandidateProfilePage() {
                         agentTypes: toggleMultiValue(prev.agentTypes, option.value),
                       }))
                     }
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-                      criteria.agentTypes.includes(option.value)
-                        ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
-                        : "border-slate-200 text-slate-600"
-                    }`}
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${criteria.agentTypes.includes(option.value)
+                      ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
+                      : "border-slate-200 text-slate-600"
+                      }`}
                   >
                     {option.label}
                   </button>
@@ -641,7 +635,7 @@ export default function CandidateProfilePage() {
                 className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700"
               >
                 <option value="">Select</option>
-                {EMPLOYMENT_EXTENT_OPTIONS.map((option) => (
+                {EMPLOYMENT_SCOPE_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
@@ -652,7 +646,7 @@ export default function CandidateProfilePage() {
             <label className="text-sm font-medium text-slate-700 md:col-span-2">
               Geographic focus (select all that apply)
               <div className="mt-2 flex flex-wrap gap-2">
-                {GEOGRAPHIC_FOCUS_OPTIONS.map((option) => (
+                {JOB_REGION_OPTIONS.map((option) => (
                   <button
                     key={option.value}
                     type="button"
@@ -662,11 +656,10 @@ export default function CandidateProfilePage() {
                         geographicFocus: toggleMultiValue(prev.geographicFocus, option.value),
                       }))
                     }
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-                      criteria.geographicFocus.includes(option.value)
-                        ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
-                        : "border-slate-200 text-slate-600"
-                    }`}
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${criteria.geographicFocus.includes(option.value)
+                      ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
+                      : "border-slate-200 text-slate-600"
+                      }`}
                   >
                     {option.label}
                   </button>
@@ -687,11 +680,10 @@ export default function CandidateProfilePage() {
                         languages: toggleMultiValue(prev.languages, option.value),
                       }))
                     }
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-                      criteria.languages.includes(option.value)
-                        ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
-                        : "border-slate-200 text-slate-600"
-                    }`}
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${criteria.languages.includes(option.value)
+                      ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
+                      : "border-slate-200 text-slate-600"
+                      }`}
                   >
                     {option.label}
                   </button>
@@ -712,11 +704,10 @@ export default function CandidateProfilePage() {
                         leadOrigins: toggleMultiValue(prev.leadOrigins, option.value),
                       }))
                     }
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-                      criteria.leadOrigins.includes(option.value)
-                        ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
-                        : "border-slate-200 text-slate-600"
-                    }`}
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${criteria.leadOrigins.includes(option.value)
+                      ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
+                      : "border-slate-200 text-slate-600"
+                      }`}
                   >
                     {option.label}
                   </button>
@@ -903,11 +894,10 @@ export default function CandidateProfilePage() {
                           customerTypes: toggleMultiValue(prev.customerTypes, option.value),
                         }))
                       }
-                      className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-                        historyForm.customerTypes.includes(option.value)
-                          ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
-                          : "border-slate-200 text-slate-600"
-                      }`}
+                      className={`rounded-full border px-3 py-1 text-xs font-semibold ${historyForm.customerTypes.includes(option.value)
+                        ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
+                        : "border-slate-200 text-slate-600"
+                        }`}
                     >
                       {option.label}
                     </button>
