@@ -107,24 +107,20 @@ export async function PATCH(request: Request, { params }: Params) {
         id: true,
         employerId: true,
         status: true,
-        anonymous: true,
+        adVisibility: true,
         title: true,
         description: true,
-        agentType: true,
-        availability: true,
-        leadTypes: true,
+        salesInteractionFormat: true,
+        leadOrigin: true,
         baseSalary: true,
-        totalSalary: true,
-        employmentExtent: true,
-        geographicFocus: true,
-        languages: true,
-        experienceBracket: true,
+        averageTotalCompensation: true,
+        employmentScope: true,
+        jobRegion: true,
+        languagesRequired: true,
+        requiredExperience: true,
         customerTypes: true,
-        region: true,
-        city: true,
-        positionScope: true,
+        workLocation: true,
         employmentType: true,
-        interactionType: true,
         optionalFieldsJson: true,
       },
     });
@@ -141,60 +137,50 @@ export async function PATCH(request: Request, { params }: Params) {
       Object.prototype.hasOwnProperty.call(parsed.data, key);
 
     const nextCriteria = {
-      agentType: hasOwn("agentType")
-        ? normalizeNullableString(parsed.data.agentType)
-        : existing.agentType,
-      leadTypes: hasOwn("leadTypes")
-        ? normalizeNullableString(parsed.data.leadTypes)
-        : existing.leadTypes,
-      employmentExtent: hasOwn("employmentExtent")
-        ? normalizeNullableString(parsed.data.employmentExtent)
-        : existing.employmentExtent,
-      geographicFocus: hasOwn("geographicFocus")
-        ? normalizeNullableString(parsed.data.geographicFocus)
-        : existing.geographicFocus,
-      languages: hasOwn("languages")
-        ? normalizeNullableString(parsed.data.languages)
-        : existing.languages,
-      experienceBracket: hasOwn("experienceBracket")
-        ? normalizeNullableString(parsed.data.experienceBracket)
-        : existing.experienceBracket,
-      customerTypes: hasOwn("customerTypes")
-        ? normalizeNullableString(parsed.data.customerTypes)
-        : existing.customerTypes,
-      baseSalary: hasOwn("baseSalary")
-        ? parsed.data.baseSalary ?? null
-        : existing.baseSalary,
-      totalSalary: hasOwn("totalSalary")
-        ? parsed.data.totalSalary ?? null
-        : existing.totalSalary,
-      region: hasOwn("region")
-        ? normalizeNullableString(parsed.data.region)
-        : existing.region,
-      city: hasOwn("city") ? normalizeNullableString(parsed.data.city) : existing.city,
-      positionScope: hasOwn("positionScope")
-        ? normalizeNullableString(parsed.data.positionScope)
-        : existing.positionScope,
+      requiredExperience: hasOwn("requiredExperience")
+        ? normalizeNullableString(parsed.data.requiredExperience)
+        : existing.requiredExperience,
+      jobRegion: hasOwn("jobRegion")
+        ? normalizeNullableString(parsed.data.jobRegion)
+        : existing.jobRegion,
+      salesInteractionFormat: hasOwn("salesInteractionFormat")
+        ? normalizeNullableString(parsed.data.salesInteractionFormat)
+        : existing.salesInteractionFormat,
+      employmentScope: hasOwn("employmentScope")
+        ? normalizeNullableString(parsed.data.employmentScope)
+        : existing.employmentScope,
+      languagesRequired: hasOwn("languagesRequired")
+        ? normalizeNullableString(parsed.data.languagesRequired)
+        : existing.languagesRequired,
       employmentType: hasOwn("employmentType")
         ? normalizeNullableString(parsed.data.employmentType)
         : existing.employmentType,
-      interactionType: hasOwn("interactionType")
-        ? normalizeNullableString(parsed.data.interactionType)
-        : existing.interactionType,
-      availability: hasOwn("availability")
-        ? normalizeNullableString(parsed.data.availability)
-        : existing.availability,
+      customerTypes: hasOwn("customerTypes")
+        ? normalizeNullableString(parsed.data.customerTypes)
+        : existing.customerTypes,
+      leadOrigin: hasOwn("leadOrigin")
+        ? normalizeNullableString(parsed.data.leadOrigin)
+        : existing.leadOrigin,
+      baseSalary: hasOwn("baseSalary")
+        ? parsed.data.baseSalary ?? null
+        : existing.baseSalary,
+      averageTotalCompensation: hasOwn("averageTotalCompensation")
+        ? parsed.data.averageTotalCompensation ?? null
+        : existing.averageTotalCompensation,
+      workLocation: hasOwn("workLocation")
+        ? normalizeNullableString(parsed.data.workLocation)
+        : existing.workLocation,
     };
-    const nextAnonymous = hasOwn("anonymous")
-      ? parsed.data.anonymous ?? false
-      : existing.anonymous;
+    const nextAdVisibility = hasOwn("adVisibility")
+      ? parsed.data.adVisibility ?? "Public"
+      : existing.adVisibility;
 
     if (
       nextCriteria.baseSalary != null &&
-      nextCriteria.totalSalary != null &&
-      nextCriteria.totalSalary < nextCriteria.baseSalary
+      nextCriteria.averageTotalCompensation != null &&
+      nextCriteria.averageTotalCompensation < nextCriteria.baseSalary
     ) {
-      return jsonError(context, 400, "Total salary must be greater than or equal to base salary.");
+      return jsonError(context, 400, "Average total compensation must be greater than or equal to base salary.");
     }
 
     const mandatoryCriteriaCount = countMandatoryCriteria(nextCriteria);
@@ -227,7 +213,7 @@ export async function PATCH(request: Request, { params }: Params) {
         ...(hasOwn("optionalFieldsJson")
           ? { optionalFieldsJson: normalizeNullableString(parsed.data.optionalFieldsJson) }
           : {}),
-        ...(hasOwn("anonymous") ? { anonymous: parsed.data.anonymous ?? false } : {}),
+        ...(hasOwn("adVisibility") ? { adVisibility: parsed.data.adVisibility ?? "Public" } : {}),
         ...nextCriteria,
         mandatoryCriteriaCount,
         status: requestedStatus ?? inferredStatus,
@@ -236,7 +222,7 @@ export async function PATCH(request: Request, { params }: Params) {
 
     await recalculateJobMatches(prisma, updated.id);
 
-    if (existing.status !== updated.status || existing.title !== updated.title || existing.anonymous !== nextAnonymous) {
+    if (existing.status !== updated.status || existing.title !== updated.title || existing.adVisibility !== nextAdVisibility) {
       const notifications: Array<{
         userId: string;
         type: NotificationType;
@@ -289,7 +275,7 @@ export async function PATCH(request: Request, { params }: Params) {
       if (
         existing.status === JobStatus.LIVE &&
         updated.status === JobStatus.LIVE &&
-        (existing.title !== updated.title || existing.anonymous !== nextAnonymous)
+        (existing.title !== updated.title || existing.adVisibility !== nextAdVisibility)
       ) {
         const applicantUsers = await prisma.application.findMany({
           where: { jobId: updated.id },

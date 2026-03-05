@@ -381,34 +381,89 @@ export default function EmployerDashboard() {
     setEditorError("");
   };
 
-  const savePosting = (payload: EmployerJobPostingPayload) => {
+  const savePosting = async (payload: EmployerJobPostingPayload & { status?: "DRAFT" }): Promise<string | null> => {
+    if (submitting) {
+      return null;
+    }
+
+    return new Promise((resolve, reject) => {
+      void runAction(async () => {
+        setEditorError("");
+
+        const isEdit = editorMode === "edit";
+        const postingId = editingPostingId;
+        if (isEdit && !postingId) {
+          setEditorError("Missing posting id for update.");
+          reject(new Error("Missing posting id"));
+          return;
+        }
+
+        const endpoint = isEdit ? `/api/jobs/${postingId}` : "/api/jobs";
+        const method = isEdit ? "PATCH" : "POST";
+
+        const response = await fetch(endpoint, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        const responsePayload = (await response.json()) as {
+          error?: string;
+          missingMandatoryCriteria?: string[];
+          job?: { id: string };
+        };
+
+        if (response.status === 401) {
+          window.location.href = "/";
+          reject(new Error("Unauthorized"));
+          return;
+        }
+
+        if (!response.ok) {
+          const missing = responsePayload.missingMandatoryCriteria;
+          const errorMessage =
+            missing && missing.length > 0
+              ? `${responsePayload.error ?? "Missing mandatory criteria."} (${missing.join(", ")})`
+              : responsePayload.error ?? "Failed to save posting.";
+          toast.error(errorMessage);
+          setEditorError(errorMessage);
+          reject(new Error(errorMessage));
+          return;
+        }
+
+        const savedJobId = isEdit ? postingId : (responsePayload as { job?: { id: string } }).job?.id || null;
+
+        if (!isEdit && savedJobId) {
+          setEditingPostingId(savedJobId);
+        }
+
+        setEditorOpen(false);
+        setEditingPostingId(null);
+        if (payload.status === "DRAFT") {
+          toast.success(isEdit ? "Job posting saved as draft." : "Job posting created as draft.");
+        } else {
+          toast.success(isEdit ? "Job posting updated." : "Job posting created.");
+        }
+
+        await fetchData();
+        resolve(savedJobId);
+      });
+    });
+  };
+
+  const handlePublish = async (postingId: string) => {
     if (submitting) {
       return;
     }
 
     void runAction(async () => {
-      setEditorError("");
-
-      const isEdit = editorMode === "edit";
-      const postingId = editingPostingId;
-      if (isEdit && !postingId) {
-        setEditorError("Missing posting id for update.");
-        return;
-      }
-
-      const endpoint = isEdit ? `/api/jobs/${postingId}` : "/api/jobs";
-      const method = isEdit ? "PATCH" : "POST";
-
-      const response = await fetch(endpoint, {
-        method,
+      const response = await fetch(`/api/jobs/${postingId}/publish`, {
+        method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ durationWeeks: 2 }),
       });
 
-      const responsePayload = (await response.json()) as {
-        error?: string;
-        missingMandatoryCriteria?: string[];
-      };
+      const payload = (await response.json()) as { error?: string };
 
       if (response.status === 401) {
         window.location.href = "/";
@@ -416,19 +471,13 @@ export default function EmployerDashboard() {
       }
 
       if (!response.ok) {
-        const missing = responsePayload.missingMandatoryCriteria;
-        const errorMessage =
-          missing && missing.length > 0
-            ? `${responsePayload.error ?? "Missing mandatory criteria."} (${missing.join(", ")})`
-            : responsePayload.error ?? "Failed to save posting.";
-        toast.error(errorMessage);
-        setEditorError(errorMessage);
+        toast.error(payload.error ?? "Failed to publish posting.");
         return;
       }
 
       setEditorOpen(false);
       setEditingPostingId(null);
-      toast.success(isEdit ? "Job posting updated." : "Job posting created.");
+      toast.success("Job posting published successfully.");
       await fetchData();
     });
   };
@@ -598,7 +647,7 @@ export default function EmployerDashboard() {
       </EmployerDashboardShell>
 
       <EmployerJobPostingEditor
-        key={`${editorMode}-${editingPostingId ?? "new"}-${editorOpen ? "open" : "closed"}`}
+        key={`${editorMode}-${editingPostingId ?? "new"}`}
         open={editorOpen}
         mode={editorMode}
         initialPosting={editorMode === "edit" ? currentEditingPosting : null}
@@ -606,6 +655,7 @@ export default function EmployerDashboard() {
         error={editorError}
         onClose={closeEditor}
         onSubmit={savePosting}
+        onPublish={handlePublish}
       />
 
       {/* Purchase modal commented out - purchase feature skipped

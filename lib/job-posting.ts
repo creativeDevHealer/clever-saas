@@ -1,29 +1,29 @@
 const mandatoryCriteriaKeys = [
-  "agentType",
+  "requiredExperience",
+  "jobRegion",
+  "salesInteractionFormat",
+  "employmentScope",
+  "languagesRequired",
   "employmentType",
-  "geographicFocus",
-  "languages",
-  "employmentExtent",
-  "baseSalary",
-  "totalSalary",
-  "leadTypes",
-  "experienceBracket",
   "customerTypes",
+  "leadOrigin",
+  "baseSalary",
+  "averageTotalCompensation",
 ] as const;
 
 export type MandatoryCriteriaKey = (typeof mandatoryCriteriaKeys)[number];
 
 export type JobMandatoryCriteriaInput = {
-  agentType?: string | null;
+  requiredExperience?: string | null;
+  jobRegion?: string | null;
+  salesInteractionFormat?: string | null;
+  employmentScope?: string | null;
+  languagesRequired?: string | null;
   employmentType?: string | null;
-  geographicFocus?: string | null;
-  languages?: string | null;
-  employmentExtent?: string | null;
-  baseSalary?: number | null;
-  totalSalary?: number | null;
-  leadTypes?: string | null;
-  experienceBracket?: string | null;
   customerTypes?: string | null;
+  leadOrigin?: string | null;
+  baseSalary?: number | null;
+  averageTotalCompensation?: number | null;
 };
 
 export function getMandatoryCriteriaKeys() {
@@ -48,16 +48,16 @@ function hasNumber(value: number | null | undefined) {
 export function countMandatoryCriteria(input: JobMandatoryCriteriaInput) {
   let count = 0;
 
-  if (isNonEmptyString(input.agentType)) count += 1;
+  if (isNonEmptyString(input.requiredExperience)) count += 1;
+  if (isNonEmptyString(input.jobRegion)) count += 1;
+  if (isNonEmptyString(input.salesInteractionFormat)) count += 1;
+  if (isNonEmptyString(input.employmentScope)) count += 1;
+  if (isNonEmptyString(input.languagesRequired)) count += 1;
   if (isNonEmptyString(input.employmentType)) count += 1;
-  if (isNonEmptyString(input.geographicFocus)) count += 1;
-  if (isNonEmptyString(input.languages)) count += 1;
-  if (isNonEmptyString(input.employmentExtent)) count += 1;
-  if (hasNumber(input.baseSalary)) count += 1;
-  if (hasNumber(input.totalSalary)) count += 1;
-  if (isNonEmptyString(input.leadTypes)) count += 1;
-  if (isNonEmptyString(input.experienceBracket)) count += 1;
   if (isNonEmptyString(input.customerTypes)) count += 1;
+  if (isNonEmptyString(input.leadOrigin)) count += 1;
+  if (hasNumber(input.baseSalary)) count += 1;
+  if (hasNumber(input.averageTotalCompensation)) count += 1;
 
   return count;
 }
@@ -65,16 +65,16 @@ export function countMandatoryCriteria(input: JobMandatoryCriteriaInput) {
 export function validateMandatoryCriteria(input: JobMandatoryCriteriaInput) {
   const missing: MandatoryCriteriaKey[] = [];
 
-  if (!isNonEmptyString(input.agentType)) missing.push("agentType");
+  if (!isNonEmptyString(input.requiredExperience)) missing.push("requiredExperience");
+  if (!isNonEmptyString(input.jobRegion)) missing.push("jobRegion");
+  if (!isNonEmptyString(input.salesInteractionFormat)) missing.push("salesInteractionFormat");
+  if (!isNonEmptyString(input.employmentScope)) missing.push("employmentScope");
+  if (!isNonEmptyString(input.languagesRequired)) missing.push("languagesRequired");
   if (!isNonEmptyString(input.employmentType)) missing.push("employmentType");
-  if (!isNonEmptyString(input.geographicFocus)) missing.push("geographicFocus");
-  if (!isNonEmptyString(input.languages)) missing.push("languages");
-  if (!isNonEmptyString(input.employmentExtent)) missing.push("employmentExtent");
-  if (!hasNumber(input.baseSalary)) missing.push("baseSalary");
-  if (!hasNumber(input.totalSalary)) missing.push("totalSalary");
-  if (!isNonEmptyString(input.leadTypes)) missing.push("leadTypes");
-  if (!isNonEmptyString(input.experienceBracket)) missing.push("experienceBracket");
   if (!isNonEmptyString(input.customerTypes)) missing.push("customerTypes");
+  if (!isNonEmptyString(input.leadOrigin)) missing.push("leadOrigin");
+  if (!hasNumber(input.baseSalary)) missing.push("baseSalary");
+  if (!hasNumber(input.averageTotalCompensation)) missing.push("averageTotalCompensation");
 
   return {
     missing,

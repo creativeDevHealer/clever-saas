@@ -64,15 +64,15 @@ function scoreExperience(candidateBracket: string | null | undefined, employerBr
 
 export function calculateMatchPercent({ candidate, job }: MatchInput) {
   const scores = [
-    scoreMultiSelect(candidate.agentType, job.agentType),
+    scoreMultiSelect(candidate.agentType, job.salesInteractionFormat),
     scoreSingleSelect(candidate.employmentType, job.employmentType),
-    scoreMultiSelect(candidate.geographicFocus, job.geographicFocus),
-    scoreMultiSelect(candidate.languages, job.languages),
-    scoreSingleSelect(candidate.employmentExtent, job.employmentExtent),
+    scoreMultiSelect(candidate.geographicFocus, job.jobRegion),
+    scoreMultiSelect(candidate.languages, job.languagesRequired),
+    scoreSingleSelect(candidate.employmentExtent, job.employmentScope),
     scoreSalary(candidate.baseSalaryExpectation, job.baseSalary),
-    scoreSalary(candidate.totalSalaryExpectation, job.totalSalary),
-    scoreMultiSelect(candidate.leadTypes, job.leadTypes),
-    scoreExperience(candidate.experienceBracket, job.experienceBracket),
+    scoreSalary(candidate.totalSalaryExpectation, job.averageTotalCompensation),
+    scoreMultiSelect(candidate.leadTypes, job.leadOrigin),
+    scoreExperience(candidate.experienceBracket, job.requiredExperience),
     scoreMultiSelect(candidate.customerTypes ?? "none_unknown", job.customerTypes),
   ];
 

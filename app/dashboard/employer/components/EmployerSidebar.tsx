@@ -206,9 +206,10 @@ export default function EmployerSidebar() {
         <div className="flex h-full flex-col">
           <div className="flex h-16 items-center justify-between px-4">
             <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-white/10" />
               <div className="text-right">
-                <p className="text-sm font-semibold">clever.</p>
+                <span className="text-2xl font-semibold tracking-tight">
+                  clever<span className="text-[#3f64ff]">.</span>
+                </span>
                 <p className="text-[10px] text-white/60">Employer Portal</p>
               </div>
             </div>

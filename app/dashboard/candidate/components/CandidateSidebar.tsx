@@ -167,9 +167,10 @@ export default function CandidateSidebar() {
         <div className="flex h-full flex-col">
           <div className="flex h-16 items-center justify-between px-4">
             <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-white/10" />
               <div className="text-right">
-                <p className="text-sm font-semibold">clever.</p>
+                <span className="text-2xl font-semibold tracking-tight">
+                  clever<span className="text-[#3f64ff]">.</span>
+                </span>
                 <p className="text-[10px] text-white/60">Candidate Portal</p>
               </div>
             </div>
@@ -194,9 +195,9 @@ export default function CandidateSidebar() {
                   key={id}
                   href={href}
                   className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all ${active
-                      ? "bg-white/10 text-white font-semibold"
-                      : "text-white/70 hover:bg-white/5 hover:text-white"
-                  }`}
+                    ? "bg-white/10 text-white font-semibold"
+                    : "text-white/70 hover:bg-white/5 hover:text-white"
+                    }`}
                 >
                   {active ? (
                     <span className="absolute right-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-l-full bg-white" />
@@ -263,7 +264,7 @@ export default function CandidateSidebar() {
                     type="button"
                     onClick={() => void handleProfileAction(item.id)}
                     className={`flex w-full items-center justify-start px-4 py-3 text-sm font-semibold transition-colors ${item.tone === "danger" ? "text-[#ff6b6b]" : "text-slate-700"
-                    } ${index === 0 ? "" : "border-t border-slate-100"}`}
+                      } ${index === 0 ? "" : "border-t border-slate-100"}`}
                   >
                     {item.label}
                   </button>
