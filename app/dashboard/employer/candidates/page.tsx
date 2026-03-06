@@ -2,6 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { X } from "lucide-react";
+import {
+  EMPLOYMENT_TYPE_OPTIONS,
+  EMPLOYMENT_SCOPE_OPTIONS,
+  JOB_REGION_OPTIONS,
+  LANGUAGE_OPTIONS,
+  AVAILABILITY_OPTIONS,
+  LEAD_ORIGIN_OPTIONS,
+  SALES_INTERACTION_FORMAT_OPTIONS,
+  parseMultiSelect,
+} from "@/lib/matching-criteria";
 
 import {
   type EmployerCandidateRow,
@@ -20,6 +31,7 @@ type CandidateRowWithMeta = EmployerCandidateRow & {
   candidateId: string;
   jobId: string;
   updatedAtTs: number;
+  profilePictureUrl: string | null;
 };
 
 function mapAgentType(value: string | null | undefined): EmployerAgentType {
@@ -63,6 +75,7 @@ export default function EmployerCandidatesPage() {
   const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null);
   const [candidateDetails, setCandidateDetails] = useState<any>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
+  const [processingMessageId, setProcessingMessageId] = useState<string | null>(null);
 
   const fetchRows = useCallback(async () => {
     setLoading(true);
@@ -125,6 +138,7 @@ export default function EmployerCandidatesPage() {
           stage: mapStage(candidate.stage),
           lastActivity: formatter.format(new Date(candidate.updatedAt)),
           agentType: mapAgentType(candidate.agentType),
+          profilePictureUrl: (candidate as any).profilePictureUrl ?? null,
           jobId: candidate.jobId,
           updatedAtTs: new Date(candidate.updatedAt).getTime(),
         })),
@@ -247,7 +261,7 @@ export default function EmployerCandidatesPage() {
   };
 
   const messageCandidate = (id: string) => {
-    if (updating) {
+    if (updating || processingMessageId) {
       return;
     }
 
@@ -256,6 +270,7 @@ export default function EmployerCandidatesPage() {
       return;
     }
 
+    setProcessingMessageId(id);
     setUpdating(true);
     setError("");
 
@@ -291,6 +306,7 @@ export default function EmployerCandidatesPage() {
         setError("Unexpected network error while opening conversation.");
       } finally {
         setUpdating(false);
+        setProcessingMessageId(null);
       }
     })();
   };
@@ -325,13 +341,14 @@ export default function EmployerCandidatesPage() {
         onAdvanceStage={advanceStage}
         onMessage={messageCandidate}
         onViewDetails={viewCandidateDetails}
+        processingMessageId={processingMessageId}
       />
 
       {detailsModalOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b102c]/55 p-4">
-          <div className="flex h-full max-h-[90vh] w-full max-w-4xl flex-col rounded-[32px] bg-white text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]">
-            <div className="flex items-start justify-between gap-4 border-b border-slate-200 p-6" dir="rtl">
-              <div className="text-right">
+          <div className="flex h-full max-h-[90vh] w-full max-w-4xl flex-col rounded-[32px] bg-white text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)] overflow-hidden">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200 p-6 flex-shrink-0" dir="rtl">
+              <div className="text-right flex-1">
                 <h2 className="text-xl font-semibold">Candidate Details</h2>
                 {loadingDetails ? (
                   <div className="mt-1 h-4 w-32 rounded bg-slate-200 animate-pulse" />
@@ -348,13 +365,14 @@ export default function EmployerCandidatesPage() {
                   setSelectedCandidateId(null);
                   setCandidateDetails(null);
                 }}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer flex-shrink-0"
+                aria-label="Close"
               >
-                Close
+                <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-6">
+            <div className="flex-1 overflow-y-auto p-6 min-h-0">
               {loadingDetails ? (
                 <div className="space-y-6" dir="rtl">
                   <div className="rounded-2xl border border-slate-200 bg-white p-6 animate-pulse">
@@ -415,6 +433,35 @@ export default function EmployerCandidatesPage() {
                 </div>
               ) : candidateDetails ? (
                 <div className="space-y-6" dir="rtl">
+                  {/* Profile Header */}
+                  <div className="rounded-2xl border border-slate-200 bg-white p-6">
+                    <div className="flex items-start gap-4 mb-4">
+                      {candidateDetails.profilePictureUrl ? (
+                        <div className="h-16 w-16 rounded-full overflow-hidden border-2 border-slate-200 flex-shrink-0">
+                          <img
+                            src={candidateDetails.profilePictureUrl}
+                            alt={candidateDetails.fullName}
+                            className="h-full w-full object-cover"
+                            onError={(e) => {
+                              const target = e.target as HTMLImageElement;
+                              target.style.display = "none";
+                            }}
+                          />
+                        </div>
+                      ) : null}
+                      <div className="flex-1">
+                        <h3 className="text-lg font-semibold text-slate-900">{candidateDetails.fullName}</h3>
+                        {candidateDetails.appliedFor ? (
+                          <p className="mt-1 text-sm text-slate-600">Applied for: {candidateDetails.appliedFor}</p>
+                        ) : null}
+                        {candidateDetails.fitPercent ? (
+                          <p className="mt-1 text-sm font-medium text-slate-700">Match: {candidateDetails.fitPercent}%</p>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Personal Information */}
                   <div className="rounded-2xl border border-slate-200 bg-white p-6">
                     <h3 className="text-base font-semibold text-slate-900 mb-4">Personal Information</h3>
                     <div className="grid gap-4 sm:grid-cols-2">
@@ -443,27 +490,178 @@ export default function EmployerCandidatesPage() {
                     </div>
                   </div>
 
-                  {candidateDetails.about ? (
+                  {/* Job Preferences */}
+                  <div className="rounded-2xl border border-slate-200 bg-white p-6">
+                    <h3 className="text-base font-semibold text-slate-900 mb-4">Job Preferences</h3>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      {candidateDetails.agentType ? (
+                        <div>
+                          <p className="text-xs font-medium text-slate-500">Sales Interaction Format</p>
+                          <p className="mt-1 text-sm text-slate-900">
+                            {parseMultiSelect(candidateDetails.agentType)
+                              .map((val) => {
+                                const option = SALES_INTERACTION_FORMAT_OPTIONS.find((opt) => opt.value === val);
+                                return option?.label ?? val;
+                              })
+                              .join(", ") || "-"}
+                          </p>
+                        </div>
+                      ) : null}
+                      {candidateDetails.employmentType ? (
+                        <div>
+                          <p className="text-xs font-medium text-slate-500">Employment Type</p>
+                          <p className="mt-1 text-sm text-slate-900">
+                            {EMPLOYMENT_TYPE_OPTIONS.find((opt) => opt.value === candidateDetails.employmentType)?.label ?? candidateDetails.employmentType}
+                          </p>
+                        </div>
+                      ) : null}
+                      {candidateDetails.employmentScope ? (
+                        <div>
+                          <p className="text-xs font-medium text-slate-500">Employment Scope</p>
+                          <p className="mt-1 text-sm text-slate-900">
+                            {parseMultiSelect(candidateDetails.employmentScope)
+                              .map((val) => {
+                                const option = EMPLOYMENT_SCOPE_OPTIONS.find((opt) => opt.value === val);
+                                return option?.label ?? val;
+                              })
+                              .join(", ") || "-"}
+                          </p>
+                        </div>
+                      ) : null}
+                      {candidateDetails.jobRegion ? (
+                        <div>
+                          <p className="text-xs font-medium text-slate-500">Job Region</p>
+                          <p className="mt-1 text-sm text-slate-900">
+                            {parseMultiSelect(candidateDetails.jobRegion)
+                              .map((val) => {
+                                const option = JOB_REGION_OPTIONS.find((opt) => opt.value === val);
+                                return option?.label ?? val;
+                              })
+                              .join(", ") || "-"}
+                          </p>
+                        </div>
+                      ) : null}
+                      {candidateDetails.availability ? (
+                        <div>
+                          <p className="text-xs font-medium text-slate-500">Availability</p>
+                          <p className="mt-1 text-sm text-slate-900">
+                            {AVAILABILITY_OPTIONS.find((opt) => opt.value === candidateDetails.availability)?.label ?? candidateDetails.availability}
+                          </p>
+                        </div>
+                      ) : null}
+                      {candidateDetails.leadTypes ? (
+                        <div>
+                          <p className="text-xs font-medium text-slate-500">Lead Types</p>
+                          <p className="mt-1 text-sm text-slate-900">
+                            {parseMultiSelect(candidateDetails.leadTypes)
+                              .map((val) => {
+                                const option = LEAD_ORIGIN_OPTIONS.find((opt) => opt.value === val);
+                                return option?.label ?? val;
+                              })
+                              .join(", ") || "-"}
+                          </p>
+                        </div>
+                      ) : null}
+                      {candidateDetails.languages ? (
+                        <div>
+                          <p className="text-xs font-medium text-slate-500">Languages</p>
+                          <p className="mt-1 text-sm text-slate-900">
+                            {parseMultiSelect(candidateDetails.languages)
+                              .map((val) => {
+                                const option = LANGUAGE_OPTIONS.find((opt) => opt.value === val.toLowerCase());
+                                return option?.label ?? val;
+                              })
+                              .join(", ") || "-"}
+                          </p>
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {/* Salary Expectations */}
+                  {(candidateDetails.baseSalaryExpectation || candidateDetails.totalSalaryExpectation) ? (
                     <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                      <h3 className="text-base font-semibold text-slate-900 mb-4">About</h3>
-                      <p className="text-sm text-slate-700 whitespace-pre-wrap">{candidateDetails.about}</p>
+                      <h3 className="text-base font-semibold text-slate-900 mb-4">Salary Expectations</h3>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {candidateDetails.baseSalaryExpectation ? (
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">Base Salary Expectation</p>
+                            <p className="mt-1 text-sm text-slate-900">
+                              ₪{candidateDetails.baseSalaryExpectation.toLocaleString()}
+                            </p>
+                          </div>
+                        ) : null}
+                        {candidateDetails.totalSalaryExpectation ? (
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">Total Salary Expectation</p>
+                            <p className="mt-1 text-sm text-slate-900">
+                              ₪{candidateDetails.totalSalaryExpectation.toLocaleString()}
+                            </p>
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
                   ) : null}
 
-                  {candidateDetails.achievements ? (
+                  {/* Education */}
+                  {(candidateDetails.educationInstitution || candidateDetails.educationProgram) ? (
                     <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                      <h3 className="text-base font-semibold text-slate-900 mb-4">Achievements</h3>
-                      <p className="text-sm text-slate-700 whitespace-pre-wrap">{candidateDetails.achievements}</p>
+                      <h3 className="text-base font-semibold text-slate-900 mb-4">Education</h3>
+                      <div className="space-y-3">
+                        {candidateDetails.educationInstitution ? (
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">Institution</p>
+                            <p className="mt-1 text-sm text-slate-900">{candidateDetails.educationInstitution}</p>
+                          </div>
+                        ) : null}
+                        {candidateDetails.educationProgram ? (
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">Program</p>
+                            <p className="mt-1 text-sm text-slate-900">{candidateDetails.educationProgram}</p>
+                          </div>
+                        ) : null}
+                        {(candidateDetails.educationStartYear || candidateDetails.educationEndYear) ? (
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">Duration</p>
+                            <p className="mt-1 text-sm text-slate-900">
+                              {candidateDetails.educationStartYear ?? "?"} - {candidateDetails.educationEndYear ?? "Present"}
+                            </p>
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
                   ) : null}
 
-                  {candidateDetails.candidateExpectations ? (
+                  {/* Certification */}
+                  {(candidateDetails.certificationIssuer || candidateDetails.certificationName) ? (
                     <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                      <h3 className="text-base font-semibold text-slate-900 mb-4">Expectations</h3>
-                      <p className="text-sm text-slate-700 whitespace-pre-wrap">{candidateDetails.candidateExpectations}</p>
+                      <h3 className="text-base font-semibold text-slate-900 mb-4">Certification</h3>
+                      <div className="space-y-3">
+                        {candidateDetails.certificationName ? (
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">Certification Name</p>
+                            <p className="mt-1 text-sm text-slate-900">{candidateDetails.certificationName}</p>
+                          </div>
+                        ) : null}
+                        {candidateDetails.certificationIssuer ? (
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">Issuer</p>
+                            <p className="mt-1 text-sm text-slate-900">{candidateDetails.certificationIssuer}</p>
+                          </div>
+                        ) : null}
+                        {(candidateDetails.certificationStartYear || candidateDetails.certificationEndYear) ? (
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">Duration</p>
+                            <p className="mt-1 text-sm text-slate-900">
+                              {candidateDetails.certificationStartYear ?? "?"} - {candidateDetails.certificationEndYear ?? "Present"}
+                            </p>
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
                   ) : null}
 
+                  {/* Employment History */}
                   {candidateDetails.employmentHistory && candidateDetails.employmentHistory.length > 0 ? (
                     <div className="rounded-2xl border border-slate-200 bg-white p-6">
                       <h3 className="text-base font-semibold text-slate-900 mb-4">Employment History</h3>
@@ -484,6 +682,101 @@ export default function EmployerCandidatesPage() {
                     </div>
                   ) : null}
 
+                  {/* Assessment Scores */}
+                  {candidateDetails.assessment ? (
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6">
+                      <h3 className="text-base font-semibold text-slate-900 mb-4">Assessment Scores</h3>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <p className="text-xs font-medium text-slate-500">Confidence</p>
+                          <p className="mt-1 text-sm text-slate-900">{candidateDetails.assessment.confidenceScore ?? "-"}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs font-medium text-slate-500">Objection Handling</p>
+                          <p className="mt-1 text-sm text-slate-900">{candidateDetails.assessment.objectionHandlingScore ?? "-"}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs font-medium text-slate-500">Proactivity</p>
+                          <p className="mt-1 text-sm text-slate-900">{candidateDetails.assessment.proactivityScore ?? "-"}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs font-medium text-slate-500">Resilience</p>
+                          <p className="mt-1 text-sm text-slate-900">{candidateDetails.assessment.resilienceScore ?? "-"}</p>
+                        </div>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {/* Files & Documents */}
+                  {(candidateDetails.resumeUrl || candidateDetails.coverLetterUrl || candidateDetails.introVideoUrl || candidateDetails.salesCallRecordingUrl || candidateDetails.otherFileUrl) ? (
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6">
+                      <h3 className="text-base font-semibold text-slate-900 mb-4">Files & Documents</h3>
+                      <div className="space-y-2">
+                        {candidateDetails.resumeUrl ? (
+                          <div>
+                            <a
+                              href={candidateDetails.resumeUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-sm text-[#2146f5] hover:underline"
+                            >
+                              Resume
+                            </a>
+                          </div>
+                        ) : null}
+                        {candidateDetails.coverLetterUrl ? (
+                          <div>
+                            <a
+                              href={candidateDetails.coverLetterUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-sm text-[#2146f5] hover:underline"
+                            >
+                              Cover Letter
+                            </a>
+                          </div>
+                        ) : null}
+                        {candidateDetails.introVideoUrl ? (
+                          <div>
+                            <a
+                              href={candidateDetails.introVideoUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-sm text-[#2146f5] hover:underline"
+                            >
+                              Introduction Video
+                            </a>
+                          </div>
+                        ) : null}
+                        {candidateDetails.salesCallRecordingUrl ? (
+                          <div>
+                            <a
+                              href={candidateDetails.salesCallRecordingUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-sm text-[#2146f5] hover:underline"
+                            >
+                              Sales Call Recording
+                            </a>
+                          </div>
+                        ) : null}
+                        {candidateDetails.otherFileUrl ? (
+                          <div>
+                            <a
+                              href={candidateDetails.otherFileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-sm text-[#2146f5] hover:underline"
+                            >
+                              Other File
+                            </a>
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {/* Application Note */}
                   {candidateDetails.applicationNote ? (
                     <div className="rounded-2xl border border-slate-200 bg-white p-6">
                       <h3 className="text-base font-semibold text-slate-900 mb-4">Application Note</h3>

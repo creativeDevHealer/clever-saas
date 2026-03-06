@@ -16,6 +16,7 @@ import {
   FileText,
   Check,
   CheckCircle,
+  MessageSquare,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -476,6 +477,25 @@ export default function CandidateSidebar() {
                           <p className="mt-2 text-[11px] text-slate-400">{formattedAt}</p>
                         </div>
                         <div className="flex items-center gap-2 self-center flex-shrink-0">
+                          {item.type === "MESSAGE" ? (
+                            <div className="relative group/btn">
+                              <button
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white border border-slate-200 text-blue-600 hover:bg-blue-50 shadow-sm transition-colors cursor-pointer"
+                                type="button"
+                                onClick={() => {
+                                  setNotificationsOpen(false);
+                                  router.push("/dashboard/candidate/messages");
+                                }}
+                                aria-label="View message"
+                              >
+                                <MessageSquare className="h-3 w-3" />
+                              </button>
+                              <div className="absolute bottom-full left-0 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
+                                View Message
+                                <div className="absolute top-full left-4 -mt-1 border-4 border-transparent border-t-slate-900" />
+                              </div>
+                            </div>
+                          ) : null}
                           <div className="relative group/btn">
                             <button
                               className={`inline-flex h-7 w-7 items-center justify-center rounded-full bg-white border border-slate-200 shadow-sm transition-colors ${processingNotificationId === item.id

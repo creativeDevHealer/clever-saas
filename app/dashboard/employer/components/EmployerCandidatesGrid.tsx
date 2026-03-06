@@ -1,4 +1,53 @@
-import { Eye, MessageSquare, Phone, User } from "lucide-react";
+import { ArrowRight, Eye, MessageSquare, Phone, User } from "lucide-react";
+
+function MatchProgressBar({ match }: { match: number }) {
+  const matchPercent = Math.max(0, Math.min(100, match));
+  const circlePosition = matchPercent;
+
+  let borderColor = "#02A391";
+  if (matchPercent <= 33.33) {
+    borderColor = "#FF98BD";
+  } else if (matchPercent <= 66.66) {
+    borderColor = "#FFB561";
+  }
+
+  return (
+    <div className="mt-4 pt-4 border-t border-slate-200">
+      <div className="relative h-2 w-full overflow-visible">
+        <div
+          className="absolute left-0 top-0 h-full bg-[#FF98BD] rounded-full"
+          style={{ width: "calc(33.33% - 2px)" }}
+        />
+        <div
+          className="absolute left-0 top-0 h-full bg-[#FFB561] rounded-full"
+          style={{
+            left: "calc(33.33% + 2px)",
+            width: "calc(33.33% - 4px)"
+          }}
+        />
+        <div
+          className="absolute left-0 top-0 h-full bg-[#02A391] rounded-full"
+          style={{
+            left: "calc(66.66% + 2px)",
+            width: "calc(33.34% - 2px)"
+          }}
+        />
+        <div
+          className="absolute top-1/2 -translate-y-1/2 h-4 w-4 rounded-full bg-white border-2 shadow-md transition-all duration-300 z-10"
+          style={{
+            left: `calc(${circlePosition}% - 10px)`,
+            borderColor: borderColor
+          }}
+        />
+      </div>
+      <div className="mt-2 flex justify-end">
+        <span className="text-sm font-semibold text-slate-900">
+          {matchPercent}% Match
+        </span>
+      </div>
+    </div>
+  );
+}
 
 import { type EmployerAgentType, AGENT_LABELS } from "./ads-types";
 import {
@@ -12,6 +61,7 @@ type EmployerCandidatesGridProps = {
   onAdvanceStage: (id: string) => void;
   onMessage: (id: string) => void;
   onViewDetails: (candidateId: string) => void;
+  processingMessageId?: string | null;
 };
 
 const stageUi: Record<EmployerCandidateStage, { label: string; className: string }> = {
@@ -59,86 +109,162 @@ function CandidateCardSkeleton() {
   );
 }
 
+function getInitials(name: string): string {
+  const chunks = name.trim().split(/\s+/).filter(Boolean);
+  if (chunks.length === 0) return "U";
+  if (chunks.length === 1) return chunks[0].slice(0, 1).toUpperCase();
+  return `${chunks[0].slice(0, 1)}${chunks[chunks.length - 1].slice(0, 1)}`.toUpperCase();
+}
+
 function CandidateCard({
   candidate,
   onAdvanceStage,
   onMessage,
   onViewDetails,
+  processingMessageId,
 }: {
-  candidate: EmployerCandidateRow & { candidateId?: string };
+  candidate: EmployerCandidateRow & { candidateId?: string; profilePictureUrl?: string | null };
   onAdvanceStage: (id: string) => void;
   onMessage: (id: string) => void;
   onViewDetails: (candidateId: string) => void;
+  processingMessageId?: string | null;
 }) {
+  const isProcessing = processingMessageId === candidate.id;
   const stage = stageUi[candidate.stage];
+  const initials = getInitials(candidate.fullName);
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-shadow hover:shadow-[0_18px_40px_rgba(15,23,42,0.1)]">
-      <div className="flex items-start justify-between mb-4">
-        <div className="flex items-center gap-3 flex-1 min-w-0">
-          <span className="inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full border border-[#D5DDF7] bg-[#EEF2FF] text-[#2B4BFF]">
-            <User className="h-5 w-5" />
-          </span>
-          <div className="flex-1 min-w-0 text-right">
-            <p className="font-semibold text-slate-900 truncate">{candidate.fullName}</p>
-            <p className="text-xs text-slate-500 truncate">{candidate.targetRole}</p>
-          </div>
-        </div>
-        <span className={`rounded-full px-3 py-1 text-xs font-semibold ml-2 flex-shrink-0 ${stage.className}`}>
-          {stage.label}
-        </span>
-      </div>
-
-      <div className="space-y-3 mb-4">
-        <div className="text-sm text-slate-700">
-          <p className="font-medium truncate">{candidate.postedFor}</p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-700">
-            <Phone className="h-3.5 w-3.5 text-slate-500" />
-            {AGENT_LABELS[candidate.agentType]}
-          </span>
-          <span className="rounded-full bg-[#CFF9F7] px-3 py-1 text-xs font-semibold text-[#14B8A6]">
-            {candidate.fitPercent}%
-          </span>
-        </div>
-        <div className="text-xs text-slate-500">
-          <p>
-            <span className="font-medium">Last activity:</span> {candidate.lastActivity}
-          </p>
-        </div>
-      </div>
-
-      <div className="pt-4 border-t border-slate-100 space-y-2">
-        <div className="flex items-center justify-between gap-2">
+    <div className="group relative rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-shadow hover:shadow-[0_18px_40px_rgba(15,23,42,0.1)] overflow-hidden">
+      {/* Hover overlay with action buttons */}
+      <div className="absolute inset-0 bg-slate-100/20 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity duration-200 rounded-2xl z-10 flex items-center justify-center gap-3">
+        <div className="relative group/btn">
           <button
             type="button"
             onClick={() => onMessage(candidate.id)}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500 hover:bg-slate-50"
+            disabled={isProcessing}
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing
+              ? "opacity-50 cursor-not-allowed"
+              : "hover:bg-slate-50 cursor-pointer"
+              }`}
             aria-label="Message candidate"
           >
             <MessageSquare className="h-4 w-4" />
           </button>
+          {!isProcessing ? (
+            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
+              Message
+              <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
+            </div>
+          ) : null}
+        </div>
+        <div className="relative group/btn">
           <button
             type="button"
             onClick={() => onAdvanceStage(candidate.id)}
-            disabled={candidate.stage === "hired"}
-            className="rounded-lg border border-[#2146f5] px-3 py-1.5 text-xs font-semibold text-[#2146f5] disabled:cursor-not-allowed disabled:opacity-40"
+            disabled={candidate.stage === "hired" || isProcessing}
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-[#2146f5] shadow-md transition-colors ${candidate.stage === "hired" || isProcessing
+              ? "opacity-50 cursor-not-allowed"
+              : "hover:bg-blue-50 cursor-pointer"
+              }`}
+            aria-label={nextLabel(candidate.stage)}
           >
-            {nextLabel(candidate.stage)}
+            <ArrowRight className="h-4 w-4" />
           </button>
+          {!isProcessing && candidate.stage !== "hired" ? (
+            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
+              {nextLabel(candidate.stage)}
+              <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
+            </div>
+          ) : null}
         </div>
         {candidate.candidateId ? (
-          <button
-            type="button"
-            onClick={() => onViewDetails(candidate.candidateId!)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            <Eye className="inline h-3.5 w-3.5 mr-1.5" />
-            View Details
-          </button>
+          <div className="relative group/btn">
+            <button
+              type="button"
+              onClick={() => onViewDetails(candidate.candidateId!)}
+              disabled={isProcessing}
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing
+                ? "opacity-50 cursor-not-allowed"
+                : "hover:bg-slate-50 cursor-pointer"
+                }`}
+              aria-label="View details"
+            >
+              <Eye className="h-4 w-4" />
+            </button>
+            {!isProcessing ? (
+              <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
+                View Details
+                <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
+              </div>
+            ) : null}
+          </div>
         ) : null}
       </div>
+
+      {/* Stage badge at top right */}
+      <div className="flex items-center justify-end mb-3">
+        <span className={`rounded-full px-3 py-1.5 text-xs font-semibold flex-shrink-0 ${stage.className}`}>
+          {stage.label}
+        </span>
+      </div>
+
+      {/* Candidate info */}
+      <div className="flex items-start justify-between mb-3">
+        <div className="flex-1 min-w-0">
+          <p className="text-base font-semibold text-slate-900 truncate">{candidate.fullName}</p>
+          <p className="text-xs text-slate-500 truncate mt-1">{candidate.targetRole}</p>
+        </div>
+        {candidate.profilePictureUrl ? (
+          <div className="h-12 w-12 rounded-full overflow-hidden border-2 border-slate-200 flex-shrink-0 ml-3 relative">
+            <img
+              src={candidate.profilePictureUrl}
+              alt={candidate.fullName}
+              className="h-full w-full object-cover"
+              onError={(e) => {
+                const target = e.target as HTMLImageElement;
+                target.style.display = "none";
+                const fallback = target.nextElementSibling as HTMLElement;
+                if (fallback) {
+                  fallback.classList.remove("hidden");
+                }
+              }}
+            />
+            <div className="hidden absolute inset-0 h-full w-full bg-gradient-to-br from-purple-100 to-purple-200 flex items-center justify-center">
+              <span className="text-sm font-medium text-purple-300">{initials}</span>
+            </div>
+          </div>
+        ) : (
+          <div className="h-12 w-12 rounded-full bg-gradient-to-br from-purple-100 to-purple-200 border-2 border-slate-200 flex items-center justify-center flex-shrink-0 ml-3">
+            <span className="text-sm font-medium text-purple-300">{initials}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Job posting info */}
+      <div className="text-sm text-slate-700 mb-3">
+        <p className="font-medium truncate">{candidate.postedFor}</p>
+      </div>
+
+      {/* Agent type */}
+      <div className="flex items-center gap-2 flex-wrap mb-4">
+        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-700">
+          <Phone className="h-3.5 w-3.5 text-slate-500" />
+          {AGENT_LABELS[candidate.agentType]}
+        </span>
+      </div>
+
+      {/* Divider */}
+      <div className="border-t border-slate-200 my-4" />
+
+      {/* Last activity */}
+      <div className="text-xs text-slate-500 mb-4">
+        <p>
+          <span className="font-medium">Last activity:</span> {candidate.lastActivity}
+        </p>
+      </div>
+
+      {/* Match progress bar */}
+      <MatchProgressBar match={candidate.fitPercent} />
     </div>
   );
 }
@@ -149,6 +275,7 @@ export default function EmployerCandidatesGrid({
   onAdvanceStage,
   onMessage,
   onViewDetails,
+  processingMessageId,
 }: EmployerCandidatesGridProps) {
   if (loading) {
     return (
@@ -185,6 +312,7 @@ export default function EmployerCandidatesGrid({
             onAdvanceStage={onAdvanceStage}
             onMessage={onMessage}
             onViewDetails={onViewDetails}
+            processingMessageId={processingMessageId}
           />
         ))}
       </div>

@@ -122,6 +122,7 @@ export async function GET(request: Request) {
         candidateName: application.candidateUser.fullName,
         candidateEmail: application.candidateUser.email,
         agentType: application.candidate.agentType,
+        profilePictureUrl: application.candidate.profilePictureUrl,
         jobId: application.job.id,
         jobTitle: application.job.title,
         stage: application.stage,
