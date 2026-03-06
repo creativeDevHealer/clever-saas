@@ -120,31 +120,37 @@ export async function POST(request: Request, { params }: Params) {
       data: { updatedAt: new Date() },
     });
 
-    let recipientUserId: string | undefined;
+    const existingMessageCount = await prisma.message.count({
+      where: { conversationId: id },
+    });
 
-    if (auth.user.role === UserRole.EMPLOYER) {
-      const candidate = await prisma.candidateProfile.findUnique({
-        where: { id: conversation.candidateId },
-        include: { user: { select: { id: true } } },
-      });
-      recipientUserId = candidate?.user.id;
-    } else {
-      const employer = await prisma.employerProfile.findUnique({
-        where: { id: conversation.employerId },
-        include: { user: { select: { id: true } } },
-      });
-      recipientUserId = employer?.user.id;
-    }
+    if (existingMessageCount === 1) {
+      let recipientUserId: string | undefined;
 
-    if (recipientUserId) {
-      await prisma.notification.create({
-        data: {
-          userId: recipientUserId,
-          type: NotificationType.MESSAGE,
-          title: "New message",
-          body: `${auth.user.fullName} sent you a message.`,
-        },
-      });
+      if (auth.user.role === UserRole.EMPLOYER) {
+        const candidate = await prisma.candidateProfile.findUnique({
+          where: { id: conversation.candidateId },
+          include: { user: { select: { id: true } } },
+        });
+        recipientUserId = candidate?.user.id;
+      } else {
+        const employer = await prisma.employerProfile.findUnique({
+          where: { id: conversation.employerId },
+          include: { user: { select: { id: true } } },
+        });
+        recipientUserId = employer?.user.id;
+      }
+
+      if (recipientUserId) {
+        await prisma.notification.create({
+          data: {
+            userId: recipientUserId,
+            type: NotificationType.MESSAGE,
+            title: "New message",
+            body: `${auth.user.fullName} sent you a message.`,
+          },
+        });
+      }
     }
 
     return NextResponse.json({ message }, { status: 201 });

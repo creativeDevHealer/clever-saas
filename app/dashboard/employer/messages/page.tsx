@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { getSupabaseClient } from "@/lib/supabase-client";
 
 import EmployerDashboardShell from "../components/EmployerDashboardShell";
 import EmployerMessagesPanel, { type EmployerThread } from "../components/EmployerMessagesPanel";
@@ -26,7 +28,9 @@ export default function EmployerMessagesPage() {
   const [threadSearch, setThreadSearch] = useState("");
   const [draftMessage, setDraftMessage] = useState("");
   const [userInitials, setUserInitials] = useState("U");
+  const [currentUserRole, setCurrentUserRole] = useState<"EMPLOYER" | "CANDIDATE">("EMPLOYER");
   const threadsLoadedRef = useRef(false);
+  const channelRef = useRef<RealtimeChannel | null>(null);
 
   const fetchThreads = useCallback(async () => {
     setLoading(true);
@@ -96,12 +100,14 @@ export default function EmployerMessagesPage() {
     }
   }, [router]);
 
-  const loadMessages = useCallback(async (conversationId: string) => {
+  const loadMessages = useCallback(async (conversationId: string, showLoading = true) => {
     if (!conversationId) {
       return;
     }
 
-    setMessagesLoading(true);
+    if (showLoading) {
+      setMessagesLoading(true);
+    }
     try {
       const response = await fetch(`/api/conversations/${conversationId}/messages`, {
         cache: "no-store",
@@ -151,7 +157,9 @@ export default function EmployerMessagesPage() {
     } catch {
       setError("Unexpected network error while loading thread messages.");
     } finally {
-      setMessagesLoading(false);
+      if (showLoading) {
+        setMessagesLoading(false);
+      }
     }
   }, []);
 
@@ -174,12 +182,45 @@ export default function EmployerMessagesPage() {
     void fetchThreads();
   }, []);
 
-  // Load messages when activeThreadId changes and threads are loaded
+  useEffect(() => {
+    if (!activeThreadId) {
+      if (channelRef.current) {
+        const supabase = getSupabaseClient();
+        void supabase.removeChannel(channelRef.current);
+        channelRef.current = null;
+      }
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+
+    const channel = supabase
+      .channel(`messages:${activeThreadId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "Message",
+          filter: `conversationId=eq.${activeThreadId}`,
+        },
+        () => {
+          void loadMessages(activeThreadId, false);
+        },
+      )
+      .subscribe();
+
+    channelRef.current = channel;
+
+    return () => {
+      void supabase.removeChannel(channel);
+      channelRef.current = null;
+    };
+  }, [activeThreadId, loadMessages]);
+
   useEffect(() => {
     if (activeThreadId && threadsLoadedRef.current) {
-      // Check if messages are already loaded for this thread
       const thread = threads.find((t) => t.id === activeThreadId);
-      // Only load if thread exists but has no messages loaded yet, or if thread doesn't exist but threads are loaded
       if ((thread && thread.messages.length === 0) || (!thread && threads.length > 0)) {
         void loadMessages(activeThreadId);
       }
@@ -221,7 +262,10 @@ export default function EmployerMessagesPage() {
     router.push(`/dashboard/employer/messages?conversation=${id}`, { scroll: false });
   };
 
-  const sendMessage = () => {
+  const sendMessage = (e?: React.FormEvent) => {
+    if (e) {
+      e.preventDefault();
+    }
     const trimmed = draftMessage.trim();
     if (!trimmed || !activeThreadId || sending) {
       return;
@@ -230,6 +274,33 @@ export default function EmployerMessagesPage() {
     setSending(true);
     setError("");
 
+    const tempId = `temp-${Date.now()}`;
+    const timeFormatter = new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    setThreads((prev) =>
+      prev.map((thread) =>
+        thread.id === activeThreadId
+          ? {
+            ...thread,
+            messages: [
+              ...thread.messages,
+              {
+                id: tempId,
+                body: trimmed,
+                from: "employer" as const,
+                at: timeFormatter.format(new Date()),
+              },
+            ],
+          }
+          : thread,
+      ),
+    );
+
+    setDraftMessage("");
+
     void (async () => {
       try {
         const response = await fetch(`/api/conversations/${activeThreadId}/messages`, {
@@ -237,7 +308,7 @@ export default function EmployerMessagesPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ body: trimmed }),
         });
-        const payload = (await response.json()) as { error?: string };
+        const payload = (await response.json()) as { error?: string; message?: { id: string } };
 
         if (response.status === 401) {
           window.location.href = "/";
@@ -246,13 +317,52 @@ export default function EmployerMessagesPage() {
 
         if (!response.ok) {
           setError(payload.error ?? "Failed to send message.");
+          setThreads((prev) =>
+            prev.map((thread) =>
+              thread.id === activeThreadId
+                ? {
+                  ...thread,
+                  messages: thread.messages.filter((msg) => msg.id !== tempId),
+                }
+                : thread,
+            ),
+          );
+          setDraftMessage(trimmed);
           return;
         }
 
-        setDraftMessage("");
-        await loadMessages(activeThreadId);
+        if (payload.message) {
+          setThreads((prev) =>
+            prev.map((thread) =>
+              thread.id === activeThreadId
+                ? {
+                  ...thread,
+                  messages: thread.messages.map((msg) =>
+                    msg.id === tempId
+                      ? {
+                        ...msg,
+                        id: payload.message!.id,
+                      }
+                      : msg,
+                  ),
+                }
+                : thread,
+            ),
+          );
+        }
       } catch {
         setError("Unexpected network error while sending message.");
+        setThreads((prev) =>
+          prev.map((thread) =>
+            thread.id === activeThreadId
+              ? {
+                ...thread,
+                messages: thread.messages.filter((msg) => msg.id !== tempId),
+              }
+              : thread,
+          ),
+        );
+        setDraftMessage(trimmed);
       } finally {
         setSending(false);
       }

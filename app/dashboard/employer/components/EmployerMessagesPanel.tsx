@@ -54,9 +54,9 @@ export default function EmployerMessagesPanel({
   const activeThread = threads.find((thread) => thread.id === activeThreadId) ?? threads[0];
 
   return (
-    <section className="h-full px-6 py-6">
-      <div className="grid h-full min-h-[560px] gap-6 lg:grid-cols-[320px_1fr]">
-        <aside className="flex h-full min-h-[520px] flex-col rounded-2xl border border-[#E6ECFF] bg-white shadow-[0_20px_50px_rgba(15,23,42,0.05)]" dir="rtl">
+    <section className="flex h-full flex-col overflow-hidden px-6 py-6">
+      <div className="grid flex-1 min-h-0 gap-6 lg:grid-cols-[320px_1fr]">
+        <aside className="flex min-h-0 flex-col rounded-2xl border border-[#E6ECFF] bg-white shadow-[0_20px_50px_rgba(15,23,42,0.05)]" dir="rtl">
           <div className="border-b border-[#EEF2FF] px-5 py-4">
             <p className="text-sm font-semibold text-slate-800">Threads {threads.length}</p>
             <div className="relative mt-4">
@@ -111,7 +111,7 @@ export default function EmployerMessagesPanel({
           </div>
         </aside>
 
-        <div className="flex h-full min-h-[520px] flex-col rounded-2xl border border-[#E6ECFF] bg-white shadow-[0_20px_50px_rgba(15,23,42,0.05)]" dir="rtl">
+        <div className="flex min-h-0 flex-col rounded-2xl border border-[#E6ECFF] bg-white shadow-[0_20px_50px_rgba(15,23,42,0.05)]" dir="rtl">
           {activeThread ? (
             <>
               <div className="flex items-center gap-3 border-b border-[#EEF2FF] px-5 py-4">
@@ -194,7 +194,13 @@ export default function EmployerMessagesPanel({
           )}
 
           <div className="relative border-t border-[#EEF2FF] px-5 py-4">
-            <div className="relative">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onSendMessage();
+              }}
+              className="relative"
+            >
               <input
                 value={draftMessage}
                 onChange={(event) => onDraftMessageChange(event.target.value)}
@@ -217,14 +223,13 @@ export default function EmployerMessagesPanel({
                 </button>
                 <button
                   className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2146f5] text-white cursor-pointer"
-                  type="button"
-                  onClick={onSendMessage}
+                  type="submit"
                   aria-label="Send message"
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </button>
               </div>
-            </div>
+            </form>
           </div>
         </div>
       </div>

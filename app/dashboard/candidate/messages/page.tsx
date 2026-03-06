@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Search, Smile } from "lucide-react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { getSupabaseClient } from "@/lib/supabase-client";
 
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
 import CandidateMessagesToolbar from "../components/CandidateMessagesToolbar";
@@ -43,6 +45,7 @@ export default function CandidateMessagesPage() {
   const [draft, setDraft] = useState("");
   const [userInitials, setUserInitials] = useState("U");
   const canSendMessages = true;
+  const channelRef = useRef<RealtimeChannel | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -127,13 +130,15 @@ export default function CandidateMessagesPage() {
     }
   }, []);
 
-  const loadMessages = useCallback(async (conversationId: string) => {
+  const loadMessages = useCallback(async (conversationId: string, showLoading = true) => {
     if (!conversationId) {
       setMessages([]);
       return;
     }
 
-    setMessagesLoading(true);
+    if (showLoading) {
+      setMessagesLoading(true);
+    }
     setError("");
 
     try {
@@ -176,7 +181,9 @@ export default function CandidateMessagesPage() {
     } catch {
       setError("Unexpected network error while loading messages.");
     } finally {
-      setMessagesLoading(false);
+      if (showLoading) {
+        setMessagesLoading(false);
+      }
     }
   }, []);
 
@@ -185,7 +192,42 @@ export default function CandidateMessagesPage() {
     void fetchConversations();
   }, []);
 
-  // Load messages when selectedId changes
+  useEffect(() => {
+    if (!selectedId) {
+      if (channelRef.current) {
+        const supabase = getSupabaseClient();
+        void supabase.removeChannel(channelRef.current);
+        channelRef.current = null;
+      }
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+
+    const channel = supabase
+      .channel(`messages:${selectedId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "Message",
+          filter: `conversationId=eq.${selectedId}`,
+        },
+        () => {
+          void loadMessages(selectedId, false);
+        },
+      )
+      .subscribe();
+
+    channelRef.current = channel;
+
+    return () => {
+      void supabase.removeChannel(channel);
+      channelRef.current = null;
+    };
+  }, [selectedId, loadMessages]);
+
   useEffect(() => {
     if (selectedId) {
       void loadMessages(selectedId);
@@ -221,7 +263,10 @@ export default function CandidateMessagesPage() {
     setThreads((prev) => prev.map((thread) => (thread.id === id ? { ...thread, unread: false } : thread)));
   };
 
-  const sendMessage = async () => {
+  const sendMessage = async (e?: React.FormEvent) => {
+    if (e) {
+      e.preventDefault();
+    }
     if (!canSendMessages) {
       setError("Messaging is employer-initiated. You can receive updates here.");
       return;
@@ -231,13 +276,32 @@ export default function CandidateMessagesPage() {
 
     setError("");
 
+    const tempId = `temp-${Date.now()}`;
+    const timeFormatter = new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: tempId,
+        from: "candidate" as const,
+        body: body,
+        at: timeFormatter.format(new Date()),
+      },
+    ]);
+
+    const originalDraft = body;
+    setDraft("");
+
     try {
       const response = await fetch(`/api/conversations/${selectedThread.id}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ body }),
       });
-      const payload = (await response.json()) as { error?: string };
+      const payload = (await response.json()) as { error?: string; message?: { id: string } };
 
       if (response.status === 401) {
         window.location.href = "/";
@@ -246,13 +310,20 @@ export default function CandidateMessagesPage() {
 
       if (!response.ok) {
         setError(payload.error ?? "Failed to send message.");
+        setMessages((prev) => prev.filter((msg) => msg.id !== tempId));
+        setDraft(originalDraft);
         return;
       }
 
-      setDraft("");
-      await loadMessages(selectedThread.id);
+      if (payload.message) {
+        setMessages((prev) =>
+          prev.map((msg) => (msg.id === tempId ? { ...msg, id: payload.message!.id } : msg)),
+        );
+      }
     } catch {
       setError("Unexpected network error while sending message.");
+      setMessages((prev) => prev.filter((msg) => msg.id !== tempId));
+      setDraft(originalDraft);
     }
   };
 
@@ -273,9 +344,9 @@ export default function CandidateMessagesPage() {
         </div>
       ) : null}
 
-      <section className="h-full px-6 py-6">
-        <div className="grid h-full min-h-[560px] gap-6 lg:grid-cols-[320px_1fr]">
-          <aside className="flex h-full min-h-[520px] flex-col rounded-2xl border border-[#E6ECFF] bg-white shadow-[0_20px_50px_rgba(15,23,42,0.05)]" dir="rtl">
+      <section className="flex h-full flex-col overflow-hidden px-6 py-6">
+        <div className="grid flex-1 min-h-0 gap-6 lg:grid-cols-[320px_1fr]">
+          <aside className="flex min-h-0 flex-col rounded-2xl border border-[#E6ECFF] bg-white shadow-[0_20px_50px_rgba(15,23,42,0.05)]" dir="rtl">
             <div className="border-b border-[#EEF2FF] px-5 py-4">
               <p className="text-sm font-semibold text-slate-800">Threads {visibleThreads.length}</p>
               <div className="relative mt-4">
@@ -327,7 +398,7 @@ export default function CandidateMessagesPage() {
               )}
             </div>
           </aside>
-          <div className="flex h-full min-h-[520px] flex-col rounded-2xl border border-[#E6ECFF] bg-white shadow-[0_20px_50px_rgba(15,23,42,0.05)]" dir="rtl">
+          <div className="flex min-h-0 flex-col rounded-2xl border border-[#E6ECFF] bg-white shadow-[0_20px_50px_rgba(15,23,42,0.05)]" dir="rtl">
             {selectedThread ? (
               <>
                 <div className="flex items-center gap-3 border-b border-[#EEF2FF] px-5 py-4">
@@ -380,14 +451,20 @@ export default function CandidateMessagesPage() {
                 <div className="relative border-t border-[#EEF2FF] px-5 py-4">
                   {canSendMessages ? (
                     <>
-                      <div className="relative">
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void sendMessage(e);
+                        }}
+                        className="relative"
+                      >
                         <input
                           value={draft}
                           onChange={(event) => setDraft(event.target.value)}
                           onKeyDown={(event) => {
                             if (event.key === "Enter" && !event.shiftKey) {
                               event.preventDefault();
-                              void sendMessage();
+                              void sendMessage(event);
                             }
                           }}
                           className="w-full rounded-full border border-[#E2E8FF] bg-[#F7F9FF] py-3 pl-12 pr-11 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
@@ -403,14 +480,13 @@ export default function CandidateMessagesPage() {
                           </button>
                           <button
                             className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2146f5] text-white cursor-pointer"
-                            type="button"
-                            onClick={sendMessage}
+                            type="submit"
                             aria-label="Send message"
                           >
                             <ArrowLeft className="h-4 w-4" />
                           </button>
                         </div>
-                      </div>
+                      </form>
                     </>
                   ) : (
                     <div className="rounded-xl border border-[#E2E8FF] bg-[#F7F9FF] px-4 py-3 text-sm text-slate-600">
