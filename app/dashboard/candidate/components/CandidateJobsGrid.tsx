@@ -362,14 +362,14 @@ export default function CandidateJobsGrid({
 }: CandidateJobsGridProps) {
   if (loading) {
     return (
-      <section className="rounded-xl border border-slate-200 bg-white">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+      <section className="flex flex-col h-full rounded-xl border border-slate-200 bg-white overflow-hidden">
+        <div className="flex-shrink-0 flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <h2 className="text-base font-semibold">Recommended Jobs</h2>
           <p className="text-xs text-slate-500">
             Ranked by mandatory-criteria compatibility
           </p>
         </div>
-        <div className="p-6">
+        <div className="flex-1 overflow-y-auto p-6">
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" dir="ltr">
             {Array.from({ length: 8 }).map((_, index) => (
               <JobCardSkeleton key={index} />
@@ -382,14 +382,14 @@ export default function CandidateJobsGrid({
 
   if (jobs.length === 0) {
     return (
-      <section className="rounded-xl border border-slate-200 bg-white">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+      <section className="flex flex-col h-full rounded-xl border border-slate-200 bg-white overflow-hidden">
+        <div className="flex-shrink-0 flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <h2 className="text-base font-semibold">Recommended Jobs</h2>
           <p className="text-xs text-slate-500">
             Ranked by mandatory-criteria compatibility
           </p>
         </div>
-        <div className="p-12 text-center">
+        <div className="flex-1 overflow-y-auto p-12 text-center">
           <p className="text-lg font-semibold text-slate-900">No matched jobs yet</p>
           <p className="mt-2 text-sm text-slate-600">
             Check back later for new job opportunities that match your profile.
@@ -400,14 +400,14 @@ export default function CandidateJobsGrid({
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white">
-      <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+    <section className="flex flex-col h-full rounded-xl border border-slate-200 bg-white overflow-hidden">
+      <div className="flex-shrink-0 flex items-center justify-between border-b border-slate-200 px-5 py-4">
         <h2 className="text-base font-semibold">Recommended Jobs</h2>
         <p className="text-xs text-slate-500">
           Ranked by mandatory-criteria compatibility
         </p>
       </div>
-      <div className="p-6">
+      <div className="flex-1 overflow-y-auto p-6">
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" dir="ltr">
           {jobs.map((job) => (
             <JobCard

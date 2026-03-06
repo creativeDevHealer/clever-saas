@@ -175,7 +175,7 @@ export default function CandidateSidebar() {
               </div>
             </div>
             <button
-              className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10"
+              className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer"
               type="button"
               aria-label="Notifications"
               onClick={toggleNotifications}

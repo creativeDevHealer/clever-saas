@@ -47,7 +47,12 @@ export async function GET(_request: Request, { params }: Params) {
         applications: true,
         matches: true,
         employer: {
-          include: {
+          select: {
+            id: true,
+            companyName: true,
+            logoUrl: true,
+            industry: true,
+            companyAnonymous: true,
             user: {
               select: { fullName: true },
             },
@@ -68,11 +73,29 @@ export async function GET(_request: Request, { params }: Params) {
       return forbiddenResponse("Not allowed to access this job");
     }
 
+    // For candidates, handle anonymous company information
+    const isAnonymous = auth.user.role === UserRole.CANDIDATE && job.employer.companyAnonymous;
+
+    const jobResponse: any = {
+      ...job,
+      missingMandatoryCriteria: validateMandatoryCriteria(job).missing,
+    };
+
+    // If anonymous, hide company name and logo for candidates
+    if (isAnonymous) {
+      jobResponse.employer = {
+        id: job.employer.id,
+        companyName: null,
+        logoUrl: null,
+        // Keep industry visible
+        industry: job.employer.industry,
+        companyAnonymous: true,
+        user: job.employer.user,
+      };
+    }
+
     return NextResponse.json({
-      job: {
-        ...job,
-        missingMandatoryCriteria: validateMandatoryCriteria(job).missing,
-      },
+      job: jobResponse,
     });
   } catch (error) {
     logApiError(context, error);

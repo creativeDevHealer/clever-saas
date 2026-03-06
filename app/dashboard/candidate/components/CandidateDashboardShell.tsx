@@ -22,7 +22,7 @@ export default function CandidateDashboardShell({
                 {toolbar}
               </div>
             ) : null}
-            <div className="flex-1 overflow-y-auto bg-white">{children}</div>
+            <div className="flex-1 overflow-hidden bg-white">{children}</div>
           </div>
         </div>
       </div>
