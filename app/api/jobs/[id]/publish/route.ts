@@ -132,19 +132,10 @@ export async function POST(request: Request, { params }: Params) {
           userId: match.candidate.userId,
           type: NotificationType.MATCH_UPDATE,
           title: "A matching job was published",
-          body: `A new job is now live: "${updatedJob.title}".`,
+          body: `A new job is now live: "${updatedJob.title}". `,
         })),
       });
     }
-
-    await prisma.notification.create({
-      data: {
-        userId: auth.user.id,
-        type: NotificationType.APPLICATION,
-        title: "Job published successfully",
-        body: `Your job "${updatedJob.title}" is now live.`,
-      },
-    });
 
     return NextResponse.json({ job: updatedJob });
   } catch (error) {

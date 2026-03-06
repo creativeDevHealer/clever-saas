@@ -14,8 +14,13 @@ import {
   UserRound,
   ClipboardCheck,
   FileText,
+  Check,
+  CheckCircle,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { getSupabaseClient } from "@/lib/supabase-client";
 
 const navItems = [
   { id: "search", label: "Matched Jobs", href: "/dashboard/candidate", Icon: Search },
@@ -56,12 +61,17 @@ export default function CandidateSidebar() {
   const router = useRouter();
   const pathname = usePathname();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notificationsVisible, setNotificationsVisible] = useState(false);
+  const [notificationsShouldRender, setNotificationsShouldRender] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifications, setNotifications] = useState<SidebarNotification[]>([]);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [processingNotificationId, setProcessingNotificationId] = useState<string | null>(null);
   const [profileName, setProfileName] = useState("Candidate");
   const [profileEmail, setProfileEmail] = useState("candidate@clever.co");
   const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [userId, setUserId] = useState<string | null>(null);
+  const channelRef = useRef<RealtimeChannel | null>(null);
   const profileInitials = useMemo(() => getInitials(profileName), [profileName]);
 
   useEffect(() => {
@@ -69,11 +79,14 @@ export default function CandidateSidebar() {
       const meResponse = await fetch("/api/auth/me", { cache: "no-store" });
       if (meResponse.ok) {
         const mePayload = (await meResponse.json()) as {
-          user?: { fullName?: string; email?: string };
+          user?: { id?: string; fullName?: string; email?: string };
         };
         if (mePayload.user) {
           setProfileName(mePayload.user.fullName ?? "Candidate");
           setProfileEmail(mePayload.user.email ?? "candidate@clever.co");
+          if (mePayload.user.id) {
+            setUserId(mePayload.user.id);
+          }
         }
       }
 
@@ -95,6 +108,72 @@ export default function CandidateSidebar() {
       }
     })();
   }, []);
+
+
+  useEffect(() => {
+    if (!userId) return;
+
+    const supabase = getSupabaseClient();
+
+    const channel = supabase
+      .channel(`notifications:${userId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "Notification",
+          filter: `userId=eq.${userId}`,
+        },
+        (payload) => {
+          if (!payload.new) {
+            return;
+          }
+
+          const newNotification = payload.new as {
+            id: string;
+            userId: string;
+            title: string;
+            body: string;
+            type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY";
+            createdAt: string;
+            readAt: string | null;
+          };
+
+          if (newNotification.userId !== userId) {
+            return;
+          }
+
+          if (newNotification.type === "MATCH_UPDATE") {
+            toast.info("A new job is published. Please check inbox and refresh the page.", {
+              duration: 5000,
+            });
+          } else {
+            toast.info(newNotification.title, {
+              description: newNotification.body,
+              duration: 5000,
+            });
+          }
+
+          setNotifications((prev) => {
+            const exists = prev.some((n) => n.id === newNotification.id);
+            if (exists) {
+              return prev;
+            }
+            const updated = [newNotification, ...prev];
+            setUnreadNotifications((prevCount) => prevCount + 1);
+            return updated;
+          });
+        },
+      )
+      .subscribe();
+
+    channelRef.current = channel;
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [userId]);
 
   const loadNotifications = async () => {
     setNotificationsLoading(true);
@@ -119,6 +198,21 @@ export default function CandidateSidebar() {
       setNotificationsLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (notificationsOpen) {
+      setNotificationsShouldRender(true);
+      setTimeout(() => {
+        setNotificationsVisible(true);
+      }, 10);
+    } else {
+      setNotificationsVisible(false);
+      const timer = setTimeout(() => {
+        setNotificationsShouldRender(false);
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+  }, [notificationsOpen]);
 
   const toggleNotifications = () => {
     setProfileOpen(false);
@@ -147,6 +241,30 @@ export default function CandidateSidebar() {
       prev.map((item) => (item.id === id ? { ...item, readAt: new Date().toISOString() } : item)),
     );
     setUnreadNotifications((prev) => Math.max(0, prev - 1));
+  };
+
+  const toggleNotificationRead = async (id: string, isRead: boolean) => {
+    if (processingNotificationId) return;
+
+    setProcessingNotificationId(id);
+    try {
+      if (isRead) {
+        await fetch("/api/notifications", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ notificationId: id, markAsUnread: true }),
+        });
+
+        setNotifications((prev) =>
+          prev.map((item) => (item.id === id ? { ...item, readAt: null } : item)),
+        );
+        setUnreadNotifications((prev) => prev + 1);
+      } else {
+        await markNotificationRead(id);
+      }
+    } finally {
+      setProcessingNotificationId(null);
+    }
   };
 
   const handleProfileAction = async (id: string) => {
@@ -279,88 +397,117 @@ export default function CandidateSidebar() {
         <div className="fixed inset-0 z-30" onClick={() => setProfileOpen(false)} />
       ) : null}
 
-      {notificationsOpen ? (
+      {notificationsShouldRender ? (
         <>
           <div
-            className="fixed inset-0 z-40 bg-[#0b0f2d]/60 backdrop-blur-sm"
+            className="fixed inset-0 z-40 bg-[#0b0f2d]/60 backdrop-blur-sm transition-opacity duration-300"
+            style={{ opacity: notificationsVisible ? 1 : 0 }}
             onClick={() => setNotificationsOpen(false)}
           />
-          <aside className="fixed left-6 top-6 z-50 h-[calc(100vh-48px)] w-[360px] overflow-hidden rounded-3xl bg-white shadow-[0_25px_70px_rgba(10,15,40,0.45)]">
-            <div className="flex items-center justify-between bg-[#171a3a] px-6 py-4 text-white" dir="rtl">
-              <div className="flex items-center gap-2 text-sm font-semibold">
-                <Bell className="h-4 w-4" />
-                <span>Notifications</span>
+          <aside
+            className={`fixed left-0 top-0 z-50 h-screen w-[360px] bg-white shadow-[0_25px_70px_rgba(10,15,40,0.45)] transition-all duration-300 ease-in-out ${notificationsVisible ? "translate-x-0 opacity-100" : "-translate-x-full opacity-0"
+              }`}
+            dir="rtl"
+          >
+            <div className="flex h-full flex-col">
+              <div className="flex h-16 items-center justify-between px-4 border-b border-slate-200 flex-shrink-0">
+                <div className="flex items-center gap-3">
+                  <Bell className="h-5 w-5 text-slate-700" />
+                  <span className="text-xl text-slate-800">Notifications</span>
+                </div>
+                <button
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                  type="button"
+                  onClick={() => setNotificationsOpen(false)}
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-              <button
-                className="flex h-8 w-8 items-center justify-center text-white"
-                type="button"
-                onClick={() => setNotificationsOpen(false)}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
 
-            <div className="h-[calc(100%-64px)] overflow-y-auto">
-              {notificationsLoading ? (
-                <div className="space-y-0">
-                  {Array.from({ length: 5 }).map((_, index) => (
-                    <div
-                      key={index}
-                      className="flex items-start gap-4 border-b border-slate-100 px-5 py-4 animate-pulse"
-                      dir="rtl"
-                    >
-                      <div className="h-10 w-10 rounded-full bg-slate-200 flex-shrink-0" />
-                      <div className="flex-1 space-y-2">
-                        <div className="h-4 w-3/4 rounded bg-slate-200" />
-                        <div className="h-3 w-full rounded bg-slate-200" />
-                        <div className="h-3 w-1/2 rounded bg-slate-200" />
+              <div className="flex-1 overflow-y-auto">
+                {notificationsLoading ? (
+                  <div className="space-y-0">
+                    {Array.from({ length: 5 }).map((_, index) => (
+                      <div
+                        key={index}
+                        className="flex items-start gap-4 border-b border-slate-100 px-5 py-4 animate-pulse"
+                        dir="rtl"
+                      >
+                        <div className="h-10 w-10 rounded-full bg-slate-200 flex-shrink-0" />
+                        <div className="flex-1 space-y-2">
+                          <div className="h-4 w-3/4 rounded bg-slate-200" />
+                          <div className="h-3 w-full rounded bg-slate-200" />
+                          <div className="h-3 w-1/2 rounded bg-slate-200" />
+                        </div>
                       </div>
-                      <div className="h-6 w-20 rounded bg-slate-200" />
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-
-              {!notificationsLoading && notifications.length === 0 ? (
-                <div className="px-5 py-5 text-center text-sm text-slate-500">
-                  No notifications yet.
-                </div>
-              ) : null}
-
-              {!notificationsLoading && notifications.map((item) => {
-                const { Icon, bg } = iconMap[item.type];
-                const formattedAt = new Intl.DateTimeFormat("en-GB", {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                }).format(new Date(item.createdAt));
-
-                return (
-                  <div
-                    key={item.id}
-                    className="flex items-start gap-4 border-b border-slate-100 px-5 py-4"
-                    dir="rtl"
-                  >
-                    <div
-                      className="flex h-10 w-10 items-center justify-center rounded-full text-white"
-                      style={{ backgroundColor: bg }}
-                    >
-                      <Icon className="h-4 w-4" />
-                    </div>
-                    <div className="flex-1 text-right">
-                      <p className="text-[13px] font-semibold text-slate-800">{item.title}</p>
-                      <p className="mt-1 text-xs text-slate-500">{item.body}</p>
-                      <p className="mt-2 text-[11px] text-slate-400">{formattedAt}</p>
-                    </div>
-                    <button
-                      className="mt-1 min-w-[90px] self-center text-left text-xs font-semibold text-[#2146f5]"
-                      type="button"
-                      onClick={() => void markNotificationRead(item.id)}
-                    >
-                      {item.readAt ? "Read" : "Mark read"}
-                    </button>
+                    ))}
                   </div>
-                );
-              })}
+                ) : null}
+
+                {!notificationsLoading && notifications.length === 0 ? (
+                  <div className="px-5 py-5 text-center text-sm text-slate-500">
+                    No notifications yet.
+                  </div>
+                ) : null}
+
+                {!notificationsLoading &&
+                  notifications.map((item) => {
+                    const { Icon, bg } = iconMap[item.type];
+                    const formattedAt = new Intl.DateTimeFormat("en-GB", {
+                      dateStyle: "short",
+                      timeStyle: "short",
+                    }).format(new Date(item.createdAt));
+
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex items-start gap-4 border-b border-slate-100 px-5 py-4 hover:bg-slate-50 transition-colors"
+                        dir="rtl"
+                      >
+                        <div
+                          className="flex h-10 w-10 items-center justify-center rounded-full text-white flex-shrink-0"
+                          style={{ backgroundColor: bg }}
+                        >
+                          <Icon className="h-4 w-4" />
+                        </div>
+                        <div className="flex-1 text-right min-w-0">
+                          <p className="text-[13px] font-semibold text-slate-800">{item.title}</p>
+                          <p className="mt-1 text-xs text-slate-600 line-clamp-2">{item.body}</p>
+                          <p className="mt-2 text-[11px] text-slate-400">{formattedAt}</p>
+                        </div>
+                        <div className="flex items-center gap-2 self-center flex-shrink-0">
+                          <div className="relative group/btn">
+                            <button
+                              className={`inline-flex h-7 w-7 items-center justify-center rounded-full bg-white border border-slate-200 shadow-sm transition-colors ${processingNotificationId === item.id
+                                ? "opacity-50 cursor-not-allowed"
+                                : "cursor-pointer"
+                                } ${item.readAt
+                                  ? "text-green-600 hover:bg-green-50"
+                                  : "text-slate-600 hover:bg-slate-50"
+                                }`}
+                              type="button"
+                              onClick={() => void toggleNotificationRead(item.id, !!item.readAt)}
+                              disabled={processingNotificationId === item.id}
+                              aria-label={item.readAt ? "Mark as unread" : "Mark as read"}
+                            >
+                              {item.readAt ? (
+                                <CheckCircle className="h-3 w-3" />
+                              ) : (
+                                <Check className="h-3 w-3" />
+                              )}
+                            </button>
+                            {processingNotificationId !== item.id ? (
+                              <div className="absolute bottom-full left-0 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
+                                {item.readAt ? "Mark as Unread" : "Mark as Read"}
+                                <div className="absolute top-full left-4 -mt-1 border-4 border-transparent border-t-slate-900" />
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
             </div>
           </aside>
         </>

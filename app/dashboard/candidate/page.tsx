@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle, FileCheck, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { getSupabaseClient } from "@/lib/supabase-client";
 
 import CandidateDashboardShell from "./components/CandidateDashboardShell";
 import CandidateJobsGrid from "./components/CandidateJobsGrid";
@@ -109,6 +111,8 @@ export default function CandidateDashboardPage() {
   const [applyModalShouldRender, setApplyModalShouldRender] = useState(false);
   const [jobDetailsModalVisible, setJobDetailsModalVisible] = useState(false);
   const [jobDetailsModalShouldRender, setJobDetailsModalShouldRender] = useState(false);
+  const [candidateId, setCandidateId] = useState<string | null>(null);
+  const jobChannelRef = useRef<RealtimeChannel | null>(null);
 
   const fetchJobs = useCallback(async () => {
     setLoading(true);
@@ -254,6 +258,177 @@ export default function CandidateDashboardPage() {
   useEffect(() => {
     void fetchJobs();
   }, [fetchJobs]);
+
+  useEffect(() => {
+    void (async () => {
+      const meResponse = await fetch("/api/auth/me", { cache: "no-store" });
+      if (meResponse.ok) {
+        const mePayload = (await meResponse.json()) as {
+          user?: { candidate?: { id?: string } };
+        };
+        if (mePayload.user?.candidate?.id) {
+          setCandidateId(mePayload.user.candidate.id);
+        }
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (!candidateId) return;
+
+    const supabase = getSupabaseClient();
+
+    const channel = supabase
+      .channel(`candidate-jobs:${candidateId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "CandidateJobMatch",
+          filter: `candidateId=eq.${candidateId}`,
+        },
+        async (payload) => {
+          if (!payload.new) {
+            return;
+          }
+
+          const match = payload.new as {
+            id: string;
+            candidateId: string;
+            jobId: string;
+            scorePercent: number;
+          };
+
+          if (match.candidateId !== candidateId) {
+            return;
+          }
+
+          try {
+            const jobResponse = await fetch(`/api/jobs/${match.jobId}`, {
+              cache: "no-store",
+            });
+
+            if (!jobResponse.ok) {
+              return;
+            }
+
+            const jobPayload = (await jobResponse.json()) as {
+              error?: string;
+              job?: {
+                id: string;
+                title: string;
+                employer?: {
+                  companyName?: string | null;
+                  logoUrl?: string | null;
+                };
+                salesInteractionFormat?: string | null;
+                employmentType?: string | null;
+                employmentScope?: string | null;
+                baseSalary?: number | null;
+                averageTotalCompensation?: number | null;
+                languagesRequired?: string | null;
+                jobRegion?: string | null;
+                workLocation?: string | null;
+                publishedAt?: string | null;
+                status?: string;
+              };
+            };
+
+            if (!jobPayload.job || jobPayload.job.status !== "LIVE") {
+              return;
+            }
+
+            const job = jobPayload.job;
+
+            toast.info("A new job is published. Please check inbox and refresh the page.", {
+              duration: 5000,
+            });
+          } catch (error) {
+            console.error("Error fetching new job:", error);
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "JobPosting",
+          filter: "status=eq.LIVE",
+        },
+        async (payload) => {
+          if (!payload.new || !payload.old) {
+            return;
+          }
+
+          const oldJob = payload.old as { status: string };
+          const newJob = payload.new as {
+            id: string;
+            status: string;
+            publishedAt: string | null;
+          };
+
+          if (oldJob.status === "LIVE" || newJob.status !== "LIVE") {
+            return;
+          }
+
+          try {
+            const jobsResponse = await fetch("/api/jobs", {
+              cache: "no-store",
+            });
+
+            if (!jobsResponse.ok) {
+              return;
+            }
+
+            const jobsPayload = (await jobsResponse.json()) as {
+              error?: string;
+              jobs?: Array<{
+                id: string;
+                employerName: string;
+                title: string;
+                iconUrl?: string | null;
+                description?: string | null;
+                salesInteractionFormat?: string | null;
+                employmentType?: string | null;
+                employmentScope?: string | null;
+                baseSalary?: number | null;
+                averageTotalCompensation?: number | null;
+                languagesRequired?: string | null;
+                jobRegion?: string | null;
+                workLocation?: string | null;
+                publishedAt?: string | null;
+                scorePercent: number;
+                applied: boolean;
+              }>;
+            };
+
+            if (!jobsPayload.jobs) {
+              return;
+            }
+
+            const matchingJob = jobsPayload.jobs.find((j) => j.id === newJob.id);
+            if (!matchingJob || matchingJob.scorePercent < 50) {
+              return;
+            }
+
+            toast.info("A new job is published. Please check inbox and refresh the page.", {
+              duration: 5000,
+            });
+          } catch (error) {
+            console.error("Error fetching new job:", error);
+          }
+        },
+      )
+      .subscribe();
+
+    jobChannelRef.current = channel;
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [candidateId]);
 
   useEffect(() => {
     if (applyModalOpen) {
@@ -687,7 +862,6 @@ export default function CandidateDashboardPage() {
                   {applyingJobId ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Sending
                     </>
                   ) : (
                     "Send"

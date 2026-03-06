@@ -15,6 +15,7 @@ export const runtime = "nodejs";
 const notificationsPatchSchema = z.object({
   notificationId: z.string().min(1).optional(),
   markAll: z.boolean().optional(),
+  markAsUnread: z.boolean().optional(),
 });
 
 export async function GET(request: Request) {
@@ -72,7 +73,7 @@ export async function PATCH(request: Request) {
 
     const updated = await prisma.notification.updateMany({
       where: { id: body.notificationId, userId: auth.user.id },
-      data: { readAt: new Date() },
+      data: { readAt: body.markAsUnread ? null : new Date() },
     });
 
     if (updated.count === 0) {

@@ -132,7 +132,7 @@ export default function EmployerAdsToolbar({
             </button>
             */}
             <button
-              className="inline-flex h-10 items-center justify-center gap-1 rounded-[10px] bg-[#2146f5] px-4 text-xs font-semibold text-white"
+              className="inline-flex h-10 items-center justify-center gap-1 rounded-[10px] bg-[#2146f5] px-4 text-xs font-semibold text-white cursor-pointer"
               type="button"
               onClick={onCreateDraft}
             >

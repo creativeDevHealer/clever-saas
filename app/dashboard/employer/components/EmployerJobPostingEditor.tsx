@@ -1412,7 +1412,7 @@ export default function EmployerJobPostingEditor({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600"
+              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 cursor-pointer"
             >
               Cancel
             </button>
@@ -1503,7 +1503,7 @@ export default function EmployerJobPostingEditor({
                   }
                 }}
                 disabled={savingDraft || publishing}
-                className={`flex min-w-[120px] items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-70 ${savingDraft
+                className={`flex min-w-[120px] items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 ${savingDraft
                   ? "border-slate-400 bg-slate-400 text-white"
                   : "border-slate-300 text-slate-600"
                   }`}
@@ -1648,7 +1648,7 @@ export default function EmployerJobPostingEditor({
                 }
               }}
               disabled={submitting || publishing}
-              className="flex min-w-[100px] items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
+              className="flex min-w-[100px] items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
             >
               {publishing ? (
                 <Loader2 className="h-5 w-5 animate-spin" />
@@ -1681,7 +1681,7 @@ export default function EmployerJobPostingEditor({
                 onClick={() => {
                   setPublishConfirmOpen(false);
                 }}
-                className="rounded-xl border border-[#2146f5] bg-white px-4 py-2 text-sm font-semibold text-[#2146f5]"
+                className="rounded-xl border border-[#2146f5] bg-white px-4 py-2 text-sm font-semibold text-[#2146f5] cursor-pointer"
               >
                 Go back to editing
               </button>
@@ -1788,7 +1788,7 @@ export default function EmployerJobPostingEditor({
                   }
                 }}
                 disabled={publishing}
-                className="inline-flex min-w-[120px] items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
+                className="inline-flex min-w-[120px] items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {publishing ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

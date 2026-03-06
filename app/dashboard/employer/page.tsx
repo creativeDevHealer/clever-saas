@@ -1,8 +1,10 @@
 "use client";
 
 import { Loader2, Rocket, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { getSupabaseClient } from "@/lib/supabase-client";
 
 import EmployerAdsGrid from "./components/EmployerAdsGrid";
 import EmployerAdsToolbar from "./components/EmployerAdsToolbar";
@@ -170,6 +172,8 @@ export default function EmployerDashboard() {
   const [subscription, setSubscription] = useState<EmployerSubscription>(fallbackSubscription);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [employerId, setEmployerId] = useState<string | null>(null);
+  const applicationChannelRef = useRef<RealtimeChannel | null>(null);
 
   const [searchValue, setSearchValue] = useState("");
   const [sortValue, setSortValue] = useState<EmployerAdsSort>("none");
@@ -209,6 +213,7 @@ export default function EmployerDashboard() {
       const employerPayload = (await employerResponse.json()) as {
         error?: string;
         employer?: {
+          id?: string;
           postingDurationWeeks?: number | null;
           postingPackageSize?: number | null;
         };
@@ -235,6 +240,9 @@ export default function EmployerDashboard() {
 
       const subscriptionData = employerPayload.subscription;
       const employerData = employerPayload.employer;
+      if (employerData?.id) {
+        setEmployerId(employerData.id);
+      }
       const durationWeeks =
         subscriptionData?.durationWeeks ?? employerData?.postingDurationWeeks ?? 2;
       const packageSize =
@@ -257,6 +265,55 @@ export default function EmployerDashboard() {
   useEffect(() => {
     void fetchData();
   }, [fetchData]);
+
+  useEffect(() => {
+    if (!employerId) return;
+
+    const supabase = getSupabaseClient();
+
+    const channel = supabase
+      .channel(`applications:${employerId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "Application",
+          filter: `employerId=eq.${employerId}`,
+        },
+        (payload) => {
+          if (!payload.new) {
+            return;
+          }
+
+          const newApplication = payload.new as {
+            id: string;
+            jobId: string;
+            candidateId: string;
+            employerId: string;
+          };
+
+          if (newApplication.employerId !== employerId) {
+            return;
+          }
+
+          setPostings((prev) =>
+            prev.map((posting) =>
+              posting.id === newApplication.jobId
+                ? { ...posting, applicants: posting.applicants + 1 }
+                : posting
+            )
+          );
+        },
+      )
+      .subscribe();
+
+    applicationChannelRef.current = channel;
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [employerId]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -790,7 +847,7 @@ export default function EmployerDashboard() {
                   setPublishConfirmOpen(false);
                   setPostingToPublish(null);
                 }}
-                className="rounded-xl border border-[#2146f5] bg-white px-4 py-2 text-sm font-semibold text-[#2146f5]"
+                className="rounded-xl border border-[#2146f5] bg-white px-4 py-2 text-sm font-semibold text-[#2146f5] cursor-pointer"
               >
                 Go back to editing
               </button>
@@ -798,7 +855,7 @@ export default function EmployerDashboard() {
                 type="button"
                 onClick={confirmPublishPosting}
                 disabled={submitting}
-                className="inline-flex min-w-[90px] min-h-[40px] items-center justify-center rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
+                className="inline-flex min-w-[90px] min-h-[40px] items-center justify-center rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {submitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -831,7 +888,7 @@ export default function EmployerDashboard() {
                   setDeleteConfirmOpen(false);
                   setPostingToDelete(null);
                 }}
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-600"
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-600 cursor-pointer"
               >
                 Cancel
               </button>
@@ -839,7 +896,7 @@ export default function EmployerDashboard() {
                 type="button"
                 onClick={confirmDeletePosting}
                 disabled={submitting}
-                className="inline-flex min-w-[90px] min-h-[40px] items-center justify-center rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
+                className="inline-flex min-w-[90px] min-h-[40px] items-center justify-center rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {submitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

@@ -67,7 +67,7 @@ export default function RootLayout({
         className={`${discoveryFont.variable} font-sans antialiased`}
       >
         {children}
-        <Toaster position="top-center" richColors />
+        <Toaster position="top-center" richColors duration={3000} />
       </body>
     </html>
   );
