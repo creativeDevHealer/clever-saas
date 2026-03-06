@@ -478,7 +478,6 @@ export default function CandidateOnboardingStepTwoPage() {
           <div className="mx-auto mt-8 w-full max-w-[760px]">
             <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-[0_12px_35px_rgba(15,23,42,0.08)]">
               <div className="space-y-6">
-                {/* 1. Add Profile Photo */}
                 <div>
                   <RequiredFieldLabel>Add Profile Photo</RequiredFieldLabel>
                   <div className="mt-4 flex flex-col items-center">
@@ -535,167 +534,171 @@ export default function CandidateOnboardingStepTwoPage() {
                   </div>
                 </div>
 
-                {/* 2. First Name */}
-                <div>
-                  <RequiredFieldLabel>First Name</RequiredFieldLabel>
-                  <input
-                    value={firstName}
-                    onChange={(e) => setFirstName(e.target.value)}
-                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                    placeholder="e.g. John"
-                  />
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <RequiredFieldLabel>First Name</RequiredFieldLabel>
+                    <input
+                      value={firstName}
+                      onChange={(e) => setFirstName(e.target.value)}
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="e.g. John"
+                    />
+                  </div>
+
+                  <div>
+                    <RequiredFieldLabel>Last Name</RequiredFieldLabel>
+                    <input
+                      value={lastName}
+                      onChange={(e) => setLastName(e.target.value)}
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="e.g. Doe"
+                    />
+                  </div>
                 </div>
 
-                {/* 3. Last Name */}
-                <div>
-                  <RequiredFieldLabel>Last Name</RequiredFieldLabel>
-                  <input
-                    value={lastName}
-                    onChange={(e) => setLastName(e.target.value)}
-                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                    placeholder="e.g. Doe"
-                  />
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <RequiredFieldLabel>Phone Number</RequiredFieldLabel>
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="e.g. 0501234567"
+                    />
+                    <p className="mt-1 text-xs text-slate-500">Prefilled from signup, editable</p>
+                  </div>
+
+                  <div>
+                    <RequiredFieldLabel>Email Address</RequiredFieldLabel>
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="e.g. john@example.com"
+                    />
+                    <p className="mt-1 text-xs text-slate-500">Prefilled from signup, editable</p>
+                  </div>
                 </div>
 
-                {/* 4. Phone Number */}
-                <div>
-                  <RequiredFieldLabel>Phone Number</RequiredFieldLabel>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                    placeholder="e.g. 0501234567"
-                  />
-                  <p className="mt-1 text-xs text-slate-500">Prefilled from signup, editable</p>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <RequiredFieldLabel>Job Region</RequiredFieldLabel>
+                    <Select
+                      value={jobRegion}
+                      options={JOB_REGION_OPTIONS}
+                      onChange={setJobRegion}
+                      placeholder="Select region"
+                    />
+                  </div>
+
+                  <div>
+                    <RequiredFieldLabel>Sales Agent Type</RequiredFieldLabel>
+                    <MultiSelect
+                      value={agentTypes}
+                      options={SALES_INTERACTION_FORMAT_OPTIONS}
+                      onChange={setAgentTypes}
+                      placeholder="Select agent types"
+                    />
+                  </div>
                 </div>
 
-                {/* 5. Email Address */}
-                <div>
-                  <RequiredFieldLabel>Email Address</RequiredFieldLabel>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                    placeholder="e.g. john@example.com"
-                  />
-                  <p className="mt-1 text-xs text-slate-500">Prefilled from signup, editable</p>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-sm font-medium text-slate-700">City of Residence</label>
+                    <input
+                      value={residenceCity}
+                      onChange={(e) => setResidenceCity(e.target.value)}
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="e.g. Tel Aviv"
+                    />
+                  </div>
+
+                  <div>
+                    <RequiredFieldLabel>Availability to Start Work</RequiredFieldLabel>
+                    <Select
+                      value={availability}
+                      options={AVAILABILITY_OPTIONS}
+                      onChange={setAvailability}
+                      placeholder="Select availability"
+                    />
+                  </div>
                 </div>
 
-                {/* 6. Job Region */}
-                <div>
-                  <RequiredFieldLabel>Job Region</RequiredFieldLabel>
-                  <Select
-                    value={jobRegion}
-                    options={JOB_REGION_OPTIONS}
-                    onChange={setJobRegion}
-                    placeholder="Select region"
-                  />
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <RequiredFieldLabel>Employment Scope</RequiredFieldLabel>
+                    <MultiSelect
+                      value={employmentScope}
+                      options={EMPLOYMENT_SCOPE_OPTIONS}
+                      onChange={setEmploymentScope}
+                      placeholder="Select employment scope"
+                    />
+                  </div>
+
+                  <div>
+                    <RequiredFieldLabel>Employment Type</RequiredFieldLabel>
+                    <Select
+                      value={employmentType}
+                      options={EMPLOYMENT_TYPE_OPTIONS}
+                      onChange={setEmploymentType}
+                      placeholder="Select employment type"
+                    />
+                  </div>
                 </div>
 
-                {/* 7. Sales Agent Type */}
-                <div>
-                  <RequiredFieldLabel>Sales Agent Type</RequiredFieldLabel>
-                  <MultiSelect
-                    value={agentTypes}
-                    options={SALES_INTERACTION_FORMAT_OPTIONS}
-                    onChange={setAgentTypes}
-                    placeholder="Select agent types"
-                  />
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <RequiredFieldLabel>Lead Origin / Lead Type(s)</RequiredFieldLabel>
+                    <MultiSelect
+                      value={leadTypes}
+                      options={LEAD_ORIGIN_OPTIONS}
+                      onChange={setLeadTypes}
+                      placeholder="Select lead types"
+                    />
+                  </div>
+
+                  <div>
+                    <RequiredFieldLabel>Base Salary Expectation (Min)</RequiredFieldLabel>
+                    <input
+                      type="number"
+                      value={baseSalary}
+                      onChange={(e) => setBaseSalary(e.target.value)}
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="e.g. 12000"
+                    />
+                  </div>
                 </div>
 
-                {/* 8. City of Residence */}
-                <div>
-                  <label className="text-sm font-medium text-slate-700">City of Residence</label>
-                  <input
-                    value={residenceCity}
-                    onChange={(e) => setResidenceCity(e.target.value)}
-                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                    placeholder="e.g. Tel Aviv"
-                  />
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <RequiredFieldLabel>Total Compensation Expectation (Min)</RequiredFieldLabel>
+                    <input
+                      type="number"
+                      value={totalSalary}
+                      onChange={(e) => setTotalSalary(e.target.value)}
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="e.g. 18000"
+                    />
+                  </div>
+
+                  <div>
+                    <RequiredFieldLabel>Languages</RequiredFieldLabel>
+                    <MultiSelect
+                      value={languages}
+                      options={LANGUAGE_OPTIONS}
+                      onChange={setLanguages}
+                      placeholder="Select languages"
+                    />
+                  </div>
                 </div>
 
-                {/* 9. Availability to Start Work */}
-                <div>
-                  <RequiredFieldLabel>Availability to Start Work</RequiredFieldLabel>
-                  <Select
-                    value={availability}
-                    options={AVAILABILITY_OPTIONS}
-                    onChange={setAvailability}
-                    placeholder="Select availability"
-                  />
-                </div>
 
-                {/* 10. Employment Scope */}
-                <div>
-                  <RequiredFieldLabel>Employment Scope</RequiredFieldLabel>
-                  <MultiSelect
-                    value={employmentScope}
-                    options={EMPLOYMENT_SCOPE_OPTIONS}
-                    onChange={setEmploymentScope}
-                    placeholder="Select employment scope"
-                  />
-                </div>
 
-                {/* 11. Employment Type */}
-                <div>
-                  <RequiredFieldLabel>Employment Type</RequiredFieldLabel>
-                  <Select
-                    value={employmentType}
-                    options={EMPLOYMENT_TYPE_OPTIONS}
-                    onChange={setEmploymentType}
-                    placeholder="Select employment type"
-                  />
-                </div>
 
-                {/* 12. Lead Origin / Lead Type(s) */}
-                <div>
-                  <RequiredFieldLabel>Lead Origin / Lead Type(s)</RequiredFieldLabel>
-                  <MultiSelect
-                    value={leadTypes}
-                    options={LEAD_ORIGIN_OPTIONS}
-                    onChange={setLeadTypes}
-                    placeholder="Select lead types"
-                  />
-                </div>
 
-                {/* 13. Base Salary Expectation (Min) */}
-                <div>
-                  <RequiredFieldLabel>Base Salary Expectation (Min)</RequiredFieldLabel>
-                  <input
-                    type="number"
-                    value={baseSalary}
-                    onChange={(e) => setBaseSalary(e.target.value)}
-                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                    placeholder="e.g. 12000"
-                  />
-                </div>
-
-                {/* 14. Total Compensation Expectation (Min) */}
-                <div>
-                  <RequiredFieldLabel>Total Compensation Expectation (Min)</RequiredFieldLabel>
-                  <input
-                    type="number"
-                    value={totalSalary}
-                    onChange={(e) => setTotalSalary(e.target.value)}
-                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                    placeholder="e.g. 18000"
-                  />
-                </div>
-
-                {/* 15. Languages */}
-                <div>
-                  <RequiredFieldLabel>Languages</RequiredFieldLabel>
-                  <MultiSelect
-                    value={languages}
-                    options={LANGUAGE_OPTIONS}
-                    onChange={setLanguages}
-                    placeholder="Select languages"
-                  />
-                </div>
-
-                {/* 16. Benefits / Perks (Candidate Preferences) */}
                 <div>
                   <label className="text-sm font-medium text-slate-700">
                     Benefits / Perks (Candidate Preferences)

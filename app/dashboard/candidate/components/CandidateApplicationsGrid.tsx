@@ -1,4 +1,4 @@
-import { Mail, Star } from "lucide-react";
+import { Mail, Star, X } from "lucide-react";
 
 type ApplicationStatus = "new" | "contacted" | "interview" | "hired";
 
@@ -29,6 +29,55 @@ const statusUi: Record<ApplicationStatus, { label: string; className: string }> 
   interview: { label: "Interview scheduled", className: "bg-[#FFF4DE] text-[#A26A0A]" },
   hired: { label: "Hired", className: "bg-[#E7F8EA] text-[#3B8A4B]" },
 };
+
+function MatchProgressBar({ match }: { match: number }) {
+  const matchPercent = Math.max(0, Math.min(100, match));
+  const circlePosition = matchPercent;
+
+  let borderColor = "#02A391";
+  if (matchPercent <= 33.33) {
+    borderColor = "#FF98BD";
+  } else if (matchPercent <= 66.66) {
+    borderColor = "#FFB561";
+  }
+
+  return (
+    <div className="mt-4 pt-4 border-t border-slate-200">
+      <div className="relative h-2 w-full overflow-visible">
+        <div
+          className="absolute left-0 top-0 h-full bg-[#FF98BD] rounded-full"
+          style={{ width: "calc(33.33% - 2px)" }}
+        />
+        <div
+          className="absolute left-0 top-0 h-full bg-[#FFB561] rounded-full"
+          style={{
+            left: "calc(33.33% + 2px)",
+            width: "calc(33.33% - 4px)"
+          }}
+        />
+        <div
+          className="absolute left-0 top-0 h-full bg-[#02A391] rounded-full"
+          style={{
+            left: "calc(66.66% + 2px)",
+            width: "calc(33.34% - 2px)"
+          }}
+        />
+        <div
+          className="absolute top-1/2 -translate-y-1/2 h-4 w-4 rounded-full bg-white border-2 shadow-md transition-all duration-300 z-10"
+          style={{
+            left: `calc(${circlePosition}% - 10px)`,
+            borderColor: borderColor
+          }}
+        />
+      </div>
+      <div className="mt-2 flex justify-end">
+        <span className="text-sm font-semibold text-slate-900">
+          {matchPercent}% Match
+        </span>
+      </div>
+    </div>
+  );
+}
 
 function ApplicationCardSkeleton() {
   return (
@@ -74,61 +123,93 @@ function ApplicationCard({
   bookmarkingId: string | null;
 }) {
   const status = statusUi[application.status];
+  const isWithdrawing = withdrawingId === application.id;
+  const isBookmarking = bookmarkingId === application.id;
+  const isProcessing = isWithdrawing || isBookmarking;
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-shadow hover:shadow-[0_18px_40px_rgba(15,23,42,0.1)]">
-      <div className="flex items-start justify-between mb-4">
-        <div className="flex-1 min-w-0 text-right">
-          <h3 className="font-semibold text-slate-900 truncate">{application.title}</h3>
-          <p className="mt-1 text-sm text-slate-600 truncate">{application.company}</p>
-          <p className="mt-1 text-xs text-slate-400">Updated: {application.updatedAt}</p>
-        </div>
-        <span className={`rounded-full px-3 py-1 text-xs font-semibold ml-2 flex-shrink-0 ${status.className}`}>
-          {status.label}
-        </span>
-      </div>
-
-      <div className="space-y-3 mb-4">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="rounded-full bg-[#E6F8F5] px-3 py-1 text-xs font-semibold text-[#0f8f7d]">
-            Match {application.matchPercent}%
-          </span>
-        </div>
-      </div>
-
-      <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          {application.note ? (
+    <div className="group relative rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-shadow hover:shadow-[0_18px_40px_rgba(15,23,42,0.1)] overflow-hidden">
+      {/* Hover overlay with action buttons */}
+      <div className="absolute inset-0 bg-slate-100/20 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity duration-200 rounded-2xl z-10 flex items-center justify-center gap-3">
+        {application.note ? (
+          <div className="relative group/btn">
             <button
               type="button"
               onClick={() => onViewNote(application.note!)}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50"
+              disabled={isProcessing}
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing
+                ? "opacity-50 cursor-not-allowed"
+                : "hover:bg-slate-50 cursor-pointer"
+                }`}
               aria-label="View application note"
             >
               <Mail className="h-4 w-4" />
             </button>
-          ) : null}
+            {!isProcessing ? (
+              <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
+                View Note
+                <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        <div className="relative group/btn">
           <button
             type="button"
             onClick={() => onToggleBookmark(application.id)}
-            disabled={bookmarkingId === application.id}
-            className="rounded-lg border border-slate-200 p-1.5 text-slate-500 disabled:opacity-50"
+            disabled={isBookmarking}
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 shadow-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${application.bookmarked
+              ? "text-[#F5B942] hover:bg-yellow-50"
+              : "text-slate-500 hover:bg-slate-50"
+              }`}
             aria-label={application.bookmarked ? "Remove bookmark" : "Bookmark application"}
           >
             <Star
               className={`h-4 w-4 ${application.bookmarked ? "fill-[#F5B942] text-[#F5B942]" : ""}`}
             />
           </button>
+          {!isBookmarking ? (
+            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
+              {application.bookmarked ? "Remove Bookmark" : "Add Bookmark"}
+              <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
+            </div>
+          ) : null}
         </div>
-        <button
-          type="button"
-          onClick={() => onWithdraw(application.id)}
-          disabled={withdrawingId === application.id}
-          className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {withdrawingId === application.id ? "Withdrawing..." : "Withdraw"}
-        </button>
+        <div className="relative group/btn">
+          <button
+            type="button"
+            onClick={() => onWithdraw(application.id)}
+            disabled={isWithdrawing}
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-red-600 shadow-md transition-colors cursor-pointer ${isWithdrawing
+              ? "opacity-50 cursor-not-allowed"
+              : "hover:bg-red-50 cursor-pointer"
+              }`}
+            aria-label="Withdraw application"
+          >
+            <X className="h-4 w-4" />
+          </button>
+          {!isWithdrawing ? (
+            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
+              Withdraw
+              <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
+            </div>
+          ) : null}
+        </div>
       </div>
+
+      <div className="flex items-center justify-end mb-3">
+        <span className={`rounded-full px-3 py-1.5 text-xs font-semibold flex-shrink-0 ${status.className}`}>
+          {status.label}
+        </span>
+      </div>
+
+      <div className="mb-3">
+        <h3 className="text-base font-semibold text-slate-900 truncate mb-1">{application.title}</h3>
+        <p className="text-xs text-slate-500 truncate">{application.company}</p>
+        <p className="text-xs text-slate-400 mt-1">Updated: {application.updatedAt}</p>
+      </div>
+
+      <MatchProgressBar match={application.matchPercent} />
     </div>
   );
 }

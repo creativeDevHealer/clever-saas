@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import CandidateApplicationsGrid from "../components/CandidateApplicationsGrid";
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
+import CandidateFilterSelect from "../components/CandidateFilterSelect";
 
 type ApplicationStatus = "new" | "contacted" | "interview" | "hired";
 
@@ -201,17 +202,19 @@ export default function CandidateJobsPage() {
               className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
               placeholder="Search by company or role"
             />
-            <select
+            <CandidateFilterSelect
               value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value as ApplicationStatus | "all")}
-              className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-            >
-              <option value="all">All statuses</option>
-              <option value="new">Application sent</option>
-              <option value="contacted">Contacted</option>
-              <option value="interview">Interview scheduled</option>
-              <option value="hired">Hired</option>
-            </select>
+              onChange={(value) => setStatusFilter(value as ApplicationStatus | "all")}
+              options={[
+                { value: "all", label: "All statuses" },
+                { value: "new", label: "Application sent" },
+                { value: "contacted", label: "Contacted" },
+                { value: "interview", label: "Interview scheduled" },
+                { value: "hired", label: "Hired" },
+              ]}
+              placeholder="All statuses"
+              className="w-[180px]"
+            />
             <label className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-600">
               <input
                 type="checkbox"

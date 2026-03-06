@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Search, Smile } from "lucide-react";
 
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
+import CandidateMessagesToolbar from "../components/CandidateMessagesToolbar";
 
 type CandidateThread = {
   id: string;
@@ -11,6 +13,7 @@ type CandidateThread = {
   role: string;
   preview: string;
   unread: boolean;
+  updatedAt: string;
 };
 
 type CandidateMessage = {
@@ -20,7 +23,16 @@ type CandidateMessage = {
   at: string;
 };
 
+function getInitials(name: string) {
+  const chunks = name.trim().split(/\s+/).filter(Boolean);
+  if (chunks.length === 0) return "U";
+  if (chunks.length === 1) return chunks[0].slice(0, 1).toUpperCase();
+  return `${chunks[0].slice(0, 1)}${chunks[chunks.length - 1].slice(0, 1)}`.toUpperCase();
+}
+
 export default function CandidateMessagesPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [threads, setThreads] = useState<CandidateThread[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [messages, setMessages] = useState<CandidateMessage[]>([]);
@@ -29,7 +41,22 @@ export default function CandidateMessagesPage() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState("");
+  const [userInitials, setUserInitials] = useState("U");
   const canSendMessages = true;
+
+  useEffect(() => {
+    void (async () => {
+      const meResponse = await fetch("/api/auth/me", { cache: "no-store" });
+      if (meResponse.ok) {
+        const mePayload = (await meResponse.json()) as {
+          user?: { fullName?: string };
+        };
+        if (mePayload.user?.fullName) {
+          setUserInitials(getInitials(mePayload.user.fullName));
+        }
+      }
+    })();
+  }, []);
 
   const fetchConversations = useCallback(async () => {
     setThreadsLoading(true);
@@ -44,6 +71,7 @@ export default function CandidateMessagesPage() {
           employer: { companyName?: string | null; fullName: string };
           job?: { title: string } | null;
           lastMessage?: { body: string; sender?: { role?: "CANDIDATE" | "EMPLOYER" } } | null;
+          updatedAt: string;
         }>;
       };
 
@@ -57,22 +85,38 @@ export default function CandidateMessagesPage() {
         return;
       }
 
+      const formatter = new Intl.DateTimeFormat("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      });
+
       const mapped = payload.conversations.map((conversation) => ({
         id: conversation.id,
         employer: conversation.employer.companyName || conversation.employer.fullName,
         role: conversation.job?.title ?? "General conversation",
         preview: conversation.lastMessage?.body ?? "No messages yet",
         unread: Boolean(conversation.lastMessage?.sender?.role === "EMPLOYER"),
+        updatedAt: formatter.format(new Date(conversation.updatedAt)),
       }));
 
       setThreads(mapped);
-      setSelectedId((prev) => {
-        if (prev && mapped.some((thread) => thread.id === prev)) {
-          return prev;
-        }
-        return mapped[0]?.id ?? "";
-      });
 
+      // Check URL for conversation ID on initial load
+      const conversationIdFromUrl = new URLSearchParams(window.location.search).get("conversation");
+      if (conversationIdFromUrl && mapped.some((thread) => thread.id === conversationIdFromUrl)) {
+        setSelectedId(conversationIdFromUrl);
+      } else {
+        const firstId = mapped[0]?.id ?? "";
+        if (firstId && !conversationIdFromUrl) {
+          router.replace(`/dashboard/candidate/messages?conversation=${firstId}`, { scroll: false });
+        }
+        if (firstId) {
+          setSelectedId(firstId);
+        }
+      }
       if (mapped.length === 0) {
         setMessages([]);
       }
@@ -136,21 +180,39 @@ export default function CandidateMessagesPage() {
     }
   }, []);
 
+  // Load threads only once on initial mount
   useEffect(() => {
     void fetchConversations();
-  }, [fetchConversations]);
+  }, []);
 
+  // Load messages when selectedId changes
   useEffect(() => {
-    void loadMessages(selectedId);
+    if (selectedId) {
+      void loadMessages(selectedId);
+    }
   }, [selectedId, loadMessages]);
 
+  // Sync URL when conversation ID from URL changes
+  useEffect(() => {
+    const conversationIdFromUrl = searchParams.get("conversation");
+    if (conversationIdFromUrl && conversationIdFromUrl !== selectedId) {
+      setSelectedId(conversationIdFromUrl);
+    }
+  }, [searchParams, selectedId]);
+
   const visibleThreads = useMemo(() => {
+
     const q = search.trim().toLowerCase();
     if (!q) return threads;
     return threads.filter((thread) =>
       `${thread.employer} ${thread.role} ${thread.preview}`.toLowerCase().includes(q),
     );
   }, [threads, search]);
+
+  const unreadCount = useMemo(
+    () => threads.filter((thread) => thread.unread).length,
+    [threads],
+  );
 
   const selectedThread = visibleThreads.find((thread) => thread.id === selectedId) ?? visibleThreads[0];
 
@@ -188,112 +250,168 @@ export default function CandidateMessagesPage() {
       }
 
       setDraft("");
-      await Promise.all([loadMessages(selectedThread.id), fetchConversations()]);
+      await loadMessages(selectedThread.id);
     } catch {
       setError("Unexpected network error while sending message.");
     }
   };
 
   return (
-    <CandidateDashboardShell>
-      <section className="h-full px-6 py-6">
-        {error ? (
-          <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+    <CandidateDashboardShell
+      toolbar={
+        <CandidateMessagesToolbar
+          totalThreads={threads.length}
+          unreadCount={unreadCount}
+        />
+      }
+    >
+      {error ? (
+        <div className="px-6 pt-6">
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
             {error}
           </div>
-        ) : null}
+        </div>
+      ) : null}
 
+      <section className="h-full px-6 py-6">
         <div className="grid h-full min-h-[560px] gap-6 lg:grid-cols-[320px_1fr]">
           <aside className="flex h-full min-h-[520px] flex-col rounded-2xl border border-[#E6ECFF] bg-white shadow-[0_20px_50px_rgba(15,23,42,0.05)]" dir="rtl">
             <div className="border-b border-[#EEF2FF] px-5 py-4">
-              <p className="text-sm font-semibold text-slate-800">Messages</p>
+              <p className="text-sm font-semibold text-slate-800">Threads {visibleThreads.length}</p>
               <div className="relative mt-4">
                 <Search className="absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   className="w-full rounded-full border border-[#E2E8FF] bg-[#F7F9FF] py-2 pl-4 pr-10 text-sm text-slate-600 placeholder:text-slate-400 focus:outline-none"
-                  placeholder="Search threads..."
+                  placeholder="...Search messages"
                 />
               </div>
             </div>
             <div className="flex-1 divide-y divide-[#EEF2FF] overflow-y-auto">
-              {visibleThreads.map((thread) => (
-                <button
-                  key={thread.id}
-                  type="button"
-                  onClick={() => selectThread(thread.id)}
-                  className={`w-full px-5 py-4 text-right ${thread.id === selectedThread?.id ? "bg-[#F5F7FF]" : "bg-white"
-                    }`}
-                >
-                  <p className="text-sm font-semibold text-slate-800">{thread.employer}</p>
-                  <p className="mt-1 text-xs text-slate-500">{thread.role}</p>
-                  <div className="mt-2 flex items-center justify-between">
-                    <p className="text-xs text-slate-400">{thread.preview}</p>
-                    {thread.unread ? <span className="h-2 w-2 rounded-full bg-[#ff6b6b]" /> : null}
-                  </div>
-                </button>
-              ))}
               {threadsLoading ? (
-                <div className="px-5 py-5 text-center text-xs text-slate-500">
-                  Loading threads...
-                </div>
-              ) : null}
+                <>
+                  {[...Array(3)].map((_, index) => (
+                    <div key={`thread-skeleton-${index}`} className="flex w-full items-start justify-between gap-3 px-5 py-4 text-right">
+                      <div className="flex-1 min-w-0">
+                        <div className="h-4 w-32 bg-slate-200 rounded animate-pulse mb-2" />
+                        <div className="h-3 w-full bg-slate-200 rounded animate-pulse mb-2" />
+                        <div className="h-3 w-20 bg-slate-200 rounded animate-pulse" />
+                      </div>
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <div className="h-9 w-9 rounded-full bg-slate-200 animate-pulse" />
+                      </div>
+                    </div>
+                  ))}
+                </>
+              ) : (
+                visibleThreads.map((thread) => (
+                  <button
+                    key={thread.id}
+                    type="button"
+                    onClick={() => selectThread(thread.id)}
+                    className={`flex w-full items-start justify-between gap-3 px-5 py-4 text-right ${thread.id === selectedThread?.id ? "bg-[#F5F7FF]" : "bg-white"
+                      }`}
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-slate-800 truncate">{thread.employer}</p>
+                      <p className="mt-1 text-xs text-slate-400 line-clamp-2">{thread.preview}</p>
+                      <p className="mt-2 text-[11px] text-slate-400">{thread.updatedAt}</p>
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      {thread.unread ? <span className="mt-1 h-2 w-2 rounded-full bg-[#ff6b6b]" /> : null}
+                      <div className="h-9 w-9 rounded-full bg-gradient-to-br from-[#f7b6d2] to-[#a9d7ff]" />
+                    </div>
+                  </button>
+                ))
+              )}
             </div>
           </aside>
-
           <div className="flex h-full min-h-[520px] flex-col rounded-2xl border border-[#E6ECFF] bg-white shadow-[0_20px_50px_rgba(15,23,42,0.05)]" dir="rtl">
             {selectedThread ? (
               <>
-                <div className="border-b border-[#EEF2FF] px-5 py-4">
-                  <p className="text-sm font-semibold text-slate-800">{selectedThread.employer}</p>
-                  <p className="text-xs text-slate-400">{selectedThread.role}</p>
+                <div className="flex items-center gap-3 border-b border-[#EEF2FF] px-5 py-4">
+                  <div className="h-10 w-10 rounded-full bg-gradient-to-br from-[#f7b6d2] to-[#a9d7ff]" />
+                  <div>
+                    <p className="text-sm font-semibold text-slate-800">{selectedThread.employer}</p>
+                    <p className="text-xs text-slate-400">{selectedThread.role}</p>
+                  </div>
                 </div>
 
                 <div className="flex-1 overflow-y-auto px-5 py-4">
                   <div className="space-y-3">
-                    {messages.map((message) => (
-                      <div
-                        key={message.id}
-                        className={`flex ${message.from === "candidate" ? "justify-end" : "justify-start"}`}
-                      >
+                    {messagesLoading ? (
+                      <>
+                        {[...Array(4)].map((_, index) => (
+                          <div
+                            key={`message-skeleton-${index}`}
+                            className={`flex ${index % 2 === 0 ? "justify-start" : "justify-end"}`}
+                          >
+                            <div className="max-w-[65%] rounded-2xl px-4 py-2">
+                              <div className="h-4 w-48 bg-slate-200 rounded animate-pulse mb-2" />
+                              <div className="h-3 w-16 bg-slate-200 rounded animate-pulse" />
+                            </div>
+                          </div>
+                        ))}
+                      </>
+                    ) : (
+                      messages.map((message) => (
                         <div
-                          className={`max-w-[65%] rounded-2xl px-4 py-2 text-sm ${message.from === "candidate"
+                          key={message.id}
+                          className={`flex ${message.from === "candidate" ? "justify-start" : "justify-end"}`}
+                        >
+                          <div
+                            className={`max-w-[65%] rounded-2xl px-4 py-2 text-sm ${message.from === "candidate"
                               ? "bg-[#2146f5] text-white"
                               : "bg-[#D7F7F4] text-[#0f8f7d]"
-                            }`}
-                        >
-                          <p>{message.body}</p>
-                          <p className={`mt-1 text-[11px] ${message.from === "candidate" ? "text-white/70" : "text-[#0f8f7d]/70"}`}>
-                            {message.at}
-                          </p>
+                              }`}
+                          >
+                            <p>{message.body}</p>
+                            <p className={`mt-1 text-[11px] ${message.from === "candidate" ? "text-white/70" : "text-[#0f8f7d]/70"}`}>
+                              {message.at}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                    {messagesLoading ? (
-                      <p className="text-center text-xs text-slate-500">Loading messages...</p>
-                    ) : null}
+                      ))
+                    )}
                   </div>
                 </div>
 
-                <div className="border-t border-[#EEF2FF] px-5 py-4">
+                <div className="relative border-t border-[#EEF2FF] px-5 py-4">
                   {canSendMessages ? (
-                    <div className="relative">
-                      <input
-                        value={draft}
-                        onChange={(event) => setDraft(event.target.value)}
-                        className="w-full rounded-full border border-[#E2E8FF] bg-[#F7F9FF] py-3 pl-12 pr-11 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
-                        placeholder="Write message..."
-                      />
-                      <button
-                        className="absolute left-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-[#2146f5] text-white"
-                        type="button"
-                        onClick={sendMessage}
-                      >
-                        <ArrowLeft className="h-4 w-4" />
-                      </button>
-                      <Smile className="absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[#6B7385]" />
-                    </div>
+                    <>
+                      <div className="relative">
+                        <input
+                          value={draft}
+                          onChange={(event) => setDraft(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" && !event.shiftKey) {
+                              event.preventDefault();
+                              void sendMessage();
+                            }
+                          }}
+                          className="w-full rounded-full border border-[#E2E8FF] bg-[#F7F9FF] py-3 pl-12 pr-11 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
+                          placeholder="...Type message"
+                        />
+                        <div className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center gap-2">
+                          <button
+                            type="button"
+                            className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 cursor-pointer"
+                            aria-label="Emoji"
+                          >
+                            <Smile className="h-5 w-5 text-[#6B7385]" />
+                          </button>
+                          <button
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2146f5] text-white cursor-pointer"
+                            type="button"
+                            onClick={sendMessage}
+                            aria-label="Send message"
+                          >
+                            <ArrowLeft className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                    </>
                   ) : (
                     <div className="rounded-xl border border-[#E2E8FF] bg-[#F7F9FF] px-4 py-3 text-sm text-slate-600">
                       Messaging is employer-initiated. You can receive updates here.
@@ -302,9 +420,31 @@ export default function CandidateMessagesPage() {
                 </div>
               </>
             ) : (
-              <div className="flex h-full items-center justify-center text-sm text-slate-500">
-                No message thread selected.
-              </div>
+              <>
+                <div className="flex items-center gap-3 border-b border-[#EEF2FF] px-5 py-4">
+                  <div className="h-10 w-10 rounded-full bg-slate-200 animate-pulse" />
+                  <div className="flex-1">
+                    <div className="h-4 w-32 bg-slate-200 rounded animate-pulse mb-2" />
+                    <div className="h-3 w-24 bg-slate-200 rounded animate-pulse" />
+                  </div>
+                </div>
+
+                <div className="flex-1 overflow-y-auto px-5 py-4">
+                  <div className="space-y-3">
+                    {[...Array(4)].map((_, index) => (
+                      <div
+                        key={`message-skeleton-${index}`}
+                        className={`flex ${index % 2 === 0 ? "justify-start" : "justify-end"}`}
+                      >
+                        <div className="max-w-[65%] rounded-2xl px-4 py-2">
+                          <div className="h-4 w-48 bg-slate-200 rounded animate-pulse mb-2" />
+                          <div className="h-3 w-16 bg-slate-200 rounded animate-pulse" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
             )}
           </div>
         </div>

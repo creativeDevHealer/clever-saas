@@ -89,7 +89,7 @@ export async function GET(request: Request) {
     const candidateIds = Array.from(new Set(applications.map((application) => application.candidateId)));
     const jobIds = Array.from(new Set(applications.map((application) => application.jobId)));
 
-    const [matches, favorites] = await Promise.all([
+    const [matches, favorites, conversations] = await Promise.all([
       prisma.candidateJobMatch.findMany({
         where: {
           candidateId: { in: candidateIds },
@@ -103,6 +103,17 @@ export async function GET(request: Request) {
         },
         select: { candidateId: true },
       }),
+      prisma.conversation.findMany({
+        where: {
+          employerId: auth.user.employer.id,
+          candidateId: { in: candidateIds },
+        },
+        select: {
+          id: true,
+          candidateId: true,
+          jobId: true,
+        },
+      }),
     ]);
 
     const matchByPair = new Map<string, number>();
@@ -112,8 +123,31 @@ export async function GET(request: Request) {
 
     const shortlistedCandidateIds = new Set(favorites.map((favorite) => favorite.candidateId));
 
+    const conversationIds = conversations.map((c) => c.id);
+    const messagesWithEmployer = await prisma.message.findMany({
+      where: {
+        conversationId: { in: conversationIds },
+        senderId: auth.user.id,
+      },
+      select: {
+        conversationId: true,
+      },
+      distinct: ["conversationId"],
+    });
+
+    const conversationIdsWithMessages = new Set(messagesWithEmployer.map((m) => m.conversationId));
+    const conversationKeysWithMessages = new Set<string>();
+    for (const conversation of conversations) {
+      if (conversationIdsWithMessages.has(conversation.id)) {
+        const key = `${conversation.candidateId}:${conversation.jobId ?? "null"}`;
+        conversationKeysWithMessages.add(key);
+      }
+    }
+
     const rows = applications.map((application) => {
       const matchKey = `${application.candidateId}:${application.jobId}`;
+      const conversationKey = `${application.candidateId}:${application.jobId}`;
+      const hasConversation = conversationKeysWithMessages.has(conversationKey);
 
       return {
         applicationId: application.id,
@@ -130,6 +164,7 @@ export async function GET(request: Request) {
         fitPercent: matchByPair.get(matchKey) ?? 0,
         updatedAt: application.updatedAt,
         shortlisted: shortlistedCandidateIds.has(application.candidate.id),
+        hasConversation,
       };
     });
 

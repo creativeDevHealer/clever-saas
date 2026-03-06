@@ -32,6 +32,7 @@ type CandidateRowWithMeta = EmployerCandidateRow & {
   jobId: string;
   updatedAtTs: number;
   profilePictureUrl: string | null;
+  hasConversation?: boolean;
 };
 
 function mapAgentType(value: string | null | undefined): EmployerAgentType {
@@ -109,6 +110,7 @@ export default function EmployerCandidatesPage() {
           stage: PipelineStageApi;
           fitPercent: number;
           updatedAt: string;
+          hasConversation?: boolean;
         }>;
       };
 
@@ -141,6 +143,7 @@ export default function EmployerCandidatesPage() {
           profilePictureUrl: (candidate as any).profilePictureUrl ?? null,
           jobId: candidate.jobId,
           updatedAtTs: new Date(candidate.updatedAt).getTime(),
+          hasConversation: candidate.hasConversation ?? false,
         })),
       );
     } catch {
@@ -338,8 +341,8 @@ export default function EmployerCandidatesPage() {
       <EmployerCandidatesGrid
         candidates={filteredRows}
         loading={loading}
-        onAdvanceStage={advanceStage}
-        onMessage={messageCandidate}
+          onAdvanceStage={advanceStage}
+          onMessage={messageCandidate}
         onViewDetails={viewCandidateDetails}
         processingMessageId={processingMessageId}
       />

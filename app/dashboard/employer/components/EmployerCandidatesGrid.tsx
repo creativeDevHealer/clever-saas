@@ -123,13 +123,14 @@ function CandidateCard({
   onViewDetails,
   processingMessageId,
 }: {
-  candidate: EmployerCandidateRow & { candidateId?: string; profilePictureUrl?: string | null };
+  candidate: EmployerCandidateRow & { candidateId?: string; profilePictureUrl?: string | null; hasConversation?: boolean };
   onAdvanceStage: (id: string) => void;
   onMessage: (id: string) => void;
   onViewDetails: (candidateId: string) => void;
   processingMessageId?: string | null;
 }) {
   const isProcessing = processingMessageId === candidate.id;
+  const hasConversation = candidate.hasConversation ?? false;
   const stage = stageUi[candidate.stage];
   const initials = getInitials(candidate.fullName);
 
@@ -141,8 +142,8 @@ function CandidateCard({
           <button
             type="button"
             onClick={() => onMessage(candidate.id)}
-            disabled={isProcessing}
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing
+            disabled={isProcessing || hasConversation}
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing || hasConversation
               ? "opacity-50 cursor-not-allowed"
               : "hover:bg-slate-50 cursor-pointer"
               }`}
@@ -150,7 +151,7 @@ function CandidateCard({
           >
             <MessageSquare className="h-4 w-4" />
           </button>
-          {!isProcessing ? (
+          {!isProcessing && !hasConversation ? (
             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
               Message
               <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />

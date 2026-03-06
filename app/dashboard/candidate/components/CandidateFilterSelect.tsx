@@ -44,11 +44,11 @@ export default function CandidateFilterSelect({
   }, []);
 
   return (
-    <div ref={containerRef} className={`relative ${className}`}>
+    <div ref={containerRef} className={`relative text-right ${className}`} dir="rtl">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="flex h-10 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 text-left text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+        className="flex h-10 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 text-left text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 cursor-pointer"
         aria-expanded={open}
         aria-haspopup="listbox"
       >
