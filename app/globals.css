@@ -35,6 +35,55 @@ body {
   }
 }
 
+@keyframes fade-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes fade-in-opacity-20 {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0.2;
+  }
+}
+
+@keyframes fade-in-opacity-10 {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0.1;
+  }
+}
+
+@keyframes slide-in-right {
+  0% {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slide-in-left {
+  0% {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 @keyframes float-slow {
   0%,
   100% {
@@ -54,6 +103,19 @@ body {
   }
 }
 
+@keyframes scroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-scroll {
+  animation: scroll 30s linear infinite;
+}
+
 @keyframes glow-pulse {
   0%,
   100% {
@@ -66,6 +128,41 @@ body {
 
 .animate-fade-up {
   animation: fade-up 720ms ease both;
+}
+
+.animate-fade-in {
+  animation: fade-in 800ms ease both;
+}
+
+.animate-fade-in-opacity-20 {
+  animation: fade-in-opacity-20 800ms ease both;
+}
+
+.animate-fade-in-opacity-10 {
+  animation: fade-in-opacity-10 800ms ease both;
+}
+
+.animate-slide-in-right {
+  animation: slide-in-right 900ms ease both;
+}
+
+.animate-slide-in-left {
+  animation: slide-in-left 900ms ease both;
+}
+
+/* Scroll-triggered animations - initial hidden state */
+.scroll-animate {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.scroll-animate.animate-fade-up,
+.scroll-animate.animate-fade-in,
+.scroll-animate.animate-fade-in-opacity-20,
+.scroll-animate.animate-fade-in-opacity-10,
+.scroll-animate.animate-slide-in-right,
+.scroll-animate.animate-slide-in-left {
+  visibility: visible;
 }
 
 .animate-float-slow {
@@ -303,8 +400,8 @@ body {
   font-family: "DiscoveryFsRegular", var(--font-discovery), "Segoe UI", sans-serif;
   font-style: normal;
   font-weight: 400;
-  font-size: 20px;
-  line-height: 120%;
+  font-size: 16px;
+  line-height: 22px;
   text-align: right;
   color: #ffffff;
   leading-trim: both;
@@ -312,16 +409,28 @@ body {
 }
 
 .employer-faq-answer {
-  width: min(100%, 698.23px);
-  height: 32px;
+  width: 100%;
+  height: auto;
   font-family: "DiscoveryFsLight", var(--font-discovery), "Segoe UI", sans-serif;
   font-style: normal;
   font-weight: 300;
-  font-size: 16px;
-  line-height: 16px;
+  font-size: 14px;
+  line-height: 20px;
   text-align: right;
   color: #ffffff;
   flex: none;
   order: 1;
   flex-grow: 0;
+}
+
+@media (min-width: 640px) {
+  .employer-faq-question {
+    font-size: 20px;
+    line-height: 120%;
+  }
+
+  .employer-faq-answer {
+    font-size: 16px;
+    line-height: 22px;
+  }
 }

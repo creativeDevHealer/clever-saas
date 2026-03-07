@@ -1,16 +1,16 @@
-<svg width="630" height="965" viewBox="0 0 630 965" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g opacity="0.42" clip-path="url(#clip0_1_21960)">
-<rect width="704" height="965" transform="translate(-74)" fill="#3F3D68"/>
-<mask id="mask0_1_21960" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="-2004" y="-1930" width="3860" height="3860">
-<circle cx="-74" r="965" stroke="black" stroke-width="1930" stroke-dasharray="72.38 72.38"/>
+<svg width="530" height="965" viewBox="0 0 530 965" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g opacity="0.42" clip-path="url(#clip0_21_2281)">
+<rect width="704" height="965" transform="translate(-174.168)" fill="#3F3D68"/>
+<mask id="mask0_21_2281" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="-2105" y="-1930" width="3861" height="3860">
+<circle cx="-174.168" r="965" stroke="black" stroke-width="1930" stroke-dasharray="72.38 72.38"/>
 </mask>
-<g mask="url(#mask0_1_21960)">
-<rect x="-74" width="1447.5" height="965" fill="#201E4B"/>
+<g mask="url(#mask0_21_2281)">
+<rect x="-174.168" width="1447.5" height="965" fill="#201E4B"/>
 </g>
 </g>
 <defs>
-<clipPath id="clip0_1_21960">
-<rect width="704" height="965" fill="white" transform="translate(-74)"/>
+<clipPath id="clip0_21_2281">
+<rect width="704" height="965" fill="white" transform="translate(-174.168)"/>
 </clipPath>
 </defs>
 </svg>
