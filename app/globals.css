@@ -83,3 +83,245 @@ body {
 .animate-glow {
   animation: glow-pulse 6s ease-in-out infinite;
 }
+
+.margin-right-7 {
+  margin-right: -7rem;
+}
+
+@font-face {
+  font-family: "DiscoveryFsThin";
+  src: url("/fonts/Discovery_Fs-Thin.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 100;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DiscoveryFsBold";
+  src: url("/fonts/Discovery_Fs-Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 100;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DiscoveryFsDemibold";
+  src: url("/fonts/Discovery_Fs-Demibold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DiscoveryFsLight";
+  src: url("/fonts/Discovery_Fs-Light.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DiscoveryFsMedium";
+  src: url("/fonts/Discovery_Fs-Medium.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DiscoveryFsRegular";
+  src: url("/fonts/Discovery_Fs-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DiscoveryFsUltralight";
+  src: url("/fonts/Discovery_Fs-Ultralight.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 200;
+  font-display: swap;
+}
+
+
+.footer-link-thin {
+  font-family: "DiscoveryFsThin", var(--font-discovery), "Segoe UI", sans-serif;
+  font-weight: 100;
+}
+
+.footer-link-light {
+  font-family: "DiscoveryFsLight", var(--font-discovery), "Segoe UI", sans-serif;
+  font-weight: 300;
+}
+
+.footer-title-regular {
+  font-family: "DiscoveryFsRegular", var(--font-discovery), "Segoe UI", sans-serif;
+  font-weight: 400;
+}
+
+.faq-title-semibold {
+  font-family: "DiscoveryFsDemibold", var(--font-discovery), "Segoe UI", sans-serif;
+  font-weight: 600;
+}
+
+.landing-top-title {
+  width: 776px;
+  min-height: 115px;
+  height: auto;
+  font-family: "DiscoveryFsDemibold", var(--font-discovery), "Segoe UI", sans-serif;
+  font-style: normal;
+  font-weight: 600;
+  font-size: 60px;
+  line-height: 70px;
+  leading-trim: both;
+  text-edge: cap;
+  text-align: right;
+  text-transform: capitalize;
+  color: #ffffff;
+  flex: none;
+  order: 0;
+  align-self: stretch;
+  flex-grow: 0;
+}
+
+.margin-right-7 {
+  margin-right: -7rem;
+}
+
+@media (max-width: 640px) {
+  .landing-top-title {
+    width: 100%;
+    height: auto;
+    font-size: 46px;
+    line-height: 52px;
+  }
+}
+
+.landing-top-subtitle {
+  width: 685px;
+  min-height: 40px;
+  height: auto;
+  font-family: "DiscoveryFsUltralight", var(--font-discovery), "Segoe UI", sans-serif;
+  font-style: normal;
+  font-weight: 200;
+  font-size: 18px;
+  line-height: 26px;
+  leading-trim: both;
+  text-edge: cap;
+  text-align: right;
+  text-transform: capitalize;
+  color: #ffffff;
+  flex: none;
+  order: 1;
+  flex-grow: 0;
+}
+
+@media (max-width: 640px) {
+  .landing-top-subtitle {
+    width: 100%;
+    height: auto;
+  }
+}
+
+.landing-top-button {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  width: 355px;
+  height: 56px;
+  background: #1f4cef;
+  box-shadow: 0 4px 40px rgba(31, 76, 239, 0.19);
+  border-radius: 16px;
+  flex: none;
+  order: 1;
+  flex-grow: 0;
+}
+
+@media (max-width: 640px) {
+  .landing-top-button {
+    width: 100%;
+    max-width: 355px;
+  }
+}
+
+.compare-section-title {
+  width: 433px;
+  height: 36px;
+  font-family: "DiscoveryFsDemibold", var(--font-discovery), "Segoe UI", sans-serif;
+  font-style: normal;
+  font-weight: 600;
+  font-size: 60px;
+  line-height: 70px;
+  leading-trim: both;
+  text-edge: cap;
+  text-align: right;
+  text-transform: capitalize;
+  color: #ffffff;
+  flex: none;
+  order: 0;
+  flex-grow: 0;
+}
+
+.compare-section-subtitle {
+  width: 598px;
+  height: 40px;
+  font-family: "DiscoveryFsUltralight", var(--font-discovery), "Segoe UI", sans-serif;
+  font-style: normal;
+  font-weight: 200;
+  font-size: 18px;
+  line-height: 26px;
+  leading-trim: both;
+  text-edge: cap;
+  text-align: right;
+  text-transform: capitalize;
+  color: #ffffff;
+  flex: none;
+  order: 1;
+  flex-grow: 0;
+}
+
+.compare-table-header {
+  font-family: "DiscoveryFsMedium", var(--font-discovery), "Segoe UI", sans-serif;
+  font-style: normal;
+  font-weight: 500;
+  font-size: 26px;
+  line-height: 26px;
+  text-align: right;
+  color: #fafdff;
+}
+
+.compare-table-first-col {
+  width: 52px;
+  height: 26px;
+  font-family: "DiscoveryFsMedium", var(--font-discovery), "Segoe UI", sans-serif;
+  font-style: normal;
+  font-weight: 500;
+  font-size: 26px;
+  line-height: 26px;
+  text-align: right;
+  color: #fafdff;
+}
+
+.employer-faq-question {
+  font-family: "DiscoveryFsRegular", var(--font-discovery), "Segoe UI", sans-serif;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 20px;
+  line-height: 120%;
+  text-align: right;
+  color: #ffffff;
+  leading-trim: both;
+  text-edge: cap;
+}
+
+.employer-faq-answer {
+  width: min(100%, 698.23px);
+  height: 32px;
+  font-family: "DiscoveryFsLight", var(--font-discovery), "Segoe UI", sans-serif;
+  font-style: normal;
+  font-weight: 300;
+  font-size: 16px;
+  line-height: 16px;
+  text-align: right;
+  color: #ffffff;
+  flex: none;
+  order: 1;
+  flex-grow: 0;
+}
