@@ -298,7 +298,7 @@ export default function LandingPage({
               שמתאימים לעסק שלך, עם אחוזי התאמה ברורים שחוסכים<br />
               לך זמן וכסף על מועמדים לא רלוונטיים.
             </p>
-            <button className="mx-auto mt-6 h-12 w-full max-w-[355px] rounded-xl bg-[#1F4CEF] text-white transition-opacity hover:opacity-90 xl:mx-0 xl:mt-8 modern-cta">
+            <button className="footer-title-regular mx-auto mt-6 h-12 w-full max-w-[355px] rounded-2xl bg-[#1F4CEF] text-[18px] leading-[20px] text-white sm:text-[22px] sm:leading-[24px] xl:mx-0 xl:mt-8 xl:text-[26px] xl:leading-[26px] modern-cta">
               {selectedRole === "agent" ? "חפש משרה" : "פרסם מודעה"}
             </button>
             <p className="mt-8 text-center text-[15px] font-medium leading-[24px] text-white sm:text-[16px] sm:leading-[26px] xl:mt-10 xl:text-right">
@@ -474,7 +474,7 @@ export default function LandingPage({
             </p>
             <button
               type="button"
-              className="footer-title-regular mt-6 h-12 w-full max-w-[355px] rounded-2xl bg-[#1F4CEF] text-[18px] leading-[20px] text-white sm:text-[22px] sm:leading-[24px] xl:mt-7 xl:text-[26px] xl:leading-[26px] scroll-animate hover:opacity-90 transition-opacity modern-cta"
+              className="footer-title-regular mt-6 h-12 w-full max-w-[355px] rounded-2xl bg-[#1F4CEF] text-[18px] leading-[20px] text-white sm:text-[22px] sm:leading-[24px] xl:mt-7 xl:text-[26px] xl:leading-[26px] scroll-animate modern-cta"
               data-animation="fade-up"
               style={{ animationDelay: "300ms" }}
             >
@@ -631,7 +631,13 @@ export default function LandingPage({
               ))}
             </div>
 
-            <div className="absolute top-0 right-[110px] z-20 flex h-[550px] w-[340px] flex-col rounded-[20px] border border-white/10 bg-[linear-gradient(180deg,rgba(69,76,115,0.75)_0%,rgba(35,40,73,0.9)_100%)] p-6 shadow-[0_25px_80px_rgba(2,6,40,0.6)] modern-surface-glass animate-float-slower">
+            <div
+              className="absolute top-0 right-[110px] z-20 flex h-[550px] w-[340px] flex-col rounded-[20px] border border-white/10 p-6 shadow-[0_25px_80px_rgba(2,6,40,0.6)] modern-surface-glass"
+              style={{
+                background:
+                  "radial-gradient(145% 22% at 50% 20%, rgba(112,124,184,0.22) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 36%, rgba(112,124,184,0.18) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 52%, rgba(112,124,184,0.18) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 68%, rgba(112,124,184,0.16) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 84%, rgba(112,124,184,0.15) 0%, rgba(112,124,184,0) 72%), linear-gradient(125deg, #30385E 0%, #262C4C 55%, #1D2342 100%)",
+              }}
+            >
               <Image src="/images/logo-white.svg" alt="logo-white" width={127} height={30} className="mr-0 h-8 w-auto" />
               <div className="mt-17.5 space-y-14">
                 {compareRows.map((_, idx) => (
@@ -647,7 +653,7 @@ export default function LandingPage({
               </div>
               <button
                 type="button"
-                className="mt-auto h-[50px] w-full rounded-[12px] bg-[#2B5AFA] footer-title-regular text-[24px] leading-[26px] text-white shadow-[0_14px_34px_rgba(43,90,250,0.45)] hover:opacity-90 transition-opacity modern-cta"
+                className="mt-auto h-12 w-full rounded-2xl bg-[#1F4CEF] footer-title-regular text-[18px] leading-[20px] text-white sm:text-[22px] sm:leading-[24px] lg:text-[26px] lg:leading-[26px] modern-cta"
               >
                 הצטרפו אלינו עכשיו
               </button>
@@ -825,7 +831,7 @@ export default function LandingPage({
                 </p>
                 <button
                   type="button"
-                  className="mx-auto mt-3 inline-flex h-8 w-full max-w-[180px] items-center justify-center rounded-[11px] bg-[#2B5AFA] px-4 text-[12px] leading-[14px] text-white shadow-[0_12px_28px_rgba(43,90,250,0.35)] max-[420px]:mt-2.5 max-[420px]:h-7 max-[420px]:max-w-[160px] max-[420px]:text-[11px] sm:mt-5 sm:h-10 sm:max-w-[250px] sm:rounded-[14px] sm:px-5 sm:text-[16px] sm:leading-[18px] md:mt-6 md:h-11 md:max-w-[310px] md:rounded-[16px] md:px-6 md:text-[20px] md:leading-[22px] lg:mt-7 lg:h-12 lg:max-w-[355px] lg:text-[24px] lg:leading-[26px] scroll-animate hover:opacity-90 transition-opacity modern-cta"
+                  className="mx-auto mt-3 inline-flex h-12 w-full max-w-[355px] items-center justify-center rounded-2xl bg-[#1F4CEF] px-4 footer-title-regular text-[18px] leading-[20px] text-white sm:mt-5 sm:text-[22px] sm:leading-[24px] lg:mt-7 lg:text-[26px] lg:leading-[26px] scroll-animate modern-cta"
                   data-animation="fade-up"
                   style={{ animationDelay: "400ms" }}
                 >

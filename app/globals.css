@@ -110,15 +110,6 @@ body {
   }
 }
 
-@keyframes cta-sheen {
-  0% {
-    transform: translateX(-140%);
-  }
-  100% {
-    transform: translateX(160%);
-  }
-}
-
 @keyframes float-slow {
   0%,
   100% {
@@ -235,34 +226,26 @@ body {
 
 .modern-cta {
   position: relative;
-  overflow: hidden;
   transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
-    filter 220ms ease,
-    box-shadow 220ms ease;
-}
-
-.modern-cta::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  width: 38%;
-  background: linear-gradient(
-    115deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.32) 48%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  transform: translateX(-140%);
-  pointer-events: none;
+    box-shadow 220ms ease,
+    filter 220ms ease;
 }
 
 .modern-cta:hover {
   transform: translateY(-2px) scale(1.01);
-  filter: brightness(1.05);
+  box-shadow: 0 14px 34px rgba(31, 76, 239, 0.34);
+  filter: brightness(1.08);
 }
 
-.modern-cta:hover::before {
-  animation: cta-sheen 820ms ease;
+.modern-cta:active {
+  transform: translateY(0);
+  box-shadow: 0 6px 16px rgba(31, 76, 239, 0.24);
+  filter: brightness(1);
+}
+
+.modern-cta:focus-visible {
+  outline: 2px solid rgba(173, 190, 255, 0.85);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -281,9 +264,6 @@ body {
     transform: none !important;
   }
 
-  .modern-cta::before {
-    animation: none !important;
-  }
 }
 
 .animate-float-slow {
