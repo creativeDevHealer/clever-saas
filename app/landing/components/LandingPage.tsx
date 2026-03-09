@@ -597,7 +597,7 @@ export default function LandingPage({
           </div>
 
           <div className="relative mt-10 scroll-animate" data-animation="reveal-blur-up" style={{ animationDelay: "300ms" }}>
-            <div className="overflow-x-auto overflow-y-hidden pb-2 pt-16 lg:pt-[52px]" dir="ltr">
+            <div className="overflow-x-auto overflow-y-hidden pb-2 pt-20" dir="ltr">
               <div className="relative min-w-[980px] pb-16 lg:pb-[52px]">
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_320px_110px] items-center gap-x-4 pb-5">
               {compareHeaders.map((header) => (
