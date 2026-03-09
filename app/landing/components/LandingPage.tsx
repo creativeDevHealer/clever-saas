@@ -147,17 +147,14 @@ export default function LandingPage({
 
     const elements = document.querySelectorAll(".scroll-animate");
     elements.forEach((el) => {
-      // Check if element is already in viewport
       const rect = el.getBoundingClientRect();
       const isInViewport = rect.top < window.innerHeight && rect.bottom > 0 && rect.width > 0 && rect.height > 0;
 
       if (isInViewport) {
-        // Trigger animation immediately for elements already in view
         setTimeout(() => {
           triggerAnimation(el as HTMLElement);
         }, 50);
       } else {
-        // Observe elements not yet in view
         observer.observe(el);
       }
     });
@@ -170,7 +167,7 @@ export default function LandingPage({
   return (
     <main className="text-slate-900" style={{ background: 'radial-gradient(circle, #0A0C23 0%, #0A0C23 100%)' }}>
       <header className="fixed top-0 left-0 right-0 z-50 w-full bg-white shadow-sm">
-        <div className="mx-auto flex items-center justify-between px-18 py-4">
+        <div className="flex flex-col min-[580px]:flex-row max-[580px]:gap-4 items-center justify-between px-8 sm:px-18 py-4">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -187,10 +184,10 @@ export default function LandingPage({
               הרשמה
             </button>
           </div>
-
           <div className="flex items-center gap-10">
             <span className="text-lg text-[#323338] font-light">יצירת קשר</span>
             <Image
+              loading="eager"
               src="/images/logo-black.svg"
               alt="clever."
               width={120}
@@ -203,7 +200,7 @@ export default function LandingPage({
 
       {/* Hero section */}
       <section
-        className="relative overflow-hidden bg-[linear-gradient(110deg,#0B103D_0%,#080D38_52%,#050B33_100%)] pt-32 pb-92 xl:pt-56 xl:pb-96"
+        className="relative overflow-hidden bg-[linear-gradient(110deg,#0B103D_0%,#080D38_52%,#050B33_100%)] pt-32 pb-80 xl:pt-56 xl:pb-96"
         dir="rtl"
       >
         <div
@@ -359,15 +356,15 @@ export default function LandingPage({
       <section className="relative bg-[#ECEEF3] pb-20 sm:pb-24" dir="rtl">
         <div className="relative mx-auto w-full max-w-[1440px] px-4 sm:px-6">
           <div className="text-center">
-            <p className="footer-title-regular text-[56px] leading-[62px] text-[#272B44] scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
+            <p className="text-[30px] min-[510px]:text-[44px] min-[670px]:text-[48px] lg:text-[56px] leading-[62px] text-[#272B44] scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
               הכירו את Clever!
             </p>
-            <h2 className="faq-title-semibold mt-2 text-[62px] leading-[68px] text-[#12162F] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
+            <h2 className="text-[30px] min-[510px]:text-[40px] min-[670px]:text-[52px] lg:text-[62px] leading-[68px] text-[#12162F] font-semibold scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
               פתרונות גיוס חכמים ומדויקים
             </h2>
           </div>
 
-          <div className="mt-10 grid gap-4 sm:grid-cols-3 lg:mt-12 lg:grid-cols-4 xl:grid-cols-5" dir="ltr">
+          <div className="mt-10 grid gap-4 min-[550px]:grid-cols-2 min-[800px]:grid-cols-3 lg:mt-12 lg:grid-cols-4 xl:grid-cols-5" dir="ltr">
             {featureCards.map((card, index) => (
               <div
                 key={index}
@@ -463,28 +460,28 @@ export default function LandingPage({
       <section className="relative overflow-hidden bg-[#F2F4F8] py-16 sm:min-h-[844px] sm:py-20" dir="rtl">
         <div className="relative z-10 mx-auto w-full max-w-[1320px] px-4 sm:px-6">
           <div className="mx-auto max-w-[980px] text-center">
-            <p className="footer-title-regular text-[42px] font-light leading-[52px] text-[#20253B] sm:text-[56px] sm:leading-[64px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
+            <p className="text-[22px] min-[580px]:text-[32px] min-[700px]:text-[42px] lg:text-[56px] font-light leading-[52px] text-[#20253B] scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
               אבחון מועמדים
             </p>
-            <h1 className="faq-title-semibold mt-3 text-[52px] font-semibold leading-[60px] text-[#0A0C23] sm:text-[68px] sm:leading-[74px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
-              לורם איפסום לורם איפסום
-            </h1>
+            <p className="min-[700px]:mt-2 lg:mt-5 text-[25px] min-[450px]:text-[32px] min-[580px]:text-[42px] min-[700px]:text-[52px] lg:text-[68px] font-semibold leading-[60px] text-[#0A0C23] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
+              שחוסכים לך זמן, כסף ומאמץ.
+            </p>
           </div>
         </div>
         <div className="mt-12 sm:mt-14 px-10 flex flex-col">
-          <div className="grid lg:grid-cols-2 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-40 py-20">
+          <div className="grid min-[1100px]:grid-cols-2 gap-10 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-10 min-[690px]:px-20 min-[780px]:px-30 min-[1100px]:px-10 min-[1330px]:px-40 py-10 min-[780px]:py-15 min-[1040px]:py-20">
             <div className="flex flex-col gap-3">
               <div className="flex justify-center items-center bg-[#1F4CEF] border-4 border-[#BDCBFF] rounded-full w-[54px] h-[54px]">
                 <span className="text-white font-semibold text-[24px]">1</span>
               </div>
               <div>
-                <p className="text-black text-4xl font-medium">לורם איפסום לורם איפסום</p>
-                <p className="text-black text-4xl font-medium">לורם איפסום</p>
+                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">לורם איפסום לורם איפסום</p>
+                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">לורם איפסום</p>
               </div>
               <div>
-                <p className="text-[#535768]">לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית. סד קמצעטור</p>
-                <p className="text-[#535768]">אדיפיסינג איילום וסטיבולום. פרינציפלוס פוסיליס קוויסק אליט לקטוס</p>
-                <p className="text-[#535768]">פלטה פטנטה, ולופטה קראסוס קונסקטורר קוויס.</p>
+                <p className="text-[12px] min-[610px]:text-[15px] text-[#535768]">לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית. סד קמצעטור</p>
+                <p className="text-[12px] min-[610px]:text-[15px] text-[#535768]">אדיפיסינג איילום וסטיבולום. פרינציפלוס פוסיליס קוויסק אליט לקטוס</p>
+                <p className="text-[12px] min-[610px]:text-[15px] text-[#535768]">פלטה פטנטה, ולופטה קראסוס קונסקטורר קוויס.</p>
               </div>
             </div>
             <div>
@@ -496,7 +493,7 @@ export default function LandingPage({
               <path d="M2.02656e-05 2.66662C2.033e-05 4.13938 1.19393 5.33329 2.66669 5.33329C4.13945 5.33329 5.33335 4.13938 5.33335 2.66662C5.33335 1.19386 4.13945 -4.44102e-05 2.66669 -4.43459e-05C1.19393 -4.42815e-05 2.02012e-05 1.19386 2.02656e-05 2.66662ZM2.27454e-05 59.3988C2.28098e-05 60.8715 1.19393 62.0654 2.66669 62.0654C4.13945 62.0654 5.33336 60.8715 5.33336 59.3988C5.33336 57.926 4.13945 56.7321 2.66669 56.7321C1.19393 56.7321 2.2681e-05 57.926 2.27454e-05 59.3988ZM2.66669 2.66662L2.16669 2.66662L2.16669 3.6797L2.66669 3.6797L3.16669 3.6797L3.16669 2.66662L2.66669 2.66662ZM2.66669 5.70584L2.16669 5.70584L2.16669 7.73199L2.66669 7.73199L3.16669 7.73199L3.16669 5.70584L2.66669 5.70584ZM2.66669 9.75814L2.16669 9.75814L2.16669 11.7843L2.66669 11.7843L3.16669 11.7843L3.16669 9.75814L2.66669 9.75814ZM2.66669 13.8104L2.16669 13.8104L2.16669 15.8366L2.66669 15.8366L3.16669 15.8366L3.16669 13.8104L2.66669 13.8104ZM2.66669 17.8627L2.16669 17.8627L2.16669 19.8889L2.66669 19.8889L3.16669 19.8889L3.16669 17.8627L2.66669 17.8627ZM2.66669 21.915L2.16669 21.915L2.16669 23.9412L2.66669 23.9412L3.16669 23.9412L3.16669 21.915L2.66669 21.915ZM2.66669 25.9673L2.16669 25.9673L2.16669 27.9935L2.66669 27.9935L3.16669 27.9935L3.16669 25.9673L2.66669 25.9673ZM2.66669 30.0196L2.16669 30.0196L2.16669 32.0458L2.66669 32.0458L3.16669 32.0458L3.16669 30.0196L2.66669 30.0196ZM2.66669 34.0719L2.16669 34.0719L2.16669 36.0981L2.66669 36.0981L3.16669 36.0981L3.16669 34.0719L2.66669 34.0719ZM2.66669 38.1242L2.16669 38.1242L2.16669 40.1504L2.66669 40.1504L3.16669 40.1504L3.16669 38.1242L2.66669 38.1242ZM2.66669 42.1765L2.16669 42.1765L2.16669 44.2027L2.66669 44.2027L3.16669 44.2027L3.16669 42.1765L2.66669 42.1765ZM2.66669 46.2288L2.16669 46.2288L2.16669 48.255L2.66669 48.255L3.16669 48.255L3.16669 46.2288L2.66669 46.2288ZM2.66669 50.2811L2.16669 50.2811L2.16669 52.3073L2.66669 52.3073L3.16669 52.3073L3.16669 50.2811L2.66669 50.2811ZM2.66669 54.3334L2.16669 54.3334L2.16669 56.3596L2.66669 56.3596L3.16669 56.3596L3.16669 54.3334L2.66669 54.3334ZM2.66669 58.3857L2.16669 58.3857L2.16669 59.3988L2.66669 59.3988L3.16669 59.3988L3.16669 58.3857L2.66669 58.3857Z" fill="#02A391" />
             </svg>
           </div>
-          <div className="grid lg:grid-cols-2 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-40 py-20">
+          <div className="grid min-[1100px]:grid-cols-2 gap-10 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-10 min-[690px]:px-20 min-[780px]:px-30 min-[1100px]:px-10 min-[1330px]:px-40 py-10 min-[780px]:py-15 min-[1040px]:py-20">
             <div>
               <Image src="/images/assessment2.svg" alt="assessment-flow-1" width={436} height={279} />
             </div>
@@ -505,13 +502,13 @@ export default function LandingPage({
                 <span className="text-white font-semibold text-[24px]">2</span>
               </div>
               <div>
-                <p className="text-black text-4xl font-medium">לורם איפסום לורם איפסום</p>
-                <p className="text-black text-4xl font-medium">לורם איפסום</p>
+                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">לורם איפסום לורם איפסום</p>
+                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">לורם איפסום</p>
               </div>
               <div>
-                <p className="text-[#535768]">לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית. סד קמצעטור</p>
-                <p className="text-[#535768]">אדיפיסינג איילום וסטיבולום. פרינציפלוס פוסיליס קוויסק אליט לקטוס</p>
-                <p className="text-[#535768]">פלטה פטנטה, ולופטה קראסוס קונסקטורר קוויס.</p>
+                <p className="text-[12px] min-[610px]:text-[15px] text-[#535768]">לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית. סד קמצעטור</p>
+                <p className="text-[12px] min-[610px]:text-[15px] text-[#535768]">אדיפיסינג איילום וסטיבולום. פרינציפלוס פוסיליס קוויסק אליט לקטוס</p>
+                <p className="text-[12px] min-[610px]:text-[15px] text-[#535768]">פלטה פטנטה, ולופטה קראסוס קונסקטורר קוויס.</p>
               </div>
             </div>
           </div>
@@ -520,50 +517,23 @@ export default function LandingPage({
               <path d="M2.02656e-05 2.66662C2.033e-05 4.13938 1.19393 5.33329 2.66669 5.33329C4.13945 5.33329 5.33335 4.13938 5.33335 2.66662C5.33335 1.19386 4.13945 -4.44102e-05 2.66669 -4.43459e-05C1.19393 -4.42815e-05 2.02012e-05 1.19386 2.02656e-05 2.66662ZM2.27454e-05 59.3988C2.28098e-05 60.8715 1.19393 62.0654 2.66669 62.0654C4.13945 62.0654 5.33336 60.8715 5.33336 59.3988C5.33336 57.926 4.13945 56.7321 2.66669 56.7321C1.19393 56.7321 2.2681e-05 57.926 2.27454e-05 59.3988ZM2.66669 2.66662L2.16669 2.66662L2.16669 3.6797L2.66669 3.6797L3.16669 3.6797L3.16669 2.66662L2.66669 2.66662ZM2.66669 5.70584L2.16669 5.70584L2.16669 7.73199L2.66669 7.73199L3.16669 7.73199L3.16669 5.70584L2.66669 5.70584ZM2.66669 9.75814L2.16669 9.75814L2.16669 11.7843L2.66669 11.7843L3.16669 11.7843L3.16669 9.75814L2.66669 9.75814ZM2.66669 13.8104L2.16669 13.8104L2.16669 15.8366L2.66669 15.8366L3.16669 15.8366L3.16669 13.8104L2.66669 13.8104ZM2.66669 17.8627L2.16669 17.8627L2.16669 19.8889L2.66669 19.8889L3.16669 19.8889L3.16669 17.8627L2.66669 17.8627ZM2.66669 21.915L2.16669 21.915L2.16669 23.9412L2.66669 23.9412L3.16669 23.9412L3.16669 21.915L2.66669 21.915ZM2.66669 25.9673L2.16669 25.9673L2.16669 27.9935L2.66669 27.9935L3.16669 27.9935L3.16669 25.9673L2.66669 25.9673ZM2.66669 30.0196L2.16669 30.0196L2.16669 32.0458L2.66669 32.0458L3.16669 32.0458L3.16669 30.0196L2.66669 30.0196ZM2.66669 34.0719L2.16669 34.0719L2.16669 36.0981L2.66669 36.0981L3.16669 36.0981L3.16669 34.0719L2.66669 34.0719ZM2.66669 38.1242L2.16669 38.1242L2.16669 40.1504L2.66669 40.1504L3.16669 40.1504L3.16669 38.1242L2.66669 38.1242ZM2.66669 42.1765L2.16669 42.1765L2.16669 44.2027L2.66669 44.2027L3.16669 44.2027L3.16669 42.1765L2.66669 42.1765ZM2.66669 46.2288L2.16669 46.2288L2.16669 48.255L2.66669 48.255L3.16669 48.255L3.16669 46.2288L2.66669 46.2288ZM2.66669 50.2811L2.16669 50.2811L2.16669 52.3073L2.66669 52.3073L3.16669 52.3073L3.16669 50.2811L2.66669 50.2811ZM2.66669 54.3334L2.16669 54.3334L2.16669 56.3596L2.66669 56.3596L3.16669 56.3596L3.16669 54.3334L2.66669 54.3334ZM2.66669 58.3857L2.16669 58.3857L2.16669 59.3988L2.66669 59.3988L3.16669 59.3988L3.16669 58.3857L2.66669 58.3857Z" fill="#02A391" />
             </svg>
           </div>
-          <div className="grid lg:grid-cols-2 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-40 py-20">
+          <div className="grid min-[1100px]:grid-cols-2 gap-10 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-10 min-[690px]:px-20 min-[780px]:px-30 min-[1100px]:px-10 min-[1330px]:px-40 py-10 min-[780px]:py-15 min-[1040px]:py-20">
             <div className="flex flex-col gap-3">
               <div className="flex justify-center items-center bg-[#1F4CEF] border-4 border-[#BDCBFF] rounded-full w-[54px] h-[54px]">
                 <span className="text-white font-semibold text-[24px]">3</span>
               </div>
               <div>
-                <p className="text-black text-4xl font-medium">לורם איפסום לורם איפסום</p>
-                <p className="text-black text-4xl font-medium">לורם איפסום</p>
+                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">לורם איפסום לורם איפסום</p>
+                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">לורם איפסום</p>
               </div>
               <div>
-                <p className="text-[#535768]">לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית. סד קמצעטור</p>
-                <p className="text-[#535768]">אדיפיסינג איילום וסטיבולום. פרינציפלוס פוסיליס קוויסק אליט לקטוס</p>
-                <p className="text-[#535768]">פלטה פטנטה, ולופטה קראסוס קונסקטורר קוויס.</p>
+                <p className="text-[12px] min-[610px]:text-[15px] text-[#535768]">לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית. סד קמצעטור</p>
+                <p className="text-[12px] min-[610px]:text-[15px] text-[#535768]">אדיפיסינג איילום וסטיבולום. פרינציפלוס פוסיליס קוויסק אליט לקטוס</p>
+                <p className="text-[12px] min-[610px]:text-[15px] text-[#535768]">פלטה פטנטה, ולופטה קראסוס קונסקטורר קוויס.</p>
               </div>
             </div>
-            <div className="flex flex-col items-center">
-              <svg width="124" height="99" viewBox="0 0 124 99" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <circle cx="64.7059" cy="50.3579" r="48.4262" fill="#F1F3FF" />
-                <circle cx="19.315" cy="17.66" r="3.03526" fill="#F1F3FF" />
-                <circle cx="97.8182" cy="5.65662" r="5.65662" fill="#F1F3FF" />
-                <circle cx="20.282" cy="81.5384" r="5.38069" fill="#F1F3FF" />
-                <circle cx="116.582" cy="76.2957" r="5.38069" fill="#F1F3FF" />
-                <circle cx="106.096" cy="82.366" r="2.62136" fill="#F1F3FF" />
-                <path d="M72.4394 4.01144C72.2794 3.97742 72.2794 3.7491 72.4394 3.71508L74.8581 3.20073C74.9164 3.18833 74.962 3.1429 74.9746 3.08465L75.4954 0.682961C75.53 0.523777 75.757 0.523776 75.7915 0.682961L76.3123 3.08465C76.325 3.1429 76.3706 3.18833 76.4289 3.20073L78.8476 3.71508C79.0076 3.7491 79.0076 3.97742 78.8476 4.01144L76.4289 4.52579C76.3706 4.53819 76.325 4.58361 76.3123 4.64186L75.7915 7.04356C75.757 7.20274 75.53 7.20274 75.4954 7.04356L74.9746 4.64186C74.962 4.58361 74.9164 4.53819 74.8581 4.52579L72.4394 4.01144Z" fill="#C4CBF5" />
-                <path d="M6.68396 57.5656C6.7457 57.2739 7.16211 57.2739 7.22386 57.5656L8.14625 61.9233C8.16873 62.0295 8.25139 62.1127 8.35747 62.1358L12.6702 63.0753C12.9598 63.1384 12.9598 63.5514 12.6702 63.6145L8.35747 64.554C8.25139 64.5771 8.16873 64.6603 8.14625 64.7665L7.22386 69.1242C7.16211 69.4159 6.7457 69.4159 6.68396 69.1242L5.76157 64.7665C5.73909 64.6603 5.65642 64.5771 5.55035 64.554L1.23765 63.6145C0.948056 63.5514 0.948058 63.1384 1.23766 63.0753L5.55035 62.1358C5.65642 62.1127 5.73909 62.0295 5.76157 61.9233L6.68396 57.5656Z" fill="#C4CBF5" />
-                <path d="M107.985 18.935C108.047 18.6433 108.463 18.6433 108.525 18.935L109.063 21.4772C109.086 21.5834 109.168 21.6666 109.274 21.6897L111.798 22.2393C112.087 22.3024 112.087 22.7155 111.798 22.7785L109.274 23.3282C109.168 23.3513 109.086 23.4345 109.063 23.5407L108.525 26.0828C108.463 26.3746 108.047 26.3746 107.985 26.0828L107.447 23.5407C107.425 23.4345 107.342 23.3513 107.236 23.3282L104.713 22.7785C104.423 22.7155 104.423 22.3024 104.713 22.2393L107.236 21.6897C107.342 21.6666 107.425 21.5834 107.447 21.4772L107.985 18.935Z" fill="#C4CBF5" />
-                <path d="M119.108 59.6929L119.953 63.6849L123.888 64.5421L119.953 65.3994L119.108 69.3914L118.263 65.3994L114.328 64.5421L118.263 63.6849L119.108 59.6929Z" fill="white" />
-                <rect x="28.0234" y="13.2738" width="73.3268" height="73.3268" rx="36.6634" fill="url(#paint0_linear_30_2046)" />
-                <rect x="28.0234" y="13.2738" width="73.3268" height="73.3268" rx="36.6634" stroke="#818BFF" strokeWidth="1.47486" />
-                <path d="M77.051 38.0952C78.4427 36.7037 80.6994 36.7036 82.091 38.0952C83.4822 39.4867 83.4821 41.7426 82.091 43.1343L64.1467 61.0786C64.0509 61.1744 63.9475 61.2652 63.8381 61.3521L63.7717 61.4038L63.7189 61.4702C63.6312 61.5807 63.5413 61.684 63.4465 61.7788C62.0549 63.1703 59.7981 63.1702 58.4064 61.7788L47.2834 50.6558C45.8917 49.2641 45.8917 47.0074 47.2834 45.6157C48.6749 44.2244 50.9308 44.2245 52.3224 45.6157L60.4055 53.6978L60.9269 54.2192L61.4474 53.6978L77.051 38.0952Z" fill="#818BFF" stroke="white" strokeWidth="1.47486" />
-                <defs>
-                  <linearGradient id="paint0_linear_30_2046" x1="64.6868" y1="63.0504" x2="64.6868" y2="98.8158" gradientUnits="userSpaceOnUse">
-                    <stop stopColor="white" />
-                    <stop offset="1" stopColor="#C6CAFF" />
-                  </linearGradient>
-                </defs>
-              </svg>
-              <p className="text-black text-4xl font-medium mt-4">סיימת את האבחון בהצלחה!</p>
-              <p className="text-[#828194] mt-3">לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית. סד</p>
-              <p className="text-[#828194]">קמצעטור אדיפיסי נג איילום וסטיבולום. פרינציפלוס פוסיליס</p>
-              <p className="text-[#828194]">קוויסק אליט לקטוס פלטה פטנטה, .</p>
-              <button className="bg-[#1F4CEF] mt-8 text-white text-xl font-semibold rounded-2xl w-[324px] h-[48px]">
-                אישור
-              </button>
+            <div>
+              <Image src="/images/assessment3.svg" alt="assessment-flow-3" width={436} height={279} />
             </div>
           </div>
         </div>
@@ -573,10 +543,10 @@ export default function LandingPage({
       <section className="bg-[#040a35] pb-28 pt-16 text-white sm:pb-36 sm:pt-20" dir="rtl">
         <div className="mx-auto w-full max-w-[1320px] px-4 sm:px-6">
           <div className="ml-auto max-w-[560px] text-right">
-            <h2 className="faq-title-semibold text-[48px] leading-[52px] text-white sm:text-[72px] sm:leading-[76px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
+            <h2 className="faq-title-semibold text-[25px] min-[450px]:text-[32px] min-[580px]:text-[42px] min-[700px]:text-[52px] lg:text-[68px] text-white scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
               למה דווקא אצלנו?
             </h2>
-            <p className="footer-link-light mt-4 text-[18px] font-light leading-[30px] text-[#D3D7EF] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
+            <p className="mt-4 text-[14px] min-[670px]:text-[18px] font-light text-[#D3D7EF] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
               גלו מועמדים שמתאימים בדיוק למשרה שלכם, עם אחוזי התאמה שמאפשרים סינון מהיר
               ובחירה חכמה של הסוכן הנכון – הכל במקום אחד, ברור וממוקד.
             </p>
@@ -615,8 +585,9 @@ export default function LandingPage({
               ))}
             </div>
 
-            <div className="absolute top-[8px] right-[110px] flex h-[500px] w-[320px] flex-col rounded-[20px] border border-white/10 bg-[linear-gradient(180deg,rgba(69,76,115,0.75)_0%,rgba(35,40,73,0.9)_100%)] p-6 shadow-[0_25px_80px_rgba(2,6,40,0.6)] scroll-animate" data-animation="fade-up" style={{ animationDelay: "400ms" }}>
-              <div className="mt-[74px] space-y-9">
+            <div className="absolute top-[-20px] right-[110px] flex h-[550px] w-[340px] flex-col rounded-[20px] border border-white/10 bg-[linear-gradient(180deg,rgba(69,76,115,0.75)_0%,rgba(35,40,73,0.9)_100%)] p-6 shadow-[0_25px_80px_rgba(2,6,40,0.6)] scroll-animate" data-animation="fade-up" style={{ animationDelay: "400ms" }}>
+              <Image src="/images/logo-white.svg" alt="logo-white" width={127} height={30} className="mr-0 h-8 w-auto" />
+              <div className="mt-17.5 space-y-14">
                 {compareRows.map((_, idx) => (
                   <div key={`highlight-row-${idx}`} className="flex items-center justify-between">
                     <span className="footer-title-regular whitespace-nowrap text-[24px] leading-[26px] text-white">
@@ -693,19 +664,23 @@ export default function LandingPage({
 
         <div className="relative z-10 mx-auto w-full max-w-[1320px] px-4 sm:px-6">
           <div className="mx-auto max-w-[980px] text-center">
-            <p className="footer-title-regular text-[42px] font-light leading-[52px] text-[#20253B] sm:text-[56px] sm:leading-[64px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
+            <p className="footer-title-regular text-[32px] min-[600px]:text-[40px] min-[700px]:text-[48px] lg:text-[56px] font-light text-[#20253B] scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
               אבחון מועמדים
             </p>
-            <h1 className="faq-title-semibold mt-3 text-[52px] font-semibold leading-[60px] text-[#0A0C23] sm:text-[68px] sm:leading-[74px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
+            <h1 className="text-[35px] min-[450px]:text-[40px] min-[600px]:text-[50px] min-[700px]:text-[58px] lg:text-[68px] font-semibold text-[#0A0C23] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
               לורם איפסום לורם איפסום
             </h1>
-            <p className="footer-link-light order-1 mx-auto mt-6 h-16 w-full max-w-[981px] self-stretch text-center text-[26px] font-light leading-[34px] capitalize text-[#535768] scroll-animate" data-animation="fade-up" style={{ animationDelay: "300ms" }}>
-              לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית. סד קמצעטור אדיפיסינג איילום וסטיבולום. פרינציפלוס פוסיליס קוויסק אליט לקטוס פלטה פטנטה, ולופטה קראסוס קונסקטורר קוויס.
+            <p className="mt-6 h-16 w-full max-w-[981px] self-stretch text-center text-[14px] min-[510px]:text-[17px] lg:text-[20px] font-light text-[#535768] scroll-animate" data-animation="fade-up" style={{ animationDelay: "300ms" }}>
+              לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית. סד קמצעטור
+              <br />
+              אדיפיסינג איילום וסטיבולום. פרינציפלוס פוסיליס קוויסק אליט לקטוס
+              <br />
+              פלטה פטנטה, ולופטה קראסוס קונסקטורר קוויס.
             </p>
           </div>
 
-          <div className="mt-12 sm:mt-14 scroll-animate grid grid-cols-1 lg:grid-cols-2 gap-4 bg-white border border-[#DFE2EF] px-10 py-6 rounded-lg" data-animation="fade-up" style={{ animationDelay: "400ms" }}>
-            <div className="flex justify-center items-center border-l border-l-black/10">
+          <div className="mt-12 sm:mt-14 scroll-animate grid grid-cols-1 lg:grid-cols-2 gap-20 bg-white border border-[#DFE2EF] px-10 py-6 rounded-lg" data-animation="fade-up" style={{ animationDelay: "400ms" }}>
+            <div className="flex justify-center items-center lg:border-l lg:border-l-black/10">
               <Image src="/images/chart2.svg" alt="" width={660} height={334} />
             </div>
             <div className="flex justify-center items-center">
