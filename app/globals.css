@@ -84,6 +84,41 @@ body {
   }
 }
 
+@keyframes reveal-blur-up {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0) scale(0.985);
+    filter: blur(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes reveal-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.94) translateY(14px);
+    filter: blur(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes cta-sheen {
+  0% {
+    transform: translateX(-140%);
+  }
+  100% {
+    transform: translateX(160%);
+  }
+}
+
 @keyframes float-slow {
   0%,
   100% {
@@ -150,6 +185,14 @@ body {
   animation: slide-in-left 900ms ease both;
 }
 
+.animate-reveal-blur-up {
+  animation: reveal-blur-up 900ms cubic-bezier(0.2, 0.65, 0.2, 1) both;
+}
+
+.animate-reveal-pop {
+  animation: reveal-pop 820ms cubic-bezier(0.2, 0.75, 0.2, 1) both;
+}
+
 /* Scroll-triggered animations - initial hidden state */
 .scroll-animate {
   opacity: 0;
@@ -161,8 +204,86 @@ body {
 .scroll-animate.animate-fade-in-opacity-20,
 .scroll-animate.animate-fade-in-opacity-10,
 .scroll-animate.animate-slide-in-right,
-.scroll-animate.animate-slide-in-left {
+.scroll-animate.animate-slide-in-left,
+.scroll-animate.animate-reveal-blur-up,
+.scroll-animate.animate-reveal-pop {
   visibility: visible;
+}
+
+.modern-surface-card {
+  transition: transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 260ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    border-color 260ms ease;
+  will-change: transform;
+}
+
+.modern-surface-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 20px 48px rgba(13, 17, 50, 0.12);
+}
+
+.modern-surface-glass {
+  transition: transform 300ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 300ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  will-change: transform;
+}
+
+.modern-surface-glass:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 30px 80px rgba(2, 6, 40, 0.5);
+}
+
+.modern-cta {
+  position: relative;
+  overflow: hidden;
+  transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    filter 220ms ease,
+    box-shadow 220ms ease;
+}
+
+.modern-cta::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 38%;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.32) 48%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translateX(-140%);
+  pointer-events: none;
+}
+
+.modern-cta:hover {
+  transform: translateY(-2px) scale(1.01);
+  filter: brightness(1.05);
+}
+
+.modern-cta:hover::before {
+  animation: cta-sheen 820ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-animate {
+    opacity: 1 !important;
+    visibility: visible !important;
+    animation: none !important;
+    transform: none !important;
+    filter: none !important;
+  }
+
+  .modern-surface-card,
+  .modern-surface-glass,
+  .modern-cta {
+    transition: none !important;
+    transform: none !important;
+  }
+
+  .modern-cta::before {
+    animation: none !important;
+  }
 }
 
 .animate-float-slow {

@@ -200,11 +200,30 @@ export default function LandingPage({
 
       {/* Hero section */}
       <section
-        className="relative overflow-hidden bg-[linear-gradient(110deg,#0B103D_0%,#080D38_52%,#050B33_100%)] pt-32 pb-80 xl:pt-56 xl:pb-96"
+        className="relative overflow-hidden bg-[linear-gradient(110deg,#0B103D_0%,#080D38_52%,#050B33_100%)] pt-28 pb-56 sm:pt-32 sm:pb-64 lg:pb-72 xl:pt-40 xl:pb-96"
         dir="rtl"
       >
         <div
-          className="pointer-events-none absolute left-0 inset-y-0 z-0 hidden min-w-[630px] w-[56vw] max-w-[920px] overflow-hidden 2xl:block"
+          className="pointer-events-none absolute left-0 inset-y-0 z-0 xl:hidden"
+          style={{
+            maskImage:
+              "linear-gradient(to right, black 0%, black 70%, transparent 100%)",
+            WebkitMaskImage:
+              "linear-gradient(to right, black 0%, black 70%, transparent 100%)",
+          }}
+        >
+          <Image
+            src="/images/shine.svg"
+            alt=""
+            width={704}
+            height={965}
+            className="h-full w-[120%] max-w-none object-cover object-left-top opacity-35"
+            aria-hidden="true"
+          />
+        </div>
+
+        <div
+          className="pointer-events-none absolute left-0 inset-y-0 z-0 hidden min-w-[530px] w-[52vw] max-w-[900px] overflow-hidden xl:block"
           style={{
             maskImage:
               "linear-gradient(to right, black 0%, black 72%, transparent 100%)",
@@ -234,26 +253,19 @@ export default function LandingPage({
             className="absolute inset-0 h-full w-full object-cover object-left-top opacity-90"
           />
         </div>
-        <div className="pointer-events-none absolute right-0 inset-y-0 z-0 scroll-animate hidden opacity-85 2xl:block" data-animation="slide-in-right" style={{ animationDelay: "200ms" }}>
+        {/* <div className="pointer-events-none absolute right-0 inset-y-0 z-0 hidden w-[38vw] min-w-[420px] max-w-[812px] opacity-85 xl:block">
           <Image
             src="/images/right-corner-ellipse.svg"
             alt="right-corner-ellipse"
-            width={200}
-            height={200}
+            width={812}
+            height={812}
             className="h-full w-full object-cover object-right-top"
           />
-        </div>
-        <div className="pointer-events-none absolute left-35 top-30 z-40 scroll-animate hidden 2xl:block" data-animation="fade-in" style={{ animationDelay: "100ms" }}>
-          {selectedRole === "agent" ? (
-            <Image src="/images/candidate-hero.svg" alt="candidate-hero" width={779} height={779} />
-          ) : (
-            <Image src="/images/employer-hero.svg" alt="employer-hero" width={779} height={779} />
-          )}
-        </div>
-        <div className="grid grid-cols-1 2xl:grid-cols-2 gap-4">
-          <div className="flex flex-col px-10 sm:px-30">
-            <div className="flex flex-row items-center gap-5 scroll-animate" data-animation="fade-up" style={{ animationDelay: "1000ms" }}>
-              <span className={`${selectedRole === "business" ? "text-white" : "text-[#828194]"} text-[24px]`}>בעל עסק</span>
+        </div> */}
+        <div className="relative z-20 mx-auto grid w-full max-w-[1440px] grid-cols-1 gap-4 px-4 sm:px-6 lg:px-8 xl:grid-cols-2 xl:px-10 xl:[direction:ltr] scroll-animate" data-animation="reveal-blur-up" style={{ animationDelay: "80ms" }}>
+          <div className="order-2 flex flex-col xl:order-2 xl:[direction:rtl]">
+            <div className="flex flex-row items-center justify-center gap-4 xl:justify-start" dir="rtl">
+              <span className={`${selectedRole === "business" ? "text-white" : "text-[#828194]"} text-[18px] sm:text-[20px] lg:text-[24px]`}>בעל עסק</span>
               <button
                 type="button"
                 onClick={() => {
@@ -265,53 +277,53 @@ export default function LandingPage({
                     router.push("/");
                   }
                 }}
-                className="relative h-10 w-[94px] rounded-full border border-[#BAC0DD] bg-transparent transition-all cursor-pointer"
+                className="relative h-9 w-[84px] rounded-full border border-[#BAC0DD] bg-transparent transition-all cursor-pointer sm:h-10 sm:w-[94px]"
                 aria-label="החלפת מצב"
               >
                 <span
-                  className={`absolute top-[6px] h-7 w-7 rounded-full bg-white shadow-sm transition-all ${selectedRole === "agent" ? "left-[6px]" : "left-[56px]"
+                  className={`absolute top-[5px] h-6 w-6 rounded-full bg-white shadow-sm transition-all sm:top-[6px] sm:h-7 sm:w-7 ${selectedRole === "agent" ? "left-[5px] sm:left-[6px]" : "left-[53px] sm:left-[56px]"
                     }`}
                 />
               </button>
-              <span className={`${selectedRole === "agent" ? "text-white" : "text-[#828194]"} text-[24px]`}>סוכן</span>
+              <span className={`${selectedRole === "agent" ? "text-white" : "text-[#828194]"} text-[18px] sm:text-[20px] lg:text-[24px]`}>סוכן</span>
             </div>
-            <p className="text-[58px] mt-8 text-white font-light scroll-animate" style={{ animationDelay: "1100ms" }}>
+            <p className="mt-6 text-center text-[36px] font-light leading-[44px] text-white sm:text-[44px] sm:leading-[52px] lg:text-[52px] lg:leading-[62px] xl:mt-8 xl:text-right xl:text-[58px] xl:leading-[66px]">
               גם לחפש וגם לגייס
             </p>
-            <p className="text-[58px] text-white font-bold scroll-animate" style={{ animationDelay: "1200ms" }}>
+            <p className="text-center text-[36px] font-semibold leading-[44px] text-white sm:text-[44px] sm:leading-[52px] lg:text-[52px] lg:leading-[62px] xl:text-right xl:text-[58px] xl:leading-[66px]">
               אנשי מכירות במקום אחד
             </p>
-            <p className="mt-8 text-[#D9D9D9] font-medium scroll-animate" style={{ animationDelay: "1300ms" }}>
+            <p className="mt-5 text-center text-[15px] font-medium leading-[24px] text-[#D9D9D9] sm:text-[17px] sm:leading-[26px] xl:mt-8 xl:max-w-[645px] xl:text-right xl:text-[18px] xl:leading-[28px]">
               הפלטפורמה שמחברת אותך ישר לאנשי המכירות<br />
               שמתאימים לעסק שלך, עם אחוזי התאמה ברורים שחוסכים<br />
               לך זמן וכסף על מועמדים לא רלוונטיים.
             </p>
-            <button className="mt-8 text-white w-[295px] h-[48px] rounded-xl bg-[#1F4CEF] scroll-animate hover:opacity-90 transition-opacity" style={{ animationDelay: "1400ms" }}>
+            <button className="mx-auto mt-6 h-12 w-full max-w-[355px] rounded-xl bg-[#1F4CEF] text-white transition-opacity hover:opacity-90 xl:mx-0 xl:mt-8 modern-cta">
               {selectedRole === "agent" ? "חפש משרה" : "פרסם מודעה"}
             </button>
-            <p className="mt-10 font-medium leading-[26px] text-white scroll-animate" style={{ animationDelay: "1500ms" }}>
+            <p className="mt-8 text-center text-[15px] font-medium leading-[24px] text-white sm:text-[16px] sm:leading-[26px] xl:mt-10 xl:text-right">
               הדרך למשרה הבאה מתחילה עכשיו
             </p>
-            <div className="mt-4 w-full max-w-[720px] overflow-x-auto sm:overflow-visible scroll-animate" dir="ltr" style={{ animationDelay: "1600ms" }}>
-              <div className="flex w-full items-center gap-2 rounded-full border border-[#4E557A] bg-[#1e1f34] p-3.5">
+            <div className="mt-4 w-full max-w-[760px]" dir="ltr">
+              <div className="grid grid-cols-1 gap-2 rounded-[24px] border border-[#4E557A] bg-[#1E1F34] p-2.5 sm:grid-cols-[auto_1fr_1fr_1fr] sm:items-center sm:gap-2 sm:rounded-full sm:p-3.5">
                 <button
                   type="button"
-                  className="inline-flex h-[54px] w-[54px] flex-none items-center justify-center rounded-full border border-[#AEB4D6] bg-[#323760] text-white"
+                  className="inline-flex h-[46px] w-full items-center justify-center rounded-full border border-[#AEB4D6] bg-[#323760] text-white sm:h-[54px] sm:w-[54px]"
                   aria-label="חיפוש"
                 >
-                  <Search className="h-7 w-7" />
+                  <Search className="h-5 w-5 sm:h-7 sm:w-7" />
                 </button>
 
                 <button
                   type="button"
-                  className="flex-1 inline-flex h-[46px] min-w-0 items-center justify-center rounded-full bg-[#4A4E73] px-5 text-[16px] leading-[22px] text-[#EEF1FF]"
+                  className="inline-flex h-[44px] w-full min-w-0 items-center justify-center rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
                 >
                   <span dir="rtl">שכר בסיס החל מ...</span>
                 </button>
 
                 <button
                   type="button"
-                  className="flex-1 inline-flex h-[46px] min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-5 text-[16px] leading-[22px] text-[#EEF1FF]"
+                  className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
                 >
                   <ChevronDown className="h-4 w-4 text-[#EEF1FF]" />
                   <span dir="rtl">כמות ניסיון</span>
@@ -319,7 +331,7 @@ export default function LandingPage({
 
                 <button
                   type="button"
-                  className="flex-1 inline-flex h-[46px] min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-5 text-[16px] leading-[22px] text-[#EEF1FF]"
+                  className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
                 >
                   <ChevronDown className="h-4 w-4 text-[#EEF1FF]" />
                   <span dir="rtl">סוג ילדים</span>
@@ -327,11 +339,29 @@ export default function LandingPage({
               </div>
             </div>
           </div>
-          <div className="hidden 2xl:block">
-
+          <div className="order-1 flex justify-center xl:order-1 xl:justify-start scroll-animate" data-animation="reveal-pop" style={{ animationDelay: "180ms" }}>
+            <div className="w-full max-w-[360px] sm:max-w-[460px] lg:max-w-[560px] xl:max-w-[700px] 2xl:max-w-[760px]">
+              {selectedRole === "agent" ? (
+                <Image
+                  src="/images/candidate-hero.svg"
+                  alt="candidate-hero"
+                  width={779}
+                  height={779}
+                  className="h-auto w-full"
+                />
+              ) : (
+                <Image
+                  src="/images/employer-hero.svg"
+                  alt="employer-hero"
+                  width={779}
+                  height={779}
+                  className="h-auto w-full"
+                />
+              )}
+            </div>
           </div>
         </div>
-        <div className="relative z-40 mt-20 px-10 xl:px-30 w-full overflow-hidden scroll-animate" style={{ animationDelay: "800ms" }}>
+        <div className="relative z-40 mx-auto mt-12 w-full max-w-[1440px] overflow-hidden px-4 sm:mt-14 sm:px-6 lg:px-8 xl:mt-20 xl:px-10 scroll-animate" data-animation="reveal-blur-up" style={{ animationDelay: "260ms" }}>
           <Image
             src="/images/clever-hr.svg"
             alt="לוגואים"
@@ -340,14 +370,14 @@ export default function LandingPage({
             className="h-auto w-full"
           />
         </div>
-        <div className="pointer-events-none absolute -bottom-[250px] left-1/2 z-20 h-[500px] w-[180%] min-w-[1500px] -translate-x-1/2 rounded-t-[100%] bg-[#ECEEF3]" />
-        <div className="pointer-events-none absolute bottom-44 left-1/2 z-30 -translate-x-1/2">
+        <div className="pointer-events-none absolute -bottom-[180px] left-1/2 z-20 h-[340px] w-[240%] min-w-[960px] -translate-x-1/2 rounded-t-[100%] bg-[#ECEEF3] sm:-bottom-[220px] sm:h-[420px] sm:w-[210%] sm:min-w-[1200px] xl:-bottom-[250px] xl:h-[500px] xl:w-[180%] xl:min-w-[1500px]" />
+        <div className="pointer-events-none absolute left-1/2 z-30 -translate-x-1/2 bottom-[112px] sm:bottom-[140px] xl:bottom-[170px]">
           <Image
             src="/images/arrow-down.svg"
             alt=""
             width={96}
             height={96}
-            className="h-[120px] w-[120px] sm:h-[160px] sm:w-[160px]"
+            className="h-[96px] w-[96px] sm:h-[120px] sm:w-[120px] xl:h-[160px] xl:w-[160px]"
           />
         </div>
       </section>
@@ -368,7 +398,9 @@ export default function LandingPage({
             {featureCards.map((card, index) => (
               <div
                 key={index}
-                className="mx-auto flex h-full w-full max-w-[250px] flex-col items-center rounded-2xl bg-white p-6 shadow-sm"
+                className="mx-auto flex h-full w-full max-w-[250px] flex-col items-center rounded-2xl bg-white p-6 shadow-sm scroll-animate modern-surface-card"
+                data-animation="reveal-pop"
+                style={{ animationDelay: `${index * 120}ms` }}
               >
                 <div className="mb-5 flex justify-center">
                   <div className="scroll-animate flex h-[64px] w-[64px] items-center justify-center rounded-full border border-[#E0E0E0] bg-[#F5F3FF]" data-animation="fade-in" style={{ animationDelay: `${index * 150}ms` }}>
@@ -411,19 +443,29 @@ export default function LandingPage({
 
       {/* Find Section */}
       <section
-        className="relative overflow-hidden flex items-center text-white py-100"
+        className="relative overflow-hidden text-white py-14 sm:py-20 lg:py-24"
         dir="rtl"
       >
-        <div className="relative w-full grid 2xl:grid-cols-2">
-          <div className="w-full flex flex-col px-10 sm:px-30">
-            <h1 className="landing-top-title max-w-full scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
+        <div className="pointer-events-none absolute inset-0 z-0">
+          <Image
+            src="/images/star.svg"
+            alt="star"
+            width={1920}
+            height={1080}
+            className="h-full w-full object-cover object-left-top opacity-90"
+          />
+        </div>
+        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 items-center gap-8 xl:grid-cols-2 xl:[direction:ltr]">
+            <div className="order-2 w-full flex flex-col items-center xl:order-2 xl:items-start xl:[direction:rtl]">
+            <h1 className="faq-title-semibold w-full max-w-[776px] text-center text-[34px] leading-[42px] sm:text-[44px] sm:leading-[52px] lg:text-[52px] lg:leading-[60px] xl:text-right xl:text-[60px] xl:leading-[70px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
               מצא את המועמדים
               <br />
               שלך בקלות לפי אחוזי
               <br />
               התאמה למשרה
             </h1>
-            <p className="landing-top-subtitle mt-4 max-w-full sm:mt-5 scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
+            <p className="footer-link-light mt-4 w-full max-w-[685px] text-center text-[14px] leading-[22px] sm:mt-5 sm:text-[16px] sm:leading-[24px] xl:text-right xl:text-[18px] xl:leading-[26px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
               גלו מועמדים שמתאימים בדיוק למשרה שלכם, עם אחוזי
               <br />
               התאמה שמאפשרים סינון מהיר ובחירה חכמה של הסוכן הנכון
@@ -432,27 +474,29 @@ export default function LandingPage({
             </p>
             <button
               type="button"
-              className="landing-top-button footer-title-regular mt-7 max-w-full text-[24px] leading-[24px] text-white sm:text-[26px] sm:leading-[26px] scroll-animate hover:opacity-90 transition-opacity"
+              className="footer-title-regular mt-6 h-12 w-full max-w-[355px] rounded-2xl bg-[#1F4CEF] text-[18px] leading-[20px] text-white sm:text-[22px] sm:leading-[24px] xl:mt-7 xl:text-[26px] xl:leading-[26px] scroll-animate hover:opacity-90 transition-opacity modern-cta"
               data-animation="fade-up"
               style={{ animationDelay: "300ms" }}
             >
               הצטרפו עכשיו
             </button>
+            </div>
+            <div className="order-1 flex justify-center xl:order-1 xl:justify-start scroll-animate" data-animation="reveal-pop" style={{ animationDelay: "360ms" }}>
+              <div className="w-full max-w-[360px] sm:max-w-[500px] lg:max-w-[620px] xl:max-w-[700px]">
+                {selectedRole === 'agent' ? <Image src="/images/third-left-candidate.png"
+                  alt="third-left-card"
+                  width={1139}
+                  height={1157}
+                  className="h-auto w-full"
+                /> : <Image src="/images/third-left-employer.png"
+                  alt="third-left-card"
+                  width={1139}
+                  height={1157}
+                  className="h-auto w-full"
+                />}
+              </div>
+            </div>
           </div>
-        </div>
-        <div className="absolute inset-0 z-10">
-          <Image src="/images/star.svg" alt="star" width={100} height={100} className="h-full w-full" />
-        </div>
-        <div className="pointer-events-none absolute top-0 left-0 z-20">
-          {selectedRole === 'agent' ? <Image src="/images/third-left-candidate.png"
-            alt="third-left-card"
-            width={1139}
-            height={1157}
-          /> : <Image src="/images/third-left-employer.png"
-            alt="third-left-card"
-            width={1139}
-            height={1157}
-          />}
         </div>
       </section>
 
@@ -468,8 +512,8 @@ export default function LandingPage({
             </p>
           </div>
         </div>
-        <div className="mt-12 sm:mt-14 px-10 flex flex-col">
-          <div className="grid min-[1100px]:grid-cols-2 gap-10 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-10 min-[690px]:px-20 min-[780px]:px-30 min-[1100px]:px-10 min-[1330px]:px-40 py-10 min-[780px]:py-15 min-[1040px]:py-20">
+          <div className="mt-12 sm:mt-14 px-10 flex flex-col">
+            <div className="grid min-[1100px]:grid-cols-2 gap-10 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-10 min-[690px]:px-20 min-[780px]:px-30 min-[1100px]:px-10 min-[1330px]:px-40 py-10 min-[780px]:py-15 min-[1040px]:py-20 scroll-animate modern-surface-card" data-animation="reveal-blur-up" style={{ animationDelay: "280ms" }}>
             <div className="flex flex-col gap-3">
               <div className="flex justify-center items-center bg-[#1F4CEF] border-4 border-[#BDCBFF] rounded-full w-[54px] h-[54px]">
                 <span className="text-white font-semibold text-[24px]">1</span>
@@ -493,7 +537,7 @@ export default function LandingPage({
               <path d="M2.02656e-05 2.66662C2.033e-05 4.13938 1.19393 5.33329 2.66669 5.33329C4.13945 5.33329 5.33335 4.13938 5.33335 2.66662C5.33335 1.19386 4.13945 -4.44102e-05 2.66669 -4.43459e-05C1.19393 -4.42815e-05 2.02012e-05 1.19386 2.02656e-05 2.66662ZM2.27454e-05 59.3988C2.28098e-05 60.8715 1.19393 62.0654 2.66669 62.0654C4.13945 62.0654 5.33336 60.8715 5.33336 59.3988C5.33336 57.926 4.13945 56.7321 2.66669 56.7321C1.19393 56.7321 2.2681e-05 57.926 2.27454e-05 59.3988ZM2.66669 2.66662L2.16669 2.66662L2.16669 3.6797L2.66669 3.6797L3.16669 3.6797L3.16669 2.66662L2.66669 2.66662ZM2.66669 5.70584L2.16669 5.70584L2.16669 7.73199L2.66669 7.73199L3.16669 7.73199L3.16669 5.70584L2.66669 5.70584ZM2.66669 9.75814L2.16669 9.75814L2.16669 11.7843L2.66669 11.7843L3.16669 11.7843L3.16669 9.75814L2.66669 9.75814ZM2.66669 13.8104L2.16669 13.8104L2.16669 15.8366L2.66669 15.8366L3.16669 15.8366L3.16669 13.8104L2.66669 13.8104ZM2.66669 17.8627L2.16669 17.8627L2.16669 19.8889L2.66669 19.8889L3.16669 19.8889L3.16669 17.8627L2.66669 17.8627ZM2.66669 21.915L2.16669 21.915L2.16669 23.9412L2.66669 23.9412L3.16669 23.9412L3.16669 21.915L2.66669 21.915ZM2.66669 25.9673L2.16669 25.9673L2.16669 27.9935L2.66669 27.9935L3.16669 27.9935L3.16669 25.9673L2.66669 25.9673ZM2.66669 30.0196L2.16669 30.0196L2.16669 32.0458L2.66669 32.0458L3.16669 32.0458L3.16669 30.0196L2.66669 30.0196ZM2.66669 34.0719L2.16669 34.0719L2.16669 36.0981L2.66669 36.0981L3.16669 36.0981L3.16669 34.0719L2.66669 34.0719ZM2.66669 38.1242L2.16669 38.1242L2.16669 40.1504L2.66669 40.1504L3.16669 40.1504L3.16669 38.1242L2.66669 38.1242ZM2.66669 42.1765L2.16669 42.1765L2.16669 44.2027L2.66669 44.2027L3.16669 44.2027L3.16669 42.1765L2.66669 42.1765ZM2.66669 46.2288L2.16669 46.2288L2.16669 48.255L2.66669 48.255L3.16669 48.255L3.16669 46.2288L2.66669 46.2288ZM2.66669 50.2811L2.16669 50.2811L2.16669 52.3073L2.66669 52.3073L3.16669 52.3073L3.16669 50.2811L2.66669 50.2811ZM2.66669 54.3334L2.16669 54.3334L2.16669 56.3596L2.66669 56.3596L3.16669 56.3596L3.16669 54.3334L2.66669 54.3334ZM2.66669 58.3857L2.16669 58.3857L2.16669 59.3988L2.66669 59.3988L3.16669 59.3988L3.16669 58.3857L2.66669 58.3857Z" fill="#02A391" />
             </svg>
           </div>
-          <div className="grid min-[1100px]:grid-cols-2 gap-10 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-10 min-[690px]:px-20 min-[780px]:px-30 min-[1100px]:px-10 min-[1330px]:px-40 py-10 min-[780px]:py-15 min-[1040px]:py-20">
+          <div className="grid min-[1100px]:grid-cols-2 gap-10 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-10 min-[690px]:px-20 min-[780px]:px-30 min-[1100px]:px-10 min-[1330px]:px-40 py-10 min-[780px]:py-15 min-[1040px]:py-20 scroll-animate modern-surface-card" data-animation="reveal-blur-up" style={{ animationDelay: "420ms" }}>
             <div>
               <Image src="/images/assessment2.svg" alt="assessment-flow-1" width={436} height={279} />
             </div>
@@ -517,7 +561,7 @@ export default function LandingPage({
               <path d="M2.02656e-05 2.66662C2.033e-05 4.13938 1.19393 5.33329 2.66669 5.33329C4.13945 5.33329 5.33335 4.13938 5.33335 2.66662C5.33335 1.19386 4.13945 -4.44102e-05 2.66669 -4.43459e-05C1.19393 -4.42815e-05 2.02012e-05 1.19386 2.02656e-05 2.66662ZM2.27454e-05 59.3988C2.28098e-05 60.8715 1.19393 62.0654 2.66669 62.0654C4.13945 62.0654 5.33336 60.8715 5.33336 59.3988C5.33336 57.926 4.13945 56.7321 2.66669 56.7321C1.19393 56.7321 2.2681e-05 57.926 2.27454e-05 59.3988ZM2.66669 2.66662L2.16669 2.66662L2.16669 3.6797L2.66669 3.6797L3.16669 3.6797L3.16669 2.66662L2.66669 2.66662ZM2.66669 5.70584L2.16669 5.70584L2.16669 7.73199L2.66669 7.73199L3.16669 7.73199L3.16669 5.70584L2.66669 5.70584ZM2.66669 9.75814L2.16669 9.75814L2.16669 11.7843L2.66669 11.7843L3.16669 11.7843L3.16669 9.75814L2.66669 9.75814ZM2.66669 13.8104L2.16669 13.8104L2.16669 15.8366L2.66669 15.8366L3.16669 15.8366L3.16669 13.8104L2.66669 13.8104ZM2.66669 17.8627L2.16669 17.8627L2.16669 19.8889L2.66669 19.8889L3.16669 19.8889L3.16669 17.8627L2.66669 17.8627ZM2.66669 21.915L2.16669 21.915L2.16669 23.9412L2.66669 23.9412L3.16669 23.9412L3.16669 21.915L2.66669 21.915ZM2.66669 25.9673L2.16669 25.9673L2.16669 27.9935L2.66669 27.9935L3.16669 27.9935L3.16669 25.9673L2.66669 25.9673ZM2.66669 30.0196L2.16669 30.0196L2.16669 32.0458L2.66669 32.0458L3.16669 32.0458L3.16669 30.0196L2.66669 30.0196ZM2.66669 34.0719L2.16669 34.0719L2.16669 36.0981L2.66669 36.0981L3.16669 36.0981L3.16669 34.0719L2.66669 34.0719ZM2.66669 38.1242L2.16669 38.1242L2.16669 40.1504L2.66669 40.1504L3.16669 40.1504L3.16669 38.1242L2.66669 38.1242ZM2.66669 42.1765L2.16669 42.1765L2.16669 44.2027L2.66669 44.2027L3.16669 44.2027L3.16669 42.1765L2.66669 42.1765ZM2.66669 46.2288L2.16669 46.2288L2.16669 48.255L2.66669 48.255L3.16669 48.255L3.16669 46.2288L2.66669 46.2288ZM2.66669 50.2811L2.16669 50.2811L2.16669 52.3073L2.66669 52.3073L3.16669 52.3073L3.16669 50.2811L2.66669 50.2811ZM2.66669 54.3334L2.16669 54.3334L2.16669 56.3596L2.66669 56.3596L3.16669 56.3596L3.16669 54.3334L2.66669 54.3334ZM2.66669 58.3857L2.16669 58.3857L2.16669 59.3988L2.66669 59.3988L3.16669 59.3988L3.16669 58.3857L2.66669 58.3857Z" fill="#02A391" />
             </svg>
           </div>
-          <div className="grid min-[1100px]:grid-cols-2 gap-10 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-10 min-[690px]:px-20 min-[780px]:px-30 min-[1100px]:px-10 min-[1330px]:px-40 py-10 min-[780px]:py-15 min-[1040px]:py-20">
+          <div className="grid min-[1100px]:grid-cols-2 gap-10 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-10 min-[690px]:px-20 min-[780px]:px-30 min-[1100px]:px-10 min-[1330px]:px-40 py-10 min-[780px]:py-15 min-[1040px]:py-20 scroll-animate modern-surface-card" data-animation="reveal-blur-up" style={{ animationDelay: "560ms" }}>
             <div className="flex flex-col gap-3">
               <div className="flex justify-center items-center bg-[#1F4CEF] border-4 border-[#BDCBFF] rounded-full w-[54px] h-[54px]">
                 <span className="text-white font-semibold text-[24px]">3</span>
@@ -552,15 +596,17 @@ export default function LandingPage({
             </p>
           </div>
 
-          <div className="relative mt-12 hidden lg:block scroll-animate" data-animation="fade-up" dir="ltr" style={{ animationDelay: "300ms" }}>
+          <div className="relative mt-10 scroll-animate" data-animation="reveal-blur-up" style={{ animationDelay: "300ms" }}>
+            <div className="overflow-x-auto overflow-y-hidden pb-2 pt-6" dir="ltr">
+              <div className="relative min-w-[980px] pb-32">
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_320px_110px] items-center gap-x-4 pb-5">
               {compareHeaders.map((header) => (
-                <p key={header} className="faq-title-semibold text-center text-[22px] leading-[58px] text-white">
+                <p key={header} className="faq-title-semibold text-center text-[18px] leading-[40px] text-white sm:text-[20px] sm:leading-[48px] lg:text-[22px] lg:leading-[58px]">
                   {header}
                 </p>
               ))}
               <div />
-              <p className="faq-title-semibold text-right text-[20px] leading-[58px] text-white">איכות</p>
+              <p className="faq-title-semibold text-right text-[18px] leading-[40px] text-white sm:text-[20px] sm:leading-[48px] lg:text-[20px] lg:leading-[58px]">איכות</p>
             </div>
 
             <div>
@@ -578,14 +624,14 @@ export default function LandingPage({
                     </p>
                   ))}
                   <div />
-                  <p className="faq-title-semibold whitespace-nowrap text-right text-[20px] leading-[58px] text-white">
+                  <p className="faq-title-semibold whitespace-nowrap text-right text-[18px] leading-[40px] text-white sm:text-[20px] sm:leading-[48px] lg:text-[20px] lg:leading-[58px]">
                     {row.label}
                   </p>
                 </div>
               ))}
             </div>
 
-            <div className="absolute top-[-20px] right-[110px] flex h-[550px] w-[340px] flex-col rounded-[20px] border border-white/10 bg-[linear-gradient(180deg,rgba(69,76,115,0.75)_0%,rgba(35,40,73,0.9)_100%)] p-6 shadow-[0_25px_80px_rgba(2,6,40,0.6)] scroll-animate" data-animation="fade-up" style={{ animationDelay: "400ms" }}>
+            <div className="absolute top-0 right-[110px] z-20 flex h-[550px] w-[340px] flex-col rounded-[20px] border border-white/10 bg-[linear-gradient(180deg,rgba(69,76,115,0.75)_0%,rgba(35,40,73,0.9)_100%)] p-6 shadow-[0_25px_80px_rgba(2,6,40,0.6)] modern-surface-glass animate-float-slower">
               <Image src="/images/logo-white.svg" alt="logo-white" width={127} height={30} className="mr-0 h-8 w-auto" />
               <div className="mt-17.5 space-y-14">
                 {compareRows.map((_, idx) => (
@@ -601,14 +647,16 @@ export default function LandingPage({
               </div>
               <button
                 type="button"
-                className="mt-auto h-[50px] w-full rounded-[12px] bg-[#2B5AFA] footer-title-regular text-[24px] leading-[26px] text-white shadow-[0_14px_34px_rgba(43,90,250,0.45)] hover:opacity-90 transition-opacity"
+                className="mt-auto h-[50px] w-full rounded-[12px] bg-[#2B5AFA] footer-title-regular text-[24px] leading-[26px] text-white shadow-[0_14px_34px_rgba(43,90,250,0.45)] hover:opacity-90 transition-opacity modern-cta"
               >
                 הצטרפו אלינו עכשיו
               </button>
             </div>
+              </div>
+            </div>
           </div>
 
-          <div className="mt-10 rounded-2xl border border-white/20 bg-white/5 p-5 lg:hidden scroll-animate" data-animation="fade-up" style={{ animationDelay: "300ms" }}>
+          <div className="hidden mt-10 rounded-2xl border border-white/20 bg-white/5 p-5 lg:hidden scroll-animate" data-animation="fade-up" style={{ animationDelay: "300ms" }}>
             <p className="faq-title-semibold text-center text-2xl text-white">השוואה מהירה</p>
             <div className="mt-5 space-y-4">
               {compareRows.map((row, idx) => (
@@ -679,12 +727,24 @@ export default function LandingPage({
             </p>
           </div>
 
-          <div className="mt-12 sm:mt-14 scroll-animate grid grid-cols-1 lg:grid-cols-2 gap-20 bg-white border border-[#DFE2EF] px-10 py-6 rounded-lg" data-animation="fade-up" style={{ animationDelay: "400ms" }}>
-            <div className="flex justify-center items-center lg:border-l lg:border-l-black/10">
-              <Image src="/images/chart2.svg" alt="" width={660} height={334} />
+          <div className="mt-10 sm:mt-12 scroll-animate modern-surface-card grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8 lg:gap-14 bg-white border border-[#DFE2EF] rounded-lg px-4 py-4 sm:px-6 sm:py-5 lg:px-10 lg:py-6" data-animation="reveal-pop" style={{ animationDelay: "400ms" }}>
+            <div className="flex justify-center items-center py-1 lg:border-l lg:border-l-black/10">
+              <Image
+                src="/images/chart2.svg"
+                alt=""
+                width={660}
+                height={334}
+                className="mx-auto h-auto w-[92%] max-w-[620px]"
+              />
             </div>
             <div className="flex justify-center items-center">
-              <Image src="/images/chart1.svg" alt="" width={334} height={316} />
+              <Image
+                src="/images/chart1.svg"
+                alt=""
+                width={334}
+                height={316}
+                className="h-auto w-full max-w-[250px] sm:max-w-[290px] lg:max-w-[334px]"
+              />
             </div>
           </div>
         </div>
@@ -711,8 +771,8 @@ export default function LandingPage({
                         : [...prev, index],
                     )
                   }
-                  className="w-full rounded-xl border border-[#9EA5CB] bg-[#1B1F45] px-4 py-3 text-right shadow-[0_12px_30px_rgba(2,6,30,0.25)] sm:rounded-2xl sm:px-6 sm:py-4 lg:px-7 lg:py-5 scroll-animate"
-                  data-animation="fade-up"
+                  className="w-full rounded-xl border border-[#9EA5CB] bg-[#1B1F45] px-4 py-3 text-right shadow-[0_12px_30px_rgba(2,6,30,0.25)] sm:rounded-2xl sm:px-6 sm:py-4 lg:px-7 lg:py-5 scroll-animate modern-surface-card"
+                  data-animation="reveal-blur-up"
                   style={{ animationDelay: `${200 + index * 100}ms` }}
                 >
                   <span className="flex items-center justify-between gap-4">
@@ -741,7 +801,7 @@ export default function LandingPage({
       {/* Salesperson Section */}
       <section className="bg-[#040a35] pb-12 pt-3 text-white sm:pb-14 sm:pt-5 lg:pb-16" dir="rtl">
         <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-6">
-          <div className="relative aspect-[1200/467] overflow-hidden rounded-[20px] border border-white/10 scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
+          <div className="relative aspect-[1200/467] overflow-hidden rounded-[20px] border border-white/10 scroll-animate modern-surface-glass" data-animation="reveal-pop" style={{ animationDelay: "100ms" }}>
             <Image
               src="/images/card-back.svg"
               alt=""
@@ -765,7 +825,7 @@ export default function LandingPage({
                 </p>
                 <button
                   type="button"
-                  className="mx-auto mt-3 inline-flex h-8 w-full max-w-[180px] items-center justify-center rounded-[11px] bg-[#2B5AFA] px-4 text-[12px] leading-[14px] text-white shadow-[0_12px_28px_rgba(43,90,250,0.35)] max-[420px]:mt-2.5 max-[420px]:h-7 max-[420px]:max-w-[160px] max-[420px]:text-[11px] sm:mt-5 sm:h-10 sm:max-w-[250px] sm:rounded-[14px] sm:px-5 sm:text-[16px] sm:leading-[18px] md:mt-6 md:h-11 md:max-w-[310px] md:rounded-[16px] md:px-6 md:text-[20px] md:leading-[22px] lg:mt-7 lg:h-12 lg:max-w-[355px] lg:text-[24px] lg:leading-[26px] scroll-animate hover:opacity-90 transition-opacity"
+                  className="mx-auto mt-3 inline-flex h-8 w-full max-w-[180px] items-center justify-center rounded-[11px] bg-[#2B5AFA] px-4 text-[12px] leading-[14px] text-white shadow-[0_12px_28px_rgba(43,90,250,0.35)] max-[420px]:mt-2.5 max-[420px]:h-7 max-[420px]:max-w-[160px] max-[420px]:text-[11px] sm:mt-5 sm:h-10 sm:max-w-[250px] sm:rounded-[14px] sm:px-5 sm:text-[16px] sm:leading-[18px] md:mt-6 md:h-11 md:max-w-[310px] md:rounded-[16px] md:px-6 md:text-[20px] md:leading-[22px] lg:mt-7 lg:h-12 lg:max-w-[355px] lg:text-[24px] lg:leading-[26px] scroll-animate hover:opacity-90 transition-opacity modern-cta"
                   data-animation="fade-up"
                   style={{ animationDelay: "400ms" }}
                 >
