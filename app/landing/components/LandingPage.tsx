@@ -597,8 +597,8 @@ export default function LandingPage({
           </div>
 
           <div className="relative mt-10 scroll-animate" data-animation="reveal-blur-up" style={{ animationDelay: "300ms" }}>
-            <div className="overflow-x-auto overflow-y-hidden pb-2 pt-6" dir="ltr">
-              <div className="relative min-w-[980px] pb-32">
+            <div className="overflow-x-auto overflow-y-hidden pb-2 pt-16 lg:pt-[52px]" dir="ltr">
+              <div className="relative min-w-[980px] pb-16 lg:pb-[52px]">
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_320px_110px] items-center gap-x-4 pb-5">
               {compareHeaders.map((header) => (
                 <p key={header} className="faq-title-semibold text-center text-[18px] leading-[40px] text-white sm:text-[20px] sm:leading-[48px] lg:text-[22px] lg:leading-[58px]">
@@ -632,7 +632,7 @@ export default function LandingPage({
             </div>
 
             <div
-              className="absolute top-0 right-[110px] z-20 flex h-[550px] w-[340px] flex-col rounded-[20px] border border-white/10 p-6 shadow-[0_25px_80px_rgba(2,6,40,0.6)] modern-surface-glass"
+              className="absolute top-[-64px] right-[110px] z-20 flex h-[550px] w-[340px] flex-col rounded-[20px] border border-white/10 p-8 shadow-[0_25px_80px_rgba(2,6,40,0.6)] modern-surface-glass lg:top-[-52px]"
               style={{
                 background:
                   "radial-gradient(145% 22% at 50% 20%, rgba(112,124,184,0.22) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 36%, rgba(112,124,184,0.18) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 52%, rgba(112,124,184,0.18) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 68%, rgba(112,124,184,0.16) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 84%, rgba(112,124,184,0.15) 0%, rgba(112,124,184,0) 72%), linear-gradient(125deg, #30385E 0%, #262C4C 55%, #1D2342 100%)",
