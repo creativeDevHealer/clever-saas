@@ -78,6 +78,34 @@ const compareRows = [
   { label: "איכות", cells: ["לורם איפסום לורם", "לורם איפסום לורם", "לורם איפסום לורם"] },
 ];
 
+const featureCards = [
+  {
+    title: "הגשת מועמדות אנונימית",
+    description: "לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית גולר מונפרר סוברט לורם שבצק יהול, לכנוץ בעריר גק ליץ, ושבעגט ליבם סולגק.",
+    icon: "percentage"
+  },
+  {
+    title: "סוכני מכירות בלבד",
+    description: "לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית גולר מונפרר סוברט לורם שבצק יהול, לכנוץ בעריר גק ליץ, ושבעגט ליבם סולגק.",
+    icon: "chat"
+  },
+  {
+    title: "התרשמות ישירה",
+    description: "לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית גולר מונפרר סוברט לורם שבצק יהול, לכנוץ בעריר גק ליץ, ושבעגט ליבם סולגק.",
+    icon: "document"
+  },
+  {
+    title: "אבחון מועמד",
+    description: "לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית גולר מונפרר סוברט לורם שבצק יהול, לכנוץ בעריר גק ליץ, ושבעגט ליבם סולגק.",
+    icon: "checkmark"
+  },
+  {
+    title: "הצגת אחוזי התאמה למשרה",
+    description: "לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית גולר מונפרר סוברט לורם שבצק יהול, לכנוץ בעריר גק ליץ, ושבעגט ליבם סולגק.",
+    icon: "percentage"
+  }
+];
+
 export default function LandingPage({
   variant,
   onSignIn,
@@ -85,10 +113,23 @@ export default function LandingPage({
 }: LandingPageProps) {
   const router = useRouter();
   const [openFaqIndexes, setOpenFaqIndexes] = useState<number[]>([0]);
-  const cards = ["/images/card1.svg", "/images/card2.svg", "/images/card3.svg", "/images/card4.svg", "/images/card5.svg"] as const;
   const [selectedRole, setSelectedRole] = useState<"agent" | "business">(variant === "employer" ? "business" : "agent");
 
   useEffect(() => {
+    const triggerAnimation = (element: HTMLElement) => {
+      let animationType = element.dataset.animation || "fade-up";
+
+      // Check for custom opacity from data attribute
+      const finalOpacity = element.dataset.finalOpacity;
+      if (finalOpacity === "0.2" && animationType === "fade-in") {
+        animationType = "fade-in-opacity-20";
+      } else if (finalOpacity === "0.1" && animationType === "fade-in") {
+        animationType = "fade-in-opacity-10";
+      }
+
+      element.classList.add(`animate-${animationType}`);
+    };
+
     const observerOptions = {
       threshold: 0.1,
       rootMargin: "0px 0px -50px 0px",
@@ -98,24 +139,28 @@ export default function LandingPage({
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
           const element = entry.target as HTMLElement;
-          let animationType = element.dataset.animation || "fade-up";
-
-          // Check for custom opacity from data attribute
-          const finalOpacity = element.dataset.finalOpacity;
-          if (finalOpacity === "0.2" && animationType === "fade-in") {
-            animationType = "fade-in-opacity-20";
-          } else if (finalOpacity === "0.1" && animationType === "fade-in") {
-            animationType = "fade-in-opacity-10";
-          }
-
-          element.classList.add(`animate-${animationType}`);
+          triggerAnimation(element);
           observer.unobserve(entry.target);
         }
       });
     }, observerOptions);
 
     const elements = document.querySelectorAll(".scroll-animate");
-    elements.forEach((el) => observer.observe(el));
+    elements.forEach((el) => {
+      // Check if element is already in viewport
+      const rect = el.getBoundingClientRect();
+      const isInViewport = rect.top < window.innerHeight && rect.bottom > 0 && rect.width > 0 && rect.height > 0;
+
+      if (isInViewport) {
+        // Trigger animation immediately for elements already in view
+        setTimeout(() => {
+          triggerAnimation(el as HTMLElement);
+        }, 50);
+      } else {
+        // Observe elements not yet in view
+        observer.observe(el);
+      }
+    });
 
     return () => {
       elements.forEach((el) => observer.unobserve(el));
@@ -163,16 +208,16 @@ export default function LandingPage({
         <div className="pointer-events-none absolute left-0 top-0 z-30 hidden 2xl:block">
           <Image src="/images/left-corner-ellipse.svg" alt="left-corner-ellipse.svg" width={630} height={965} />
         </div>
-        <div className="pointer-events-none absolute left-0 top-0 z-20 hidden 2xl:block">
-          <Image src="/images/left-corner-rectangle.svg" alt="left-corner-rectangle" width={812} height={812} />
+        <div className="pointer-events-none absolute left-0 top-0 z-20  hidden 2xl:block">
+          <Image src="/images/left-corner-rectangle.svg" alt="left-corner-rectangle" width={630} height={965} />
         </div>
-        <div className="pointer-events-none absolute left-0 top-0 z-10 hidden 2xl:block">
+        <div className="pointer-events-none absolute left-0 top-0 z-10 hidden 2xl:block overflow-hidden" style={{ maskImage: 'linear-gradient(to right, black 0%, black 70%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to right, black 0%, black 70%, transparent 100%)' }}>
           <Image src="/images/shine.svg" alt="shine" width={630} height={965} />
         </div>
         <div className="pointer-events-none absolute right-0 top-0 scroll-animate hidden 2xl:block" data-animation="slide-in-right" style={{ animationDelay: "200ms" }}>
           <Image src="/images/right-corner-ellipse.svg" alt="right-corner-ellipse" width={812} height={812} />
         </div>
-        <div className="pointer-events-none absolute left-35 top-30 z-40 scroll-animate hidden 2xl:block" data-animation="fade-in" style={{ animationDelay: "300ms" }}>
+        <div className="pointer-events-none absolute left-35 top-30 z-40 scroll-animate hidden 2xl:block" data-animation="fade-in" style={{ animationDelay: "100ms" }}>
           {selectedRole === "agent" ? (
             <Image src="/images/candidate-hero.svg" alt="candidate-hero" width={779} height={779} />
           ) : (
@@ -181,7 +226,7 @@ export default function LandingPage({
         </div>
         <div className="grid grid-cols-1 2xl:grid-cols-2 gap-4">
           <div className="flex flex-col px-10 sm:px-30">
-            <div className="flex flex-row items-center gap-5 scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
+            <div className="flex flex-row items-center gap-5 scroll-animate" data-animation="fade-up" style={{ animationDelay: "1000ms" }}>
               <span className={`${selectedRole === "business" ? "text-white" : "text-[#828194]"} text-[24px]`}>בעל עסק</span>
               <button
                 type="button"
@@ -204,24 +249,24 @@ export default function LandingPage({
               </button>
               <span className={`${selectedRole === "agent" ? "text-white" : "text-[#828194]"} text-[24px]`}>סוכן</span>
             </div>
-            <p className="text-[58px] mt-8 text-white font-light scroll-animate" style={{ animationDelay: "200ms" }}>
+            <p className="text-[58px] mt-8 text-white font-light scroll-animate" style={{ animationDelay: "1100ms" }}>
               גם לחפש וגם לגייס
             </p>
-            <p className="text-[58px] text-white font-bold scroll-animate" style={{ animationDelay: "300ms" }}>
+            <p className="text-[58px] text-white font-bold scroll-animate" style={{ animationDelay: "1200ms" }}>
               אנשי מכירות במקום אחד
             </p>
-            <p className="mt-8 text-[#D9D9D9] font-medium scroll-animate" style={{ animationDelay: "400ms" }}>
+            <p className="mt-8 text-[#D9D9D9] font-medium scroll-animate" style={{ animationDelay: "1300ms" }}>
               הפלטפורמה שמחברת אותך ישר לאנשי המכירות<br />
               שמתאימים לעסק שלך, עם אחוזי התאמה ברורים שחוסכים<br />
               לך זמן וכסף על מועמדים לא רלוונטיים.
             </p>
-            <button className="mt-8 text-white w-[295px] h-[48px] rounded-xl bg-[#1F4CEF] scroll-animate hover:opacity-90 transition-opacity" style={{ animationDelay: "500ms" }}>
+            <button className="mt-8 text-white w-[295px] h-[48px] rounded-xl bg-[#1F4CEF] scroll-animate hover:opacity-90 transition-opacity" style={{ animationDelay: "1400ms" }}>
               {selectedRole === "agent" ? "חפש משרה" : "פרסם מודעה"}
             </button>
-            <p className="mt-10 font-medium leading-[26px] text-white scroll-animate" style={{ animationDelay: "600ms" }}>
+            <p className="mt-10 font-medium leading-[26px] text-white scroll-animate" style={{ animationDelay: "1500ms" }}>
               הדרך למשרה הבאה מתחילה עכשיו
             </p>
-            <div className="mt-4 w-full max-w-[720px] overflow-x-auto sm:overflow-visible scroll-animate" dir="ltr" style={{ animationDelay: "700ms" }}>
+            <div className="mt-4 w-full max-w-[720px] overflow-x-auto sm:overflow-visible scroll-animate" dir="ltr" style={{ animationDelay: "1600ms" }}>
               <div className="flex w-full items-center gap-2 rounded-full border border-[#4E557A] bg-[#1e1f34] p-3.5">
                 <button
                   type="button"
@@ -292,18 +337,52 @@ export default function LandingPage({
             </h2>
           </div>
 
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:mt-12 lg:grid-cols-5">
-            {cards.map((card, index) => (
-              <Image
-                key={card}
-                src={card}
-                alt={`כרטיס יתרון ${index + 1}`}
-                width={278}
-                height={335}
-                className="mx-auto h-auto w-full max-w-[278px] scroll-animate"
+          <div className="mt-10 grid gap-4 sm:grid-cols-3 lg:mt-12 lg:grid-cols-4 xl:grid-cols-5" dir="ltr">
+            {featureCards.map((card, index) => (
+              <div
+                key={index}
+                className="mx-auto flex h-full w-full max-w-[250px] flex-col items-center rounded-2xl bg-white p-6 shadow-sm scroll-animate"
                 data-animation="fade-up"
                 style={{ animationDelay: `${300 + index * 100}ms` }}
-              />
+              >
+                <div className="mb-5 flex justify-center">
+                  <div className="flex h-[64px] w-[64px] items-center justify-center rounded-full border border-[#E0E0E0] bg-[#F5F3FF]">
+                    {card.icon === "percentage" && (
+                      <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M20.0007 3.3335C10.8007 3.3335 3.33398 10.8002 3.33398 20.0002C3.33398 29.2002 10.8007 36.6668 20.0007 36.6668C29.2007 36.6668 36.6673 29.2002 36.6673 20.0002C36.6673 10.8002 29.2007 3.3335 20.0007 3.3335ZM14.5506 12.7668C15.9007 12.7668 17.0173 13.8668 17.0173 15.2335C17.0173 16.5835 15.9173 17.7002 14.5506 17.7002C13.2007 17.7002 12.084 16.6002 12.084 15.2335C12.084 13.8668 13.184 12.7668 14.5506 12.7668ZM14.7507 26.3335C14.5007 26.5835 14.184 26.7002 13.8673 26.7002C13.5507 26.7002 13.234 26.5835 12.984 26.3335C12.5007 25.8502 12.5007 25.0502 12.984 24.5668L23.9007 13.6502C24.384 13.1668 25.184 13.1668 25.6673 13.6502C26.1507 14.1335 26.1507 14.9335 25.6673 15.4168L14.7507 26.3335ZM25.4507 27.2335C24.1007 27.2335 22.984 26.1335 22.984 24.7668C22.984 23.4168 24.084 22.3002 25.4507 22.3002C26.8007 22.3002 27.9173 23.4002 27.9173 24.7668C27.9173 26.1335 26.8173 27.2335 25.4507 27.2335Z" fill="#818BFF" />
+                      </svg>
+                    )}
+                    {card.icon === "chat" && (
+                      <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M30 3.33337H10C7.23333 3.33337 5 5.55004 5 8.28337V26.4667C5 29.2 7.23333 31.4334 10 31.4334H11.2667C12.5833 31.4334 13.8667 31.95 14.8 32.8834L17.65 35.7C18.95 36.9834 21.05 36.9834 22.35 35.7L25.2 32.8834C26.1333 31.95 27.4167 31.4334 28.7333 31.4334H30C32.7667 31.4334 35 29.2 35 26.4667V8.28337C35 5.55004 32.7667 3.33337 30 3.33337ZM20 9.25004C21.8 9.25004 23.25 10.7167 23.25 12.5C23.25 14.2667 21.85 15.6834 20.1167 15.75C20.05 15.75 19.95 15.75 19.8667 15.75C18.1167 15.6834 16.7333 14.2667 16.7333 12.5C16.75 10.7167 18.2 9.25004 20 9.25004ZM24.5833 24.4834C22.0667 26.1667 17.9333 26.1667 15.4167 24.4834C13.2 23.0167 13.2 20.5834 15.4167 19.1C17.95 17.4167 22.0833 17.4167 24.5833 19.1C26.8 20.5834 26.8 23 24.5833 24.4834Z" fill="#818BFF" />
+                      </svg>
+
+
+                    )}
+                    {card.icon === "document" && (
+                      <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M23.9169 3.3335H16.0836C14.3503 3.3335 12.9336 4.7335 12.9336 6.46683V8.0335C12.9336 9.76683 14.3336 11.1668 16.0669 11.1668H23.9169C25.6503 11.1668 27.0503 9.76683 27.0503 8.0335V6.46683C27.0669 4.7335 25.6503 3.3335 23.9169 3.3335Z" fill="#818BFF" />
+                        <path d="M28.7324 8.0333C28.7324 10.6833 26.5658 12.85 23.9158 12.85H16.0824C13.4324 12.85 11.2658 10.6833 11.2658 8.0333C11.2658 7.09997 10.2658 6.51663 9.43242 6.94997C7.08242 8.19997 5.48242 10.6833 5.48242 13.5333V29.2166C5.48242 33.3166 8.83242 36.6666 12.9324 36.6666H27.0658C31.1658 36.6666 34.5158 33.3166 34.5158 29.2166V13.5333C34.5158 10.6833 32.9158 8.19997 30.5658 6.94997C29.7324 6.51663 28.7324 7.09997 28.7324 8.0333ZM20.6324 28.25H13.3324C12.6491 28.25 12.0824 27.6833 12.0824 27C12.0824 26.3166 12.6491 25.75 13.3324 25.75H20.6324C21.3158 25.75 21.8824 26.3166 21.8824 27C21.8824 27.6833 21.3158 28.25 20.6324 28.25ZM24.9991 21.5833H13.3324C12.6491 21.5833 12.0824 21.0166 12.0824 20.3333C12.0824 19.65 12.6491 19.0833 13.3324 19.0833H24.9991C25.6824 19.0833 26.2491 19.65 26.2491 20.3333C26.2491 21.0166 25.6824 21.5833 24.9991 21.5833Z" fill="#818BFF" />
+                      </svg>
+
+                    )}
+                    {card.icon === "checkmark" && (
+                      <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M35.9333 17.9001L33.6667 15.2667C33.2333 14.7667 32.8833 13.8334 32.8833 13.1667V10.3334C32.8833 8.56672 31.4333 7.11672 29.6667 7.11672H26.8333C26.1833 7.11672 25.2333 6.76672 24.7333 6.33339L22.1 4.06672C20.95 3.08339 19.0667 3.08339 17.9 4.06672L15.2833 6.35006C14.7833 6.76672 13.8333 7.11672 13.1833 7.11672H10.3C8.53334 7.11672 7.08334 8.56672 7.08334 10.3334V13.1834C7.08334 13.8334 6.73334 14.7667 6.31667 15.2667L4.06667 17.9167C3.10001 19.0667 3.10001 20.9334 4.06667 22.0834L6.31667 24.7334C6.73334 25.2334 7.08334 26.1667 7.08334 26.8167V29.6667C7.08334 31.4334 8.53334 32.8834 10.3 32.8834H13.1833C13.8333 32.8834 14.7833 33.2334 15.2833 33.6667L17.9167 35.9334C19.0667 36.9167 20.95 36.9167 22.1167 35.9334L24.75 33.6667C25.25 33.2334 26.1833 32.8834 26.85 32.8834H29.6833C31.45 32.8834 32.9 31.4334 32.9 29.6667V26.8334C32.9 26.1834 33.25 25.2334 33.6833 24.7334L35.95 22.1001C36.9167 20.9501 36.9167 19.0501 35.9333 17.9001ZM26.9333 16.8501L18.8833 24.9001C18.65 25.1334 18.3333 25.2667 18 25.2667C17.6667 25.2667 17.35 25.1334 17.1167 24.9001L13.0833 20.8667C12.6 20.3834 12.6 19.5834 13.0833 19.1001C13.5667 18.6167 14.3667 18.6167 14.85 19.1001L18 22.2501L25.1667 15.0834C25.65 14.6001 26.45 14.6001 26.9333 15.0834C27.4167 15.5667 27.4167 16.3667 26.9333 16.8501Z" fill="#818BFF" />
+                      </svg>
+
+                    )}
+                  </div>
+                </div>
+
+                <h3 className="mb-4 text-right text-lg font-semibold leading-[22px] text-[#12162F]">
+                  {card.title}
+                </h3>
+
+                <p className="flex-1 text-center text-sm leading-[20px] text-[#535768]">
+                  {card.description}
+                </p>
+              </div>
             ))}
           </div>
         </div>

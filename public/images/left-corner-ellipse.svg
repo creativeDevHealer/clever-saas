@@ -1,9 +1,12 @@
-<svg width="530" height="965" viewBox="0 0 530 965" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M-100.168 0H529.832V965H-100.168V0Z" fill="url(#paint0_linear_21_2285)"/>
+<svg width="1054" height="1267" viewBox="0 0 1054 1267" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g opacity="0.4" filter="url(#filter0_f_30_439)">
+<circle cx="236.031" cy="449.858" r="406" fill="#473D90"/>
+</g>
 <defs>
-<linearGradient id="paint0_linear_21_2285" x1="529.832" y1="559.5" x2="-366.418" y2="560.661" gradientUnits="userSpaceOnUse">
-<stop stop-color="#0C0D25"/>
-<stop offset="0.765692" stop-color="#0A0C23" stop-opacity="0"/>
-</linearGradient>
+<filter id="filter0_f_30_439" x="-580.971" y="-367.144" width="1634" height="1634" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="205.501" result="effect1_foregroundBlur_30_439"/>
+</filter>
 </defs>
 </svg>
