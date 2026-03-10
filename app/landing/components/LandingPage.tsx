@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -6,12 +6,9 @@ import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
 import {
   Check,
-  Facebook,
   ChevronDown,
   Instagram,
-  Music2,
   Youtube,
-  ArrowDown,
   Search
 } from "lucide-react";
 
@@ -78,6 +75,27 @@ const compareRows = [
   { label: "איכות", cells: ["לורם איפסום לורם", "לורם איפסום לורם", "לורם איפסום לורם"] },
 ];
 
+const heroAgentTypeOptions = [
+  "סוכן טלפוני",
+  "סוכן שטח",
+  "סוכן פרונטלי",
+  "סוכן אונליין",
+] as const;
+
+const heroExperienceOptions = [
+  "ללא ניסיון",
+  "1-2 שנים",
+  "3-5 שנים",
+  "5+ שנים",
+] as const;
+
+const heroLeadTypeOptions = [
+  "לידים קרים",
+  "לידים חמים",
+  "Inbound",
+  "Outbound",
+] as const;
+
 const featureCards = [
   {
     title: "הגשת מועמדות אנונימית",
@@ -114,6 +132,55 @@ export default function LandingPage({
   const router = useRouter();
   const [openFaqIndexes, setOpenFaqIndexes] = useState<number[]>([0]);
   const [selectedRole, setSelectedRole] = useState<"agent" | "business">(variant === "employer" ? "business" : "agent");
+  const [heroAgentType, setHeroAgentType] = useState("");
+  const [heroExperience, setHeroExperience] = useState("");
+  const [heroLeadType, setHeroLeadType] = useState("");
+  const heroAgentTypeDropdownRef = useRef<HTMLDivElement>(null);
+  const heroExperienceDropdownRef = useRef<HTMLDivElement>(null);
+  const heroLeadTypeDropdownRef = useRef<HTMLDivElement>(null);
+  const [openHeroDropdown, setOpenHeroDropdown] = useState<"agentType" | "experience" | "leadType" | null>(null);
+
+  const handleHeroSearch = () => {
+    setOpenHeroDropdown(null);
+
+    const queryParams = new URLSearchParams();
+    if (heroAgentType) queryParams.set("agentType", heroAgentType);
+    if (heroExperience) queryParams.set("experience", heroExperience);
+    if (heroLeadType) queryParams.set("leadType", heroLeadType);
+
+    const destination = selectedRole === "business" ? "/employer" : "/";
+    const query = queryParams.toString();
+    router.push(query ? `${destination}?${query}` : destination);
+  };
+
+  useEffect(() => {
+    if (!openHeroDropdown) return;
+
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      const insideAgentType = heroAgentTypeDropdownRef.current?.contains(target);
+      const insideExperience = heroExperienceDropdownRef.current?.contains(target);
+      const insideLeadType = heroLeadTypeDropdownRef.current?.contains(target);
+
+      if (!insideAgentType && !insideExperience && !insideLeadType) {
+        setOpenHeroDropdown(null);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpenHeroDropdown(null);
+      }
+    };
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [openHeroDropdown]);
 
   useEffect(() => {
     const triggerAnimation = (element: HTMLElement) => {
@@ -172,20 +239,25 @@ export default function LandingPage({
             <button
               type="button"
               onClick={onSignIn}
-              className="rounded-lg bg-[#2146f5] px-8 py-2 text-sm font-medium text-white cursor-pointer"
+              className="rounded-lg border border-[#2146f5] bg-[#2146f5] px-8 py-2 text-sm font-medium text-white cursor-pointer transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-[#9CB0FF] hover:shadow-[0_0_0_1px_rgba(156,176,255,0.6),0_0_24px_rgba(76,112,245,0.38)] active:translate-y-0 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40"
             >
               התחברות
             </button>
             <button
               type="button"
               onClick={onSignUp}
-              className="rounded-lg border border-[#2146f5] bg-white px-9 py-2 text-sm font-semibold text-[#2146f5] cursor-pointer"
+              className="rounded-lg border border-[#2146f5] bg-white px-9 py-2 text-sm font-semibold text-[#2146f5] cursor-pointer transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-[#8EA6FF] hover:shadow-[0_0_0_1px_rgba(142,166,255,0.5),0_0_20px_rgba(33,70,245,0.22)] active:translate-y-0 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/35"
             >
               הרשמה
             </button>
           </div>
           <div className="flex items-center gap-10">
-            <span className="text-lg text-[#323338] font-light">יצירת קשר</span>
+            <Link
+              href="#contact"
+              className="relative inline-flex text-lg text-[#323338] font-light transition-colors duration-300 hover:text-[#2146f5] after:absolute after:bottom-[-2px] after:right-0 after:h-[1.5px] after:w-0 after:bg-[#2146f5] after:transition-all after:duration-300 hover:after:w-full"
+            >
+              יצירת קשר
+            </Link>
             <Image
               loading="eager"
               src="/images/logo-black.svg"
@@ -200,7 +272,7 @@ export default function LandingPage({
 
       {/* Hero section */}
       <section
-        className="relative overflow-hidden bg-[linear-gradient(110deg,#0B103D_0%,#080D38_52%,#050B33_100%)] pt-28 pb-56 sm:pt-32 sm:pb-64 lg:pb-72 xl:pt-40 xl:pb-96"
+        className="relative overflow-hidden bg-[linear-gradient(110deg,#0B103D_0%,#080D38_52%,#050B33_100%)] pt-36 pb-56 sm:pt-32 sm:pb-64 lg:pb-72 xl:pt-40 xl:pb-96"
         dir="rtl"
       >
         <div
@@ -262,8 +334,8 @@ export default function LandingPage({
             className="h-full w-full object-cover object-right-top"
           />
         </div> */}
-        <div className="relative z-20 mx-auto grid w-full max-w-[1440px] grid-cols-1 gap-4 px-4 sm:px-6 lg:px-8 xl:grid-cols-2 xl:px-10 xl:[direction:ltr] scroll-animate" data-animation="reveal-blur-up" style={{ animationDelay: "80ms" }}>
-          <div className="order-2 flex flex-col xl:order-2 xl:[direction:rtl]">
+        <div className="relative z-20 mx-auto grid w-full max-w-[1440px] grid-cols-1 gap-4 px-4 sm:px-6 lg:px-8 xl:grid-cols-[1.15fr_1fr] xl:px-10 xl:[direction:ltr] scroll-animate" data-animation="reveal-blur-up" style={{ animationDelay: "80ms" }}>
+          <div className="order-1 flex flex-col xl:order-2 xl:[direction:rtl]">
             <div className="flex flex-row items-center justify-center gap-4 xl:justify-start" dir="rtl">
               <span className={`${selectedRole === "business" ? "text-white" : "text-[#828194]"} text-[18px] sm:text-[20px] lg:text-[24px]`}>בעל עסק</span>
               <button
@@ -308,39 +380,151 @@ export default function LandingPage({
               <div className="grid grid-cols-1 gap-2 rounded-[24px] border border-[#4E557A] bg-[#1E1F34] p-2.5 sm:grid-cols-[auto_1fr_1fr_1fr] sm:items-center sm:gap-2 sm:rounded-full sm:p-3.5">
                 <button
                   type="button"
-                  className="inline-flex h-[46px] w-full items-center justify-center rounded-full border border-[#AEB4D6] bg-[#323760] text-white sm:h-[54px] sm:w-[54px]"
+                  onClick={handleHeroSearch}
+                  className="inline-flex h-[46px] w-full items-center justify-center rounded-full border border-[#AEB4D6] bg-[#323760] text-white transition-colors hover:bg-[#3B4170] sm:h-[54px] sm:w-[54px]"
                   aria-label="חיפוש"
                 >
                   <Search className="h-5 w-5 sm:h-7 sm:w-7" />
                 </button>
+                <div ref={heroAgentTypeDropdownRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenHeroDropdown((prev) =>
+                        prev === "agentType" ? null : "agentType",
+                      )
+                    }
+                    className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] transition-colors hover:bg-[#555B86] focus:outline-none focus:ring-2 focus:ring-[#8EA6FF]/45 sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
+                  >
+                    <ChevronDown
+                      className={`h-4 w-4 text-[#EEF1FF] transition-transform ${
+                        openHeroDropdown === "agentType" ? "rotate-180" : ""
+                      }`}
+                    />
+                    <span dir="rtl" className="truncate">
+                      {heroAgentType || "סוג הסוכן"}
+                    </span>
+                  </button>
+                  {openHeroDropdown === "agentType" && (
+                    <div className="absolute inset-x-0 bottom-full z-50 mb-2 rounded-2xl border border-[#6772A8] bg-[#2B3158] p-1.5 shadow-[0_16px_34px_rgba(5,9,33,0.52)] backdrop-blur-xl sm:bottom-auto sm:top-full sm:mb-0 sm:mt-2">
+                      <ul className="max-h-56 overflow-y-auto">
+                        {heroAgentTypeOptions.map((option) => (
+                          <li key={option}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHeroAgentType(option);
+                                setOpenHeroDropdown(null);
+                              }}
+                              className={`w-full rounded-xl px-3 py-2 text-right text-[13px] transition-colors sm:text-[15px] ${
+                                heroAgentType === option
+                                  ? "bg-[#4252AA] text-white"
+                                  : "text-[#E8EDFF] hover:bg-[#3A4272]"
+                              }`}
+                            >
+                              {option}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
 
-                <button
-                  type="button"
-                  className="inline-flex h-[44px] w-full min-w-0 items-center justify-center rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
-                >
-                  <span dir="rtl">שכר בסיס החל מ...</span>
-                </button>
+                <div ref={heroExperienceDropdownRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenHeroDropdown((prev) =>
+                        prev === "experience" ? null : "experience",
+                      )
+                    }
+                    className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] transition-colors hover:bg-[#555B86] focus:outline-none focus:ring-2 focus:ring-[#8EA6FF]/45 sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
+                  >
+                    <ChevronDown
+                      className={`h-4 w-4 text-[#EEF1FF] transition-transform ${
+                        openHeroDropdown === "experience" ? "rotate-180" : ""
+                      }`}
+                    />
+                    <span dir="rtl" className="truncate">
+                      {heroExperience || "כמות ניסיון"}
+                    </span>
+                  </button>
+                  {openHeroDropdown === "experience" && (
+                    <div className="absolute inset-x-0 bottom-full z-50 mb-2 rounded-2xl border border-[#6772A8] bg-[#2B3158] p-1.5 shadow-[0_16px_34px_rgba(5,9,33,0.52)] backdrop-blur-xl sm:bottom-auto sm:top-full sm:mb-0 sm:mt-2">
+                      <ul className="max-h-56 overflow-y-auto">
+                        {heroExperienceOptions.map((option) => (
+                          <li key={option}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHeroExperience(option);
+                                setOpenHeroDropdown(null);
+                              }}
+                              className={`w-full rounded-xl px-3 py-2 text-right text-[13px] transition-colors sm:text-[15px] ${
+                                heroExperience === option
+                                  ? "bg-[#4252AA] text-white"
+                                  : "text-[#E8EDFF] hover:bg-[#3A4272]"
+                              }`}
+                            >
+                              {option}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
 
-                <button
-                  type="button"
-                  className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
-                >
-                  <ChevronDown className="h-4 w-4 text-[#EEF1FF]" />
-                  <span dir="rtl">כמות ניסיון</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
-                >
-                  <ChevronDown className="h-4 w-4 text-[#EEF1FF]" />
-                  <span dir="rtl">סוג ילדים</span>
-                </button>
+                <div ref={heroLeadTypeDropdownRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenHeroDropdown((prev) =>
+                        prev === "leadType" ? null : "leadType",
+                      )
+                    }
+                    className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] transition-colors hover:bg-[#555B86] focus:outline-none focus:ring-2 focus:ring-[#8EA6FF]/45 sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
+                  >
+                    <ChevronDown
+                      className={`h-4 w-4 text-[#EEF1FF] transition-transform ${
+                        openHeroDropdown === "leadType" ? "rotate-180" : ""
+                      }`}
+                    />
+                    <span dir="rtl" className="truncate">
+                      {heroLeadType || "סוג לידים"}
+                    </span>
+                  </button>
+                  {openHeroDropdown === "leadType" && (
+                    <div className="absolute inset-x-0 bottom-full z-50 mb-2 rounded-2xl border border-[#6772A8] bg-[#2B3158] p-1.5 shadow-[0_16px_34px_rgba(5,9,33,0.52)] backdrop-blur-xl sm:bottom-auto sm:top-full sm:mb-0 sm:mt-2">
+                      <ul className="max-h-56 overflow-y-auto">
+                        {heroLeadTypeOptions.map((option) => (
+                          <li key={option}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHeroLeadType(option);
+                                setOpenHeroDropdown(null);
+                              }}
+                              className={`w-full rounded-xl px-3 py-2 text-right text-[13px] transition-colors sm:text-[15px] ${
+                                heroLeadType === option
+                                  ? "bg-[#4252AA] text-white"
+                                  : "text-[#E8EDFF] hover:bg-[#3A4272]"
+                              }`}
+                            >
+                              {option}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>
-          <div className="order-1 flex justify-center xl:order-1 xl:justify-start scroll-animate" data-animation="reveal-pop" style={{ animationDelay: "180ms" }}>
-            <div className="w-full max-w-[360px] sm:max-w-[460px] lg:max-w-[560px] xl:max-w-[700px] 2xl:max-w-[760px]">
+          <div className="order-2 hidden sm:flex justify-center xl:order-1 xl:justify-start scroll-animate" data-animation="reveal-pop" style={{ animationDelay: "180ms" }}>
+            <div className="w-full max-w-[530px] sm:max-w-[710px] lg:max-w-[840px] xl:max-w-[1030px] 2xl:max-w-[1120px]">
               {selectedRole === "agent" ? (
                 <Image
                   src="/images/candidate-hero.svg"
@@ -456,8 +640,8 @@ export default function LandingPage({
           />
         </div>
         <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 items-center gap-8 xl:grid-cols-2 xl:[direction:ltr]">
-            <div className="order-2 w-full flex flex-col items-center xl:order-2 xl:items-start xl:[direction:rtl]">
+          <div className="grid grid-cols-1 items-center gap-8 xl:grid-cols-[1.15fr_1fr] xl:[direction:ltr]">
+            <div className="order-1 w-full flex flex-col items-center xl:order-2 xl:items-start xl:[direction:rtl]">
             <h1 className="faq-title-semibold w-full max-w-[776px] text-center text-[34px] leading-[42px] sm:text-[44px] sm:leading-[52px] lg:text-[52px] lg:leading-[60px] xl:text-right xl:text-[60px] xl:leading-[70px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
               מצא את המועמדים
               <br />
@@ -481,8 +665,8 @@ export default function LandingPage({
               הצטרפו עכשיו
             </button>
             </div>
-            <div className="order-1 flex justify-center xl:order-1 xl:justify-start scroll-animate" data-animation="reveal-pop" style={{ animationDelay: "360ms" }}>
-              <div className="w-full max-w-[360px] sm:max-w-[500px] lg:max-w-[620px] xl:max-w-[700px]">
+            <div className="order-2 flex justify-center xl:order-1 xl:justify-start scroll-animate" data-animation="reveal-pop" style={{ animationDelay: "360ms" }}>
+              <div className="w-full max-w-[530px] sm:max-w-[720px] lg:max-w-[860px] xl:max-w-[1030px] 2xl:max-w-[1100px]">
                 {selectedRole === 'agent' ? <Image src="/images/third-left-candidate.png"
                   alt="third-left-card"
                   width={1139}
@@ -597,9 +781,9 @@ export default function LandingPage({
           </div>
 
           <div className="relative mt-10 scroll-animate" data-animation="reveal-blur-up" style={{ animationDelay: "300ms" }}>
-            <div className="overflow-x-auto overflow-y-hidden pb-2 pt-20" dir="ltr">
-              <div className="relative min-w-[980px] pb-16 lg:pb-[52px]">
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_320px_110px] items-center gap-x-4 pb-5">
+            <div className="why-table-scroll overflow-x-auto overflow-y-hidden pb-2 pt-20" dir="rtl">
+              <div className="relative min-w-[980px] pb-[148px] lg:pb-[140px]" dir="ltr">
+            <div className="grid h-[60px] sm:h-[68px] lg:h-[78px] grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_320px_110px] items-center gap-x-4 pb-5">
               {compareHeaders.map((header) => (
                 <p key={header} className="faq-title-semibold text-center text-[18px] leading-[40px] text-white sm:text-[20px] sm:leading-[48px] lg:text-[22px] lg:leading-[58px]">
                   {header}
@@ -632,16 +816,16 @@ export default function LandingPage({
             </div>
 
             <div
-              className="absolute top-[-64px] right-[110px] z-20 flex h-[550px] w-[340px] flex-col rounded-[20px] border border-white/10 p-8 shadow-[0_25px_80px_rgba(2,6,40,0.6)] modern-surface-glass lg:top-[-52px]"
+              className="absolute top-[-64px] right-[110px] z-20 flex h-[620px] w-[340px] flex-col rounded-[20px] border border-white/10 p-8 shadow-[0_25px_80px_rgba(2,6,40,0.6)] modern-surface-glass lg:top-[-52px]"
               style={{
                 background:
                   "radial-gradient(145% 22% at 50% 20%, rgba(112,124,184,0.22) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 36%, rgba(112,124,184,0.18) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 52%, rgba(112,124,184,0.18) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 68%, rgba(112,124,184,0.16) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 84%, rgba(112,124,184,0.15) 0%, rgba(112,124,184,0) 72%), linear-gradient(125deg, #30385E 0%, #262C4C 55%, #1D2342 100%)",
               }}
             >
               <Image src="/images/logo-white.svg" alt="logo-white" width={127} height={30} className="mr-0 h-8 w-auto" />
-              <div className="mt-17.5 space-y-14">
+              <div className="mt-[60px] sm:mt-[68px] lg:mt-[66px]">
                 {compareRows.map((_, idx) => (
-                  <div key={`highlight-row-${idx}`} className="flex items-center justify-between">
+                  <div key={`highlight-row-${idx}`} className="flex h-[92px] items-center justify-between">
                     <span className="footer-title-regular whitespace-nowrap text-[24px] leading-[26px] text-white">
                       לורם איפסום לורם
                     </span>
@@ -653,7 +837,7 @@ export default function LandingPage({
               </div>
               <button
                 type="button"
-                className="mt-auto h-12 w-full rounded-2xl bg-[#1F4CEF] footer-title-regular text-[18px] leading-[20px] text-white sm:text-[22px] sm:leading-[24px] lg:text-[26px] lg:leading-[26px] modern-cta"
+                className="mt-auto min-h-[52px] w-full rounded-2xl bg-[#1F4CEF] px-6 py-2.5 footer-title-regular text-[18px] leading-[22px] text-white sm:min-h-[54px] sm:px-7 sm:py-2.5 sm:text-[18px] sm:leading-[22px] lg:min-h-[58px] lg:px-8 lg:py-3 lg:text-[22px] lg:leading-[24px] modern-cta"
               >
                 הצטרפו אלינו עכשיו
               </button>
@@ -843,7 +1027,7 @@ export default function LandingPage({
         </div>
       </section>
 
-      <footer className="bg-[#040a35] text-white" dir="rtl">
+      <footer id="contact" className="bg-[#040a35] text-white" dir="rtl">
         <div className="mx-auto w-full max-w-[1440px] px-2 pb-0 pt-14 sm:px-4 lg:px-6">
           <div className="grid gap-10 2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,2.8fr)] 2xl:items-start">
             <div className="text-right">
@@ -876,17 +1060,32 @@ export default function LandingPage({
                 </a>
                 <a
                   href="#"
-                  aria-label="TikTok"
+                aria-label="TikTok"
+                data-social-icon="tiktok"
                   className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#DFE1EC] text-[#040a35] transition-opacity hover:opacity-85"
                 >
-                  <Music2 className="h-5 w-5" strokeWidth={2.2} />
+                  <svg
+                    viewBox="0 0 448 512"
+                    className="h-5 w-5"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path d="M448,209.9a210.1,210.1,0,0,1-122.8-39.2v178.7A162.6,162.6,0,1,1,185,188.3v86.9a74.6,74.6,0,1,0,52.2,71.2V0h88a121,121,0,0,0,1.9,22.2h0A122.2,122.2,0,0,0,381,93.1a121.4,121.4,0,0,0,67,20.1Z" />
+                  </svg>
                 </a>
                 <a
                   href="#"
                   aria-label="Facebook"
                   className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#DFE1EC] text-[#040a35] transition-opacity hover:opacity-85"
                 >
-                  <Facebook className="h-5 w-5" strokeWidth={2.2} />
+                  <svg
+                    viewBox="0 0 320 512"
+                    className="h-5 w-5"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path d="M279.1 288l14.2-92.7h-88.9V135c0-25.4 12.5-50.1 52.4-50.1h40.6V6.3S260.5 0 225.4 0C152.2 0 104.3 44.4 104.3 124.7v70.6H22.9V288h81.4v224h100.2V288z" />
+                  </svg>
                 </a>
               </div>
             </div>
@@ -949,7 +1148,10 @@ export default function LandingPage({
                   <Link href="#" className={footerLinkClass}>
                     שאלות נפוצות
                   </Link>
-                  <Link href="#" className={footerLinkClass}>
+                  <Link
+                    href="#contact"
+                    className={`${footerLinkClass} transition-all duration-300 hover:-translate-y-[1px] hover:text-white`}
+                  >
                     יצירת קשר
                   </Link>
                 </div>
@@ -974,3 +1176,4 @@ export default function LandingPage({
     </main >
   );
 }
+

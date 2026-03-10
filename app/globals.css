@@ -535,3 +535,59 @@ body {
     line-height: 22px;
   }
 }
+a[data-social-icon="tiktok"] {
+  position: relative;
+}
+
+a[data-social-icon="tiktok"] > * {
+  display: none;
+}
+
+a[data-social-icon="tiktok"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 20px;
+  height: 20px;
+  background: center / contain no-repeat url("/images/tiktok.svg");
+  pointer-events: none;
+}
+
+.why-table-scroll {
+  scroll-behavior: smooth;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #4c64d8 rgba(24, 32, 84, 0.9);
+}
+
+.why-table-scroll::-webkit-scrollbar {
+  height: 12px;
+}
+
+.why-table-scroll::-webkit-scrollbar-track {
+  background: linear-gradient(
+    180deg,
+    rgba(17, 24, 74, 0.92) 0%,
+    rgba(23, 31, 86, 0.88) 100%
+  );
+  border: 1px solid rgba(138, 156, 255, 0.24);
+  border-radius: 999px;
+}
+
+.why-table-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, #2c4ee9 0%, #4f69e8 100%);
+  border: 2px solid rgba(17, 24, 74, 0.94);
+  border-radius: 999px;
+  box-shadow:
+    0 0 0 1px rgba(111, 132, 245, 0.35),
+    0 6px 14px rgba(35, 60, 171, 0.45);
+}
+
+.why-table-scroll::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(90deg, #3558f3 0%, #6580ff 100%);
+}
+
+.why-table-scroll::-webkit-scrollbar-thumb:active {
+  background: linear-gradient(90deg, #2848dd 0%, #4f6cea 100%);
+}
