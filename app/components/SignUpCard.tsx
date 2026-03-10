@@ -59,32 +59,32 @@ export default function SignUpCard({
     },
     validationSchema,
     onSubmit: async (values, { setSubmitting, setFieldError }) => {
-    try {
-      const response = await fetch("/api/auth/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      try {
+        const response = await fetch("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
             fullName: values.fullName.trim(),
             phone: values.phone.trim(),
             email: values.email.trim(),
             password: values.password,
-          role,
-        }),
-      });
+            role,
+          }),
+        });
 
-      const payload = (await response.json()) as { error?: string; nextRoute?: string };
+        const payload = (await response.json()) as { error?: string; nextRoute?: string };
 
-      if (!response.ok) {
+        if (!response.ok) {
           setFieldError("email", payload.error ?? "Sign up failed. Please try again.");
-        return;
-      }
+          return;
+        }
 
-      router.push(payload.nextRoute ?? fallbackRoute);
-    } catch {
+        router.push(payload.nextRoute ?? fallbackRoute);
+      } catch {
         setFieldError("email", "Unexpected network error. Please try again.");
-    } finally {
-      setSubmitting(false);
-    }
+      } finally {
+        setSubmitting(false);
+      }
     },
   });
 
@@ -93,37 +93,37 @@ export default function SignUpCard({
       <div className="flex-1 overflow-y-auto p-10 sm:p-12 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
         <div className="flex items-center justify-end gap-3">
           <h2 className="text-3xl font-semibold text-slate-800">Sign Up</h2>
-        <button
-          className="rounded-full p-1 text-slate-500 transition hover:text-slate-700"
-          type="button"
-          onClick={onBack}
-          aria-label="Back"
-        >
+          <button
+            className="rounded-full p-1 text-slate-500 transition hover:text-slate-700"
+            type="button"
+            onClick={onBack}
+            aria-label="Back"
+          >
             <ChevronRight className="h-5 w-5" />
-        </button>
-      </div>
+          </button>
+        </div>
 
         <div className="mt-2 flex justify-end items-center gap-2 text-sm text-slate-500">
-        <span>Already registered?</span>
-        <button
-          className="font-semibold text-[#2146f5] hover:underline"
-          type="button"
-          onClick={onSwitchToSignIn}
-        >
-          Sign in
-        </button>
-      </div>
+          <span>Already registered?</span>
+          <button
+            className="font-semibold text-[#2146f5] hover:underline cursor-pointer"
+            type="button"
+            onClick={onSwitchToSignIn}
+          >
+            Sign in
+          </button>
+        </div>
 
-      <form
-        className="mt-10 flex flex-col gap-6"
+        <form
+          className="mt-10 flex flex-col gap-6"
           onSubmit={formik.handleSubmit}
-      >
+        >
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
-          <span>Full name</span>
-          <input
-            type="text"
+            <span>Full name</span>
+            <input
+              type="text"
               name="fullName"
-            placeholder="Jane Doe"
+              placeholder="Jane Doe"
               value={formik.values.fullName}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
@@ -137,14 +137,14 @@ export default function SignUpCard({
                 {formik.errors.fullName}
               </p>
             ) : null}
-        </label>
+          </label>
 
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
-          <span>Phone number</span>
-          <input
-            type="tel"
+            <span>Phone number</span>
+            <input
+              type="tel"
               name="phone"
-            placeholder="+972 ..."
+              placeholder="+972 ..."
               value={formik.values.phone}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
@@ -158,14 +158,14 @@ export default function SignUpCard({
                 {formik.errors.phone}
               </p>
             ) : null}
-        </label>
+          </label>
 
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
-          <span>Email address</span>
-          <input
-            type="email"
+            <span>Email address</span>
+            <input
+              type="email"
               name="email"
-            placeholder="name@company.com"
+              placeholder="name@company.com"
               value={formik.values.email}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
@@ -179,14 +179,14 @@ export default function SignUpCard({
                 {formik.errors.email}
               </p>
             ) : null}
-        </label>
+          </label>
 
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
-          <span>Password</span>
-          <input
-            type="password"
+            <span>Password</span>
+            <input
+              type="password"
               name="password"
-            placeholder="Create password"
+              placeholder="Create password"
               value={formik.values.password}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
@@ -200,44 +200,44 @@ export default function SignUpCard({
                 {formik.errors.password}
               </p>
             ) : null}
-        </label>
+          </label>
 
           <div className="flex flex-col gap-2">
             <label className="flex justify-end items-center gap-3 text-sm text-slate-500">
               <span>I accept the privacy policy and platform terms</span>
-          <input
-            type="checkbox"
+              <input
+                type="checkbox"
                 name="acceptedTerms"
                 checked={formik.values.acceptedTerms}
                 onChange={formik.handleChange}
                 onBlur={formik.handleBlur}
-            className="h-5 w-5 rounded border-slate-300 accent-[#2146f5]"
-          />
-        </label>
+                className="h-5 w-5 rounded border-slate-300 accent-[#2146f5] cursor-pointer"
+              />
+            </label>
             {formik.touched.acceptedTerms && formik.errors.acceptedTerms ? (
               <p className="text-xs font-medium text-red-500 text-right">
                 {formik.errors.acceptedTerms}
               </p>
-        ) : null}
+            ) : null}
           </div>
 
-        <button
-            className="mt-2 h-14 min-w-full flex justify-center items-center rounded-full bg-[#2146f5] text-base font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
-          type="submit"
+          <button
+            className="mt-2 h-14 min-w-full flex justify-center items-center rounded-full bg-[#2146f5] text-base font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
+            type="submit"
             disabled={formik.isSubmitting || !formik.values.acceptedTerms}
-        >
+          >
             {formik.isSubmitting ? (
               <Loader2 className="h-6 w-6 animate-spin" />
             ) : (
               "Create Account"
             )}
-        </button>
-      </form>
+          </button>
+        </form>
 
-      <AuthSocialSection
-        title="Or sign up with"
-        googleHref={`/api/auth/google/start?intent=signup&role=${role}`}
-      />
+        <AuthSocialSection
+          title="Or sign up with"
+          googleHref={`/api/auth/google/start?intent=signup&role=${role}`}
+        />
       </div>
     </section>
   );

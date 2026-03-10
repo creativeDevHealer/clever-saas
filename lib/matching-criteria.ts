@@ -1,6 +1,5 @@
 export const MULTI_SELECT_SEPARATOR = ", ";
 
-
 export const EMPLOYMENT_TYPE_OPTIONS = [
   { value: "employee", label: "Employee" },
   { value: "freelancer", label: "Freelancer" },

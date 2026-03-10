@@ -435,7 +435,7 @@ export default function LandingPage({
                 <button
                   type="button"
                   onClick={handleHeroSearch}
-                  className="inline-flex h-[46px] w-full items-center justify-center rounded-full border border-[#AEB4D6] bg-[#323760] text-white transition-colors hover:bg-[#3B4170] sm:h-[54px] sm:w-[54px]"
+                  className="order-last inline-flex h-[46px] w-full items-center justify-center rounded-full border border-[#AEB4D6] bg-[#323760] text-white transition-colors hover:bg-[#3B4170] sm:order-first sm:h-[54px] sm:w-[54px]"
                   aria-label="חיפוש"
                 >
                   <Search className="h-5 w-5 sm:h-7 sm:w-7" />
@@ -736,13 +736,36 @@ export default function LandingPage({
           </div>
         </div>
         <div className="relative z-40 mx-auto mt-12 w-full max-w-[1440px] overflow-hidden px-4 sm:mt-14 sm:px-6 lg:px-8 xl:mt-20 xl:px-10 scroll-animate" data-animation="reveal-blur-up" style={{ animationDelay: "260ms" }}>
-          <Image
-            src="/images/clever-hr.svg"
-            alt="לוגואים"
-            width={1280}
-            height={90}
-            className="h-auto w-full"
-          />
+          <div className="bg-[#0A0C23] border border-[#5D668A] rounded-2xl p-6 sm:p-8 overflow-hidden" dir="ltr">
+            <div className="relative overflow-hidden w-full">
+              <div className="flex animate-ticker whitespace-nowrap will-change-transform" style={{ width: '200%' }}>
+                {[...Array(6)].map((_, i) => (
+                  <div key={`logo-1-${i}`} className="inline-flex items-center justify-center px-6 sm:px-10 lg:px-12 flex-shrink-0">
+                    <Image
+                      loading="eager"
+                      src="/images/logo-white.svg"
+                      alt="clever."
+                      width={120}
+                      height={40}
+                      className="h-auto w-[120px]"
+                    />
+                  </div>
+                ))}
+                {[...Array(6)].map((_, i) => (
+                  <div key={`logo-2-${i}`} className="inline-flex items-center justify-center px-6 sm:px-10 lg:px-12 flex-shrink-0">
+                    <Image
+                      loading="eager"
+                      src="/images/logo-white.svg"
+                      alt="clever."
+                      width={120}
+                      height={40}
+                      className="h-auto w-[120px]"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
         <div className="pointer-events-none absolute -bottom-[180px] left-1/2 z-20 h-[340px] w-[240%] min-w-[960px] -translate-x-1/2 rounded-t-[100%] bg-[#ECEEF3] sm:-bottom-[220px] sm:h-[420px] sm:w-[210%] sm:min-w-[1200px] xl:-bottom-[250px] xl:h-[500px] xl:w-[180%] xl:min-w-[1500px]" />
         <div className="pointer-events-none absolute left-1/2 z-30 -translate-x-1/2 bottom-[112px] sm:bottom-[140px] xl:bottom-[170px]">
