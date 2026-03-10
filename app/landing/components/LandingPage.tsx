@@ -77,23 +77,49 @@ const compareRows = [
 
 const heroAgentTypeOptions = [
   "סוכן טלפוני",
-  "סוכן שטח",
   "סוכן פרונטלי",
-  "סוכן אונליין",
+  "סוכן היברידי",
+  "סוכן שטח",
+  "מנהל מכירות",
 ] as const;
 
 const heroExperienceOptions = [
   "ללא ניסיון",
-  "1-2 שנים",
-  "3-5 שנים",
-  "5+ שנים",
+  "עד שנה של ניסיון",
+  "עד שנתיים של ניסיון",
+  "עד 3 שנות ניסיון",
+  "מעל 3 שנות ניסיון"
 ] as const;
 
 const heroLeadTypeOptions = [
   "לידים קרים",
   "לידים חמים",
-  "Inbound",
-  "Outbound",
+  "נכנסים",
+  "יוצא",
+] as const;
+
+const heroAudienceTypeOptions = [
+  "B2B",
+  "B2C",
+  "B2E",
+  "B2G",
+  "B2T"
+] as const;
+
+const heroGoodAtOptions = [
+  "מכירות טלפוניות",
+  "מכירות פרונטליות",
+  "מכירות שטח",
+  "מכירות קמעונאיות",
+  "ניהול מכירות",
+] as const;
+
+const heroAreaOfResidenceOptions = [
+  "מרכז",
+  "צפון",
+  "דרום",
+  "ירושלים והסביבה",
+  "כל הארץ",
 ] as const;
 
 const featureCards = [
@@ -132,21 +158,37 @@ export default function LandingPage({
   const router = useRouter();
   const [openFaqIndexes, setOpenFaqIndexes] = useState<number[]>([0]);
   const [selectedRole, setSelectedRole] = useState<"agent" | "business">(variant === "employer" ? "business" : "agent");
-  const [heroAgentType, setHeroAgentType] = useState("");
-  const [heroExperience, setHeroExperience] = useState("");
+
+  const [heroAudienceType, setHeroAudienceType] = useState("");
   const [heroLeadType, setHeroLeadType] = useState("");
-  const heroAgentTypeDropdownRef = useRef<HTMLDivElement>(null);
-  const heroExperienceDropdownRef = useRef<HTMLDivElement>(null);
+  const [heroAgentType, setHeroAgentType] = useState("");
+
+  const [heroGoodAt, setHeroGoodAt] = useState("");
+  const [heroExperience, setHeroExperience] = useState("");
+  const [heroAreaOfResidence, setHeroAreaOfResidence] = useState("");
+
+  const heroAudienceTypeDropdownRef = useRef<HTMLDivElement>(null);
   const heroLeadTypeDropdownRef = useRef<HTMLDivElement>(null);
-  const [openHeroDropdown, setOpenHeroDropdown] = useState<"agentType" | "experience" | "leadType" | null>(null);
+  const heroAgentTypeDropdownRef = useRef<HTMLDivElement>(null);
+  const heroGoodAtDropdownRef = useRef<HTMLDivElement>(null);
+  const heroExperienceDropdownRef = useRef<HTMLDivElement>(null);
+  const heroAreaOfResidenceDropdownRef = useRef<HTMLDivElement>(null);
+
+  const [openHeroDropdown, setOpenHeroDropdown] = useState<"audienceType" | "leadType" | "agentType" | "goodAt" | "experience" | "areaOfResidence" | null>(null);
 
   const handleHeroSearch = () => {
     setOpenHeroDropdown(null);
 
     const queryParams = new URLSearchParams();
-    if (heroAgentType) queryParams.set("agentType", heroAgentType);
-    if (heroExperience) queryParams.set("experience", heroExperience);
-    if (heroLeadType) queryParams.set("leadType", heroLeadType);
+    if (selectedRole === "agent") {
+      if (heroAudienceType) queryParams.set("audienceType", heroAudienceType);
+      if (heroLeadType) queryParams.set("leadType", heroLeadType);
+      if (heroAgentType) queryParams.set("agentType", heroAgentType);
+    } else {
+      if (heroGoodAt) queryParams.set("goodAt", heroGoodAt);
+      if (heroExperience) queryParams.set("experience", heroExperience);
+      if (heroAreaOfResidence) queryParams.set("areaOfResidence", heroAreaOfResidence);
+    }
 
     const destination = selectedRole === "business" ? "/employer" : "/";
     const query = queryParams.toString();
@@ -158,11 +200,14 @@ export default function LandingPage({
 
     const handlePointerDown = (event: MouseEvent) => {
       const target = event.target as Node;
-      const insideAgentType = heroAgentTypeDropdownRef.current?.contains(target);
-      const insideExperience = heroExperienceDropdownRef.current?.contains(target);
+      const insideAudienceType = heroAudienceTypeDropdownRef.current?.contains(target);
       const insideLeadType = heroLeadTypeDropdownRef.current?.contains(target);
+      const insideAgentType = heroAgentTypeDropdownRef.current?.contains(target);
+      const insideGoodAt = heroGoodAtDropdownRef.current?.contains(target);
+      const insideExperience = heroExperienceDropdownRef.current?.contains(target);
+      const insideAreaOfResidence = heroAreaOfResidenceDropdownRef.current?.contains(target);
 
-      if (!insideAgentType && !insideExperience && !insideLeadType) {
+      if (!insideAudienceType && !insideLeadType && !insideAgentType && !insideGoodAt && !insideExperience && !insideAreaOfResidence) {
         setOpenHeroDropdown(null);
       }
     };
@@ -234,7 +279,7 @@ export default function LandingPage({
   return (
     <main className="text-slate-900" style={{ background: 'radial-gradient(circle, #0A0C23 0%, #0A0C23 100%)' }}>
       <header className="fixed top-0 left-0 right-0 z-50 w-full bg-white shadow-sm">
-        <div className="flex flex-col min-[580px]:flex-row max-[580px]:gap-4 items-center justify-between px-8 sm:px-18 py-4">
+        <div className="flex max-[580px]:gap-4 items-center justify-between px-4 sm:px-18 py-4">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -254,18 +299,27 @@ export default function LandingPage({
           <div className="flex items-center gap-10">
             <Link
               href="#contact"
-              className="relative inline-flex text-lg text-[#323338] font-light transition-colors duration-300 hover:text-[#2146f5] after:absolute after:bottom-[-2px] after:right-0 after:h-[1.5px] after:w-0 after:bg-[#2146f5] after:transition-all after:duration-300 hover:after:w-full"
+              className="hidden min-[550px]:inline-flex relative text-lg text-[#323338] font-light transition-colors duration-300 hover:text-[#2146f5] after:absolute after:bottom-[-2px] after:right-0 after:h-[1.5px] after:w-0 after:bg-[#2146f5] after:transition-all after:duration-300 hover:after:w-full"
             >
               יצירת קשר
             </Link>
-            <Image
-              loading="eager"
-              src="/images/logo-black.svg"
-              alt="clever."
-              width={120}
-              height={40}
-              className="h-6 w-auto"
-            />
+            <button
+              type="button"
+              onClick={() => {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="cursor-pointer transition-opacity hover:opacity-80"
+              aria-label="חזור למעלה"
+            >
+              <Image
+                loading="eager"
+                src="/images/logo-black.svg"
+                alt="clever."
+                width={120}
+                height={40}
+                className="h-6 w-auto"
+              />
+            </button>
           </div>
         </div>
       </header>
@@ -386,140 +440,276 @@ export default function LandingPage({
                 >
                   <Search className="h-5 w-5 sm:h-7 sm:w-7" />
                 </button>
-                <div ref={heroAgentTypeDropdownRef} className="relative">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setOpenHeroDropdown((prev) =>
-                        prev === "agentType" ? null : "agentType",
-                      )
-                    }
-                    className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] transition-colors hover:bg-[#555B86] focus:outline-none focus:ring-2 focus:ring-[#8EA6FF]/45 sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
-                  >
-                    <ChevronDown
-                      className={`h-4 w-4 text-[#EEF1FF] transition-transform ${
-                        openHeroDropdown === "agentType" ? "rotate-180" : ""
-                      }`}
-                    />
-                    <span dir="rtl" className="truncate">
-                      {heroAgentType || "סוג הסוכן"}
-                    </span>
-                  </button>
-                  {openHeroDropdown === "agentType" && (
-                    <div className="absolute inset-x-0 bottom-full z-50 mb-2 rounded-2xl border border-[#6772A8] bg-[#2B3158] p-1.5 shadow-[0_16px_34px_rgba(5,9,33,0.52)] backdrop-blur-xl sm:bottom-auto sm:top-full sm:mb-0 sm:mt-2">
-                      <ul className="max-h-56 overflow-y-auto">
-                        {heroAgentTypeOptions.map((option) => (
-                          <li key={option}>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setHeroAgentType(option);
-                                setOpenHeroDropdown(null);
-                              }}
-                              className={`w-full rounded-xl px-3 py-2 text-right text-[13px] transition-colors sm:text-[15px] ${
-                                heroAgentType === option
-                                  ? "bg-[#4252AA] text-white"
-                                  : "text-[#E8EDFF] hover:bg-[#3A4272]"
-                              }`}
-                            >
-                              {option}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </div>
 
-                <div ref={heroExperienceDropdownRef} className="relative">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setOpenHeroDropdown((prev) =>
-                        prev === "experience" ? null : "experience",
-                      )
-                    }
-                    className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] transition-colors hover:bg-[#555B86] focus:outline-none focus:ring-2 focus:ring-[#8EA6FF]/45 sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
-                  >
-                    <ChevronDown
-                      className={`h-4 w-4 text-[#EEF1FF] transition-transform ${
-                        openHeroDropdown === "experience" ? "rotate-180" : ""
-                      }`}
-                    />
-                    <span dir="rtl" className="truncate">
-                      {heroExperience || "כמות ניסיון"}
-                    </span>
-                  </button>
-                  {openHeroDropdown === "experience" && (
-                    <div className="absolute inset-x-0 bottom-full z-50 mb-2 rounded-2xl border border-[#6772A8] bg-[#2B3158] p-1.5 shadow-[0_16px_34px_rgba(5,9,33,0.52)] backdrop-blur-xl sm:bottom-auto sm:top-full sm:mb-0 sm:mt-2">
-                      <ul className="max-h-56 overflow-y-auto">
-                        {heroExperienceOptions.map((option) => (
-                          <li key={option}>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setHeroExperience(option);
-                                setOpenHeroDropdown(null);
-                              }}
-                              className={`w-full rounded-xl px-3 py-2 text-right text-[13px] transition-colors sm:text-[15px] ${
-                                heroExperience === option
-                                  ? "bg-[#4252AA] text-white"
-                                  : "text-[#E8EDFF] hover:bg-[#3A4272]"
-                              }`}
-                            >
-                              {option}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
+                {selectedRole === "agent" ? (
+                  <>
+                    {/* Candidate: Audience Type */}
+                    <div ref={heroAudienceTypeDropdownRef} className="relative">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenHeroDropdown((prev) =>
+                            prev === "audienceType" ? null : "audienceType",
+                          )
+                        }
+                        className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] transition-colors hover:bg-[#555B86] focus:outline-none focus:ring-2 focus:ring-[#8EA6FF]/45 sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
+                      >
+                        <ChevronDown
+                          className={`h-4 w-4 text-[#EEF1FF] transition-transform ${openHeroDropdown === "audienceType" ? "rotate-180" : ""
+                            }`}
+                        />
+                        <span dir="rtl" className="truncate">
+                          {heroAudienceType || "סוג קהל"}
+                        </span>
+                      </button>
+                      {openHeroDropdown === "audienceType" && (
+                        <div className="absolute inset-x-0 bottom-full z-50 mb-2 rounded-2xl border border-[#6772A8] bg-[#2B3158] p-1.5 shadow-[0_16px_34px_rgba(5,9,33,0.52)] backdrop-blur-xl sm:bottom-auto sm:top-full sm:mb-0 sm:mt-2">
+                          <ul className="overflow-y-auto">
+                            {heroAudienceTypeOptions.map((option) => (
+                              <li key={option}>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setHeroAudienceType(option);
+                                    setOpenHeroDropdown(null);
+                                  }}
+                                  className={`w-full rounded-xl px-3 py-2 text-right text-[13px] transition-colors sm:text-[15px] ${heroAudienceType === option
+                                    ? "bg-[#4252AA] text-white"
+                                    : "text-[#E8EDFF] hover:bg-[#3A4272]"
+                                    }`}
+                                >
+                                  {option}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
 
-                <div ref={heroLeadTypeDropdownRef} className="relative">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setOpenHeroDropdown((prev) =>
-                        prev === "leadType" ? null : "leadType",
-                      )
-                    }
-                    className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] transition-colors hover:bg-[#555B86] focus:outline-none focus:ring-2 focus:ring-[#8EA6FF]/45 sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
-                  >
-                    <ChevronDown
-                      className={`h-4 w-4 text-[#EEF1FF] transition-transform ${
-                        openHeroDropdown === "leadType" ? "rotate-180" : ""
-                      }`}
-                    />
-                    <span dir="rtl" className="truncate">
-                      {heroLeadType || "סוג לידים"}
-                    </span>
-                  </button>
-                  {openHeroDropdown === "leadType" && (
-                    <div className="absolute inset-x-0 bottom-full z-50 mb-2 rounded-2xl border border-[#6772A8] bg-[#2B3158] p-1.5 shadow-[0_16px_34px_rgba(5,9,33,0.52)] backdrop-blur-xl sm:bottom-auto sm:top-full sm:mb-0 sm:mt-2">
-                      <ul className="max-h-56 overflow-y-auto">
-                        {heroLeadTypeOptions.map((option) => (
-                          <li key={option}>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setHeroLeadType(option);
-                                setOpenHeroDropdown(null);
-                              }}
-                              className={`w-full rounded-xl px-3 py-2 text-right text-[13px] transition-colors sm:text-[15px] ${
-                                heroLeadType === option
-                                  ? "bg-[#4252AA] text-white"
-                                  : "text-[#E8EDFF] hover:bg-[#3A4272]"
-                              }`}
-                            >
-                              {option}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
+                    {/* Candidate: Lead Type */}
+                    <div ref={heroLeadTypeDropdownRef} className="relative">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenHeroDropdown((prev) =>
+                            prev === "leadType" ? null : "leadType",
+                          )
+                        }
+                        className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] transition-colors hover:bg-[#555B86] focus:outline-none focus:ring-2 focus:ring-[#8EA6FF]/45 sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
+                      >
+                        <ChevronDown
+                          className={`h-4 w-4 text-[#EEF1FF] transition-transform ${openHeroDropdown === "leadType" ? "rotate-180" : ""
+                            }`}
+                        />
+                        <span dir="rtl" className="truncate">
+                          {heroLeadType || "סוג לידים"}
+                        </span>
+                      </button>
+                      {openHeroDropdown === "leadType" && (
+                        <div className="absolute inset-x-0 bottom-full z-50 mb-2 rounded-2xl border border-[#6772A8] bg-[#2B3158] p-1.5 shadow-[0_16px_34px_rgba(5,9,33,0.52)] backdrop-blur-xl sm:bottom-auto sm:top-full sm:mb-0 sm:mt-2">
+                          <ul className="max-h-56 overflow-y-auto">
+                            {heroLeadTypeOptions.map((option) => (
+                              <li key={option}>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setHeroLeadType(option);
+                                    setOpenHeroDropdown(null);
+                                  }}
+                                  className={`w-full rounded-xl px-3 py-2 text-right text-[13px] transition-colors sm:text-[15px] ${heroLeadType === option
+                                    ? "bg-[#4252AA] text-white"
+                                    : "text-[#E8EDFF] hover:bg-[#3A4272]"
+                                    }`}
+                                >
+                                  {option}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
+
+                    {/* Candidate: Agent Type */}
+                    <div ref={heroAgentTypeDropdownRef} className="relative">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenHeroDropdown((prev) =>
+                            prev === "agentType" ? null : "agentType",
+                          )
+                        }
+                        className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] transition-colors hover:bg-[#555B86] focus:outline-none focus:ring-2 focus:ring-[#8EA6FF]/45 sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
+                      >
+                        <ChevronDown
+                          className={`h-4 w-4 text-[#EEF1FF] transition-transform ${openHeroDropdown === "agentType" ? "rotate-180" : ""
+                            }`}
+                        />
+                        <span dir="rtl" className="truncate">
+                          {heroAgentType || "סוג הסוכן"}
+                        </span>
+                      </button>
+                      {openHeroDropdown === "agentType" && (
+                        <div className="absolute inset-x-0 bottom-full z-50 mb-2 rounded-2xl border border-[#6772A8] bg-[#2B3158] p-1.5 shadow-[0_16px_34px_rgba(5,9,33,0.52)] backdrop-blur-xl sm:bottom-auto sm:top-full sm:mb-0 sm:mt-2">
+                          <ul className="overflow-y-auto">
+                            {heroAgentTypeOptions.map((option) => (
+                              <li key={option}>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setHeroAgentType(option);
+                                    setOpenHeroDropdown(null);
+                                  }}
+                                  className={`w-full rounded-xl px-3 py-2 text-right text-[13px] transition-colors sm:text-[15px] ${heroAgentType === option
+                                    ? "bg-[#4252AA] text-white"
+                                    : "text-[#E8EDFF] hover:bg-[#3A4272]"
+                                    }`}
+                                >
+                                  {option}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {/* Employer: What are you good at? */}
+                    <div ref={heroGoodAtDropdownRef} className="relative">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenHeroDropdown((prev) =>
+                            prev === "goodAt" ? null : "goodAt",
+                          )
+                        }
+                        className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] transition-colors hover:bg-[#555B86] focus:outline-none focus:ring-2 focus:ring-[#8EA6FF]/45 sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
+                      >
+                        <ChevronDown
+                          className={`h-4 w-4 text-[#EEF1FF] transition-transform ${openHeroDropdown === "goodAt" ? "rotate-180" : ""
+                            }`}
+                        />
+                        <span dir="rtl" className="truncate">
+                          {heroGoodAt || "מה אתה טוב בו?"}
+                        </span>
+                      </button>
+                      {openHeroDropdown === "goodAt" && (
+                        <div className="absolute inset-x-0 bottom-full z-50 mb-2 rounded-2xl border border-[#6772A8] bg-[#2B3158] p-1.5 shadow-[0_16px_34px_rgba(5,9,33,0.52)] backdrop-blur-xl sm:bottom-auto sm:top-full sm:mb-0 sm:mt-2">
+                          <ul className="overflow-y-auto">
+                            {heroGoodAtOptions.map((option) => (
+                              <li key={option}>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setHeroGoodAt(option);
+                                    setOpenHeroDropdown(null);
+                                  }}
+                                  className={`w-full rounded-xl px-3 py-2 text-right text-[13px] transition-colors sm:text-[15px] ${heroGoodAt === option
+                                    ? "bg-[#4252AA] text-white"
+                                    : "text-[#E8EDFF] hover:bg-[#3A4272]"
+                                    }`}
+                                >
+                                  {option}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Employer: How much experience do you have? */}
+                    <div ref={heroExperienceDropdownRef} className="relative">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenHeroDropdown((prev) =>
+                            prev === "experience" ? null : "experience",
+                          )
+                        }
+                        className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] transition-colors hover:bg-[#555B86] focus:outline-none focus:ring-2 focus:ring-[#8EA6FF]/45 sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
+                      >
+                        <ChevronDown
+                          className={`h-4 w-4 text-[#EEF1FF] transition-transform ${openHeroDropdown === "experience" ? "rotate-180" : ""
+                            }`}
+                        />
+                        <span dir="rtl" className="truncate">
+                          {heroExperience || "כמה ניסיון יש לך?"}
+                        </span>
+                      </button>
+                      {openHeroDropdown === "experience" && (
+                        <div className="absolute inset-x-0 bottom-full z-50 mb-2 rounded-2xl border border-[#6772A8] bg-[#2B3158] p-1.5 shadow-[0_16px_34px_rgba(5,9,33,0.52)] backdrop-blur-xl sm:bottom-auto sm:top-full sm:mb-0 sm:mt-2">
+                          <ul className="max-h-56 overflow-y-auto">
+                            {heroExperienceOptions.map((option) => (
+                              <li key={option}>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setHeroExperience(option);
+                                    setOpenHeroDropdown(null);
+                                  }}
+                                  className={`w-full rounded-xl px-3 py-2 text-right text-[13px] transition-colors sm:text-[15px] ${heroExperience === option
+                                    ? "bg-[#4252AA] text-white"
+                                    : "text-[#E8EDFF] hover:bg-[#3A4272]"
+                                    }`}
+                                >
+                                  {option}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Employer: Area of residence */}
+                    <div ref={heroAreaOfResidenceDropdownRef} className="relative">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenHeroDropdown((prev) =>
+                            prev === "areaOfResidence" ? null : "areaOfResidence",
+                          )
+                        }
+                        className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] transition-colors hover:bg-[#555B86] focus:outline-none focus:ring-2 focus:ring-[#8EA6FF]/45 sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
+                      >
+                        <ChevronDown
+                          className={`h-4 w-4 text-[#EEF1FF] transition-transform ${openHeroDropdown === "areaOfResidence" ? "rotate-180" : ""
+                            }`}
+                        />
+                        <span dir="rtl" className="truncate">
+                          {heroAreaOfResidence || "אזור מגורים"}
+                        </span>
+                      </button>
+                      {openHeroDropdown === "areaOfResidence" && (
+                        <div className="absolute inset-x-0 bottom-full z-50 mb-2 rounded-2xl border border-[#6772A8] bg-[#2B3158] p-1.5 shadow-[0_16px_34px_rgba(5,9,33,0.52)] backdrop-blur-xl sm:bottom-auto sm:top-full sm:mb-0 sm:mt-2">
+                          <ul className="max-h-56 overflow-y-auto">
+                            {heroAreaOfResidenceOptions.map((option) => (
+                              <li key={option}>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setHeroAreaOfResidence(option);
+                                    setOpenHeroDropdown(null);
+                                  }}
+                                  className={`w-full rounded-xl px-3 py-2 text-right text-[13px] transition-colors sm:text-[15px] ${heroAreaOfResidence === option
+                                    ? "bg-[#4252AA] text-white"
+                                    : "text-[#E8EDFF] hover:bg-[#3A4272]"
+                                    }`}
+                                >
+                                  {option}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -642,28 +832,28 @@ export default function LandingPage({
         <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 items-center gap-8 xl:grid-cols-[1.15fr_1fr] xl:[direction:ltr]">
             <div className="order-1 w-full flex flex-col items-center xl:order-2 xl:items-start xl:[direction:rtl]">
-            <h1 className="faq-title-semibold w-full max-w-[776px] text-center text-[34px] leading-[42px] sm:text-[44px] sm:leading-[52px] lg:text-[52px] lg:leading-[60px] xl:text-right xl:text-[60px] xl:leading-[70px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
-              מצא את המועמדים
-              <br />
-              שלך בקלות לפי אחוזי
-              <br />
-              התאמה למשרה
-            </h1>
-            <p className="footer-link-light mt-4 w-full max-w-[685px] text-center text-[14px] leading-[22px] sm:mt-5 sm:text-[16px] sm:leading-[24px] xl:text-right xl:text-[18px] xl:leading-[26px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
-              גלו מועמדים שמתאימים בדיוק למשרה שלכם, עם אחוזי
-              <br />
-              התאמה שמאפשרים סינון מהיר ובחירה חכמה של הסוכן הנכון
-              <br />
-              – הכל במקום אחד, ברור וממוקד.
-            </p>
-            <button
-              type="button"
-              className="footer-title-regular mt-6 h-12 w-full max-w-[355px] rounded-2xl bg-[#1F4CEF] text-[18px] leading-[20px] text-white sm:text-[22px] sm:leading-[24px] xl:mt-7 xl:text-[26px] xl:leading-[26px] scroll-animate modern-cta"
-              data-animation="fade-up"
-              style={{ animationDelay: "300ms" }}
-            >
-              הצטרפו עכשיו
-            </button>
+              <h1 className="faq-title-semibold w-full max-w-[776px] text-center text-[34px] leading-[42px] sm:text-[44px] sm:leading-[52px] lg:text-[52px] lg:leading-[60px] xl:text-right xl:text-[60px] xl:leading-[70px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
+                מצא את המועמדים
+                <br />
+                שלך בקלות לפי אחוזי
+                <br />
+                התאמה למשרה
+              </h1>
+              <p className="footer-link-light mt-4 w-full max-w-[685px] text-center text-[14px] leading-[22px] sm:mt-5 sm:text-[16px] sm:leading-[24px] xl:text-right xl:text-[18px] xl:leading-[26px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
+                גלו מועמדים שמתאימים בדיוק למשרה שלכם, עם אחוזי
+                <br />
+                התאמה שמאפשרים סינון מהיר ובחירה חכמה של הסוכן הנכון
+                <br />
+                – הכל במקום אחד, ברור וממוקד.
+              </p>
+              <button
+                type="button"
+                className="footer-title-regular mt-6 h-12 w-full max-w-[355px] rounded-2xl bg-[#1F4CEF] text-[18px] leading-[20px] text-white sm:text-[22px] sm:leading-[24px] xl:mt-7 xl:text-[26px] xl:leading-[26px] scroll-animate modern-cta"
+                data-animation="fade-up"
+                style={{ animationDelay: "300ms" }}
+              >
+                הצטרפו עכשיו
+              </button>
             </div>
             <div className="order-2 flex justify-center xl:order-1 xl:justify-start scroll-animate" data-animation="reveal-pop" style={{ animationDelay: "360ms" }}>
               <div className="w-full max-w-[530px] sm:max-w-[720px] lg:max-w-[860px] xl:max-w-[1030px] 2xl:max-w-[1100px]">
@@ -696,8 +886,8 @@ export default function LandingPage({
             </p>
           </div>
         </div>
-          <div className="mt-12 sm:mt-14 px-10 flex flex-col">
-            <div className="grid min-[1100px]:grid-cols-2 gap-10 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-10 min-[690px]:px-20 min-[780px]:px-30 min-[1100px]:px-10 min-[1330px]:px-40 py-10 min-[780px]:py-15 min-[1040px]:py-20 scroll-animate modern-surface-card" data-animation="reveal-blur-up" style={{ animationDelay: "280ms" }}>
+        <div className="mt-12 sm:mt-14 px-10 flex flex-col">
+          <div className="grid min-[1100px]:grid-cols-2 gap-10 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-10 min-[690px]:px-20 min-[780px]:px-30 min-[1100px]:px-10 min-[1330px]:px-40 py-10 min-[780px]:py-15 min-[1040px]:py-20 scroll-animate modern-surface-card" data-animation="reveal-blur-up" style={{ animationDelay: "280ms" }}>
             <div className="flex flex-col gap-3">
               <div className="flex justify-center items-center bg-[#1F4CEF] border-4 border-[#BDCBFF] rounded-full w-[54px] h-[54px]">
                 <span className="text-white font-semibold text-[24px]">1</span>
@@ -783,65 +973,65 @@ export default function LandingPage({
           <div className="relative mt-10 scroll-animate" data-animation="reveal-blur-up" style={{ animationDelay: "300ms" }}>
             <div className="why-table-scroll overflow-x-auto overflow-y-hidden pb-2 pt-20" dir="rtl">
               <div className="relative min-w-[980px] pb-[148px] lg:pb-[140px]" dir="ltr">
-            <div className="grid h-[60px] sm:h-[68px] lg:h-[78px] grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_320px_110px] items-center gap-x-4 pb-5">
-              {compareHeaders.map((header) => (
-                <p key={header} className="faq-title-semibold text-center text-[18px] leading-[40px] text-white sm:text-[20px] sm:leading-[48px] lg:text-[22px] lg:leading-[58px]">
-                  {header}
-                </p>
-              ))}
-              <div />
-              <p className="faq-title-semibold text-right text-[18px] leading-[40px] text-white sm:text-[20px] sm:leading-[48px] lg:text-[20px] lg:leading-[58px]">איכות</p>
-            </div>
-
-            <div>
-              {compareRows.map((row, rowIndex) => (
-                <div
-                  key={`compare-row-${rowIndex}`}
-                  className="grid h-[92px] grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_320px_110px] items-center gap-x-4 border-t border-white/40"
-                >
-                  {row.cells.map((cell, cellIndex) => (
-                    <p
-                      key={`compare-cell-${rowIndex}-${cellIndex}`}
-                      className="footer-title-regular whitespace-nowrap font-light text-center text-[20px] leading-[24px] text-[#E4E7F7]"
-                    >
-                      {cell}
+                <div className="grid h-[60px] sm:h-[68px] lg:h-[78px] grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_320px_110px] items-center gap-x-4 pb-5">
+                  {compareHeaders.map((header) => (
+                    <p key={header} className="faq-title-semibold text-center text-[18px] leading-[40px] text-white sm:text-[20px] sm:leading-[48px] lg:text-[22px] lg:leading-[58px]">
+                      {header}
                     </p>
                   ))}
                   <div />
-                  <p className="faq-title-semibold whitespace-nowrap text-right text-[18px] leading-[40px] text-white sm:text-[20px] sm:leading-[48px] lg:text-[20px] lg:leading-[58px]">
-                    {row.label}
-                  </p>
+                  <p className="faq-title-semibold text-right text-[18px] leading-[40px] text-white sm:text-[20px] sm:leading-[48px] lg:text-[20px] lg:leading-[58px]">איכות</p>
                 </div>
-              ))}
-            </div>
 
-            <div
-              className="absolute top-[-64px] right-[110px] z-20 flex h-[620px] w-[340px] flex-col rounded-[20px] border border-white/10 p-8 shadow-[0_25px_80px_rgba(2,6,40,0.6)] modern-surface-glass lg:top-[-52px]"
-              style={{
-                background:
-                  "radial-gradient(145% 22% at 50% 20%, rgba(112,124,184,0.22) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 36%, rgba(112,124,184,0.18) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 52%, rgba(112,124,184,0.18) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 68%, rgba(112,124,184,0.16) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 84%, rgba(112,124,184,0.15) 0%, rgba(112,124,184,0) 72%), linear-gradient(125deg, #30385E 0%, #262C4C 55%, #1D2342 100%)",
-              }}
-            >
-              <Image src="/images/logo-white.svg" alt="logo-white" width={127} height={30} className="mr-0 h-8 w-auto" />
-              <div className="mt-[60px] sm:mt-[68px] lg:mt-[66px]">
-                {compareRows.map((_, idx) => (
-                  <div key={`highlight-row-${idx}`} className="flex h-[92px] items-center justify-between">
-                    <span className="footer-title-regular whitespace-nowrap text-[24px] leading-[26px] text-white">
-                      לורם איפסום לורם
-                    </span>
-                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-full border-2 border-[#75DBE1] bg-[#10A397] text-white">
-                      <Check className="h-5 w-5" strokeWidth={3} />
-                    </span>
+                <div>
+                  {compareRows.map((row, rowIndex) => (
+                    <div
+                      key={`compare-row-${rowIndex}`}
+                      className="grid h-[92px] grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_320px_110px] items-center gap-x-4 border-t border-white/40"
+                    >
+                      {row.cells.map((cell, cellIndex) => (
+                        <p
+                          key={`compare-cell-${rowIndex}-${cellIndex}`}
+                          className="footer-title-regular whitespace-nowrap font-light text-center text-[20px] leading-[24px] text-[#E4E7F7]"
+                        >
+                          {cell}
+                        </p>
+                      ))}
+                      <div />
+                      <p className="faq-title-semibold whitespace-nowrap text-right text-[18px] leading-[40px] text-white sm:text-[20px] sm:leading-[48px] lg:text-[20px] lg:leading-[58px]">
+                        {row.label}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div
+                  className="absolute top-[-64px] right-[110px] z-20 flex h-[620px] w-[340px] flex-col rounded-[20px] border border-white/10 p-8 shadow-[0_25px_80px_rgba(2,6,40,0.6)] modern-surface-glass lg:top-[-52px]"
+                  style={{
+                    background:
+                      "radial-gradient(145% 22% at 50% 20%, rgba(112,124,184,0.22) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 36%, rgba(112,124,184,0.18) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 52%, rgba(112,124,184,0.18) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 68%, rgba(112,124,184,0.16) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 84%, rgba(112,124,184,0.15) 0%, rgba(112,124,184,0) 72%), linear-gradient(125deg, #30385E 0%, #262C4C 55%, #1D2342 100%)",
+                  }}
+                >
+                  <Image src="/images/logo-white.svg" alt="logo-white" width={127} height={30} className="mr-0 h-8 w-auto" />
+                  <div className="mt-[60px] sm:mt-[68px] lg:mt-[66px]">
+                    {compareRows.map((_, idx) => (
+                      <div key={`highlight-row-${idx}`} className="flex h-[92px] items-center justify-between">
+                        <span className="footer-title-regular whitespace-nowrap text-[24px] leading-[26px] text-white">
+                          לורם איפסום לורם
+                        </span>
+                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-full border-2 border-[#75DBE1] bg-[#10A397] text-white">
+                          <Check className="h-5 w-5" strokeWidth={3} />
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-              <button
-                type="button"
-                className="mt-auto min-h-[52px] w-full rounded-2xl bg-[#1F4CEF] px-6 py-2.5 footer-title-regular text-[18px] leading-[22px] text-white sm:min-h-[54px] sm:px-7 sm:py-2.5 sm:text-[18px] sm:leading-[22px] lg:min-h-[58px] lg:px-8 lg:py-3 lg:text-[22px] lg:leading-[24px] modern-cta"
-              >
-                הצטרפו אלינו עכשיו
-              </button>
-            </div>
+                  <button
+                    type="button"
+                    className="mt-auto min-h-[52px] w-full rounded-2xl bg-[#1F4CEF] px-6 py-2.5 footer-title-regular text-[18px] leading-[22px] text-white sm:min-h-[54px] sm:px-7 sm:py-2.5 sm:text-[18px] sm:leading-[22px] lg:min-h-[58px] lg:px-8 lg:py-3 lg:text-[22px] lg:leading-[24px] modern-cta"
+                  >
+                    הצטרפו אלינו עכשיו
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -1060,8 +1250,8 @@ export default function LandingPage({
                 </a>
                 <a
                   href="#"
-                aria-label="TikTok"
-                data-social-icon="tiktok"
+                  aria-label="TikTok"
+                  data-social-icon="tiktok"
                   className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#DFE1EC] text-[#040a35] transition-opacity hover:opacity-85"
                 >
                   <svg
@@ -1090,7 +1280,7 @@ export default function LandingPage({
               </div>
             </div>
 
-            <div className="grid w-full grid-cols-1 gap-x-4 gap-y-8 min-[560px]:grid-cols-2 min-[900px]:grid-cols-4 min-[900px]:gap-x-5">
+            <div className="grid w-full grid-cols-2 gap-x-4 gap-y-8 min-[900px]:grid-cols-4 min-[900px]:gap-x-5">
               <div className="text-right">
                 <p className="footer-title-regular text-[15px] leading-[20px] text-white">קישורים</p>
                 <div className="mt-4 flex flex-col gap-3">
