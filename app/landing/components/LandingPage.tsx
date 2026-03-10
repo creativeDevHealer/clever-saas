@@ -388,7 +388,7 @@ export default function LandingPage({
             className="h-full w-full object-cover object-right-top"
           />
         </div> */}
-        <div className="relative z-20 mx-auto grid w-full max-w-[1440px] grid-cols-1 gap-4 px-4 sm:px-6 lg:px-8 xl:grid-cols-[1.15fr_1fr] xl:px-10 xl:[direction:ltr] scroll-animate" data-animation="reveal-blur-up" style={{ animationDelay: "80ms" }}>
+        <div className="relative z-20 mx-auto grid w-full max-w-[1640px] grid-cols-1 gap-4 px-4 sm:px-6 lg:px-8 xl:grid-cols-[1.15fr_1fr] xl:px-10 xl:[direction:ltr] scroll-animate" data-animation="reveal-blur-up" style={{ animationDelay: "80ms" }}>
           <div className="order-1 flex flex-col xl:order-2 xl:[direction:rtl]">
             <div className="flex flex-row items-center justify-center gap-4 xl:justify-start" dir="rtl">
               <span className={`${selectedRole === "business" ? "text-white" : "text-[#828194]"} text-[18px] sm:text-[20px] lg:text-[24px]`}>בעל עסק</span>
@@ -747,7 +747,7 @@ export default function LandingPage({
                       alt="clever."
                       width={120}
                       height={40}
-                      className="h-auto w-[120px]"
+                      className="h-auto w-[100px] sm:w-[120px]"
                     />
                   </div>
                 ))}
@@ -759,7 +759,7 @@ export default function LandingPage({
                       alt="clever."
                       width={120}
                       height={40}
-                      className="h-auto w-[120px]"
+                      className="h-auto w-[100px] sm:w-[120px]"
                     />
                   </div>
                 ))}
