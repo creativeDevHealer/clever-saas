@@ -174,13 +174,18 @@ export async function GET(request: Request) {
       }
 
       const q = searchParams.get("q")?.toLowerCase().trim() ?? "";
-      const status = searchParams.get("status") as string | null;
+      const statusParam = searchParams.get("status")?.trim() ?? "";
+      const validStatuses: readonly ["DRAFT", "PENDING_PAYMENT", "LIVE", "CLOSED", "EXPIRED"] = ["DRAFT", "PENDING_PAYMENT", "LIVE", "CLOSED", "EXPIRED"];
+      const status: "DRAFT" | "PENDING_PAYMENT" | "LIVE" | "CLOSED" | "EXPIRED" | undefined =
+        validStatuses.includes(statusParam as "DRAFT" | "PENDING_PAYMENT" | "LIVE" | "CLOSED" | "EXPIRED")
+          ? (statusParam as "DRAFT" | "PENDING_PAYMENT" | "LIVE" | "CLOSED" | "EXPIRED")
+          : undefined;
       const salesInteractionFormat = searchParams.get("salesInteractionFormat") ?? "";
 
       const jobs = await prisma.jobPosting.findMany({
         where: {
           employerId: auth.user.employer.id,
-          status: status ?? undefined,
+          ...(status !== undefined ? { status } : {}),
           salesInteractionFormat: salesInteractionFormat || undefined,
           OR: q
             ? [
@@ -269,7 +274,7 @@ export async function POST(request: Request) {
 
     const mandatoryCriteriaCount = countMandatoryCriteria(criteriaData);
 
-    const finalStatus = parsed.data.status === "DRAFT"
+    const finalStatus: "DRAFT" | "PENDING_PAYMENT" = parsed.data.status === "DRAFT"
       ? "DRAFT"
       : (mandatoryCriteriaCount >= 10 ? "PENDING_PAYMENT" : "DRAFT");
 

@@ -1,4 +1,4 @@
-import { ArrowLeft, Search, Smile } from "lucide-react";
+import { ArrowLeft, Search, Smile, User } from "lucide-react";
 
 export type ThreadMessage = {
   id: string;
@@ -9,6 +9,7 @@ export type ThreadMessage = {
 
 export type EmployerThread = {
   id: string;
+  candidateId: string;
   candidateName: string;
   role: string;
   preview: string;
@@ -33,6 +34,7 @@ type EmployerMessagesPanelProps = {
   draftMessage: string;
   onDraftMessageChange: (value: string) => void;
   onSendMessage: () => void;
+  onViewCandidateProfile?: (candidateId: string) => void;
   userInitials?: string;
   threadsLoading?: boolean;
   messagesLoading?: boolean;
@@ -47,6 +49,7 @@ export default function EmployerMessagesPanel({
   draftMessage,
   onDraftMessageChange,
   onSendMessage,
+  onViewCandidateProfile,
   userInitials = "U",
   threadsLoading = false,
   messagesLoading = false,
@@ -115,11 +118,22 @@ export default function EmployerMessagesPanel({
           {activeThread ? (
             <>
               <div className="flex items-center gap-3 border-b border-[#EEF2FF] px-5 py-4">
-                <div className="h-10 w-10 rounded-full bg-gradient-to-br from-[#f7b6d2] to-[#a9d7ff]" />
-                <div>
+                <div className="h-10 w-10 shrink-0 rounded-full bg-gradient-to-br from-[#f7b6d2] to-[#a9d7ff]" />
+                <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-slate-800">{activeThread.candidateName}</p>
                   <p className="text-xs text-slate-400">{activeThread.role}</p>
                 </div>
+                {onViewCandidateProfile && activeThread.candidateId ? (
+                  <button
+                    type="button"
+                    onClick={() => onViewCandidateProfile(activeThread.candidateId)}
+                    className="flex items-center gap-2 rounded-xl border border-[#E2E8FF] bg-[#F7F9FF] px-3 py-2 text-xs font-medium text-slate-700 hover:bg-[#EEF2FF] cursor-pointer"
+                    aria-label="View candidate profile"
+                  >
+                    <User className="h-4 w-4 text-[#2146f5]" />
+                    View Candidate Profile
+                  </button>
+                ) : null}
               </div>
 
               <div className="flex-1 overflow-y-auto px-5 py-4">
