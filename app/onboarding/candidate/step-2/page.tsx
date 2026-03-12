@@ -37,8 +37,11 @@ type SelectProps = {
   error?: boolean;
 };
 
+const DROPDOWN_OPEN_UP_THRESHOLD = 250;
+
 function Select({ value, options, onChange, placeholder = "Select", error = false }: SelectProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [openUp, setOpenUp] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const selectedOption = options.find((opt) => opt.value === value);
@@ -59,11 +62,20 @@ function Select({ value, options, onChange, placeholder = "Select", error = fals
     };
   }, [isOpen]);
 
+  const handleToggle = () => {
+    if (!isOpen && containerRef.current) {
+      const rect = containerRef.current.getBoundingClientRect();
+      const spaceBelow = typeof window !== "undefined" ? window.innerHeight - rect.bottom : 0;
+      setOpenUp(spaceBelow < DROPDOWN_OPEN_UP_THRESHOLD);
+    }
+    setIsOpen(!isOpen);
+  };
+
   return (
     <div ref={containerRef} className="relative">
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={handleToggle}
         className={`mt-2 flex h-11 w-full items-center justify-between rounded-xl border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${error ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"
           }`}
       >
@@ -74,7 +86,7 @@ function Select({ value, options, onChange, placeholder = "Select", error = fals
       </button>
 
       {isOpen && (
-        <div className="absolute z-40 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+        <div className={`absolute z-40 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg ${openUp ? "bottom-full mb-1" : "top-full mt-1"}`}>
           {options.map((option) => {
             const selected = option.value === value;
             return (
@@ -111,6 +123,7 @@ type MultiSelectProps = {
 
 function MultiSelect({ value, options, onChange, placeholder = "Select", error = false }: MultiSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [openUp, setOpenUp] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const selectedOptions = options.filter((opt) => value.includes(opt.value));
@@ -135,6 +148,15 @@ function MultiSelect({ value, options, onChange, placeholder = "Select", error =
     };
   }, [isOpen]);
 
+  const handleToggle = () => {
+    if (!isOpen && containerRef.current) {
+      const rect = containerRef.current.getBoundingClientRect();
+      const spaceBelow = typeof window !== "undefined" ? window.innerHeight - rect.bottom : 0;
+      setOpenUp(spaceBelow < DROPDOWN_OPEN_UP_THRESHOLD);
+    }
+    setIsOpen(!isOpen);
+  };
+
   const toggleOption = (optionValue: string) => {
     if (value.includes(optionValue)) {
       onChange(value.filter((v) => v !== optionValue));
@@ -147,7 +169,7 @@ function MultiSelect({ value, options, onChange, placeholder = "Select", error =
     <div ref={containerRef} className="relative">
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={handleToggle}
         className={`mt-2 flex h-11 w-full items-center justify-between rounded-xl border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${error ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"
           }`}
       >
@@ -158,7 +180,7 @@ function MultiSelect({ value, options, onChange, placeholder = "Select", error =
       </button>
 
       {isOpen && (
-        <div className="absolute z-40 mt-1 w-full max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
+        <div className={`absolute z-40 w-full max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg ${openUp ? "bottom-full mb-1" : "top-full mt-1"}`}>
           {options.map((option) => {
             const selected = value.includes(option.value);
             return (
@@ -721,7 +743,7 @@ export default function CandidateOnboardingStepTwoPage() {
                   type="button"
                   disabled={!allRequiredComplete || saving}
                   onClick={handleContinue}
-                  className={`ml-auto inline-flex items-center justify-center rounded-full px-10 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 ${allRequiredComplete
+                  className={`ml-auto inline-flex items-center justify-center rounded-full px-10 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer ${allRequiredComplete
                     ? "bg-[#2146f5]"
                     : "bg-slate-300 text-slate-600"
                     }`}
@@ -733,7 +755,7 @@ export default function CandidateOnboardingStepTwoPage() {
           </div>
         </section>
 
-        <aside className="relative flex min-h-[320px] flex-[0_0_38%] items-start justify-end overflow-hidden bg-gradient-to-b from-[#171a3f] to-[#0c1030] px-10 py-12 text-white lg:min-h-screen">
+        <aside className="relative flex min-h-[320px] flex-[0_0_38%] items-start justify-end overflow-hidden bg-gradient-to-b from-[#171a3f] to-[#0c1030] px-10 py-12 text-white lg:sticky lg:top-0 lg:self-start lg:h-screen lg:min-h-0">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(96,106,194,0.45),transparent_55%)]" />
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
 

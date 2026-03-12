@@ -159,6 +159,7 @@ export async function GET(request: Request) {
           scorePercent: job.matches[0]?.scorePercent ?? 0,
           publishedAt: job.publishedAt,
           expiresAt: job.expiresAt,
+          adDuration: (job as { adDuration?: number | null }).adDuration ?? null,
           applied: Boolean(job.applications[0]),
         }))
         .filter((job) => job.scorePercent >= threshold)

@@ -4,17 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import {
-  EMPLOYMENT_TYPE_OPTIONS,
-  EMPLOYMENT_SCOPE_OPTIONS,
-  JOB_REGION_OPTIONS,
-  LANGUAGE_OPTIONS,
-  AVAILABILITY_OPTIONS,
-  LEAD_ORIGIN_OPTIONS,
-  SALES_INTERACTION_FORMAT_OPTIONS,
-  parseMultiSelect,
-} from "@/lib/matching-criteria";
-
-import {
   type EmployerCandidateRow,
   type EmployerCandidateStage,
 } from "../components/EmployerCandidatesTable";
@@ -341,8 +330,8 @@ export default function EmployerCandidatesPage() {
       <EmployerCandidatesGrid
         candidates={filteredRows}
         loading={loading}
-          onAdvanceStage={advanceStage}
-          onMessage={messageCandidate}
+        onAdvanceStage={advanceStage}
+        onMessage={messageCandidate}
         onViewDetails={viewCandidateDetails}
         processingMessageId={processingMessageId}
       />
@@ -377,68 +366,16 @@ export default function EmployerCandidatesPage() {
 
             <div className="flex-1 overflow-y-auto p-6 min-h-0">
               {loadingDetails ? (
-                <div className="space-y-6" dir="rtl">
-                  <div className="rounded-2xl border border-slate-200 bg-white p-6 animate-pulse">
-                    <div className="h-5 w-32 rounded bg-slate-200 mb-4" />
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="space-y-2">
-                        <div className="h-3 w-20 rounded bg-slate-200" />
-                        <div className="h-4 w-40 rounded bg-slate-200" />
-                      </div>
-                      <div className="space-y-2">
-                        <div className="h-3 w-16 rounded bg-slate-200" />
-                        <div className="h-4 w-48 rounded bg-slate-200" />
-                      </div>
-                      <div className="space-y-2">
-                        <div className="h-3 w-20 rounded bg-slate-200" />
-                        <div className="h-4 w-36 rounded bg-slate-200" />
-                      </div>
-                      <div className="space-y-2">
-                        <div className="h-3 w-28 rounded bg-slate-200" />
-                        <div className="h-4 w-32 rounded bg-slate-200" />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl border border-slate-200 bg-white p-6 animate-pulse">
-                    <div className="h-5 w-24 rounded bg-slate-200 mb-4" />
-                    <div className="space-y-2">
-                      <div className="h-4 w-full rounded bg-slate-200" />
-                      <div className="h-4 w-full rounded bg-slate-200" />
-                      <div className="h-4 w-5/6 rounded bg-slate-200" />
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl border border-slate-200 bg-white p-6 animate-pulse">
-                    <div className="h-5 w-32 rounded bg-slate-200 mb-4" />
-                    <div className="space-y-2">
-                      <div className="h-4 w-full rounded bg-slate-200" />
-                      <div className="h-4 w-full rounded bg-slate-200" />
-                      <div className="h-4 w-4/5 rounded bg-slate-200" />
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl border border-slate-200 bg-white p-6 animate-pulse">
-                    <div className="h-5 w-28 rounded bg-slate-200 mb-4" />
-                    <div className="space-y-4">
-                      <div className="border-t border-slate-100 pt-4 space-y-2">
-                        <div className="h-4 w-48 rounded bg-slate-200" />
-                        <div className="h-3 w-32 rounded bg-slate-200" />
-                        <div className="h-3 w-24 rounded bg-slate-200" />
-                      </div>
-                      <div className="border-t border-slate-100 pt-4 space-y-2">
-                        <div className="h-4 w-40 rounded bg-slate-200" />
-                        <div className="h-3 w-36 rounded bg-slate-200" />
-                        <div className="h-3 w-28 rounded bg-slate-200" />
-                      </div>
-                    </div>
-                  </div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-6 animate-pulse" dir="rtl">
+                  <div className="h-6 w-40 rounded bg-slate-200 mb-3" />
+                  <div className="h-4 w-56 rounded bg-slate-200 mb-4" />
+                  <div className="h-2 w-full max-w-[200px] rounded bg-slate-200 mb-2" />
+                  <div className="h-4 w-20 rounded bg-slate-200" />
                 </div>
               ) : candidateDetails ? (
                 <div className="space-y-6" dir="rtl">
-                  {/* Profile Header */}
                   <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                    <div className="flex items-start gap-4 mb-4">
+                    <div className="flex items-start gap-4">
                       {candidateDetails.profilePictureUrl ? (
                         <div className="h-16 w-16 rounded-full overflow-hidden border-2 border-slate-200 flex-shrink-0">
                           <img
@@ -452,340 +389,71 @@ export default function EmployerCandidatesPage() {
                           />
                         </div>
                       ) : null}
-                      <div className="flex-1">
+                      <div className="flex-1 min-w-0">
                         <h3 className="text-lg font-semibold text-slate-900">{candidateDetails.fullName}</h3>
                         {candidateDetails.appliedFor ? (
                           <p className="mt-1 text-sm text-slate-600">Applied for: {candidateDetails.appliedFor}</p>
                         ) : null}
-                        {candidateDetails.fitPercent ? (
-                          <p className="mt-1 text-sm font-medium text-slate-700">Match: {candidateDetails.fitPercent}%</p>
+                        {candidateDetails.fitPercent != null ? (
+                          <div className="mt-4">
+                            <div className="relative h-2 w-full max-w-[400px] overflow-visible">
+                              <div
+                                className="absolute left-0 top-0 h-full bg-[#FF98BD] rounded-full"
+                                style={{ width: "calc(33.33% - 2px)" }}
+                              />
+                              <div
+                                className="absolute left-0 top-0 h-full bg-[#FFB561] rounded-full"
+                                style={{
+                                  left: "calc(33.33% + 2px)",
+                                  width: "calc(33.33% - 4px)",
+                                }}
+                              />
+                              <div
+                                className="absolute left-0 top-0 h-full bg-[#02A391] rounded-full"
+                                style={{
+                                  left: "calc(66.66% + 2px)",
+                                  width: "calc(33.34% - 2px)",
+                                }}
+                              />
+                              <div
+                                className="absolute top-1/2 -translate-y-1/2 h-4 w-4 rounded-full bg-white border-2 shadow-md z-10"
+                                style={{
+                                  left: `calc(${Math.max(0, Math.min(100, candidateDetails.fitPercent))}% - 8px)`,
+                                  borderColor:
+                                    candidateDetails.fitPercent <= 33.33
+                                      ? "#FF98BD"
+                                      : candidateDetails.fitPercent <= 66.66
+                                        ? "#FFB561"
+                                        : "#02A391",
+                                }}
+                              />
+                            </div>
+                            <p className="mt-1.5 text-sm font-semibold text-slate-700">
+                              Match: {candidateDetails.fitPercent}%
+                            </p>
+                          </div>
                         ) : null}
                       </div>
                     </div>
                   </div>
 
-                  {/* Personal Information */}
-                  <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                    <h3 className="text-base font-semibold text-slate-900 mb-4">Personal Information</h3>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div>
-                        <p className="text-xs font-medium text-slate-500">Full Name</p>
-                        <p className="mt-1 text-sm text-slate-900">{candidateDetails.fullName}</p>
-                      </div>
-                      {candidateDetails.email ? (
-                        <div>
-                          <p className="text-xs font-medium text-slate-500">Email</p>
-                          <p className="mt-1 text-sm text-slate-900">{candidateDetails.email}</p>
-                        </div>
-                      ) : null}
-                      {candidateDetails.phone ? (
-                        <div>
-                          <p className="text-xs font-medium text-slate-500">Phone</p>
-                          <p className="mt-1 text-sm text-slate-900">{candidateDetails.phone}</p>
-                        </div>
-                      ) : null}
-                      {candidateDetails.residenceCity ? (
-                        <div>
-                          <p className="text-xs font-medium text-slate-500">City of Residence</p>
-                          <p className="mt-1 text-sm text-slate-900">{candidateDetails.residenceCity}</p>
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  {/* Job Preferences */}
-                  <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                    <h3 className="text-base font-semibold text-slate-900 mb-4">Job Preferences</h3>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      {candidateDetails.agentType ? (
-                        <div>
-                          <p className="text-xs font-medium text-slate-500">Sales Interaction Format</p>
-                          <p className="mt-1 text-sm text-slate-900">
-                            {parseMultiSelect(candidateDetails.agentType)
-                              .map((val) => {
-                                const option = SALES_INTERACTION_FORMAT_OPTIONS.find((opt) => opt.value === val);
-                                return option?.label ?? val;
-                              })
-                              .join(", ") || "-"}
-                          </p>
-                        </div>
-                      ) : null}
-                      {candidateDetails.employmentType ? (
-                        <div>
-                          <p className="text-xs font-medium text-slate-500">Employment Type</p>
-                          <p className="mt-1 text-sm text-slate-900">
-                            {EMPLOYMENT_TYPE_OPTIONS.find((opt) => opt.value === candidateDetails.employmentType)?.label ?? candidateDetails.employmentType}
-                          </p>
-                        </div>
-                      ) : null}
-                      {candidateDetails.employmentScope ? (
-                        <div>
-                          <p className="text-xs font-medium text-slate-500">Employment Scope</p>
-                          <p className="mt-1 text-sm text-slate-900">
-                            {parseMultiSelect(candidateDetails.employmentScope)
-                              .map((val) => {
-                                const option = EMPLOYMENT_SCOPE_OPTIONS.find((opt) => opt.value === val);
-                                return option?.label ?? val;
-                              })
-                              .join(", ") || "-"}
-                          </p>
-                        </div>
-                      ) : null}
-                      {candidateDetails.jobRegion ? (
-                        <div>
-                          <p className="text-xs font-medium text-slate-500">Job Region</p>
-                          <p className="mt-1 text-sm text-slate-900">
-                            {parseMultiSelect(candidateDetails.jobRegion)
-                              .map((val) => {
-                                const option = JOB_REGION_OPTIONS.find((opt) => opt.value === val);
-                                return option?.label ?? val;
-                              })
-                              .join(", ") || "-"}
-                          </p>
-                        </div>
-                      ) : null}
-                      {candidateDetails.availability ? (
-                        <div>
-                          <p className="text-xs font-medium text-slate-500">Availability</p>
-                          <p className="mt-1 text-sm text-slate-900">
-                            {AVAILABILITY_OPTIONS.find((opt) => opt.value === candidateDetails.availability)?.label ?? candidateDetails.availability}
-                          </p>
-                        </div>
-                      ) : null}
-                      {candidateDetails.leadTypes ? (
-                        <div>
-                          <p className="text-xs font-medium text-slate-500">Lead Types</p>
-                          <p className="mt-1 text-sm text-slate-900">
-                            {parseMultiSelect(candidateDetails.leadTypes)
-                              .map((val) => {
-                                const option = LEAD_ORIGIN_OPTIONS.find((opt) => opt.value === val);
-                                return option?.label ?? val;
-                              })
-                              .join(", ") || "-"}
-                          </p>
-                        </div>
-                      ) : null}
-                      {candidateDetails.languages ? (
-                        <div>
-                          <p className="text-xs font-medium text-slate-500">Languages</p>
-                          <p className="mt-1 text-sm text-slate-900">
-                            {parseMultiSelect(candidateDetails.languages)
-                              .map((val) => {
-                                const option = LANGUAGE_OPTIONS.find((opt) => opt.value === val.toLowerCase());
-                                return option?.label ?? val;
-                              })
-                              .join(", ") || "-"}
-                          </p>
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  {/* Salary Expectations */}
-                  {(candidateDetails.baseSalaryExpectation || candidateDetails.totalSalaryExpectation) ? (
-                    <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                      <h3 className="text-base font-semibold text-slate-900 mb-4">Salary Expectations</h3>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        {candidateDetails.baseSalaryExpectation ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Base Salary Expectation</p>
-                            <p className="mt-1 text-sm text-slate-900">
-                              ₪{candidateDetails.baseSalaryExpectation.toLocaleString()}
-                            </p>
-                          </div>
-                        ) : null}
-                        {candidateDetails.totalSalaryExpectation ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Total Salary Expectation</p>
-                            <p className="mt-1 text-sm text-slate-900">
-                              ₪{candidateDetails.totalSalaryExpectation.toLocaleString()}
-                            </p>
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {/* Education */}
-                  {(candidateDetails.educationInstitution || candidateDetails.educationProgram) ? (
-                    <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                      <h3 className="text-base font-semibold text-slate-900 mb-4">Education</h3>
-                      <div className="space-y-3">
-                        {candidateDetails.educationInstitution ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Institution</p>
-                            <p className="mt-1 text-sm text-slate-900">{candidateDetails.educationInstitution}</p>
-                          </div>
-                        ) : null}
-                        {candidateDetails.educationProgram ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Program</p>
-                            <p className="mt-1 text-sm text-slate-900">{candidateDetails.educationProgram}</p>
-                          </div>
-                        ) : null}
-                        {(candidateDetails.educationStartYear || candidateDetails.educationEndYear) ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Duration</p>
-                            <p className="mt-1 text-sm text-slate-900">
-                              {candidateDetails.educationStartYear ?? "?"} - {candidateDetails.educationEndYear ?? "Present"}
-                            </p>
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {/* Certification */}
-                  {(candidateDetails.certificationIssuer || candidateDetails.certificationName) ? (
-                    <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                      <h3 className="text-base font-semibold text-slate-900 mb-4">Certification</h3>
-                      <div className="space-y-3">
-                        {candidateDetails.certificationName ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Certification Name</p>
-                            <p className="mt-1 text-sm text-slate-900">{candidateDetails.certificationName}</p>
-                          </div>
-                        ) : null}
-                        {candidateDetails.certificationIssuer ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Issuer</p>
-                            <p className="mt-1 text-sm text-slate-900">{candidateDetails.certificationIssuer}</p>
-                          </div>
-                        ) : null}
-                        {(candidateDetails.certificationStartYear || candidateDetails.certificationEndYear) ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Duration</p>
-                            <p className="mt-1 text-sm text-slate-900">
-                              {candidateDetails.certificationStartYear ?? "?"} - {candidateDetails.certificationEndYear ?? "Present"}
-                            </p>
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {/* Employment History */}
-                  {candidateDetails.employmentHistory && candidateDetails.employmentHistory.length > 0 ? (
-                    <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                      <h3 className="text-base font-semibold text-slate-900 mb-4">Employment History</h3>
-                      <div className="space-y-4">
-                        {candidateDetails.employmentHistory.map((history: any, index: number) => (
-                          <div key={index} className="border-t border-slate-100 pt-4 first:border-t-0 first:pt-0">
-                            <p className="font-semibold text-slate-900">{history.roleTitle}</p>
-                            <p className="text-sm text-slate-600">{history.companyName}</p>
-                            <p className="text-xs text-slate-500 mt-1">
-                              {history.startMonth}/{history.startYear} -{" "}
-                              {history.isCurrent
-                                ? "Present"
-                                : `${history.endMonth ?? ""}/${history.endYear ?? ""}`}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {/* Assessment Scores */}
-                  {candidateDetails.assessment ? (
-                    <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                      <h3 className="text-base font-semibold text-slate-900 mb-4">Assessment Scores</h3>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <div>
-                          <p className="text-xs font-medium text-slate-500">Confidence</p>
-                          <p className="mt-1 text-sm text-slate-900">{candidateDetails.assessment.confidenceScore ?? "-"}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs font-medium text-slate-500">Objection Handling</p>
-                          <p className="mt-1 text-sm text-slate-900">{candidateDetails.assessment.objectionHandlingScore ?? "-"}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs font-medium text-slate-500">Proactivity</p>
-                          <p className="mt-1 text-sm text-slate-900">{candidateDetails.assessment.proactivityScore ?? "-"}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs font-medium text-slate-500">Resilience</p>
-                          <p className="mt-1 text-sm text-slate-900">{candidateDetails.assessment.resilienceScore ?? "-"}</p>
-                        </div>
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {/* Files & Documents */}
-                  {(candidateDetails.resumeUrl || candidateDetails.coverLetterUrl || candidateDetails.introVideoUrl || candidateDetails.salesCallRecordingUrl || candidateDetails.otherFileUrl) ? (
-                    <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                      <h3 className="text-base font-semibold text-slate-900 mb-4">Files & Documents</h3>
-                      <div className="space-y-2">
-                        {candidateDetails.resumeUrl ? (
-                          <div>
-                            <a
-                              href={candidateDetails.resumeUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-sm text-[#2146f5] hover:underline"
-                            >
-                              Resume
-                            </a>
-                          </div>
-                        ) : null}
-                        {candidateDetails.coverLetterUrl ? (
-                          <div>
-                            <a
-                              href={candidateDetails.coverLetterUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-sm text-[#2146f5] hover:underline"
-                            >
-                              Cover Letter
-                            </a>
-                          </div>
-                        ) : null}
-                        {candidateDetails.introVideoUrl ? (
-                          <div>
-                            <a
-                              href={candidateDetails.introVideoUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-sm text-[#2146f5] hover:underline"
-                            >
-                              Introduction Video
-                            </a>
-                          </div>
-                        ) : null}
-                        {candidateDetails.salesCallRecordingUrl ? (
-                          <div>
-                            <a
-                              href={candidateDetails.salesCallRecordingUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-sm text-[#2146f5] hover:underline"
-                            >
-                              Sales Call Recording
-                            </a>
-                          </div>
-                        ) : null}
-                        {candidateDetails.otherFileUrl ? (
-                          <div>
-                            <a
-                              href={candidateDetails.otherFileUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-sm text-[#2146f5] hover:underline"
-                            >
-                              Other File
-                            </a>
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {/* Application Note */}
                   {candidateDetails.applicationNote ? (
                     <div className="rounded-2xl border border-slate-200 bg-white p-6">
                       <h3 className="text-base font-semibold text-slate-900 mb-4">Application Note</h3>
                       <p className="text-sm text-slate-700 whitespace-pre-wrap">{candidateDetails.applicationNote}</p>
                     </div>
                   ) : null}
+
+                  <div className="flex justify-start">
+                    <a
+                      href={`/candidate/${candidateDetails.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center rounded-full bg-[#2146f5] px-6 py-3 text-sm font-semibold text-white hover:bg-[#1a3bda] transition-colors cursor-pointer"
+                    >
+                      View Public Profile
+                    </a>
+                  </div>
                 </div>
               ) : null}
             </div>

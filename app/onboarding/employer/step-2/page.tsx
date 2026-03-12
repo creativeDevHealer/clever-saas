@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BriefcaseBusiness, CreditCard, FileText, UploadCloud } from "lucide-react";
@@ -207,9 +208,14 @@ export default function EmployerOnboardingStepTwoPage() {
       <div className="flex min-h-screen flex-col lg:flex-row">
         <section className="flex flex-1 flex-col px-8 py-10 sm:px-14 lg:px-16">
           <div className="flex items-center justify-start">
-            <span className="text-[28px] font-semibold tracking-tight text-[#0b133a]" dir="ltr">
-              clever<span className="text-[#2146f5]">.</span>
-            </span>
+            <Image
+              loading="eager"
+              src="/images/logo-black.svg"
+              alt="clever."
+              width={120}
+              height={40}
+              className="h-6 w-auto"
+            />
           </div>
 
           <div className="mx-auto mt-12 w-full max-w-[760px] text-left">
@@ -441,7 +447,7 @@ export default function EmployerOnboardingStepTwoPage() {
               type="button"
               onClick={handleComplete}
               disabled={saving || loading}
-              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white"
+              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer"
             >
               {saving
                 ? "Saving..."
@@ -452,14 +458,14 @@ export default function EmployerOnboardingStepTwoPage() {
             <button
               type="button"
               onClick={() => router.push("/onboarding")}
-              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5]"
+              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer"
             >
               Back
             </button>
           </div>
         </section>
 
-        <aside className="relative flex min-h-[320px] flex-[0_0_38%] items-start justify-end overflow-hidden bg-gradient-to-b from-[#171a3f] to-[#0c1030] px-10 py-12 text-white lg:min-h-screen">
+        <aside className="relative flex min-h-[320px] flex-[0_0_38%] items-start justify-end overflow-hidden bg-gradient-to-b from-[#171a3f] to-[#0c1030] px-10 py-12 text-white lg:sticky lg:top-0 lg:self-start lg:h-screen lg:min-h-0">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(96,106,194,0.45),transparent_55%)]" />
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">

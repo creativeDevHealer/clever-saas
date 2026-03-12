@@ -1,4 +1,3 @@
-import { UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -22,10 +21,6 @@ export async function POST(request: Request) {
 
   const { user } = auth;
 
-  if (user.role !== null) {
-    return jsonError(context, 400, "Role is already set");
-  }
-
   const parsed = await parseBody(request, roleSelectionSchema);
   if (!parsed.ok) {
     return parsed.response;
@@ -33,13 +28,22 @@ export async function POST(request: Request) {
 
   const { role } = parsed.data;
 
+  if (user.role !== null && user.role === role) {
+    const response = NextResponse.json({ success: true });
+    await setSessionCookie(response, {
+      uid: user.id,
+      role: user.role,
+    });
+    return response;
+  }
+
   try {
     const updatedUser = await prisma.user.update({
       where: { id: user.id },
       data: {
-        role: role as UserRole,
+        role,
         candidate:
-          role === "CANDIDATE"
+          role === "CANDIDATE" && !user.candidate
             ? {
               create: {
                 onboardingStep: 1,
@@ -48,7 +52,7 @@ export async function POST(request: Request) {
             }
             : undefined,
         employer:
-          role === "EMPLOYER"
+          role === "EMPLOYER" && !user.employer
             ? {
               create: {
                 onboardingCompleted: false,

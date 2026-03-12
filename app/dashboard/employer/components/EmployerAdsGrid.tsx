@@ -5,6 +5,20 @@ import {
   type EmployerPostingStatus,
   AGENT_LABELS,
 } from "./ads-types";
+
+function getExpirationDate(posting: EmployerPosting): string | null {
+  if (posting.expiresAt) {
+    return posting.expiresAt;
+  }
+  const publishedAt = posting.publishedAt || posting.createdAt;
+  const adDurationWeeks = posting.adDuration;
+  if (publishedAt && adDurationWeeks != null && adDurationWeeks > 0) {
+    const base = new Date(publishedAt);
+    const expires = new Date(base.getTime() + adDurationWeeks * 7 * 24 * 60 * 60 * 1000);
+    return expires.toISOString();
+  }
+  return null;
+}
 import { LANGUAGE_OPTIONS } from "@/lib/matching-criteria";
 
 type EmployerAdsGridProps = {
@@ -201,12 +215,17 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
       </div>
 
       <div className="flex items-start justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-600">
-            Publication date {formatDate(posting.publishedAt || posting.createdAt)}
-          </span>
+        <div className="flex items-center gap-3">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-xs text-slate-600">
+              Publication date {formatDate(posting.publishedAt || posting.createdAt)}
+            </span>
+            <span className="text-xs text-slate-500">
+              Expiration date {formatDate(getExpirationDate(posting))}
+            </span>
+          </div>
           <div
-            className={`h-2 w-2 rounded-full ${posting.status === "live"
+            className={`h-2 w-2 rounded-full flex-shrink-0 ${posting.status === "live"
               ? "bg-teal-500"
               : posting.status === "draft"
                 ? "bg-slate-400"

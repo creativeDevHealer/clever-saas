@@ -3,7 +3,7 @@
 import { AlertTriangle, CheckCircle, Eye, FileUp, Loader2, Send, Star, Wallet } from "lucide-react";
 import { LANGUAGE_OPTIONS } from "@/lib/matching-criteria";
 
-type RecommendedJob = {
+export type RecommendedJob = {
   id: string;
   company: string;
   title: string;
@@ -17,9 +17,25 @@ type RecommendedJob = {
   languagesRequired: string | null;
   match: number;
   postedAt: string | null;
+  expiresAt: string | null;
+  adDuration: number | null;
   applied: boolean;
   favorited?: boolean;
 };
+
+function getExpirationDate(job: RecommendedJob): string | null {
+  if (job.expiresAt) {
+    return job.expiresAt;
+  }
+  const publishedAt = job.postedAt;
+  const adDurationWeeks = job.adDuration;
+  if (publishedAt && adDurationWeeks != null && adDurationWeeks > 0) {
+    const base = new Date(publishedAt);
+    const expires = new Date(base.getTime() + adDurationWeeks * 7 * 24 * 60 * 60 * 1000);
+    return expires.toISOString();
+  }
+  return null;
+}
 
 type CandidateJobsGridProps = {
   jobs: RecommendedJob[];
@@ -261,9 +277,12 @@ function JobCard({
       </div>
 
       <div className="flex items-start justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-600">Publication date {formatPostedAt(job.postedAt)}</span>
-          <div className="h-2 w-2 rounded-full bg-teal-500" />
+        <div className="flex items-center gap-3">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-xs text-slate-600">Publication date {formatPostedAt(job.postedAt)}</span>
+            <span className="text-xs text-slate-500">Expiration date {formatPostedAt(getExpirationDate(job))}</span>
+          </div>
+          <div className="h-2 w-2 rounded-full bg-teal-500 flex-shrink-0" />
         </div>
         {job.iconUrl ? (
           <div className="h-12 w-12 rounded-full overflow-hidden border-2 border-slate-200 flex-shrink-0">

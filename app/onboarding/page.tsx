@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Building2, UserRound } from "lucide-react";
@@ -92,9 +93,14 @@ export default function OnboardingStepOnePage() {
       <div className="flex min-h-screen flex-col lg:flex-row">
         <section className="flex flex-1 flex-col px-8 py-10 sm:px-14 lg:px-16">
           <div className="flex items-center justify-start">
-            <span className="text-[28px] font-semibold tracking-tight text-[#0b133a]" dir="ltr">
-              clever<span className="text-[#2146f5]">.</span>
-            </span>
+            <Image
+              loading="eager"
+              src="/images/logo-black.svg"
+              alt="clever."
+              width={120}
+              height={40}
+              className="h-6 w-auto"
+            />
           </div>
 
           <div className="mx-auto mt-16 w-full max-w-[640px] text-center">
@@ -119,15 +125,15 @@ export default function OnboardingStepOnePage() {
                   key={role}
                   type="button"
                   onClick={() => setSelectedRole(role)}
-                  className={`rounded-2xl border bg-white p-6 text-left shadow-[0_12px_35px_rgba(15,23,42,0.08)] transition ${active
-                      ? "border-[#2146f5] ring-2 ring-[#2146f5]/15"
-                      : "border-slate-200 hover:border-slate-300"
-                  }`}
+                  className={`rounded-2xl border bg-white p-6 text-left shadow-[0_12px_35px_rgba(15,23,42,0.08)] transition cursor-pointer ${active
+                    ? "border-[#2146f5] ring-2 ring-[#2146f5]/15"
+                    : "border-slate-200 hover:border-slate-300"
+                    }`}
                 >
                   <div className="flex items-start gap-4">
                     <span
                       className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${active ? "bg-[#E8EEFF] text-[#2146f5]" : "bg-slate-100 text-slate-600"
-                      }`}
+                        }`}
                     >
                       <config.Icon className="h-5 w-5" />
                     </span>
@@ -159,21 +165,21 @@ export default function OnboardingStepOnePage() {
               type="button"
               onClick={handleContinue}
               disabled={saving}
-              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
+              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
             >
               {saving ? "Saving..." : "Continue"}
             </button>
             <button
               type="button"
               onClick={() => router.push("/")}
-              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5]"
+              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer"
             >
               Back
             </button>
           </div>
         </section>
 
-        <aside className="relative flex min-h-[320px] flex-[0_0_38%] items-start justify-end overflow-hidden bg-gradient-to-b from-[#171a3f] to-[#0c1030] px-10 py-12 text-white lg:min-h-screen">
+        <aside className="relative flex min-h-[320px] flex-[0_0_38%] items-start justify-end overflow-hidden bg-gradient-to-b from-[#171a3f] to-[#0c1030] px-10 py-12 text-white lg:sticky lg:top-0 lg:self-start lg:h-screen lg:min-h-0">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(96,106,194,0.45),transparent_55%)]" />
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
 

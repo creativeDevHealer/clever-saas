@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
@@ -285,13 +286,16 @@ export default function CandidateSidebar() {
       <aside className="hidden md:block w-[230px] border-l border-white/10 bg-[#020617] text-white" dir="rtl">
         <div className="flex h-full flex-col">
           <div className="flex h-16 items-center justify-between px-4">
-            <div className="flex items-center gap-2">
-              <div className="text-right">
-                <span className="text-2xl font-semibold tracking-tight">
-                  clever<span className="text-[#3f64ff]">.</span>
-                </span>
-                <p className="text-[10px] text-white/60">Candidate Portal</p>
-              </div>
+            <div className="flex flex-col items-center gap-2 mt-3">
+              <Image
+                loading="eager"
+                src="/images/logo-white.svg"
+                alt="clever."
+                width={120}
+                height={40}
+                className="h-5 w-auto"
+              />
+              <p className="text-[10px] text-white/60">Candidate Portal</p>
             </div>
             <button
               className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer"

@@ -7,7 +7,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
 import CandidateDashboardShell from "./components/CandidateDashboardShell";
-import CandidateJobsGrid from "./components/CandidateJobsGrid";
+import CandidateJobsGrid, { type RecommendedJob } from "./components/CandidateJobsGrid";
 import CandidateFilterSelect from "./components/CandidateFilterSelect";
 import {
   CUSTOMER_TYPE_OPTIONS,
@@ -20,24 +20,6 @@ import {
   SALES_INTERACTION_FORMAT_OPTIONS,
   parseMultiSelect,
 } from "@/lib/matching-criteria";
-
-type RecommendedJob = {
-  id: string;
-  company: string;
-  title: string;
-  iconUrl: string | null;
-  description: string | null;
-  location: string;
-  agentType: string;
-  employment: string;
-  baseSalary: number | null;
-  averageTotalCompensation: number | null;
-  languagesRequired: string | null;
-  match: number;
-  postedAt: string | null;
-  applied: boolean;
-  favorited?: boolean;
-};
 
 function formatPostedAt(value: string | null) {
   if (!value) {
@@ -154,6 +136,8 @@ export default function CandidateDashboardPage() {
           workLocation?: string | null;
           scorePercent: number;
           publishedAt?: string | null;
+          expiresAt?: string | null;
+          adDuration?: number | null;
           applied: boolean;
         }>;
       };
@@ -201,6 +185,8 @@ export default function CandidateDashboardPage() {
           location: [job.workLocation, job.jobRegion].filter(Boolean).join(", ") || "-",
           match: job.scorePercent,
           postedAt: job.publishedAt ?? null,
+          expiresAt: job.expiresAt ?? null,
+          adDuration: job.adDuration ?? null,
           applied: job.applied,
           // favorited: favoriteIds.has(job.id),
         }))
