@@ -1,4 +1,4 @@
-import { Car, Circle, FileUp, PencilLine, RefreshCcw, Rocket, Trash2, Wallet } from "lucide-react";
+import { Car, Circle, FileUp, PencilLine, RefreshCcw, Rocket, Trash2, Users, Wallet } from "lucide-react";
 
 import {
   type EmployerPosting,
@@ -29,12 +29,13 @@ type EmployerAdsGridProps = {
   onPublish: (id: string) => void;
   onRenew: (id: string) => void;
   onClose: (id: string) => void;
+  onViewCandidates?: (jobId: string, jobTitle: string) => void;
   // onOpenPurchase: () => void; // Commented out - purchase feature skipped
 };
 
 type JobCardHandlers = Pick<
   EmployerAdsGridProps,
-  "onDelete" | "onEdit" | "onPublish" | "onRenew" | "onClose"
+  "onDelete" | "onEdit" | "onPublish" | "onRenew" | "onClose" | "onViewCandidates"
 // | "onOpenPurchase" // Commented out - purchase feature skipped
 >;
 
@@ -184,6 +185,20 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
   return (
     <div className="group relative rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-shadow hover:shadow-[0_18px_40px_rgba(15,23,42,0.1)] overflow-hidden">
       <div className="absolute inset-0 bg-slate-100/20 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity duration-200 rounded-2xl z-10 flex items-center justify-center gap-3">
+        <div className="relative group/btn">
+          <button
+            type="button"
+            onClick={() => handlers.onViewCandidates?.(posting.id, posting.title)}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-md transition-colors cursor-pointer"
+            aria-label="View candidates"
+          >
+            <Users className="h-4 w-4" />
+          </button>
+          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
+            View Candidates
+            <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
+          </div>
+        </div>
         <div className="relative group/btn">
           <button
             type="button"
@@ -366,6 +381,7 @@ export default function EmployerAdsGrid({
   onPublish,
   onRenew,
   onClose,
+  onViewCandidates,
   // onOpenPurchase, // Commented out - purchase feature skipped
 }: EmployerAdsGridProps) {
   if (loading) {
@@ -400,7 +416,7 @@ export default function EmployerAdsGrid({
           <JobCard
             key={posting.id}
             posting={posting}
-            handlers={{ onDelete, onEdit, onPublish, onRenew, onClose }}
+            handlers={{ onDelete, onEdit, onPublish, onRenew, onClose, onViewCandidates }}
           />
         ))}
       </div>

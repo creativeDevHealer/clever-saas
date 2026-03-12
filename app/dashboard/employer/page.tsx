@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, Rocket, Trash2 } from "lucide-react";
+import { ExternalLink, Loader2, Rocket, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -50,7 +50,7 @@ function mapStatus(value: string): EmployerPosting["status"] {
 type JobApiItem = {
   id: string;
   title: string;
-  iconUrl?: string | null;
+  employer?: { logoUrl?: string | null };
   description?: string | null;
   requiredExperience?: string | null;
   adVisibility?: string | null;
@@ -110,7 +110,7 @@ function mapPostingFromApi(job: JobApiItem): EmployerPosting {
   return {
     id: job.id,
     title: job.title,
-    iconUrl: job.iconUrl ?? null,
+    iconUrl: job.employer?.logoUrl ?? null,
     description: job.description ?? null,
     requiredExperience: (job as any).requiredExperience ?? job.experienceBracket ?? null,
     adVisibility: (job as any).adVisibility ?? (job.anonymous ? "Anonymous" : "Public"),
@@ -176,7 +176,7 @@ export default function EmployerDashboard() {
   const applicationChannelRef = useRef<RealtimeChannel | null>(null);
 
   const [searchValue, setSearchValue] = useState("");
-  const [sortValue, setSortValue] = useState<EmployerAdsSort>("none");
+  const [sortValue, setSortValue] = useState<EmployerAdsSort>("newest");
   const [agentFilter, setAgentFilter] = useState<EmployerAgentFilter>("all");
   const [showDrafts, setShowDrafts] = useState(true);
   // const [purchaseOpen, setPurchaseOpen] = useState(false); // Commented out - purchase feature skipped
@@ -190,6 +190,26 @@ export default function EmployerDashboard() {
   const [editorMode, setEditorMode] = useState<"create" | "edit">("create");
   const [editingPostingId, setEditingPostingId] = useState<string | null>(null);
   const [editorError, setEditorError] = useState("");
+  const [candidatesModalOpen, setCandidatesModalOpen] = useState(false);
+  const [candidatesModalJobId, setCandidatesModalJobId] = useState<string | null>(null);
+  const [candidatesModalJobTitle, setCandidatesModalJobTitle] = useState("");
+  const [candidatesModalList, setCandidatesModalList] = useState<
+    Array<{ candidateId: string; candidateName: string; fitPercent: number; profilePictureUrl?: string | null }>
+  >([]);
+  const [candidatesModalLoading, setCandidatesModalLoading] = useState(false);
+
+  const openViewCandidates = useCallback((jobId: string, jobTitle: string) => {
+    setCandidatesModalJobId(jobId);
+    setCandidatesModalJobTitle(jobTitle);
+    setCandidatesModalOpen(true);
+  }, []);
+
+  const closeCandidatesModal = useCallback(() => {
+    setCandidatesModalOpen(false);
+    setCandidatesModalJobId(null);
+    setCandidatesModalJobTitle("");
+    setCandidatesModalList([]);
+  }, []);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -316,6 +336,31 @@ export default function EmployerDashboard() {
   }, [employerId]);
 
   useEffect(() => {
+    if (!candidatesModalOpen || !candidatesModalJobId) {
+      setCandidatesModalList([]);
+      return;
+    }
+    let active = true;
+    setCandidatesModalLoading(true);
+    const url = `/api/employer/candidates?jobId=${encodeURIComponent(candidatesModalJobId)}`;
+    fetch(url, { cache: "no-store" })
+      .then((res) => res.json())
+      .then((payload: { error?: string; candidates?: Array<{ candidateId: string; candidateName: string; fitPercent: number; profilePictureUrl?: string | null }> }) => {
+        if (!active) return;
+        setCandidatesModalLoading(false);
+        if (payload.candidates) setCandidatesModalList(payload.candidates);
+        else setCandidatesModalList([]);
+      })
+      .catch(() => {
+        if (active) setCandidatesModalLoading(false);
+        setCandidatesModalList([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [candidatesModalOpen, candidatesModalJobId]);
+
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const sessionId = params.get("checkout_session");
     const paymentState = params.get("payment");
@@ -429,30 +474,20 @@ export default function EmployerDashboard() {
       return true;
     });
 
-    if (sortValue === "none") {
-      return filtered;
-    }
-
     if (sortValue === "az") {
       return [...filtered].sort((left, right) =>
         (left.title ?? "").localeCompare(right.title ?? "", undefined, { sensitivity: "base" }),
       );
     }
 
-    const getSortDate = (p: (typeof filtered)[0], forExpiry: boolean) => {
-      if (forExpiry) return p.expiresAt;
-      return p.publishedAt ?? p.createdAt;
-    };
-    const forExpiry = sortValue === "expiry";
+    if (sortValue === "popular") {
+      return [...filtered].sort((left, right) => (right.applicants ?? 0) - (left.applicants ?? 0));
+    }
 
+    // newest (most recent first)
     return [...filtered].sort((left, right) => {
-      const leftDate = getSortDate(left, forExpiry);
-      const rightDate = getSortDate(right, forExpiry);
-      const leftTs = leftDate ? new Date(leftDate).getTime() : Number.MAX_SAFE_INTEGER;
-      const rightTs = rightDate ? new Date(rightDate).getTime() : Number.MAX_SAFE_INTEGER;
-      if (sortValue === "oldest" || sortValue === "expiry") {
-        return leftTs - rightTs;
-      }
+      const leftTs = (left.publishedAt ?? left.createdAt) ? new Date(left.publishedAt ?? left.createdAt!).getTime() : 0;
+      const rightTs = (right.publishedAt ?? right.createdAt) ? new Date(right.publishedAt ?? right.createdAt!).getTime() : 0;
       return rightTs - leftTs;
     });
   }, [postings, searchValue, showDrafts, agentFilter, sortValue]);
@@ -765,7 +800,7 @@ export default function EmployerDashboard() {
           onPublish={publishPosting}
           onRenew={renewPosting}
           onClose={closePosting}
-        // onOpenPurchase={() => setPurchaseOpen(true)} // Commented out - purchase feature skipped
+          onViewCandidates={openViewCandidates}
         />
       </EmployerDashboardShell>
 
@@ -780,6 +815,142 @@ export default function EmployerDashboard() {
         onSubmit={savePosting}
         onPublish={handlePublish}
       />
+
+      {candidatesModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={closeCandidatesModal}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="candidates-modal-title"
+        >
+          <div
+            className="w-full max-w-lg max-h-[85vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+              <h2 id="candidates-modal-title" className="text-lg font-semibold text-slate-900">
+                Candidates — {candidatesModalJobTitle || "Job"}
+              </h2>
+              <button
+                type="button"
+                onClick={closeCandidatesModal}
+                className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-5 py-4">
+              {candidatesModalLoading ? (
+                <ul className="space-y-3">
+                  {[1, 2, 3].map((i) => (
+                    <li
+                      key={i}
+                      className="flex items-center gap-8 rounded-xl border border-slate-100 bg-slate-50/50 px-4 py-3 animate-pulse"
+                    >
+                      <div className="h-11 w-11 shrink-0 rounded-full bg-slate-200" />
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div className="h-4 w-32 rounded bg-slate-200" />
+                        <div className="relative h-2 w-full max-w-[140px] overflow-visible">
+                          <div className="absolute left-0 top-0 h-full w-1/3 rounded-full bg-slate-200" />
+                          <div className="absolute left-1/3 top-0 h-full w-1/3 rounded-full bg-slate-200" />
+                          <div className="absolute left-2/3 top-0 h-full w-1/3 rounded-full bg-slate-200" />
+                        </div>
+                      </div>
+                      <div className="h-9 w-9 shrink-0 rounded-full bg-slate-200" />
+                    </li>
+                  ))}
+                </ul>
+              ) : candidatesModalList.length === 0 ? (
+                <p className="text-sm text-slate-500 py-6">No candidates for this job yet.</p>
+              ) : (
+                <ul className="space-y-3">
+                  {candidatesModalList.map((c) => {
+                    const matchPercent = Math.max(0, Math.min(100, c.fitPercent));
+                    let circleBorderColor = "#02A391";
+                    if (matchPercent <= 33.33) {
+                      circleBorderColor = "#FF98BD";
+                    } else if (matchPercent <= 66.66) {
+                      circleBorderColor = "#FFB561";
+                    }
+                    return (
+                      <li
+                        key={c.candidateId}
+                        className="flex items-center gap-8 rounded-xl border border-slate-100 bg-slate-50/50 px-4 py-3"
+                      >
+                        <div className="h-11 w-11 shrink-0 rounded-full overflow-hidden border-2 border-slate-200 bg-slate-100">
+                          {c.profilePictureUrl ? (
+                            <img
+                              src={c.profilePictureUrl}
+                              alt={c.candidateName}
+                              className="h-full w-full object-cover"
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).style.display = "none";
+                                (e.target as HTMLImageElement).nextElementSibling?.classList.remove("hidden");
+                              }}
+                            />
+                          ) : null}
+                          <span
+                            className={`flex h-full w-full items-center justify-center text-sm font-semibold text-slate-500 ${c.profilePictureUrl ? "hidden" : ""}`}
+                          >
+                            {c.candidateName.charAt(0).toUpperCase() || "?"}
+                          </span>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium text-slate-900 truncate">{c.candidateName}</p>
+                          <div className="mt-2">
+                            <div className="relative h-2 w-full overflow-visible">
+                              <div
+                                className="absolute left-0 top-0 h-full bg-[#FF98BD] rounded-full"
+                                style={{ width: "calc(33.33% - 2px)" }}
+                              />
+                              <div
+                                className="absolute left-0 top-0 h-full bg-[#FFB561] rounded-full"
+                                style={{
+                                  left: "calc(33.33% + 2px)",
+                                  width: "calc(33.33% - 4px)",
+                                }}
+                              />
+                              <div
+                                className="absolute left-0 top-0 h-full bg-[#02A391] rounded-full"
+                                style={{
+                                  left: "calc(66.66% + 2px)",
+                                  width: "calc(33.34% - 2px)",
+                                }}
+                              />
+                              <div
+                                className="absolute top-1/2 -translate-y-1/2 h-4 w-4 rounded-full bg-white border-2 shadow-md transition-all duration-300 z-10"
+                                style={{
+                                  left: `calc(${matchPercent}% - 8px)`,
+                                  borderColor: circleBorderColor,
+                                }}
+                              />
+                            </div>
+                            <div className="mt-1 flex justify-end">
+                              <span className="text-xs font-semibold text-slate-700">{matchPercent}% Match</span>
+                            </div>
+                          </div>
+                        </div>
+                        <a
+                          href={`/candidate/${c.candidateId}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                          aria-label="View public profile"
+                          title="View public profile"
+                        >
+                          <ExternalLink className="h-4 w-4" />
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Purchase modal commented out - purchase feature skipped
       {purchaseOpen ? (

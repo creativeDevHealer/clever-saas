@@ -486,13 +486,6 @@ export default function CandidatePublicProfilePage() {
             </div>
           </div>
         ) : null}
-
-        {candidate.applicationNote ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6">
-            <h2 className="text-base font-semibold text-slate-900 mb-4">Application Note</h2>
-            <p className="text-sm text-slate-700 whitespace-pre-wrap">{candidate.applicationNote}</p>
-          </div>
-        ) : null}
       </div>
     </div>
   );

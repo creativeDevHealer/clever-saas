@@ -1,4 +1,3 @@
-import { JobStatus, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
@@ -37,7 +36,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
 
   try {
-    if (auth.user.role === UserRole.CANDIDATE) {
+    if (auth.user.role === "CANDIDATE") {
       if (!auth.user.candidate) {
         return NextResponse.json({ error: "Candidate profile missing" }, { status: 404 });
       }
@@ -59,7 +58,7 @@ export async function GET(request: Request) {
 
       const jobs = await prisma.jobPosting.findMany({
         where: {
-          status: JobStatus.LIVE,
+          status: "LIVE",
           AND: [
             q
               ? {
@@ -135,12 +134,13 @@ export async function GET(request: Request) {
         },
       });
 
+      type CandidateJobItem = (typeof jobs)[number];
       const threshold = getMatchThreshold();
       const mapped = jobs
-        .map((job) => ({
+        .map((job: CandidateJobItem) => ({
           id: job.id,
           title: job.title,
-          iconUrl: (job as any).iconUrl ?? null,
+          iconUrl: job.employer?.logoUrl ?? null,
           description: job.description,
           adVisibility: job.adVisibility,
           jobRegion: job.jobRegion,
@@ -162,19 +162,19 @@ export async function GET(request: Request) {
           adDuration: (job as { adDuration?: number | null }).adDuration ?? null,
           applied: Boolean(job.applications[0]),
         }))
-        .filter((job) => job.scorePercent >= threshold)
-        .sort((a, b) => b.scorePercent - a.scorePercent);
+        .filter((job: { scorePercent: number }) => job.scorePercent >= threshold)
+        .sort((a: { scorePercent: number }, b: { scorePercent: number }) => b.scorePercent - a.scorePercent);
 
       return NextResponse.json({ jobs: mapped });
     }
 
-    if (auth.user.role === UserRole.EMPLOYER) {
+    if (auth.user.role === "EMPLOYER") {
       if (!auth.user.employer) {
         return NextResponse.json({ error: "Employer profile missing" }, { status: 404 });
       }
 
       const q = searchParams.get("q")?.toLowerCase().trim() ?? "";
-      const status = searchParams.get("status") as JobStatus | null;
+      const status = searchParams.get("status") as string | null;
       const salesInteractionFormat = searchParams.get("salesInteractionFormat") ?? "";
 
       const jobs = await prisma.jobPosting.findMany({
@@ -193,19 +193,21 @@ export async function GET(request: Request) {
         include: {
           applications: true,
           matches: true,
+          employer: { select: { logoUrl: true } },
         },
         orderBy: { createdAt: "desc" },
       });
 
+      type JobWithRelations = (typeof jobs)[number];
       return NextResponse.json({
-        jobs: jobs.map((job) => {
+        jobs: jobs.map((job: JobWithRelations) => {
           const criteria = validateMandatoryCriteria(job);
           return {
             ...job,
             applicantsCount: job.applications.length,
             averageMatch: job.matches.length
               ? Math.round(
-                job.matches.reduce((acc, item) => acc + item.scorePercent, 0) /
+                job.matches.reduce((acc: number, item: JobWithRelations["matches"][number]) => acc + item.scorePercent, 0) /
                 job.matches.length,
               )
               : 0,
@@ -225,7 +227,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const context = createApiRequestContext(request, "/api/jobs");
-  const auth = await requireSession([UserRole.EMPLOYER]);
+  const auth = await requireSession(["EMPLOYER"]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") {
       return unauthorizedResponse();
@@ -268,49 +270,52 @@ export async function POST(request: Request) {
     const mandatoryCriteriaCount = countMandatoryCriteria(criteriaData);
 
     const finalStatus = parsed.data.status === "DRAFT"
-      ? JobStatus.DRAFT
-      : (mandatoryCriteriaCount >= 10 ? JobStatus.PENDING_PAYMENT : JobStatus.DRAFT);
+      ? "DRAFT"
+      : (mandatoryCriteriaCount >= 10 ? "PENDING_PAYMENT" : "DRAFT");
+
+    const createData = {
+      employerId: auth.user.employer.id,
+      title: parsed.data.title.trim(),
+      description: normalizeNullableString(parsed.data.description),
+      adVisibility: parsed.data.adVisibility ?? "Public",
+      adDuration: parsed.data.adDuration ?? null,
+      requiredExperience: normalizeNullableString(parsed.data.requiredExperience),
+      keyResponsibilities: normalizeNullableString(parsed.data.keyResponsibilities),
+      minimumRequirements: normalizeNullableString(parsed.data.minimumRequirements),
+      jobRegion: normalizeNullableString(parsed.data.jobRegion),
+      workLocation: normalizeNullableString(parsed.data.workLocation),
+      salesInteractionFormat: normalizeNullableString(parsed.data.salesInteractionFormat),
+      employmentScope: normalizeNullableString(parsed.data.employmentScope),
+      daysWorkingHoursRange: normalizeNullableString(parsed.data.daysWorkingHoursRange),
+      languagesRequired: normalizeNullableString(parsed.data.languagesRequired),
+      employmentType: normalizeNullableString(parsed.data.employmentType),
+      productsServicesSold: normalizeNullableString(parsed.data.productsServicesSold),
+      customerTypes: normalizeNullableString(parsed.data.customerTypes),
+      leadOrigin: normalizeNullableString(parsed.data.leadOrigin),
+      averageTenureSalesReps: normalizeNullableString(parsed.data.averageTenureSalesReps),
+      averageDealSize: parsed.data.averageDealSize ?? null,
+      baseSalary: parsed.data.baseSalary ?? null,
+      averageTotalCompensation: parsed.data.averageTotalCompensation ?? null,
+      maximumTotalCompensation: parsed.data.maximumTotalCompensation ?? null,
+      trainingProgramAvailable: normalizeNullableString(parsed.data.trainingProgramAvailable),
+      trainingProgramDuration: normalizeNullableString(parsed.data.trainingProgramDuration),
+      salesDepartmentTenure: normalizeNullableString(parsed.data.salesDepartmentTenure),
+      salesDepartmentSize: normalizeNullableString(parsed.data.salesDepartmentSize),
+      salesManagerTenure: normalizeNullableString(parsed.data.salesManagerTenure),
+      companyTenure: normalizeNullableString(parsed.data.companyTenure),
+      salesMethodology: normalizeNullableString(parsed.data.salesMethodology),
+      salesRepBenefitsPerks: normalizeNullableString(parsed.data.salesRepBenefitsPerks),
+      kpisMeasurements: normalizeNullableString(parsed.data.kpisMeasurements),
+      coachingRoutineCoachType: normalizeNullableString(parsed.data.coachingRoutineCoachType),
+      totalSalary: parsed.data.totalSalary ?? null,
+      mandatoryCriteriaCount,
+      status: finalStatus,
+    };
+    // iconUrl was removed from schema; strip if present (e.g. stale client/cache)
+    delete (createData as Record<string, unknown>).iconUrl;
 
     const created = await prisma.jobPosting.create({
-      data: {
-        employerId: auth.user.employer.id,
-        title: parsed.data.title.trim(),
-        description: normalizeNullableString(parsed.data.description),
-        iconUrl: parsed.data.iconUrl && parsed.data.iconUrl.trim() ? parsed.data.iconUrl.trim() : null,
-        adVisibility: parsed.data.adVisibility ?? "Public",
-        adDuration: parsed.data.adDuration ?? null,
-        requiredExperience: normalizeNullableString(parsed.data.requiredExperience),
-        keyResponsibilities: normalizeNullableString(parsed.data.keyResponsibilities),
-        minimumRequirements: normalizeNullableString(parsed.data.minimumRequirements),
-        jobRegion: normalizeNullableString(parsed.data.jobRegion),
-        workLocation: normalizeNullableString(parsed.data.workLocation),
-        salesInteractionFormat: normalizeNullableString(parsed.data.salesInteractionFormat),
-        employmentScope: normalizeNullableString(parsed.data.employmentScope),
-        daysWorkingHoursRange: normalizeNullableString(parsed.data.daysWorkingHoursRange),
-        languagesRequired: normalizeNullableString(parsed.data.languagesRequired),
-        employmentType: normalizeNullableString(parsed.data.employmentType),
-        productsServicesSold: normalizeNullableString(parsed.data.productsServicesSold),
-        customerTypes: normalizeNullableString(parsed.data.customerTypes),
-        leadOrigin: normalizeNullableString(parsed.data.leadOrigin),
-        averageTenureSalesReps: normalizeNullableString(parsed.data.averageTenureSalesReps),
-        averageDealSize: parsed.data.averageDealSize ?? null,
-        baseSalary: parsed.data.baseSalary ?? null,
-        averageTotalCompensation: parsed.data.averageTotalCompensation ?? null,
-        maximumTotalCompensation: parsed.data.maximumTotalCompensation ?? null,
-        trainingProgramAvailable: normalizeNullableString(parsed.data.trainingProgramAvailable),
-        trainingProgramDuration: normalizeNullableString(parsed.data.trainingProgramDuration),
-        salesDepartmentTenure: normalizeNullableString(parsed.data.salesDepartmentTenure),
-        salesDepartmentSize: normalizeNullableString(parsed.data.salesDepartmentSize),
-        salesManagerTenure: normalizeNullableString(parsed.data.salesManagerTenure),
-        companyTenure: normalizeNullableString(parsed.data.companyTenure),
-        salesMethodology: normalizeNullableString(parsed.data.salesMethodology),
-        salesRepBenefitsPerks: normalizeNullableString(parsed.data.salesRepBenefitsPerks),
-        kpisMeasurements: normalizeNullableString(parsed.data.kpisMeasurements),
-        coachingRoutineCoachType: normalizeNullableString(parsed.data.coachingRoutineCoachType),
-        totalSalary: parsed.data.totalSalary ?? null,
-        mandatoryCriteriaCount,
-        status: finalStatus,
-      } as any,
+      data: createData,
     });
 
     return NextResponse.json(

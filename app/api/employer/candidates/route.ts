@@ -1,4 +1,3 @@
-import { CandidatePipelineStage, NotificationType, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
@@ -20,17 +19,17 @@ function getPublicCandidateName(fullName: string, hideIdentity: boolean) {
   return firstName || "Anonymous";
 }
 
-const stageMap: Record<string, CandidatePipelineStage | undefined> = {
+const stageMap: Record<string, "NEW" | "CONTACTED" | "INTERVIEW" | "HIRED" | undefined> = {
   all: undefined,
-  new: CandidatePipelineStage.NEW,
-  contacted: CandidatePipelineStage.CONTACTED,
-  interview: CandidatePipelineStage.INTERVIEW,
-  hired: CandidatePipelineStage.HIRED,
+  new: "NEW",
+  contacted: "CONTACTED",
+  interview: "INTERVIEW",
+  hired: "HIRED",
 };
 
 export async function GET(request: Request) {
   const context = createApiRequestContext(request, "/api/employer/candidates");
-  const auth = await requireSession([UserRole.EMPLOYER]);
+  const auth = await requireSession(["EMPLOYER"]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") {
       return unauthorizedResponse();
@@ -47,6 +46,7 @@ export async function GET(request: Request) {
     const q = searchParams.get("q")?.toLowerCase().trim() ?? "";
     const stage = stageMap[searchParams.get("stage") ?? "all"];
     const agentType = searchParams.get("agentType")?.trim() ?? "";
+    const jobId = searchParams.get("jobId")?.trim() ?? "";
     const shortlistedOnly =
       searchParams.get("shortlisted") === "1" ||
       searchParams.get("shortlisted") === "true";
@@ -54,6 +54,7 @@ export async function GET(request: Request) {
     const applications = await prisma.application.findMany({
       where: {
         employerId: auth.user.employer.id,
+        ...(jobId ? { jobId } : {}),
         stage: stage ?? undefined,
         candidate: {
           agentType: agentType
@@ -86,8 +87,9 @@ export async function GET(request: Request) {
       orderBy: { updatedAt: "desc" },
     });
 
-    const candidateIds = Array.from(new Set(applications.map((application) => application.candidateId)));
-    const jobIds = Array.from(new Set(applications.map((application) => application.jobId)));
+    type ApplicationItem = (typeof applications)[number];
+    const candidateIds = Array.from(new Set(applications.map((application: ApplicationItem) => application.candidateId)));
+    const jobIds = Array.from(new Set(applications.map((application: ApplicationItem) => application.jobId)));
 
     const [matches, favorites, conversations] = await Promise.all([
       prisma.candidateJobMatch.findMany({
@@ -121,9 +123,11 @@ export async function GET(request: Request) {
       matchByPair.set(`${match.candidateId}:${match.jobId}`, match.scorePercent);
     }
 
-    const shortlistedCandidateIds = new Set(favorites.map((favorite) => favorite.candidateId));
+    type FavoriteItem = (typeof favorites)[number];
+    const shortlistedCandidateIds = new Set(favorites.map((favorite: FavoriteItem) => favorite.candidateId));
 
-    const conversationIds = conversations.map((c) => c.id);
+    type ConversationItem = (typeof conversations)[number];
+    const conversationIds = conversations.map((c: ConversationItem) => c.id);
     const messagesWithEmployer = await prisma.message.findMany({
       where: {
         conversationId: { in: conversationIds },
@@ -135,7 +139,8 @@ export async function GET(request: Request) {
       distinct: ["conversationId"],
     });
 
-    const conversationIdsWithMessages = new Set(messagesWithEmployer.map((m) => m.conversationId));
+    type MessageItem = (typeof messagesWithEmployer)[number];
+    const conversationIdsWithMessages = new Set(messagesWithEmployer.map((m: MessageItem) => m.conversationId));
     const conversationKeysWithMessages = new Set<string>();
     for (const conversation of conversations) {
       if (conversationIdsWithMessages.has(conversation.id)) {
@@ -144,7 +149,7 @@ export async function GET(request: Request) {
       }
     }
 
-    const rows = applications.map((application) => {
+    const rows = applications.map((application: ApplicationItem) => {
       const matchKey = `${application.candidateId}:${application.jobId}`;
       const conversationKey = `${application.candidateId}:${application.jobId}`;
       const hasConversation = conversationKeysWithMessages.has(conversationKey);
@@ -177,7 +182,7 @@ export async function GET(request: Request) {
 
 export async function PATCH(request: Request) {
   const context = createApiRequestContext(request, "/api/employer/candidates");
-  const auth = await requireSession([UserRole.EMPLOYER]);
+  const auth = await requireSession(["EMPLOYER"]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") {
       return unauthorizedResponse();
@@ -192,7 +197,7 @@ export async function PATCH(request: Request) {
   try {
     const body = (await request.json()) as {
       applicationId?: string;
-      stage?: CandidatePipelineStage;
+      stage?: "NEW" | "CONTACTED" | "INTERVIEW" | "HIRED";
     };
     if (!body.applicationId || !body.stage) {
       return NextResponse.json({ error: "applicationId and stage are required" }, { status: 400 });
@@ -227,7 +232,7 @@ export async function PATCH(request: Request) {
       await prisma.notification.create({
         data: {
           userId: application.candidateUserId,
-          type: NotificationType.APPLICATION,
+          type: "APPLICATION",
           title: "Application status updated",
           body: `Your application moved to: ${body.stage.toLowerCase()}.`,
         },

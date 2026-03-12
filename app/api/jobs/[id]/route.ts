@@ -133,7 +133,6 @@ export async function PATCH(request: Request, { params }: Params) {
         adVisibility: true,
         title: true,
         description: true,
-        iconUrl: true,
         adDuration: true,
         requiredExperience: true,
         keyResponsibilities: true,
@@ -172,7 +171,6 @@ export async function PATCH(request: Request, { params }: Params) {
       adVisibility: string | null;
       title: string;
       description: string | null;
-      iconUrl: string | null;
       adDuration: number | null;
       requiredExperience: string | null;
       keyResponsibilities: string | null;
@@ -289,9 +287,6 @@ export async function PATCH(request: Request, { params }: Params) {
           : {}),
         ...(hasOwn("description")
           ? { description: normalizeNullableString(parsed.data.description) }
-          : {}),
-        ...(hasOwn("iconUrl")
-          ? { iconUrl: parsed.data.iconUrl && parsed.data.iconUrl.trim() ? parsed.data.iconUrl.trim() : null }
           : {}),
         ...(hasOwn("adVisibility") ? { adVisibility: parsed.data.adVisibility ?? "Public" } : {}),
         ...(hasOwn("adDuration") ? { adDuration: parsed.data.adDuration ?? null } : {}),

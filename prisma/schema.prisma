@@ -189,7 +189,6 @@ model JobPosting {
   id                        String                 @id @default(cuid())
   employerId                String
   title                     String
-  iconUrl                   String?
   requiredExperience        String?
   adVisibility              String?
   adDuration                Int?

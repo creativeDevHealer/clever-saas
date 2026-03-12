@@ -357,7 +357,7 @@ export default function CandidateSidebar() {
 
           <div className="relative border-t border-white/10 p-4">
             <button
-              className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-white/80 transition-all hover:bg-white/5"
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-white/80 transition-all hover:bg-white/5 cursor-pointer"
               type="button"
               aria-haspopup="menu"
               aria-expanded={profileOpen}
@@ -386,7 +386,7 @@ export default function CandidateSidebar() {
                     key={item.id}
                     type="button"
                     onClick={() => void handleProfileAction(item.id)}
-                    className={`flex w-full items-center justify-start px-4 py-3 text-sm font-semibold transition-colors ${item.tone === "danger" ? "text-[#ff6b6b]" : "text-slate-700"
+                    className={`flex w-full items-center justify-start px-4 py-3 text-sm font-semibold transition-colors cursor-pointer ${item.tone === "danger" ? "text-[#ff6b6b]" : "text-slate-700"
                       } ${index === 0 ? "" : "border-t border-slate-100"}`}
                   >
                     {item.label}

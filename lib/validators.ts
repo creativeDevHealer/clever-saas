@@ -78,7 +78,6 @@ export const employerOnboardingSchema = z.object({
 export const createJobSchema = z.object({
   title: z.string().min(2),
   description: z.string().optional().nullable(),
-  iconUrl: z.string().url().optional().nullable().or(z.literal("")),
   adVisibility: z.string().optional().nullable(),
   adDuration: z.number().int().nonnegative().optional().nullable(),
   requiredExperience: z.string().optional().nullable(),

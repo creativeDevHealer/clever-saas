@@ -85,7 +85,7 @@ export default function CandidateDashboardPage() {
   const [favoritedJobIds, setFavoritedJobIds] = useState<Set<string>>(new Set());
   const [favoritingJobId, setFavoritingJobId] = useState<string | null>(null);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [sortValue, setSortValue] = useState<"none" | "az" | "match" | "publication" | "expiry">("none");
+  const [sortValue, setSortValue] = useState<"newest" | "match" | "az">("newest");
   const [jobDetailsModalOpen, setJobDetailsModalOpen] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [jobDetails, setJobDetails] = useState<any>(null);
@@ -110,7 +110,6 @@ export default function CandidateDashboardPage() {
 
   const visibleJobs = useMemo(() => {
     const list = favoritesOnly ? jobs.filter((job) => job.favorited) : jobs;
-    if (sortValue === "none") return list;
     if (sortValue === "az") {
       return [...list].sort((a, b) =>
         (a.title ?? "").localeCompare(b.title ?? "", undefined, { sensitivity: "base" }),
@@ -119,23 +118,12 @@ export default function CandidateDashboardPage() {
     if (sortValue === "match") {
       return [...list].sort((a, b) => (b.match ?? 0) - (a.match ?? 0));
     }
-    if (sortValue === "publication") {
-      return [...list].sort((a, b) => {
-        const aTs = a.postedAt ? new Date(a.postedAt).getTime() : 0;
-        const bTs = b.postedAt ? new Date(b.postedAt).getTime() : 0;
-        return bTs - aTs;
-      });
-    }
-    if (sortValue === "expiry") {
-      return [...list].sort((a, b) => {
-        const aExp = getJobExpirationDate(a);
-        const bExp = getJobExpirationDate(b);
-        const aTs = aExp ? new Date(aExp).getTime() : Number.MAX_SAFE_INTEGER;
-        const bTs = bExp ? new Date(bExp).getTime() : Number.MAX_SAFE_INTEGER;
-        return aTs - bTs;
-      });
-    }
-    return list;
+    // newest (most recent first)
+    return [...list].sort((a, b) => {
+      const aTs = a.postedAt ? new Date(a.postedAt).getTime() : 0;
+      const bTs = b.postedAt ? new Date(b.postedAt).getTime() : 0;
+      return bTs - aTs;
+    });
   }, [jobs, favoritesOnly, sortValue]);
 
   const fetchJobs = useCallback(async () => {
@@ -725,10 +713,9 @@ export default function CandidateDashboardPage() {
               <CandidateFilterSelect
                 value={sortValue}
                 options={[
-                  { value: "az", label: "A–Z" },
-                  { value: "match", label: "Matching %" },
-                  { value: "publication", label: "Publication date" },
-                  { value: "expiry", label: "Expiration date" },
+                  { value: "newest", label: "Most Recent" },
+                  { value: "match", label: "Best Match" },
+                  { value: "az", label: "A-Z" },
                 ]}
                 placeholder="Sort By ..."
                 onChange={(value) => setSortValue(value as typeof sortValue)}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Camera, Check, ChevronDown, Loader2, Rocket, X } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, Loader2, Rocket, X } from "lucide-react";
 import { toast } from "sonner";
 import { useFormik } from "formik";
 import * as Yup from "yup";
@@ -19,7 +19,6 @@ import {
 export type EmployerJobPostingPayload = {
   title: string;
   description: string | null;
-  iconUrl: string | null;
   requiredExperience: string | null;
   adVisibility: string | null;
   adDuration: number | null;
@@ -149,7 +148,6 @@ const coachingRoutineCoachTypeOptions = [
 type FormState = {
   title: string;
   description: string;
-  iconUrl: string;
   requiredExperience: string;
   adVisibility: string;
   adDuration: string;
@@ -185,7 +183,6 @@ type FormState = {
 const emptyState: FormState = {
   title: "",
   description: "",
-  iconUrl: "",
   requiredExperience: "",
   adVisibility: "",
   adDuration: "",
@@ -305,7 +302,7 @@ type AnimatedSelectProps = {
   error?: boolean;
 };
 
-const DROPDOWN_OPEN_UP_THRESHOLD = 250;
+const DROPDOWN_OPEN_UP_THRESHOLD = 350;
 
 function AnimatedSelect({
   value,
@@ -387,7 +384,7 @@ function AnimatedSelect({
 
       {shouldRender && (
         <div
-          className={`absolute right-0 z-50 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.15)] transition-all duration-200 ${openUp ? "bottom-full mb-1" : "top-full mt-1"} ${isVisible
+          className={`absolute right-0 z-50 w-full max-h-60 overflow-y-auto overflow-x-hidden rounded-xl border border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.15)] transition-all duration-200 ${openUp ? "bottom-full mb-1" : "top-full mt-1"} ${isVisible
             ? "translate-y-0 opacity-100"
             : openUp ? "translate-y-2 opacity-0" : "-translate-y-2 opacity-0"
             }`}
@@ -521,7 +518,7 @@ function AnimatedMultiSelect({
 
       {shouldRender && (
         <div
-          className={`absolute right-0 z-50 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.15)] transition-all duration-200 ${openUp ? "bottom-full mb-1" : "top-full mt-1"} ${isVisible
+          className={`absolute right-0 z-50 w-full max-h-60 overflow-y-auto overflow-x-hidden rounded-xl border border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.15)] transition-all duration-200 ${openUp ? "bottom-full mb-1" : "top-full mt-1"} ${isVisible
             ? "translate-y-0 opacity-100"
             : openUp ? "translate-y-2 opacity-0" : "-translate-y-2 opacity-0"
             }`}
@@ -560,7 +557,6 @@ function buildInitialForm(initialPosting?: EmployerPosting | null): FormState {
   return {
     title: initialPosting.title,
     description: initialPosting.description ?? "",
-    iconUrl: initialPosting.iconUrl ?? "",
     requiredExperience: initialPosting.requiredExperience ?? "",
     adVisibility: initialPosting.adVisibility ?? (initialPosting.anonymous ? "Anonymous" : "Public"),
     adDuration: initialPosting.adDuration != null ? String(initialPosting.adDuration) : "",
@@ -609,9 +605,7 @@ export default function EmployerJobPostingEditor({
   const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
-  const [uploadingIcon, setUploadingIcon] = useState(false);
   const [currentStep, setCurrentStep] = useState<number>(1);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const formik = useFormik<FormState>({
     initialValues: buildInitialForm(initialPosting),
@@ -635,7 +629,6 @@ export default function EmployerJobPostingEditor({
       onSubmit({
         title: values.title.trim(),
         description: hasText(values.description) ? values.description.trim() : null,
-        iconUrl: hasText(values.iconUrl) ? values.iconUrl.trim() : null,
         requiredExperience: hasText(values.requiredExperience) ? values.requiredExperience : null,
         adVisibility: hasText(values.adVisibility) ? values.adVisibility : null,
         adDuration: hasText(values.adDuration) ? Number(values.adDuration) : null,
@@ -820,100 +813,6 @@ export default function EmployerJobPostingEditor({
           <form id="job-posting-form" className="space-y-5" onSubmit={formik.handleSubmit} dir="rtl">
             {currentStep === 1 && (
               <>
-                <div className="flex flex-col items-center mb-6">
-                  <div className="flex items-center gap-6">
-                    <div className="relative">
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-
-                          if (file.size > 5 * 1024 * 1024) {
-                            toast.error("File size must be less than 5MB");
-                            return;
-                          }
-
-                          setUploadingIcon(true);
-                          try {
-                            const formData = new FormData();
-                            formData.set("file", file);
-
-                            const response = await fetch("/api/uploads/job-icon", {
-                              method: "POST",
-                              body: formData,
-                            });
-
-                            const payload = (await response.json()) as { error?: string; url?: string };
-
-                            if (response.status === 401) {
-                              window.location.href = "/";
-                              return;
-                            }
-
-                            if (!response.ok || !payload.url) {
-                              throw new Error(payload.error ?? "Failed to upload icon");
-                            }
-
-                            formik.setFieldValue("iconUrl", payload.url);
-                            toast.success("Icon uploaded successfully");
-                          } catch (error) {
-                            toast.error(error instanceof Error ? error.message : "Failed to upload icon");
-                          } finally {
-                            setUploadingIcon(false);
-                          }
-                        }}
-                      />
-                      <div className="group relative h-20 w-20">
-                        <div className="h-20 w-20 overflow-hidden rounded-full border-2 border-purple-200 bg-gradient-to-br from-purple-100 to-purple-200">
-                          {uploadingIcon ? (
-                            <div className="flex h-full w-full items-center justify-center">
-                              <Loader2 className="h-8 w-8 animate-spin text-[#2146f5]" />
-                            </div>
-                          ) : formik.values.iconUrl ? (
-                            <img
-                              src={formik.values.iconUrl}
-                              alt="Job icon"
-                              className="h-full w-full object-cover"
-                              onError={(e) => {
-                                (e.target as HTMLImageElement).src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Crect fill='%23e9d5ff' width='80' height='80'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2394a3b8' font-size='12'%3EInvalid%3C/text%3E%3C/svg%3E";
-                              }}
-                            />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center">
-                              <span className="text-2xl font-medium text-purple-300">Logo</span>
-                            </div>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => fileInputRef.current?.click()}
-                          disabled={uploadingIcon}
-                          className="absolute -bottom-1 -left-1 flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-md transition-all hover:scale-110 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-                        >
-                          <Camera className="h-4 w-4 text-[#2146f5]" />
-                        </button>
-                        {formik.values.iconUrl && !uploadingIcon && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              formik.setFieldValue("iconUrl", "");
-                            }}
-                            className="absolute -top-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 shadow-md transition-all hover:bg-slate-300 hover:scale-110"
-                          >
-                            <X className="h-3.5 w-3.5 text-slate-600" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  <p className="mt-3 text-xs text-slate-500">PNG, JPG, GIF or WEBP (max. 5MB)</p>
-                </div>
-
                 <div className="grid gap-4 md:grid-cols-2">
                   <label>
                     <RequiredFieldLabel>Job Title</RequiredFieldLabel>
@@ -1583,7 +1482,6 @@ export default function EmployerJobPostingEditor({
                         const payload: EmployerJobPostingPayload & { status?: "DRAFT" } = {
                           title: values.title.trim() || "Untitled",
                           description: hasText(values.description) ? values.description.trim() : null,
-                          iconUrl: hasText(values.iconUrl) ? values.iconUrl.trim() : null,
                           requiredExperience: hasText(values.requiredExperience) ? values.requiredExperience : null,
                           adVisibility: hasText(values.adVisibility) ? values.adVisibility : null,
                           adDuration: hasText(values.adDuration) ? Number(values.adDuration) : null,
@@ -1698,7 +1596,6 @@ export default function EmployerJobPostingEditor({
                       const payload: EmployerJobPostingPayload = {
                         title: values.title.trim(),
                         description: hasText(values.description) ? values.description.trim() : null,
-                        iconUrl: hasText(values.iconUrl) ? values.iconUrl.trim() : null,
                         requiredExperience: hasText(values.requiredExperience) ? values.requiredExperience : null,
                         adVisibility: hasText(values.adVisibility) ? values.adVisibility : null,
                         adDuration: hasText(values.adDuration) ? Number(values.adDuration) : null,
@@ -1853,7 +1750,6 @@ export default function EmployerJobPostingEditor({
                       const payload: EmployerJobPostingPayload & { status?: "DRAFT" } = {
                         title: values.title.trim(),
                         description: hasText(values.description) ? values.description.trim() : null,
-                        iconUrl: hasText(values.iconUrl) ? values.iconUrl.trim() : null,
                         requiredExperience: hasText(values.requiredExperience) ? values.requiredExperience : null,
                         adVisibility: hasText(values.adVisibility) ? values.adVisibility : null,
                         adDuration: hasText(values.adDuration) ? Number(values.adDuration) : null,

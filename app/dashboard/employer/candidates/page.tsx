@@ -155,15 +155,17 @@ export default function EmployerCandidatesPage() {
   );
 
   const filteredRows = useMemo(() => {
-    return [...rows].sort((a, b) => {
-      if (sortValue === "name") {
-        return a.fullName.localeCompare(b.fullName);
-      }
-      if (sortValue === "recent") {
-        return b.updatedAtTs - a.updatedAtTs;
-      }
-      return b.fitPercent - a.fitPercent;
-    });
+    const list = [...rows];
+    if (sortValue === "name") {
+      return list.sort((a, b) =>
+        (a.fullName ?? "").localeCompare(b.fullName ?? "", undefined, { sensitivity: "base" }),
+      );
+    }
+    if (sortValue === "recent") {
+      return list.sort((a, b) => (b.updatedAtTs ?? 0) - (a.updatedAtTs ?? 0));
+    }
+    // match (best match first)
+    return list.sort((a, b) => (b.fitPercent ?? 0) - (a.fitPercent ?? 0));
   }, [rows, sortValue]);
 
   const advanceStage = (id: string) => {
