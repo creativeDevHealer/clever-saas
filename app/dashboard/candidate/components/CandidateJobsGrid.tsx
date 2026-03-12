@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CheckCircle, Eye, FileUp, Loader2, Send, Star, Wallet } from "lucide-react";
+import { AlertTriangle, CheckCircle, Eye, FileEdit, FileUp, Loader2, Star, Wallet } from "lucide-react";
 import { LANGUAGE_OPTIONS } from "@/lib/matching-criteria";
 
 export type RecommendedJob = {
@@ -230,7 +230,7 @@ function JobCard({
             ) : job.applied ? (
               <CheckCircle className="h-4 w-4" />
             ) : (
-              <Send className="h-4 w-4" />
+              <FileEdit className="h-4 w-4" />
             )}
           </button>
           <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">

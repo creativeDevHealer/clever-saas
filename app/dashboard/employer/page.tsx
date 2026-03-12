@@ -433,13 +433,23 @@ export default function EmployerDashboard() {
       return filtered;
     }
 
-    return [...filtered].sort((left, right) => {
-      const leftDate = sortValue === "expiry" ? left.expiresAt : left.createdAt;
-      const rightDate = sortValue === "expiry" ? right.expiresAt : right.createdAt;
+    if (sortValue === "az") {
+      return [...filtered].sort((left, right) =>
+        (left.title ?? "").localeCompare(right.title ?? "", undefined, { sensitivity: "base" }),
+      );
+    }
 
+    const getSortDate = (p: (typeof filtered)[0], forExpiry: boolean) => {
+      if (forExpiry) return p.expiresAt;
+      return p.publishedAt ?? p.createdAt;
+    };
+    const forExpiry = sortValue === "expiry";
+
+    return [...filtered].sort((left, right) => {
+      const leftDate = getSortDate(left, forExpiry);
+      const rightDate = getSortDate(right, forExpiry);
       const leftTs = leftDate ? new Date(leftDate).getTime() : Number.MAX_SAFE_INTEGER;
       const rightTs = rightDate ? new Date(rightDate).getTime() : Number.MAX_SAFE_INTEGER;
-
       if (sortValue === "oldest" || sortValue === "expiry") {
         return leftTs - rightTs;
       }

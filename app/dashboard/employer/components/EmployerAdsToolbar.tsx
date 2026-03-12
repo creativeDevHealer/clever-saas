@@ -54,8 +54,9 @@ const agentButtons: Array<{
 
 const sortOptions: Array<{ value: EmployerAdsSort; label: string }> = [
   { value: "none", label: "None" },
-  { value: "newest", label: "Newest" },
-  { value: "oldest", label: "Oldest" },
+  { value: "az", label: "A–Z" },
+  { value: "newest", label: "Date (newest first)" },
+  { value: "oldest", label: "Date (oldest first)" },
   { value: "expiry", label: "Closest expiry" },
 ];
 

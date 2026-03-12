@@ -305,7 +305,7 @@ type AnimatedSelectProps = {
   error?: boolean;
 };
 
-const DROPDOWN_OPEN_UP_THRESHOLD = 350;
+const DROPDOWN_OPEN_UP_THRESHOLD = 250;
 
 function AnimatedSelect({
   value,
@@ -726,11 +726,14 @@ export default function EmployerJobPostingEditor({
   }, [open]);
 
   useEffect(() => {
-    if (open && initialPosting) {
-      const initialValues = buildInitialForm(initialPosting);
-      formik.setValues(initialValues);
-      formik.setTouched({});
-      formik.setErrors({});
+    if (open) {
+      setCurrentStep(1);
+      if (initialPosting) {
+        const initialValues = buildInitialForm(initialPosting);
+        formik.setValues(initialValues);
+        formik.setTouched({});
+        formik.setErrors({});
+      }
     }
   }, [initialPosting, open]);
 
@@ -800,7 +803,7 @@ export default function EmployerJobPostingEditor({
               {mode === "create" ? "Create job posting" : "Edit job posting"}
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Complete all 10 mandatory criteria before publish.
+              Step {currentStep} of 4 · {currentStep === 1 ? "Job basics & ad" : currentStep === 2 ? "Location & work setup" : currentStep === 3 ? "Role & compensation" : "Team & benefits"}
             </p>
           </div>
           <button
@@ -1047,7 +1050,13 @@ export default function EmployerJobPostingEditor({
                       </p>
                     )}
                   </label>
+                </div>
+              </>
+            )}
 
+            {currentStep === 2 && (
+              <>
+                <div className="grid gap-4 md:grid-cols-2">
                   <label>
                     <RequiredFieldLabel>Job Region</RequiredFieldLabel>
                     <AnimatedSelect
@@ -1065,6 +1074,18 @@ export default function EmployerJobPostingEditor({
                     {formik.touched.jobRegion && formik.errors.jobRegion && (
                       <p className="mt-1 text-xs text-red-600">{formik.errors.jobRegion}</p>
                     )}
+                  </label>
+
+                  <label>
+                    <span className="text-sm font-medium text-slate-700">Days & Working Hours Range</span>
+                    <AnimatedMultiSelect
+                      value={formik.values.daysWorkingHoursRange}
+                      options={daysWorkingHoursRangeOptions}
+                      onChange={(values) => {
+                        formik.setFieldValue("daysWorkingHoursRange", values, true);
+                        formik.setFieldTouched("daysWorkingHoursRange", true);
+                      }}
+                    />
                   </label>
 
                   <label>
@@ -1118,15 +1139,25 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label>
-                    <span className="text-sm font-medium text-slate-700">Days & Working Hours Range</span>
-                    <AnimatedMultiSelect
-                      value={formik.values.daysWorkingHoursRange}
-                      options={daysWorkingHoursRangeOptions}
-                      onChange={(values) => {
-                        formik.setFieldValue("daysWorkingHoursRange", values, true);
-                        formik.setFieldTouched("daysWorkingHoursRange", true);
+                    <RequiredFieldLabel>Employment Type</RequiredFieldLabel>
+                    <AnimatedSelect
+                      value={formik.values.employmentType}
+                      options={EMPLOYMENT_TYPE_OPTIONS.map((opt) => ({
+                        value: opt.value,
+                        label: opt.label,
+                      }))}
+                      error={!!(formik.touched.employmentType && formik.errors.employmentType)}
+                      onChange={async (value) => {
+                        formik.setFieldTouched("employmentType", true);
+                        await formik.setFieldValue("employmentType", value, true);
+                        if (value) {
+                          formik.setFieldError("employmentType", undefined);
+                        }
                       }}
                     />
+                    {formik.touched.employmentType && formik.errors.employmentType && (
+                      <p className="mt-1 text-xs text-red-600">{formik.errors.employmentType}</p>
+                    )}
                   </label>
 
                   <label>
@@ -1151,31 +1182,9 @@ export default function EmployerJobPostingEditor({
               </>
             )}
 
-            {currentStep === 2 && (
+            {currentStep === 3 && (
               <>
                 <div className="grid gap-4 md:grid-cols-2">
-                  <label>
-                    <RequiredFieldLabel>Employment Type</RequiredFieldLabel>
-                    <AnimatedSelect
-                      value={formik.values.employmentType}
-                      options={EMPLOYMENT_TYPE_OPTIONS.map((opt) => ({
-                        value: opt.value,
-                        label: opt.label,
-                      }))}
-                      error={!!(formik.touched.employmentType && formik.errors.employmentType)}
-                      onChange={async (value) => {
-                        formik.setFieldTouched("employmentType", true);
-                        await formik.setFieldValue("employmentType", value, true);
-                        if (value) {
-                          formik.setFieldError("employmentType", undefined);
-                        }
-                      }}
-                    />
-                    {formik.touched.employmentType && formik.errors.employmentType && (
-                      <p className="mt-1 text-xs text-red-600">{formik.errors.employmentType}</p>
-                    )}
-                  </label>
-
                   <label>
                     <span className="text-sm font-medium text-slate-700">Product(s) / Service(s) Sold</span>
                     <input
@@ -1313,6 +1322,13 @@ export default function EmployerJobPostingEditor({
                       placeholder="Type Here"
                     />
                   </label>
+                </div>
+              </>
+            )}
+
+            {currentStep === 4 && (
+              <>
+                <div className="grid gap-4 md:grid-cols-2">
                   <label>
                     <span className="text-sm font-medium text-slate-700">Training Program Available</span>
                     <input
@@ -1427,8 +1443,7 @@ export default function EmployerJobPostingEditor({
                 </div>
               </>
             )}
-
-            <div className="flex items-center justify-between rounded-xl border border-[#dbe4ff] bg-[#f8faff] px-4 py-3 text-sm">
+            <div className="flex items-center justify-between rounded-xl border border-[#dbe4ff] bg-[#f8faff] px-4 py-3 text-sm mb-4">
               <p className="font-semibold text-slate-900">
                 Mandatory criteria: {completedMandatoryCount}/10
               </p>
@@ -1436,7 +1451,6 @@ export default function EmployerJobPostingEditor({
                 Posting can be published only when all mandatory criteria are completed.
               </p>
             </div>
-
           </form>
         </div>
 
@@ -1454,15 +1468,12 @@ export default function EmployerJobPostingEditor({
                 <button
                   type="button"
                   onClick={async () => {
-                    const step1Fields = ["title", "requiredExperience", "adVisibility", "adDuration", "description", "keyResponsibilities", "minimumRequirements", "jobRegion", "salesInteractionFormat", "employmentScope", "languagesRequired"];
+                    const step1Fields = ["title", "requiredExperience", "adVisibility", "adDuration", "description", "keyResponsibilities", "minimumRequirements"];
                     await formik.setTouched(
-                      step1Fields.reduce(
-                        (acc, key) => {
-                          acc[key] = true;
-                          return acc;
-                        },
-                        {} as Record<string, boolean>,
-                      ),
+                      step1Fields.reduce((acc, key) => {
+                        acc[key] = true;
+                        return acc;
+                      }, {} as Record<string, boolean>),
                     );
                     const errors = await formik.validateForm();
                     const step1Errors = step1Fields.filter((key) => (errors as Record<string, unknown>)[key]);
@@ -1477,21 +1488,78 @@ export default function EmployerJobPostingEditor({
                   Next
                 </button>
               </>
-            ) : (
+            ) : currentStep === 2 ? (
               <>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 cursor-pointer"
-                >
-                  Cancel
-                </button>
                 <button
                   type="button"
                   onClick={() => setCurrentStep(1)}
                   className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 cursor-pointer"
                 >
-                  Previous
+                  Back
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const step2Fields = ["jobRegion", "salesInteractionFormat", "employmentScope", "employmentType", "languagesRequired"];
+                    await formik.setTouched(
+                      step2Fields.reduce((acc, key) => {
+                        acc[key] = true;
+                        return acc;
+                      }, {} as Record<string, boolean>),
+                    );
+                    const errors = await formik.validateForm();
+                    const step2Errors = step2Fields.filter((key) => (errors as Record<string, unknown>)[key]);
+                    if (step2Errors.length > 0) {
+                      toast.error("Please complete all required fields in step 2");
+                      return;
+                    }
+                    setCurrentStep(3);
+                  }}
+                  className="rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+                >
+                  Next
+                </button>
+              </>
+            ) : currentStep === 3 ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setCurrentStep(2)}
+                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 cursor-pointer"
+                >
+                  Back
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const step3Fields = ["customerTypes", "leadOrigin", "baseSalary", "averageTotalCompensation"];
+                    await formik.setTouched(
+                      step3Fields.reduce((acc, key) => {
+                        acc[key] = true;
+                        return acc;
+                      }, {} as Record<string, boolean>),
+                    );
+                    const errors = await formik.validateForm();
+                    const step3Errors = step3Fields.filter((key) => (errors as Record<string, unknown>)[key]);
+                    if (step3Errors.length > 0) {
+                      toast.error("Please complete all required fields in step 3");
+                      return;
+                    }
+                    setCurrentStep(4);
+                  }}
+                  className="rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+                >
+                  Next
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setCurrentStep(3)}
+                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 cursor-pointer"
+                >
+                  Back
                 </button>
                 {(!initialPosting || initialPosting.status === "draft") && (
                   <button

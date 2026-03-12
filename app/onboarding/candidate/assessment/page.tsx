@@ -150,10 +150,10 @@ export default function CandidateAssessmentPage() {
         <div className="flex items-center justify-between gap-4">
           <button
             type="button"
-            onClick={() => router.push("/onboarding/candidate/step-3")}
+            onClick={() => router.push("/onboarding/candidate/step-5")}
             className="inline-flex h-10 items-center justify-center rounded-full border border-[#2146f5] px-6 text-sm font-semibold text-[#2146f5]"
           >
-            Back to step 3
+            Back to step 5
           </button>
           <div className="text-right">
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">
@@ -226,11 +226,10 @@ export default function CandidateAssessmentPage() {
                         return (
                           <label
                             key={option.optionId}
-                            className={`flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 text-right text-sm transition ${
-                              checked
+                            className={`flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 text-right text-sm transition ${checked
                                 ? "border-[#2146f5] bg-[#EEF2FF]"
                                 : "border-slate-200 bg-white hover:border-slate-300"
-                            }`}
+                              }`}
                           >
                             <input
                               type="radio"
@@ -257,7 +256,7 @@ export default function CandidateAssessmentPage() {
             <div className="mt-8 flex items-center justify-end gap-3">
               <button
                 type="button"
-                onClick={() => router.push("/onboarding/candidate/step-3")}
+                onClick={() => router.push("/onboarding/candidate/step-5")}
                 className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5]"
               >
                 Return
@@ -274,7 +273,7 @@ export default function CandidateAssessmentPage() {
               ) : (
                 <button
                   type="button"
-                  onClick={() => router.push("/onboarding/candidate/step-4")}
+                  onClick={() => router.push("/onboarding/candidate/step-5")}
                   className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white"
                 >
                   Continue onboarding

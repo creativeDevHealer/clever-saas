@@ -1,22 +1,10 @@
 "use client";
 
-import { AlertCircle, Camera, Check, ChevronDown, Loader2, X } from "lucide-react";
+import { AlertCircle, Camera, Loader2, X } from "lucide-react";
+import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-
-import {
-  AVAILABILITY_OPTIONS,
-  CANDIDATE_BENEFITS_PERKS_OPTIONS,
-  EMPLOYMENT_SCOPE_OPTIONS,
-  EMPLOYMENT_TYPE_OPTIONS,
-  JOB_REGION_OPTIONS,
-  LANGUAGE_OPTIONS,
-  LEAD_ORIGIN_OPTIONS,
-  SALES_INTERACTION_FORMAT_OPTIONS,
-  parseMultiSelect,
-  serializeMultiSelect,
-} from "@/lib/matching-criteria";
 
 function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -29,181 +17,6 @@ function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
-type SelectProps = {
-  value: string;
-  options: Array<{ value: string; label: string }>;
-  onChange: (value: string) => void;
-  placeholder?: string;
-  error?: boolean;
-};
-
-const DROPDOWN_OPEN_UP_THRESHOLD = 250;
-
-function Select({ value, options, onChange, placeholder = "Select", error = false }: SelectProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [openUp, setOpenUp] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  const selectedOption = options.find((opt) => opt.value === value);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-    }
-
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, [isOpen]);
-
-  const handleToggle = () => {
-    if (!isOpen && containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect();
-      const spaceBelow = typeof window !== "undefined" ? window.innerHeight - rect.bottom : 0;
-      setOpenUp(spaceBelow < DROPDOWN_OPEN_UP_THRESHOLD);
-    }
-    setIsOpen(!isOpen);
-  };
-
-  return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={handleToggle}
-        className={`mt-2 flex h-11 w-full items-center justify-between rounded-xl border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${error ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"
-          }`}
-      >
-        <span className={selectedOption ? "text-slate-700" : "text-slate-400"}>
-          {selectedOption?.label || placeholder}
-        </span>
-        <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`} />
-      </button>
-
-      {isOpen && (
-        <div className={`absolute z-40 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg ${openUp ? "bottom-full mb-1" : "top-full mt-1"}`}>
-          {options.map((option) => {
-            const selected = option.value === value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => {
-                  onChange(option.value);
-                  setIsOpen(false);
-                }}
-                className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-sm ${selected
-                  ? "bg-[#F4F7FF] text-slate-900"
-                  : "bg-white text-slate-700 hover:bg-slate-50"
-                  }`}
-              >
-                <span>{option.label}</span>
-                {selected ? <Check className="h-4 w-4 text-slate-500" /> : null}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-type MultiSelectProps = {
-  value: string[];
-  options: Array<{ value: string; label: string }>;
-  onChange: (value: string[]) => void;
-  placeholder?: string;
-  error?: boolean;
-};
-
-function MultiSelect({ value, options, onChange, placeholder = "Select", error = false }: MultiSelectProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [openUp, setOpenUp] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  const selectedOptions = options.filter((opt) => value.includes(opt.value));
-  const displayValue =
-    selectedOptions.length > 0
-      ? selectedOptions.map((opt) => opt.label).join(", ")
-      : placeholder;
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-    }
-
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, [isOpen]);
-
-  const handleToggle = () => {
-    if (!isOpen && containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect();
-      const spaceBelow = typeof window !== "undefined" ? window.innerHeight - rect.bottom : 0;
-      setOpenUp(spaceBelow < DROPDOWN_OPEN_UP_THRESHOLD);
-    }
-    setIsOpen(!isOpen);
-  };
-
-  const toggleOption = (optionValue: string) => {
-    if (value.includes(optionValue)) {
-      onChange(value.filter((v) => v !== optionValue));
-    } else {
-      onChange([...value, optionValue]);
-    }
-  };
-
-  return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={handleToggle}
-        className={`mt-2 flex h-11 w-full items-center justify-between rounded-xl border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${error ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"
-          }`}
-      >
-        <span className={selectedOptions.length > 0 ? "text-slate-700" : "text-slate-400"}>
-          {displayValue}
-        </span>
-        <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`} />
-      </button>
-
-      {isOpen && (
-        <div className={`absolute z-40 w-full max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg ${openUp ? "bottom-full mb-1" : "top-full mt-1"}`}>
-          {options.map((option) => {
-            const selected = value.includes(option.value);
-            return (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => toggleOption(option.value)}
-                className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-sm ${selected
-                  ? "bg-[#F4F7FF] text-slate-900"
-                  : "bg-white text-slate-700 hover:bg-slate-50"
-                  }`}
-              >
-                <span>{option.label}</span>
-                {selected ? <Check className="h-4 w-4 text-slate-500" /> : null}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
 export default function CandidateOnboardingStepTwoPage() {
   const router = useRouter();
 
@@ -212,23 +25,12 @@ export default function CandidateOnboardingStepTwoPage() {
   const [error, setError] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
-  // Field states - in order from image
   const [profilePictureUrl, setProfilePictureUrl] = useState<string>("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [jobRegion, setJobRegion] = useState("");
-  const [agentTypes, setAgentTypes] = useState<string[]>([]);
   const [residenceCity, setResidenceCity] = useState("");
-  const [availability, setAvailability] = useState("");
-  const [employmentScope, setEmploymentScope] = useState<string[]>([]);
-  const [employmentType, setEmploymentType] = useState("");
-  const [leadTypes, setLeadTypes] = useState<string[]>([]);
-  const [baseSalary, setBaseSalary] = useState("");
-  const [totalSalary, setTotalSalary] = useState("");
-  const [languages, setLanguages] = useState<string[]>([]);
-  const [candidateBenefitsPerks, setCandidateBenefitsPerks] = useState<string[]>([]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -247,17 +49,7 @@ export default function CandidateOnboardingStepTwoPage() {
           error?: string;
           candidate?: {
             profilePictureUrl?: string | null;
-            jobRegion?: string | null;
-            agentType?: string | null;
             residenceCity?: string | null;
-            availability?: string | null;
-            employmentScope?: string | null;
-            employmentType?: string | null;
-            leadTypes?: string | null;
-            baseSalaryExpectation?: number | null;
-            totalSalaryExpectation?: number | null;
-            languages?: string | null;
-            candidateBenefitsPerks?: string | null;
           };
           user?: {
             firstName?: string | null;
@@ -289,21 +81,7 @@ export default function CandidateOnboardingStepTwoPage() {
         setLastName(user?.lastName ?? "");
         setPhone(user?.phone ?? "");
         setEmail(user?.email ?? "");
-        setJobRegion(candidate.jobRegion ?? "");
-        setAgentTypes(parseMultiSelect(candidate.agentType));
         setResidenceCity(candidate.residenceCity ?? "");
-        setAvailability(candidate.availability ?? "");
-        setEmploymentScope(parseMultiSelect(candidate.employmentScope));
-        setEmploymentType(candidate.employmentType ?? "");
-        setLeadTypes(parseMultiSelect(candidate.leadTypes));
-        setBaseSalary(
-          candidate.baseSalaryExpectation != null ? String(candidate.baseSalaryExpectation) : "",
-        );
-        setTotalSalary(
-          candidate.totalSalaryExpectation != null ? String(candidate.totalSalaryExpectation) : "",
-        );
-        setLanguages(parseMultiSelect(candidate.languages));
-        setCandidateBenefitsPerks(parseMultiSelect(candidate.candidateBenefitsPerks));
       } catch {
         if (!active) {
           return;
@@ -357,20 +135,6 @@ export default function CandidateOnboardingStepTwoPage() {
     }
   };
 
-  const parseOptionalNumber = (value: string) => {
-    const normalized = value.replace(/,/g, "").trim();
-    if (!normalized) {
-      return null;
-    }
-
-    const parsed = Number(normalized);
-    if (!Number.isFinite(parsed)) {
-      return null;
-    }
-
-    return Math.max(0, Math.round(parsed));
-  };
-
   const allRequiredComplete = useMemo(() => {
     return (
       profilePictureUrl.trim().length > 0 &&
@@ -378,32 +142,9 @@ export default function CandidateOnboardingStepTwoPage() {
       lastName.trim().length > 0 &&
       phone.trim().length > 0 &&
       email.trim().length > 0 &&
-      jobRegion.trim().length > 0 &&
-      agentTypes.length > 0 &&
-      availability.trim().length > 0 &&
-      employmentScope.length > 0 &&
-      employmentType.trim().length > 0 &&
-      leadTypes.length > 0 &&
-      baseSalary.trim().length > 0 &&
-      totalSalary.trim().length > 0 &&
-      languages.length > 0
+      residenceCity.trim().length > 0
     );
-  }, [
-    profilePictureUrl,
-    firstName,
-    lastName,
-    phone,
-    email,
-    jobRegion,
-    agentTypes,
-    availability,
-    employmentScope,
-    employmentType,
-    leadTypes,
-    baseSalary,
-    totalSalary,
-    languages,
-  ]);
+  }, [profilePictureUrl, firstName, lastName, phone, email, residenceCity]);
 
   const handleContinue = async () => {
     if (!allRequiredComplete || saving) {
@@ -425,17 +166,7 @@ export default function CandidateOnboardingStepTwoPage() {
           lastName: lastName.trim() || null,
           phone: phone.trim() || null,
           email: email.trim() || null,
-          jobRegion: jobRegion || null,
-          agentType: serializeMultiSelect(agentTypes) || null,
-          residenceCity: residenceCity || null,
-          availability: availability || null,
-          employmentScope: serializeMultiSelect(employmentScope) || null,
-          employmentType: employmentType || null,
-          leadTypes: serializeMultiSelect(leadTypes) || null,
-          baseSalaryExpectation: parseOptionalNumber(baseSalary),
-          totalSalaryExpectation: parseOptionalNumber(totalSalary),
-          languages: serializeMultiSelect(languages) || null,
-          candidateBenefitsPerks: serializeMultiSelect(candidateBenefitsPerks) || null,
+          residenceCity: residenceCity.trim() || null,
         }),
       });
 
@@ -467,27 +198,32 @@ export default function CandidateOnboardingStepTwoPage() {
     );
   }
 
-  const progressPercent = "50%";
+  const progressPercent = "33%";
 
   return (
     <div className="min-h-screen bg-[#F7F8FB] text-slate-900">
       <div className="flex min-h-screen flex-col lg:flex-row">
         <section className="flex flex-1 flex-col px-8 py-10 sm:px-14 lg:px-16">
           <div className="flex items-center justify-start">
-            <span className="text-[28px] font-semibold tracking-tight text-[#0b133a]" dir="ltr">
-              clever<span className="text-[#2146f5]">.</span>
-            </span>
+            <Image
+              loading="eager"
+              src="/images/logo-black.svg"
+              alt="clever."
+              width={120}
+              height={40}
+              className="h-6 w-auto"
+            />
           </div>
 
           <div className="mx-auto mt-12 w-full max-w-[760px] text-left">
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">
-              Step 2 - Profile Information
+              Step 2 - Personal & contact
             </p>
             <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">
-              Complete your profile
+              Your name and contact details
             </h1>
             <p className="mt-3 text-sm leading-7 text-slate-600">
-              Fill in all required fields to continue.
+              Add a profile photo, name, phone, email, and city of residence.
             </p>
           </div>
 
@@ -604,134 +340,14 @@ export default function CandidateOnboardingStepTwoPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <RequiredFieldLabel>Job Region</RequiredFieldLabel>
-                    <Select
-                      value={jobRegion}
-                      options={JOB_REGION_OPTIONS}
-                      onChange={setJobRegion}
-                      placeholder="Select region"
-                    />
-                  </div>
-
-                  <div>
-                    <RequiredFieldLabel>Sales Agent Type</RequiredFieldLabel>
-                    <MultiSelect
-                      value={agentTypes}
-                      options={SALES_INTERACTION_FORMAT_OPTIONS}
-                      onChange={setAgentTypes}
-                      placeholder="Select agent types"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-sm font-medium text-slate-700">City of Residence</label>
-                    <input
-                      value={residenceCity}
-                      onChange={(e) => setResidenceCity(e.target.value)}
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      placeholder="e.g. Tel Aviv"
-                    />
-                  </div>
-
-                  <div>
-                    <RequiredFieldLabel>Availability to Start Work</RequiredFieldLabel>
-                    <Select
-                      value={availability}
-                      options={AVAILABILITY_OPTIONS}
-                      onChange={setAvailability}
-                      placeholder="Select availability"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <RequiredFieldLabel>Employment Scope</RequiredFieldLabel>
-                    <MultiSelect
-                      value={employmentScope}
-                      options={EMPLOYMENT_SCOPE_OPTIONS}
-                      onChange={setEmploymentScope}
-                      placeholder="Select employment scope"
-                    />
-                  </div>
-
-                  <div>
-                    <RequiredFieldLabel>Employment Type</RequiredFieldLabel>
-                    <Select
-                      value={employmentType}
-                      options={EMPLOYMENT_TYPE_OPTIONS}
-                      onChange={setEmploymentType}
-                      placeholder="Select employment type"
-                    />
-                  </div>
-                </div>
-
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <RequiredFieldLabel>Lead Origin / Lead Type(s)</RequiredFieldLabel>
-                    <MultiSelect
-                      value={leadTypes}
-                      options={LEAD_ORIGIN_OPTIONS}
-                      onChange={setLeadTypes}
-                      placeholder="Select lead types"
-                    />
-                  </div>
-
-                  <div>
-                    <RequiredFieldLabel>Base Salary Expectation (Min)</RequiredFieldLabel>
-                    <input
-                      type="number"
-                      value={baseSalary}
-                      onChange={(e) => setBaseSalary(e.target.value)}
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      placeholder="e.g. 12000"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <RequiredFieldLabel>Total Compensation Expectation (Min)</RequiredFieldLabel>
-                    <input
-                      type="number"
-                      value={totalSalary}
-                      onChange={(e) => setTotalSalary(e.target.value)}
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      placeholder="e.g. 18000"
-                    />
-                  </div>
-
-                  <div>
-                    <RequiredFieldLabel>Languages</RequiredFieldLabel>
-                    <MultiSelect
-                      value={languages}
-                      options={LANGUAGE_OPTIONS}
-                      onChange={setLanguages}
-                      placeholder="Select languages"
-                    />
-                  </div>
-                </div>
-
-
-
-
-
                 <div>
-                  <label className="text-sm font-medium text-slate-700">
-                    Benefits / Perks (Candidate Preferences)
-                  </label>
-                  <MultiSelect
-                    value={candidateBenefitsPerks}
-                    options={CANDIDATE_BENEFITS_PERKS_OPTIONS}
-                    onChange={setCandidateBenefitsPerks}
-                    placeholder="Select benefits/perks"
+                  <RequiredFieldLabel>City of Residence</RequiredFieldLabel>
+                  <input
+                    value={residenceCity}
+                    onChange={(e) => setResidenceCity(e.target.value)}
+                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                    placeholder="e.g. Tel Aviv"
                   />
-                  <p className="mt-1 text-xs text-slate-500">Multi-select (tag-style preferred)</p>
                 </div>
               </div>
 
@@ -739,17 +355,26 @@ export default function CandidateOnboardingStepTwoPage() {
                 {loading ? (
                   <p className="text-xs text-slate-500">Loading saved data...</p>
                 ) : null}
-                <button
-                  type="button"
-                  disabled={!allRequiredComplete || saving}
-                  onClick={handleContinue}
-                  className={`ml-auto inline-flex items-center justify-center rounded-full px-10 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer ${allRequiredComplete
-                    ? "bg-[#2146f5]"
-                    : "bg-slate-300 text-slate-600"
-                    }`}
-                >
-                  {saving ? "Saving..." : "Continue"}
-                </button>
+                <div className="ml-auto flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => router.push("/onboarding")}
+                    className="inline-flex items-center justify-center rounded-full border border-[#2146f5] px-10 py-3 text-sm font-semibold text-[#2146f5] cursor-pointer"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!allRequiredComplete || saving}
+                    onClick={handleContinue}
+                    className={`inline-flex items-center justify-center rounded-full px-10 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer ${allRequiredComplete
+                      ? "bg-[#2146f5]"
+                      : "bg-slate-300 text-slate-600"
+                      }`}
+                  >
+                    {saving ? "Saving..." : "Continue"}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -769,12 +394,12 @@ export default function CandidateOnboardingStepTwoPage() {
               </div>
             </div>
             <p className="text-sm font-medium text-white/80">
-              Step 2 of 4
+              Step 2 of 5
             </p>
             <div className="w-full space-y-2">
-              <p className="text-[26px] font-semibold">Complete your profile</p>
+              <p className="text-[26px] font-semibold">Personal & contact</p>
               <p className="text-base text-white/80">
-                Fill in all required fields to continue.
+                Your name, contact details, and city of residence.
               </p>
             </div>
           </div>

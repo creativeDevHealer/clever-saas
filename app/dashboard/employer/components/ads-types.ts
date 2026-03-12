@@ -15,7 +15,7 @@ export type EmployerPostingStatus =
   | "closed"
   | "expired";
 
-export type EmployerAdsSort = "none" | "newest" | "oldest" | "expiry";
+export type EmployerAdsSort = "none" | "az" | "newest" | "oldest" | "expiry";
 
 export type EmployerPosting = {
   id: string;

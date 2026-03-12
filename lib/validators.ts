@@ -14,7 +14,7 @@ export const loginSchema = z.object({
 });
 
 export const candidateOnboardingSchema = z.object({
-  onboardingStep: z.number().min(1).max(4).optional(),
+  onboardingStep: z.number().min(1).max(6).optional(),
   onboardingCompleted: z.boolean().optional(),
   profilePictureUrl: z.string().optional().nullable(),
   jobRegion: z.string().optional().nullable(),
@@ -55,6 +55,7 @@ export const employerOnboardingSchema = z.object({
   industry: z.string().optional().nullable(),
   companySize: z.string().optional().nullable(),
   companyDescription: z.string().optional().nullable(),
+  logoUrl: z.string().optional().nullable(),
   businessIdType: z.string().optional().nullable(),
   businessIdValue: z.string().optional().nullable(),
   billingEmail: z.string().optional().nullable(),

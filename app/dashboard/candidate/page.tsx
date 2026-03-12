@@ -85,6 +85,7 @@ export default function CandidateDashboardPage() {
   const [favoritedJobIds, setFavoritedJobIds] = useState<Set<string>>(new Set());
   const [favoritingJobId, setFavoritingJobId] = useState<string | null>(null);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [sortValue, setSortValue] = useState<"none" | "az" | "match" | "publication" | "expiry">("none");
   const [jobDetailsModalOpen, setJobDetailsModalOpen] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [jobDetails, setJobDetails] = useState<any>(null);
@@ -95,6 +96,47 @@ export default function CandidateDashboardPage() {
   const [jobDetailsModalShouldRender, setJobDetailsModalShouldRender] = useState(false);
   const [candidateId, setCandidateId] = useState<string | null>(null);
   const jobChannelRef = useRef<RealtimeChannel | null>(null);
+
+  function getJobExpirationDate(job: RecommendedJob): string | null {
+    if (job.expiresAt) return job.expiresAt;
+    const publishedAt = job.postedAt;
+    const adDurationWeeks = job.adDuration;
+    if (publishedAt && adDurationWeeks != null && adDurationWeeks > 0) {
+      const base = new Date(publishedAt);
+      return new Date(base.getTime() + adDurationWeeks * 7 * 24 * 60 * 60 * 1000).toISOString();
+    }
+    return null;
+  }
+
+  const visibleJobs = useMemo(() => {
+    const list = favoritesOnly ? jobs.filter((job) => job.favorited) : jobs;
+    if (sortValue === "none") return list;
+    if (sortValue === "az") {
+      return [...list].sort((a, b) =>
+        (a.title ?? "").localeCompare(b.title ?? "", undefined, { sensitivity: "base" }),
+      );
+    }
+    if (sortValue === "match") {
+      return [...list].sort((a, b) => (b.match ?? 0) - (a.match ?? 0));
+    }
+    if (sortValue === "publication") {
+      return [...list].sort((a, b) => {
+        const aTs = a.postedAt ? new Date(a.postedAt).getTime() : 0;
+        const bTs = b.postedAt ? new Date(b.postedAt).getTime() : 0;
+        return bTs - aTs;
+      });
+    }
+    if (sortValue === "expiry") {
+      return [...list].sort((a, b) => {
+        const aExp = getJobExpirationDate(a);
+        const bExp = getJobExpirationDate(b);
+        const aTs = aExp ? new Date(aExp).getTime() : Number.MAX_SAFE_INTEGER;
+        const bTs = bExp ? new Date(bExp).getTime() : Number.MAX_SAFE_INTEGER;
+        return aTs - bTs;
+      });
+    }
+    return list;
+  }, [jobs, favoritesOnly, sortValue]);
 
   const fetchJobs = useCallback(async () => {
     setLoading(true);
@@ -681,6 +723,17 @@ export default function CandidateDashboardPage() {
                 className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
               />
               <CandidateFilterSelect
+                value={sortValue}
+                options={[
+                  { value: "az", label: "A–Z" },
+                  { value: "match", label: "Matching %" },
+                  { value: "publication", label: "Publication date" },
+                  { value: "expiry", label: "Expiration date" },
+                ]}
+                placeholder="Sort By ..."
+                onChange={(value) => setSortValue(value as typeof sortValue)}
+              />
+              <CandidateFilterSelect
                 value={salesInteractionFormatFilter}
                 options={[
                   { value: "all", label: "All interaction formats" },
@@ -779,7 +832,7 @@ export default function CandidateDashboardPage() {
 
         <div className="flex-1 min-h-0 overflow-hidden">
           <CandidateJobsGrid
-            jobs={favoritesOnly ? jobs.filter((job) => job.favorited) : jobs}
+            jobs={visibleJobs}
             loading={loading}
             onApply={openApplyModal}
             onReport={reportJob}

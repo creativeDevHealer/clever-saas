@@ -12,24 +12,24 @@ const roleContent = {
     title: "Employer / Recruiter",
     subtitle: "Hire sales talent with a structured workflow.",
     points: [
-      "2-step onboarding flow",
+      "3-step onboarding flow",
       "Define 10 mandatory matching criteria per job",
       "Subscription is required before publishing jobs",
     ],
     nextRoute: "/onboarding/employer/step-2",
-    totalSteps: 2,
+    totalSteps: 3,
     Icon: Building2,
   },
   candidate: {
     title: "Candidate (Sales Agent)",
     subtitle: "Get matched with relevant sales opportunities.",
     points: [
-      "4-step onboarding flow",
+      "5-step onboarding flow",
       "Complete 10 mandatory matching criteria once",
       "Professional sales assessment is optional (one-time)",
     ],
     nextRoute: "/onboarding/candidate/step-2",
-    totalSteps: 4,
+    totalSteps: 5,
     Icon: UserRound,
   },
 } as const;
