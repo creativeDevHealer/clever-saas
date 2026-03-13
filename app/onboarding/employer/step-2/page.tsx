@@ -3,8 +3,111 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Camera, Loader2, X } from "lucide-react";
+import { AlertCircle, Camera, Check, ChevronDown, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
+
+const DROPDOWN_OPEN_UP_THRESHOLD = 250;
+
+type AnimatedSelectOption = { value: string; label: string };
+
+function AnimatedSelect({
+  value,
+  options,
+  onChange,
+  placeholder = "Select",
+  "aria-label": ariaLabel,
+}: {
+  value: string;
+  options: AnimatedSelectOption[];
+  onChange: (value: string) => void;
+  placeholder?: string;
+  "aria-label"?: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [openUp, setOpenUp] = useState(false);
+  const [isVisible, setIsVisible] = useState(false);
+  const [shouldRender, setShouldRender] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const selectedOption = options.find((opt) => opt.value === value);
+  const displayValue = selectedOption?.label || placeholder;
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    if (isOpen) document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (isOpen) {
+      setShouldRender(true);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => setIsVisible(true));
+      });
+    } else {
+      setIsVisible(false);
+      const timer = setTimeout(() => setShouldRender(false), 200);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen]);
+
+  const handleToggle = () => {
+    if (!isOpen && containerRef.current && typeof window !== "undefined") {
+      const rect = containerRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      setOpenUp(spaceBelow < DROPDOWN_OPEN_UP_THRESHOLD);
+    }
+    setIsOpen(!isOpen);
+  };
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={handleToggle}
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+        aria-label={ariaLabel}
+        className="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-[#EFF3F8] px-4 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+      >
+        <span className={selectedOption ? "text-slate-900" : "text-slate-400"}>{displayValue}</span>
+        <ChevronDown
+          className={`h-4 w-4 text-slate-400 transition-transform duration-200 shrink-0 ${isOpen ? "rotate-180" : ""}`}
+        />
+      </button>
+      {shouldRender && (
+        <div
+          role="listbox"
+          className={`absolute left-0 z-50 w-full max-h-60 overflow-y-auto overflow-x-hidden rounded-xl border border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.15)] transition-all duration-200 ${openUp ? "bottom-full mb-1" : "top-full mt-1"} ${isVisible ? "translate-y-0 opacity-100" : openUp ? "translate-y-2 opacity-0" : "-translate-y-2 opacity-0"}`}
+        >
+          {options.map((option) => {
+            const selected = option.value === value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => {
+                  onChange(option.value);
+                  setIsOpen(false);
+                }}
+                role="option"
+                aria-selected={selected}
+                className={`flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition-colors ${selected ? "bg-[#F4F7FF] text-slate-900 font-medium" : "bg-white text-slate-700 hover:bg-slate-50"}`}
+              >
+                <span>{option.label}</span>
+                {selected && <Check className="h-4 w-4 text-[#2146f5] shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -120,7 +223,6 @@ export default function EmployerOnboardingStepTwoPage() {
 
   const allRequiredComplete =
     companyName.trim().length > 0 &&
-    companyDescription.trim().length > 0 &&
     logoUrl.trim().length > 0;
 
   const handleContinue = async () => {
@@ -140,6 +242,7 @@ export default function EmployerOnboardingStepTwoPage() {
           companySize: companySize || null,
           companyDescription: companyDescription || null,
           logoUrl: logoUrl || null,
+          onboardingCompleted: true,
         }),
       });
 
@@ -155,7 +258,7 @@ export default function EmployerOnboardingStepTwoPage() {
         return;
       }
 
-      router.push("/onboarding/employer/step-3");
+      router.push("/dashboard/employer");
     } catch {
       setError("Unexpected network error while saving.");
     } finally {
@@ -186,7 +289,17 @@ export default function EmployerOnboardingStepTwoPage() {
             />
           </div>
 
-          <div className="mx-auto mt-12 w-full max-w-[760px] text-left">
+          <div className="mx-auto mt-8 w-full max-w-[760px]">
+            <div className="flex items-center justify-between gap-4">
+              <p className="text-sm font-medium text-slate-600">Step 2 of 2</p>
+              <p className="text-sm font-medium text-slate-500">Last step</p>
+            </div>
+            <div className="mt-2 h-[6px] w-full rounded-full bg-slate-200">
+              <div className="h-[6px] rounded-full bg-[#12C7B1] transition-[width]" style={{ width: "100%" }} />
+            </div>
+          </div>
+
+          <div className="mx-auto mt-8 w-full max-w-[760px] text-left">
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">
               Step 2 - Company details
             </p>
@@ -194,7 +307,7 @@ export default function EmployerOnboardingStepTwoPage() {
               Set your company profile
             </h1>
             <p className="mt-3 text-sm leading-7 text-slate-600">
-              Add your company information and logo. You can complete business & billing in the next step.
+              Add your company information and logo.
             </p>
           </div>
 
@@ -285,24 +398,49 @@ export default function EmployerOnboardingStepTwoPage() {
                   </label>
                   <label className="text-sm font-medium text-slate-700">
                     Industry
-                    <input
+                    <AnimatedSelect
                       value={industry}
-                      onChange={(e) => setIndustry(e.target.value)}
-                      className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      options={[
+                        { value: "Software Engineering", label: "Software Engineering" },
+                        { value: "Healthcare", label: "Healthcare" },
+                        { value: "Finance & Banking", label: "Finance & Banking" },
+                        { value: "Retail", label: "Retail" },
+                        { value: "Manufacturing", label: "Manufacturing" },
+                        { value: "Professional Services", label: "Professional Services" },
+                        { value: "Media & Communications", label: "Media & Communications" },
+                        { value: "Education", label: "Education" },
+                        { value: "Real Estate", label: "Real Estate" },
+                        { value: "Energy & Utilities", label: "Energy & Utilities" },
+                        { value: "Transportation & Logistics", label: "Transportation & Logistics" },
+                        { value: "Hospitality", label: "Hospitality" },
+                        { value: "Construction", label: "Construction" },
+                        { value: "Other", label: "Other" },
+                      ]}
+                      onChange={setIndustry}
+                      placeholder="Select industry"
+                      aria-label="Industry"
                     />
                   </label>
                   <label className="text-sm font-medium text-slate-700">
                     Company size
-                    <input
+                    <AnimatedSelect
                       value={companySize}
-                      onChange={(e) => setCompanySize(e.target.value)}
-                      className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      placeholder="e.g. 10-50"
+                      options={[
+                        { value: "1-10", label: "1-10 employees" },
+                        { value: "11-50", label: "11-50 employees" },
+                        { value: "51-200", label: "51-200 employees" },
+                        { value: "201-500", label: "201-500 employees" },
+                        { value: "501-1000", label: "501-1000 employees" },
+                        { value: "1001+", label: "1001+ employees" },
+                      ]}
+                      onChange={setCompanySize}
+                      placeholder="Select size"
+                      aria-label="Company size"
                     />
                   </label>
                 </div>
                 <label className="block w-full text-sm font-medium text-slate-700">
-                  <RequiredFieldLabel>Company Description</RequiredFieldLabel>
+                  <span className="text-sm font-medium text-slate-700 mt-0.5">Company Description</span>
                   <textarea
                     value={companyDescription}
                     onChange={(e) => setCompanyDescription(e.target.value)}
@@ -336,16 +474,10 @@ export default function EmployerOnboardingStepTwoPage() {
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(96,106,194,0.45),transparent_55%)]" />
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
-            <div className="mt-6 w-full">
-              <div className="h-[6px] w-full rounded-full bg-white/80">
-                <div className="ml-auto h-[6px] w-1/2 rounded-full bg-[#12C7B1]" />
-              </div>
-            </div>
-            <p className="text-sm font-medium text-white/80">Step 2 of 3</p>
             <div className="w-full space-y-2">
               <p className="text-[26px] font-semibold">Company details</p>
               <p className="text-sm text-white/80">
-                Add your company information and logo. Business & billing next.
+                Add your company information and logo.
               </p>
             </div>
           </div>

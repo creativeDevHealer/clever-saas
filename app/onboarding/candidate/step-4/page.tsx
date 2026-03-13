@@ -71,10 +71,10 @@ function MultiSelect({ value, options, onChange, placeholder = "Select" }: Multi
       <button
         type="button"
         onClick={handleToggle}
-        className="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+        className="mt-2 flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
       >
-        <span className={selectedOptions.length > 0 ? "text-slate-700" : "text-slate-400"}>{displayValue}</span>
-        <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+        <span className={`min-w-0 flex-1 truncate text-left ${selectedOptions.length > 0 ? "text-slate-700" : "text-slate-400"}`} title={displayValue}>{displayValue}</span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`} />
       </button>
       {isOpen && (
         <div className={`absolute z-40 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg ${openUp ? "bottom-full mb-1" : "top-full mt-1"}`}>
@@ -206,7 +206,10 @@ export default function CandidateOnboardingStepFourPage() {
     );
   }
 
-  const progressPercent = "67%";
+  const totalSteps = 5;
+  const currentStep = 4;
+  const stepsRemaining = totalSteps - currentStep;
+  const progressPercent = `${(currentStep / totalSteps) * 100}%`;
 
   return (
     <div className="min-h-screen bg-[#F7F8FB] text-slate-900">
@@ -222,7 +225,16 @@ export default function CandidateOnboardingStepFourPage() {
               className="h-6 w-auto"
             />
           </div>
-          <div className="mx-auto mt-12 w-full max-w-[760px] text-left">
+          <div className="mx-auto mt-8 w-full max-w-[760px]">
+            <div className="flex items-center justify-between gap-4">
+              <p className="text-sm font-medium text-slate-600">Step 4 of 5</p>
+              <p className="text-sm font-medium text-slate-500">1 step remaining</p>
+            </div>
+            <div className="mt-2 h-[6px] w-full rounded-full bg-slate-200">
+              <div className="h-[6px] rounded-full bg-[#12C7B1] transition-[width]" style={{ width: progressPercent }} />
+            </div>
+          </div>
+          <div className="mx-auto mt-8 w-full max-w-[760px] text-left">
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">Step 4 - Compensation & preferences</p>
             <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">Compensation and benefits</h1>
             <p className="mt-3 text-sm leading-7 text-slate-600">
@@ -300,12 +312,6 @@ export default function CandidateOnboardingStepFourPage() {
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(96,106,194,0.45),transparent_55%)]" />
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
-            <div className="mt-6 w-full">
-              <div className="h-[6px] w-full rounded-full bg-white/80">
-                <div className="ml-auto h-[6px] rounded-full bg-[#12C7B1] transition-[width]" style={{ width: progressPercent }} />
-              </div>
-            </div>
-            <p className="text-sm font-medium text-white/80">Step 4 of 5</p>
             <div className="w-full space-y-2">
               <p className="text-[26px] font-semibold">Compensation & preferences</p>
               <p className="text-base text-white/80">Salary expectations, languages, and benefits.</p>

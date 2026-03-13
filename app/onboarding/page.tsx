@@ -12,7 +12,7 @@ const roleContent = {
     title: "Employer / Recruiter",
     subtitle: "Hire sales talent with a structured workflow.",
     points: [
-      "3-step onboarding flow",
+      "2-step onboarding flow",
       "Define 10 mandatory matching criteria per job",
       "Subscription is required before publishing jobs",
     ],
@@ -184,7 +184,7 @@ export default function OnboardingStepOnePage() {
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
 
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
-            <div className="mt-6 w-full">
+            {/* <div className="mt-6 w-full">
               <div className="h-[6px] w-full rounded-full bg-white/80">
                 <div
                   className="ml-auto h-[6px] rounded-full bg-[#12C7B1] transition-[width]"
@@ -194,11 +194,11 @@ export default function OnboardingStepOnePage() {
             </div>
             <p className="text-sm font-medium text-white/80">
               Step 1 of {selectedConfig.totalSteps}
-            </p>
+            </p> */}
             <div className="w-full space-y-2">
               <p className="text-[26px] font-semibold">Define account type</p>
               <p className="text-base text-white/80">
-                Candidate flow: 4 steps
+                Candidate flow: 5 steps
                 <br />
                 Employer flow: 2 steps
               </p>

@@ -29,6 +29,7 @@ export default function CandidateOnboardingStepFivePage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [skipping, setSkipping] = useState(false);
   const [uploadingKind, setUploadingKind] = useState<UploadKind | null>(null);
   const [error, setError] = useState("");
   const [about, setAbout] = useState("");
@@ -115,8 +116,12 @@ export default function CandidateOnboardingStepFivePage() {
     return payload.url;
   };
 
+  const canContinue =
+    about.trim().length > 0 &&
+    achievements.trim().length > 0;
+
   const handleContinue = async () => {
-    if (saving) return;
+    if (saving || !canContinue) return;
     setSaving(true);
     setError("");
     try {
@@ -171,6 +176,36 @@ export default function CandidateOnboardingStepFivePage() {
     }
   };
 
+  const handleSkip = async () => {
+    if (skipping || saving) return;
+    setSkipping(true);
+    setError("");
+    try {
+      const response = await fetch("/api/onboarding/candidate", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          onboardingStep: 5,
+          onboardingCompleted: true,
+        }),
+      });
+      if (response.status === 401) {
+        router.push("/");
+        return;
+      }
+      if (!response.ok) {
+        const payload = (await response.json()) as { error?: string };
+        setError(payload.error ?? "Failed to complete onboarding.");
+        return;
+      }
+      router.push("/dashboard/candidate");
+    } catch {
+      setError("Unexpected network error.");
+    } finally {
+      setSkipping(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#F7F8FB] text-slate-900">
       <div className="flex min-h-screen flex-col lg:flex-row">
@@ -185,7 +220,16 @@ export default function CandidateOnboardingStepFivePage() {
               className="h-6 w-auto"
             />
           </div>
-          <div className="mx-auto mt-12 w-full max-w-[700px] text-left">
+          <div className="mx-auto mt-8 w-full max-w-[700px]">
+            <div className="flex items-center justify-between gap-4">
+              <p className="text-sm font-medium text-slate-600">Step 5 of 5</p>
+              <p className="text-sm font-medium text-slate-500">Last step</p>
+            </div>
+            <div className="mt-2 h-[6px] w-full rounded-full bg-slate-200">
+              <div className="h-[6px] rounded-full bg-[#12C7B1] transition-[width]" style={{ width: "100%" }} />
+            </div>
+          </div>
+          <div className="mx-auto mt-8 w-full max-w-[700px] text-left">
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">
               Step 5 - Professional Profile (Optional)
             </p>
@@ -330,11 +374,11 @@ export default function CandidateOnboardingStepFivePage() {
               </div>
             </div> */}
           </div>
-          <div className="mx-auto mt-10 flex w-full max-w-[700px] items-center gap-4">
+          <div className="mx-auto mt-10 flex w-full max-w-[700px] flex-wrap items-center gap-4">
             <button
               type="button"
               onClick={handleContinue}
-              disabled={saving || loading || Boolean(uploadingKind)}
+              disabled={!canContinue || saving || skipping || loading || Boolean(uploadingKind)}
               className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
             >
               {saving ? "Saving..." : "Continue"}
@@ -342,9 +386,18 @@ export default function CandidateOnboardingStepFivePage() {
             <button
               type="button"
               onClick={() => router.push("/onboarding/candidate/step-4")}
-              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer"
+              disabled={saving || skipping}
+              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
             >
               Back
+            </button>
+            <button
+              type="button"
+              onClick={handleSkip}
+              disabled={saving || skipping || loading || Boolean(uploadingKind)}
+              className="inline-flex h-11 items-center justify-center rounded-full border border-slate-300 px-10 text-sm font-semibold text-slate-600 cursor-pointer hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              {skipping ? "Skipping ..." : "Skip"}
             </button>
           </div>
         </section>
@@ -352,12 +405,6 @@ export default function CandidateOnboardingStepFivePage() {
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(96,106,194,0.45),transparent_55%)]" />
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
-            <div className="mt-6 w-full">
-              <div className="h-[6px] w-full rounded-full bg-white/80">
-                <div className="ml-auto h-[6px] w-full rounded-full bg-[#12C7B1]" />
-              </div>
-            </div>
-            <p className="text-sm font-medium text-white/80">Step 5 of 5</p>
             <div className="w-full space-y-2">
               <p className="text-[26px] font-semibold">Profile and assessment</p>
               <p className="text-sm text-white/80">

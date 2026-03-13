@@ -129,7 +129,16 @@ export default function CandidateOnboardingStepSixPage() {
               className="h-6 w-auto"
             />
           </div>
-          <div className="mx-auto mt-12 w-full max-w-[700px] text-left">
+          <div className="mx-auto mt-8 w-full max-w-[700px]">
+            <div className="flex items-center justify-between gap-4">
+              <p className="text-sm font-medium text-slate-600">Step 6 of 6</p>
+              <p className="text-sm font-medium text-slate-500">1 step remaining</p>
+            </div>
+            <div className="mt-2 h-[6px] w-full rounded-full bg-slate-200">
+              <div className="h-[6px] rounded-full bg-[#12C7B1] transition-[width]" style={{ width: "100%" }} />
+            </div>
+          </div>
+          <div className="mx-auto mt-8 w-full max-w-[700px] text-left">
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">
               Step 6 - Optional Enrichment
             </p>
@@ -284,12 +293,6 @@ export default function CandidateOnboardingStepSixPage() {
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(96,106,194,0.45),transparent_55%)]" />
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
-            <div className="mt-6 w-full">
-              <div className="h-[6px] w-full rounded-full bg-white/80">
-                <div className="ml-auto h-[6px] w-full rounded-full bg-[#12C7B1]" />
-              </div>
-            </div>
-            <p className="text-sm font-medium text-white/80">Step 6 of 6</p>
             <div className="w-full space-y-2">
               <p className="text-[26px] font-semibold">Optional records</p>
               <p className="text-sm text-white/80">

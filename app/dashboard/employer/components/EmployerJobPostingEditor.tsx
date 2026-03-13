@@ -502,12 +502,12 @@ function AnimatedMultiSelect({
       <button
         type="button"
         onClick={handleToggle}
-        className={`mt-2 flex h-11 w-full items-center justify-between gap-2 rounded-xl border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${error ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"
+        className={`mt-2 flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${error ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"
           }`}
         aria-expanded={isOpen}
         aria-haspopup="listbox"
       >
-        <span className={`min-w-0 flex-1 truncate text-right ${selectedOptions.length > 0 ? "text-slate-900" : "text-slate-500"}`}>
+        <span className={`min-w-0 flex-1 truncate text-right ${selectedOptions.length > 0 ? "text-slate-900" : "text-slate-500"}`} title={displayValue}>
           {displayValue}
         </span>
         <ChevronDown
