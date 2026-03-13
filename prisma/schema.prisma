@@ -223,6 +223,7 @@ model JobPosting {
   totalSalary               Int?
   status                    JobStatus              @default(DRAFT)
   mandatoryCriteriaCount    Int                    @default(0)
+  editorMode                String?                // "REGULAR" | "ADVANCED" - which editor view was used
   publishedAt               DateTime?
   expiresAt                 DateTime?
   viewsCount                Int                    @default(0)

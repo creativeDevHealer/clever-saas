@@ -74,6 +74,7 @@ export type EmployerPosting = {
   publishedAt: string | null;
   expiresAt: string | null;
   status: EmployerPostingStatus;
+  editorMode?: "regular" | "advanced" | null;
 };
 
 export type EmployerSubscription = {

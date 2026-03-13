@@ -110,6 +110,7 @@ export const createJobSchema = z.object({
   coachingRoutineCoachType: z.string().optional().nullable(),
   totalSalary: z.number().int().nonnegative().optional().nullable(),
   status: z.enum(["DRAFT", "PENDING_PAYMENT", "LIVE", "CLOSED", "EXPIRED"]).optional(),
+  editorMode: z.enum(["REGULAR", "ADVANCED"]).optional().nullable(),
 });
 
 export const updateJobSchema = createJobSchema.partial().extend({

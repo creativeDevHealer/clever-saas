@@ -1,4 +1,3 @@
-import { JobStatus, NotificationType, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
@@ -66,7 +65,7 @@ export async function GET(_request: Request, { params }: Params) {
     }
 
     if (
-      auth.user.role === UserRole.EMPLOYER &&
+      auth.user.role === "EMPLOYER" &&
       auth.user.employer &&
       job.employerId !== auth.user.employer.id
     ) {
@@ -74,7 +73,7 @@ export async function GET(_request: Request, { params }: Params) {
     }
 
     // For candidates, handle anonymous company information
-    const isAnonymous = auth.user.role === UserRole.CANDIDATE && job.employer.companyAnonymous;
+    const isAnonymous = auth.user.role === "CANDIDATE" && job.employer.companyAnonymous;
 
     const jobResponse: any = {
       ...job,
@@ -105,7 +104,7 @@ export async function GET(_request: Request, { params }: Params) {
 
 export async function PATCH(request: Request, { params }: Params) {
   const context = createApiRequestContext(request, "/api/jobs/[id]");
-  const auth = await requireSession([UserRole.EMPLOYER]);
+  const auth = await requireSession(["EMPLOYER"]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") {
       return unauthorizedResponse();
@@ -167,7 +166,7 @@ export async function PATCH(request: Request, { params }: Params) {
     }) as {
       id: string;
       employerId: string;
-      status: JobStatus;
+      status: string;
       adVisibility: string | null;
       title: string;
       description: string | null;
@@ -263,14 +262,14 @@ export async function PATCH(request: Request, { params }: Params) {
 
     const mandatoryCriteriaCount = countMandatoryCriteria(nextCriteria);
     const inferredStatus =
-      existing.status === JobStatus.DRAFT || existing.status === JobStatus.PENDING_PAYMENT
+      existing.status === "DRAFT" || existing.status === "PENDING_PAYMENT"
         ? mandatoryCriteriaCount >= 10
-          ? JobStatus.PENDING_PAYMENT
-          : JobStatus.DRAFT
+          ? "PENDING_PAYMENT"
+          : "DRAFT"
         : existing.status;
 
-    const requestedStatus = parsed.data.status as JobStatus | undefined;
-    if (requestedStatus === JobStatus.PENDING_PAYMENT && mandatoryCriteriaCount < 10) {
+    const requestedStatus = parsed.data.status as string | undefined;
+    if (requestedStatus === "PENDING_PAYMENT" && mandatoryCriteriaCount < 10) {
       return jsonError(
         context,
         400,
@@ -377,10 +376,13 @@ export async function PATCH(request: Request, { params }: Params) {
         ...(hasOwn("totalSalary")
           ? { totalSalary: parsed.data.totalSalary ?? null }
           : {}),
+        ...(hasOwn("editorMode")
+          ? { editorMode: parsed.data.editorMode ?? null }
+          : {}),
         mandatoryCriteriaCount,
-        status: requestedStatus === JobStatus.DRAFT
-          ? JobStatus.DRAFT
-          : (requestedStatus ?? inferredStatus),
+        status: (requestedStatus === "DRAFT"
+          ? "DRAFT"
+          : (requestedStatus ?? inferredStatus)) as "DRAFT" | "PENDING_PAYMENT" | "LIVE" | "CLOSED" | "EXPIRED",
       },
     });
 
@@ -389,12 +391,12 @@ export async function PATCH(request: Request, { params }: Params) {
     if (existing.status !== updated.status || existing.title !== updated.title || existing.adVisibility !== nextAdVisibility) {
       const notifications: Array<{
         userId: string;
-        type: NotificationType;
+        type: string;
         title: string;
         body: string;
       }> = [];
 
-      if (updated.status === JobStatus.LIVE && existing.status !== JobStatus.LIVE) {
+      if (updated.status === "LIVE" && existing.status !== "LIVE") {
         const threshold = getMatchThreshold();
         const candidateMatches = await prisma.candidateJobMatch.findMany({
           where: {
@@ -412,14 +414,14 @@ export async function PATCH(request: Request, { params }: Params) {
         for (const match of candidateMatches) {
           notifications.push({
             userId: match.candidate.userId,
-            type: NotificationType.MATCH_UPDATE,
+            type: "MATCH_UPDATE",
             title: "New matching job is now live",
             body: `A role matching your profile is now live: "${updated.title}".`,
           });
         }
       }
 
-      if (updated.status === JobStatus.EXPIRED && existing.status !== JobStatus.EXPIRED) {
+      if (updated.status === "EXPIRED" && existing.status !== "EXPIRED") {
         const applicantUsers = await prisma.application.findMany({
           where: { jobId: updated.id },
           select: { candidateUserId: true },
@@ -429,7 +431,7 @@ export async function PATCH(request: Request, { params }: Params) {
         for (const applicant of applicantUsers) {
           notifications.push({
             userId: applicant.candidateUserId,
-            type: NotificationType.EXPIRY,
+            type: "EXPIRY",
             title: "Job posting expired",
             body: `The job "${updated.title}" is no longer accepting applications.`,
           });
@@ -437,8 +439,8 @@ export async function PATCH(request: Request, { params }: Params) {
       }
 
       if (
-        existing.status === JobStatus.LIVE &&
-        updated.status === JobStatus.LIVE &&
+        existing.status === "LIVE" &&
+        updated.status === "LIVE" &&
         (existing.title !== updated.title || existing.adVisibility !== nextAdVisibility)
       ) {
         const applicantUsers = await prisma.application.findMany({
@@ -450,7 +452,7 @@ export async function PATCH(request: Request, { params }: Params) {
         for (const applicant of applicantUsers) {
           notifications.push({
             userId: applicant.candidateUserId,
-            type: NotificationType.MATCH_UPDATE,
+            type: "MATCH_UPDATE",
             title: "Job posting was updated",
             body: `A posting you applied for was updated: "${updated.title}".`,
           });
@@ -459,7 +461,12 @@ export async function PATCH(request: Request, { params }: Params) {
 
       if (notifications.length > 0) {
         await prisma.notification.createMany({
-          data: notifications,
+          data: notifications as Array<{
+            userId: string;
+            type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY";
+            title: string;
+            body: string;
+          }>,
         });
       }
     }
@@ -476,7 +483,7 @@ export async function PATCH(request: Request, { params }: Params) {
 
 export async function DELETE(_request: Request, { params }: Params) {
   const context = createApiRequestContext(_request, "/api/jobs/[id]");
-  const auth = await requireSession([UserRole.EMPLOYER]);
+  const auth = await requireSession(["EMPLOYER"]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") {
       return unauthorizedResponse();

@@ -164,6 +164,12 @@ function mapPostingFromApi(job: JobApiItem): EmployerPosting {
     publishedAt: job.publishedAt ?? null,
     expiresAt: job.expiresAt ?? null,
     status: mapStatus(job.status),
+    editorMode:
+      (job as { editorMode?: string | null }).editorMode?.toUpperCase() === "ADVANCED"
+        ? "advanced"
+        : (job as { editorMode?: string | null }).editorMode?.toUpperCase() === "REGULAR"
+          ? "regular"
+          : null,
   };
 }
 

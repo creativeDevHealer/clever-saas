@@ -315,6 +315,7 @@ export async function POST(request: Request) {
       totalSalary: parsed.data.totalSalary ?? null,
       mandatoryCriteriaCount,
       status: finalStatus,
+      editorMode: parsed.data.editorMode ?? null,
     };
     // iconUrl was removed from schema; strip if present (e.g. stale client/cache)
     delete (createData as Record<string, unknown>).iconUrl;
