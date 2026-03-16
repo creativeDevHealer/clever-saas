@@ -10,6 +10,7 @@ import { type EmployerPosting } from "./ads-types";
 import {
   CUSTOMER_TYPE_OPTIONS,
   EMPLOYMENT_TYPE_OPTIONS,
+  JOB_REGION_OPTIONS,
   LANGUAGE_OPTIONS,
   LEAD_ORIGIN_OPTIONS,
   parseMultiSelect,
@@ -79,14 +80,6 @@ const adVisibilityOptions = [
 const adDurationOptions = [
   { value: "2", label: "2 weeks" },
   { value: "4", label: "4 weeks" },
-];
-
-const jobRegionOptions = [
-  { value: "central_israel", label: "Central Israel" },
-  { value: "northern_israel", label: "Northern Israel" },
-  { value: "southern_israel", label: "Southern Israel" },
-  { value: "jerusalem_area", label: "Jerusalem Area" },
-  { value: "work_from_home", label: "Work from Home" },
 ];
 
 const salesInteractionFormatOptions = [
@@ -562,7 +555,11 @@ function buildInitialForm(initialPosting?: EmployerPosting | null): FormState {
     adVisibility: initialPosting.adVisibility ?? (initialPosting.anonymous ? "Anonymous" : "Public"),
     adDuration: initialPosting.adDuration != null ? String(initialPosting.adDuration) : "",
     minimumRequirements: initialPosting.minimumRequirements ?? "",
-    jobRegion: initialPosting.jobRegion && initialPosting.jobRegion !== "-" ? initialPosting.jobRegion : (initialPosting.region && initialPosting.region !== "-" ? initialPosting.region : ""),
+    jobRegion: (() => {
+      const raw = initialPosting.jobRegion && initialPosting.jobRegion !== "-" ? initialPosting.jobRegion : (initialPosting.region && initialPosting.region !== "-" ? initialPosting.region : "");
+      const legacyMap: Record<string, string> = { central_israel: "center", northern_israel: "north", southern_israel: "south", jerusalem_area: "jerusalem", work_from_home: "remote" };
+      return raw ? (legacyMap[raw] ?? raw) : "";
+    })(),
     salesInteractionFormat: initialPosting.salesInteractionFormat ?? "",
     employmentScope: initialPosting.employmentScope ?? initialPosting.employmentExtent ?? "",
     languagesRequired: parseMultiSelect(initialPosting.languagesRequired ?? initialPosting.languages),
@@ -932,7 +929,7 @@ export default function EmployerJobPostingEditor({
                   <RequiredFieldLabel>Job Region</RequiredFieldLabel>
                   <AnimatedSelect
                     value={formik.values.jobRegion}
-                    options={jobRegionOptions}
+                    options={JOB_REGION_OPTIONS}
                     error={!!(formik.touched.jobRegion && formik.errors.jobRegion)}
                     onChange={async (value) => {
                       formik.setFieldTouched("jobRegion", true);
@@ -1232,7 +1229,7 @@ export default function EmployerJobPostingEditor({
                     <RequiredFieldLabel>Job Region</RequiredFieldLabel>
                     <AnimatedSelect
                       value={formik.values.jobRegion}
-                      options={jobRegionOptions}
+                      options={JOB_REGION_OPTIONS}
                       error={!!(formik.touched.jobRegion && formik.errors.jobRegion)}
                       onChange={async (value) => {
                         formik.setFieldTouched("jobRegion", true);
