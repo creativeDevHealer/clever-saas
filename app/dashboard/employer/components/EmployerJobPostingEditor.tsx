@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Check, ChevronDown, Loader2, Rocket, X } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, Loader2, Rocket, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { useFormik } from "formik";
 import * as Yup from "yup";
@@ -608,6 +608,9 @@ export default function EmployerJobPostingEditor({
   const [savingDraft, setSavingDraft] = useState(false);
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [editorView, setEditorView] = useState<"regular" | "advanced">("regular");
+  const [aiFillModalOpen, setAiFillModalOpen] = useState(false);
+  const [aiFillDescription, setAiFillDescription] = useState("");
+  const [aiFillLoading, setAiFillLoading] = useState(false);
 
   const formik = useFormik<FormState>({
     initialValues: buildInitialForm(initialPosting),
@@ -725,10 +728,10 @@ export default function EmployerJobPostingEditor({
     if (open) {
       setCurrentStep(1);
       if (initialPosting) {
-      const initialValues = buildInitialForm(initialPosting);
-      formik.setValues(initialValues);
-      formik.setTouched({});
-      formik.setErrors({});
+        const initialValues = buildInitialForm(initialPosting);
+        formik.setValues(initialValues);
+        formik.setTouched({});
+        formik.setErrors({});
       }
     }
   }, [initialPosting, open]);
@@ -806,6 +809,15 @@ export default function EmployerJobPostingEditor({
             </p>
           </div>
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setAiFillModalOpen(true)}
+              className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-100/80 px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-200/80 hover:border-slate-300 cursor-pointer"
+              dir="rtl"
+            >
+              <Sparkles className="h-4 w-4" />
+              Fill with AI
+            </button>
             <div className="flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5" role="group" aria-label="Editor view">
               <button
                 type="button"
@@ -821,15 +833,15 @@ export default function EmployerJobPostingEditor({
               >
                 Advanced
               </button>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
-            aria-label="Close dialog"
-          >
-            <X className="h-4 w-4" />
-          </button>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+              aria-label="Close dialog"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
         </div>
 
@@ -1068,147 +1080,147 @@ export default function EmployerJobPostingEditor({
                     <p className="mt-1 text-xs text-red-600">{formik.errors.averageTotalCompensation}</p>
                   )}
                 </label>
-                  </div>
+              </div>
             )}
 
             {editorView === "advanced" && currentStep === 1 && (
               <>
-            <div className="grid gap-4 md:grid-cols-2">
-              <label>
-                <RequiredFieldLabel>Job Title</RequiredFieldLabel>
-                <input
-                  name="title"
-                  value={formik.values.title}
-                  onChange={async (e) => {
-                    formik.handleChange(e);
-                    formik.setFieldTouched("title", true);
-                    await formik.validateField("title");
-                    if (e.target.value.trim()) {
-                      formik.setFieldError("title", undefined);
-                    }
-                  }}
-                  onBlur={formik.handleBlur}
-                  className={`mt-2 h-11 w-full rounded-xl border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${formik.touched.title && formik.errors.title
-                    ? "border-red-300 bg-red-50"
-                    : "border-slate-200 bg-[#F6F8FC]"
-                    }`}
-                  placeholder="Type Here"
-                />
-                {formik.touched.title && formik.errors.title && (
-                  <p className="mt-1 text-xs text-red-600">{formik.errors.title}</p>
-                )}
-              </label>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <label>
+                    <RequiredFieldLabel>Job Title</RequiredFieldLabel>
+                    <input
+                      name="title"
+                      value={formik.values.title}
+                      onChange={async (e) => {
+                        formik.handleChange(e);
+                        formik.setFieldTouched("title", true);
+                        await formik.validateField("title");
+                        if (e.target.value.trim()) {
+                          formik.setFieldError("title", undefined);
+                        }
+                      }}
+                      onBlur={formik.handleBlur}
+                      className={`mt-2 h-11 w-full rounded-xl border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${formik.touched.title && formik.errors.title
+                        ? "border-red-300 bg-red-50"
+                        : "border-slate-200 bg-[#F6F8FC]"
+                        }`}
+                      placeholder="Type Here"
+                    />
+                    {formik.touched.title && formik.errors.title && (
+                      <p className="mt-1 text-xs text-red-600">{formik.errors.title}</p>
+                    )}
+                  </label>
 
-              <label>
-                <RequiredFieldLabel>Required Experience</RequiredFieldLabel>
-                <AnimatedSelect
-                  value={formik.values.requiredExperience}
-                  options={requiredExperienceOptions}
-                  error={!!(formik.touched.requiredExperience && formik.errors.requiredExperience)}
-                  onChange={async (value) => {
-                    formik.setFieldTouched("requiredExperience", true);
-                    await formik.setFieldValue("requiredExperience", value, true);
-                    if (value) {
-                      formik.setFieldError("requiredExperience", undefined);
-                    }
-                  }}
-                />
-                {formik.touched.requiredExperience && formik.errors.requiredExperience && (
-                  <p className="mt-1 text-xs text-red-600">{formik.errors.requiredExperience}</p>
-                )}
-              </label>
+                  <label>
+                    <RequiredFieldLabel>Required Experience</RequiredFieldLabel>
+                    <AnimatedSelect
+                      value={formik.values.requiredExperience}
+                      options={requiredExperienceOptions}
+                      error={!!(formik.touched.requiredExperience && formik.errors.requiredExperience)}
+                      onChange={async (value) => {
+                        formik.setFieldTouched("requiredExperience", true);
+                        await formik.setFieldValue("requiredExperience", value, true);
+                        if (value) {
+                          formik.setFieldError("requiredExperience", undefined);
+                        }
+                      }}
+                    />
+                    {formik.touched.requiredExperience && formik.errors.requiredExperience && (
+                      <p className="mt-1 text-xs text-red-600">{formik.errors.requiredExperience}</p>
+                    )}
+                  </label>
 
-              <label>
-                <RequiredFieldLabel>Ad Visibility</RequiredFieldLabel>
-                <AnimatedSelect
-                  value={formik.values.adVisibility}
-                  options={adVisibilityOptions}
-                  error={!!(formik.touched.adVisibility && formik.errors.adVisibility)}
-                  onChange={async (value) => {
-                    formik.setFieldTouched("adVisibility", true);
-                    await formik.setFieldValue("adVisibility", value, true);
-                    if (value) {
-                      formik.setFieldError("adVisibility", undefined);
-                    }
-                  }}
-                />
-                {formik.touched.adVisibility && formik.errors.adVisibility && (
-                  <p className="mt-1 text-xs text-red-600">{formik.errors.adVisibility}</p>
-                )}
-              </label>
+                  <label>
+                    <RequiredFieldLabel>Ad Visibility</RequiredFieldLabel>
+                    <AnimatedSelect
+                      value={formik.values.adVisibility}
+                      options={adVisibilityOptions}
+                      error={!!(formik.touched.adVisibility && formik.errors.adVisibility)}
+                      onChange={async (value) => {
+                        formik.setFieldTouched("adVisibility", true);
+                        await formik.setFieldValue("adVisibility", value, true);
+                        if (value) {
+                          formik.setFieldError("adVisibility", undefined);
+                        }
+                      }}
+                    />
+                    {formik.touched.adVisibility && formik.errors.adVisibility && (
+                      <p className="mt-1 text-xs text-red-600">{formik.errors.adVisibility}</p>
+                    )}
+                  </label>
 
-              <label>
-                <RequiredFieldLabel>Ad Duration</RequiredFieldLabel>
-                <AnimatedSelect
-                  value={formik.values.adDuration}
-                  options={adDurationOptions}
-                  error={!!(formik.touched.adDuration && formik.errors.adDuration)}
-                  onChange={async (value) => {
-                    formik.setFieldTouched("adDuration", true);
-                    await formik.setFieldValue("adDuration", value, true);
-                    if (value) {
-                      formik.setFieldError("adDuration", undefined);
-                    }
-                  }}
-                />
-                {formik.touched.adDuration && formik.errors.adDuration && (
-                  <p className="mt-1 text-xs text-red-600">{formik.errors.adDuration}</p>
-                )}
-              </label>
+                  <label>
+                    <RequiredFieldLabel>Ad Duration</RequiredFieldLabel>
+                    <AnimatedSelect
+                      value={formik.values.adDuration}
+                      options={adDurationOptions}
+                      error={!!(formik.touched.adDuration && formik.errors.adDuration)}
+                      onChange={async (value) => {
+                        formik.setFieldTouched("adDuration", true);
+                        await formik.setFieldValue("adDuration", value, true);
+                        if (value) {
+                          formik.setFieldError("adDuration", undefined);
+                        }
+                      }}
+                    />
+                    {formik.touched.adDuration && formik.errors.adDuration && (
+                      <p className="mt-1 text-xs text-red-600">{formik.errors.adDuration}</p>
+                    )}
+                  </label>
 
-              <label className="md:col-span-2">
-                <RequiredFieldLabel>Job Description</RequiredFieldLabel>
-                <textarea
-                  name="description"
-                  rows={3}
-                  value={formik.values.description}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className="mt-2 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                  placeholder="Type Here"
-                />
-              </label>
+                  <label className="md:col-span-2">
+                    <RequiredFieldLabel>Job Description</RequiredFieldLabel>
+                    <textarea
+                      name="description"
+                      rows={3}
+                      value={formik.values.description}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      className="mt-2 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="Type Here"
+                    />
+                  </label>
 
-              <label className="md:col-span-2">
-                <span className="text-sm font-medium text-slate-700">Key Responsibilities</span>
-                <textarea
-                  name="keyResponsibilities"
-                  rows={3}
-                  value={formik.values.keyResponsibilities}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className="mt-2 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                  placeholder="Type Here"
-                />
-              </label>
+                  <label className="md:col-span-2">
+                    <span className="text-sm font-medium text-slate-700">Key Responsibilities</span>
+                    <textarea
+                      name="keyResponsibilities"
+                      rows={3}
+                      value={formik.values.keyResponsibilities}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      className="mt-2 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="Type Here"
+                    />
+                  </label>
 
-              <label className="md:col-span-2">
-                <RequiredFieldLabel>Minimum Requirements</RequiredFieldLabel>
-                <textarea
-                  name="minimumRequirements"
-                  rows={3}
-                  value={formik.values.minimumRequirements}
-                  onChange={async (e) => {
-                    formik.handleChange(e);
-                    formik.setFieldTouched("minimumRequirements", true);
-                    await formik.validateField("minimumRequirements");
-                    if (e.target.value.trim()) {
-                      formik.setFieldError("minimumRequirements", undefined);
-                    }
-                  }}
-                  onBlur={formik.handleBlur}
-                  className={`mt-2 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${formik.touched.minimumRequirements && formik.errors.minimumRequirements
-                    ? "border-red-300 bg-red-50"
-                    : "border-slate-200 bg-[#F6F8FC]"
-                    }`}
-                  placeholder="Type Here"
-                />
-                {formik.touched.minimumRequirements && formik.errors.minimumRequirements && (
-                  <p className="mt-1 text-xs text-red-600">
-                    {String(formik.errors.minimumRequirements)}
-                  </p>
-                )}
-              </label>
+                  <label className="md:col-span-2">
+                    <RequiredFieldLabel>Minimum Requirements</RequiredFieldLabel>
+                    <textarea
+                      name="minimumRequirements"
+                      rows={3}
+                      value={formik.values.minimumRequirements}
+                      onChange={async (e) => {
+                        formik.handleChange(e);
+                        formik.setFieldTouched("minimumRequirements", true);
+                        await formik.validateField("minimumRequirements");
+                        if (e.target.value.trim()) {
+                          formik.setFieldError("minimumRequirements", undefined);
+                        }
+                      }}
+                      onBlur={formik.handleBlur}
+                      className={`mt-2 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${formik.touched.minimumRequirements && formik.errors.minimumRequirements
+                        ? "border-red-300 bg-red-50"
+                        : "border-slate-200 bg-[#F6F8FC]"
+                        }`}
+                      placeholder="Type Here"
+                    />
+                    {formik.touched.minimumRequirements && formik.errors.minimumRequirements && (
+                      <p className="mt-1 text-xs text-red-600">
+                        {String(formik.errors.minimumRequirements)}
+                      </p>
+                    )}
+                  </label>
                 </div>
               </>
             )}
@@ -1216,24 +1228,24 @@ export default function EmployerJobPostingEditor({
             {editorView === "advanced" && currentStep === 2 && (
               <>
                 <div className="grid gap-4 md:grid-cols-2">
-              <label>
-                <RequiredFieldLabel>Job Region</RequiredFieldLabel>
-                <AnimatedSelect
-                  value={formik.values.jobRegion}
-                  options={jobRegionOptions}
-                  error={!!(formik.touched.jobRegion && formik.errors.jobRegion)}
-                  onChange={async (value) => {
-                    formik.setFieldTouched("jobRegion", true);
-                    await formik.setFieldValue("jobRegion", value, true);
-                    if (value) {
-                      formik.setFieldError("jobRegion", undefined);
-                    }
-                  }}
-                />
-                {formik.touched.jobRegion && formik.errors.jobRegion && (
-                  <p className="mt-1 text-xs text-red-600">{formik.errors.jobRegion}</p>
-                )}
-              </label>
+                  <label>
+                    <RequiredFieldLabel>Job Region</RequiredFieldLabel>
+                    <AnimatedSelect
+                      value={formik.values.jobRegion}
+                      options={jobRegionOptions}
+                      error={!!(formik.touched.jobRegion && formik.errors.jobRegion)}
+                      onChange={async (value) => {
+                        formik.setFieldTouched("jobRegion", true);
+                        await formik.setFieldValue("jobRegion", value, true);
+                        if (value) {
+                          formik.setFieldError("jobRegion", undefined);
+                        }
+                      }}
+                    />
+                    {formik.touched.jobRegion && formik.errors.jobRegion && (
+                      <p className="mt-1 text-xs text-red-600">{formik.errors.jobRegion}</p>
+                    )}
+                  </label>
 
                   <label>
                     <span className="text-sm font-medium text-slate-700">Days & Working Hours Range</span>
@@ -1245,59 +1257,59 @@ export default function EmployerJobPostingEditor({
                         formik.setFieldTouched("daysWorkingHoursRange", true);
                       }}
                     />
-              </label>
+                  </label>
 
-              <label>
-                <span className="text-sm font-medium text-slate-700">Work Location (Office City)</span>
-                <input
-                  name="workLocation"
-                  value={formik.values.workLocation}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                  placeholder="Type Here"
-                />
-              </label>
+                  <label>
+                    <span className="text-sm font-medium text-slate-700">Work Location (Office City)</span>
+                    <input
+                      name="workLocation"
+                      value={formik.values.workLocation}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="Type Here"
+                    />
+                  </label>
 
-              <label>
-                <RequiredFieldLabel>Sales Interaction Format</RequiredFieldLabel>
-                <AnimatedSelect
-                  value={formik.values.salesInteractionFormat}
-                  options={salesInteractionFormatOptions}
-                  error={!!(formik.touched.salesInteractionFormat && formik.errors.salesInteractionFormat)}
-                  onChange={async (value) => {
-                    formik.setFieldTouched("salesInteractionFormat", true);
-                    await formik.setFieldValue("salesInteractionFormat", value, true);
-                    if (value) {
-                      formik.setFieldError("salesInteractionFormat", undefined);
-                    }
-                  }}
-                />
-                {formik.touched.salesInteractionFormat && formik.errors.salesInteractionFormat && (
-                  <p className="mt-1 text-xs text-red-600">{formik.errors.salesInteractionFormat}</p>
-                )}
-              </label>
+                  <label>
+                    <RequiredFieldLabel>Sales Interaction Format</RequiredFieldLabel>
+                    <AnimatedSelect
+                      value={formik.values.salesInteractionFormat}
+                      options={salesInteractionFormatOptions}
+                      error={!!(formik.touched.salesInteractionFormat && formik.errors.salesInteractionFormat)}
+                      onChange={async (value) => {
+                        formik.setFieldTouched("salesInteractionFormat", true);
+                        await formik.setFieldValue("salesInteractionFormat", value, true);
+                        if (value) {
+                          formik.setFieldError("salesInteractionFormat", undefined);
+                        }
+                      }}
+                    />
+                    {formik.touched.salesInteractionFormat && formik.errors.salesInteractionFormat && (
+                      <p className="mt-1 text-xs text-red-600">{formik.errors.salesInteractionFormat}</p>
+                    )}
+                  </label>
 
-              <label>
-                <RequiredFieldLabel>Employment Scope</RequiredFieldLabel>
-                <AnimatedSelect
-                  value={formik.values.employmentScope}
-                  options={employmentScopeOptions}
-                  error={!!(formik.touched.employmentScope && formik.errors.employmentScope)}
-                  onChange={async (value) => {
-                    formik.setFieldTouched("employmentScope", true);
-                    await formik.setFieldValue("employmentScope", value, true);
-                    if (value) {
-                      formik.setFieldError("employmentScope", undefined);
-                    }
-                  }}
-                />
-                {formik.touched.employmentScope && formik.errors.employmentScope && (
-                  <p className="mt-1 text-xs text-red-600">{formik.errors.employmentScope}</p>
-                )}
-              </label>
+                  <label>
+                    <RequiredFieldLabel>Employment Scope</RequiredFieldLabel>
+                    <AnimatedSelect
+                      value={formik.values.employmentScope}
+                      options={employmentScopeOptions}
+                      error={!!(formik.touched.employmentScope && formik.errors.employmentScope)}
+                      onChange={async (value) => {
+                        formik.setFieldTouched("employmentScope", true);
+                        await formik.setFieldValue("employmentScope", value, true);
+                        if (value) {
+                          formik.setFieldError("employmentScope", undefined);
+                        }
+                      }}
+                    />
+                    {formik.touched.employmentScope && formik.errors.employmentScope && (
+                      <p className="mt-1 text-xs text-red-600">{formik.errors.employmentScope}</p>
+                    )}
+                  </label>
 
-              <label>
+                  <label>
                     <RequiredFieldLabel>Employment Type</RequiredFieldLabel>
                     <AnimatedSelect
                       value={formik.values.employmentType}
@@ -1317,26 +1329,26 @@ export default function EmployerJobPostingEditor({
                     {formik.touched.employmentType && formik.errors.employmentType && (
                       <p className="mt-1 text-xs text-red-600">{formik.errors.employmentType}</p>
                     )}
-              </label>
+                  </label>
 
-              <label>
-                <RequiredFieldLabel>Languages Required</RequiredFieldLabel>
-                <AnimatedMultiSelect
-                  value={formik.values.languagesRequired}
-                  options={LANGUAGE_OPTIONS}
-                  error={!!(formik.touched.languagesRequired && formik.errors.languagesRequired)}
-                  onChange={async (values) => {
-                    formik.setFieldTouched("languagesRequired", true);
-                    await formik.setFieldValue("languagesRequired", values, true);
-                    if (values && values.length > 0) {
-                      formik.setFieldError("languagesRequired", undefined);
-                    }
-                  }}
-                />
-                {formik.touched.languagesRequired && formik.errors.languagesRequired && (
-                  <p className="mt-1 text-xs text-red-600">{formik.errors.languagesRequired}</p>
-                )}
-              </label>
+                  <label>
+                    <RequiredFieldLabel>Languages Required</RequiredFieldLabel>
+                    <AnimatedMultiSelect
+                      value={formik.values.languagesRequired}
+                      options={LANGUAGE_OPTIONS}
+                      error={!!(formik.touched.languagesRequired && formik.errors.languagesRequired)}
+                      onChange={async (values) => {
+                        formik.setFieldTouched("languagesRequired", true);
+                        await formik.setFieldValue("languagesRequired", values, true);
+                        if (values && values.length > 0) {
+                          formik.setFieldError("languagesRequired", undefined);
+                        }
+                      }}
+                    />
+                    {formik.touched.languagesRequired && formik.errors.languagesRequired && (
+                      <p className="mt-1 text-xs text-red-600">{formik.errors.languagesRequired}</p>
+                    )}
+                  </label>
                 </div>
               </>
             )}
@@ -1344,143 +1356,143 @@ export default function EmployerJobPostingEditor({
             {editorView === "advanced" && currentStep === 3 && (
               <>
                 <div className="grid gap-4 md:grid-cols-2">
-              <label>
-                <span className="text-sm font-medium text-slate-700">Product(s) / Service(s) Sold</span>
-                <input
-                  name="productsServicesSold"
-                  value={formik.values.productsServicesSold}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                  placeholder="Type Here"
-                />
-              </label>
+                  <label>
+                    <span className="text-sm font-medium text-slate-700">Product(s) / Service(s) Sold</span>
+                    <input
+                      name="productsServicesSold"
+                      value={formik.values.productsServicesSold}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="Type Here"
+                    />
+                  </label>
 
-              <label>
-                <RequiredFieldLabel>Customer Type(s)</RequiredFieldLabel>
-                <AnimatedMultiSelect
-                  value={formik.values.customerTypes}
-                  options={CUSTOMER_TYPE_OPTIONS}
-                  error={!!(formik.touched.customerTypes && formik.errors.customerTypes)}
-                  onChange={async (values) => {
-                    formik.setFieldTouched("customerTypes", true);
-                    await formik.setFieldValue("customerTypes", values, true);
-                    if (values && values.length > 0) {
-                      formik.setFieldError("customerTypes", undefined);
-                    }
-                  }}
-                />
-                {formik.touched.customerTypes && formik.errors.customerTypes && (
-                  <p className="mt-1 text-xs text-red-600">{formik.errors.customerTypes}</p>
-                )}
-              </label>
+                  <label>
+                    <RequiredFieldLabel>Customer Type(s)</RequiredFieldLabel>
+                    <AnimatedMultiSelect
+                      value={formik.values.customerTypes}
+                      options={CUSTOMER_TYPE_OPTIONS}
+                      error={!!(formik.touched.customerTypes && formik.errors.customerTypes)}
+                      onChange={async (values) => {
+                        formik.setFieldTouched("customerTypes", true);
+                        await formik.setFieldValue("customerTypes", values, true);
+                        if (values && values.length > 0) {
+                          formik.setFieldError("customerTypes", undefined);
+                        }
+                      }}
+                    />
+                    {formik.touched.customerTypes && formik.errors.customerTypes && (
+                      <p className="mt-1 text-xs text-red-600">{formik.errors.customerTypes}</p>
+                    )}
+                  </label>
 
-              <label>
-                <RequiredFieldLabel>Lead Origin / Lead Type(s)</RequiredFieldLabel>
-                <AnimatedMultiSelect
-                  value={formik.values.leadOrigin}
-                  options={LEAD_ORIGIN_OPTIONS}
-                  error={!!(formik.touched.leadOrigin && formik.errors.leadOrigin)}
-                  onChange={async (values) => {
-                    formik.setFieldTouched("leadOrigin", true);
-                    await formik.setFieldValue("leadOrigin", values, true);
-                    if (values && values.length > 0) {
-                      formik.setFieldError("leadOrigin", undefined);
-                    }
-                  }}
-                />
-                {formik.touched.leadOrigin && formik.errors.leadOrigin && (
-                  <p className="mt-1 text-xs text-red-600">{formik.errors.leadOrigin}</p>
-                )}
-              </label>
+                  <label>
+                    <RequiredFieldLabel>Lead Origin / Lead Type(s)</RequiredFieldLabel>
+                    <AnimatedMultiSelect
+                      value={formik.values.leadOrigin}
+                      options={LEAD_ORIGIN_OPTIONS}
+                      error={!!(formik.touched.leadOrigin && formik.errors.leadOrigin)}
+                      onChange={async (values) => {
+                        formik.setFieldTouched("leadOrigin", true);
+                        await formik.setFieldValue("leadOrigin", values, true);
+                        if (values && values.length > 0) {
+                          formik.setFieldError("leadOrigin", undefined);
+                        }
+                      }}
+                    />
+                    {formik.touched.leadOrigin && formik.errors.leadOrigin && (
+                      <p className="mt-1 text-xs text-red-600">{formik.errors.leadOrigin}</p>
+                    )}
+                  </label>
 
-              <label>
-                <span className="text-sm font-medium text-slate-700">Average Tenure of Current Sales Reps</span>
-                <input
-                  value={formik.values.averageTenureSalesReps}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  name="averageTenureSalesReps"
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                  placeholder="Type Here"
-                />
-              </label>
-              <label>
-                <span className="text-sm font-medium text-slate-700">Average Deal Size</span>
-                <input
-                  value={formik.values.averageDealSize}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  name="averageDealSize"
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                  inputMode="numeric"
-                  placeholder="Type Here"
-                />
-              </label>
+                  <label>
+                    <span className="text-sm font-medium text-slate-700">Average Tenure of Current Sales Reps</span>
+                    <input
+                      value={formik.values.averageTenureSalesReps}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      name="averageTenureSalesReps"
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="Type Here"
+                    />
+                  </label>
+                  <label>
+                    <span className="text-sm font-medium text-slate-700">Average Deal Size</span>
+                    <input
+                      value={formik.values.averageDealSize}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      name="averageDealSize"
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      inputMode="numeric"
+                      placeholder="Type Here"
+                    />
+                  </label>
 
-              <label>
-                <RequiredFieldLabel>Base Salary</RequiredFieldLabel>
-                <input
-                  value={formik.values.baseSalary}
-                  onChange={async (e) => {
-                    formik.handleChange(e);
-                    formik.setFieldTouched("baseSalary", true);
-                    await formik.validateField("baseSalary");
-                    if (e.target.value.trim()) {
-                      formik.setFieldError("baseSalary", undefined);
-                    }
-                  }}
-                  onBlur={formik.handleBlur}
-                  name="baseSalary"
-                  className={`mt-2 h-11 w-full rounded-xl border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${formik.touched.baseSalary && formik.errors.baseSalary
-                    ? "border-red-300 bg-red-50"
-                    : "border-slate-200 bg-[#F6F8FC]"
-                    }`}
-                  inputMode="numeric"
-                  placeholder="Type Here"
-                />
-                {formik.touched.baseSalary && formik.errors.baseSalary && (
-                  <p className="mt-1 text-xs text-red-600">{formik.errors.baseSalary}</p>
-                )}
-              </label>
+                  <label>
+                    <RequiredFieldLabel>Base Salary</RequiredFieldLabel>
+                    <input
+                      value={formik.values.baseSalary}
+                      onChange={async (e) => {
+                        formik.handleChange(e);
+                        formik.setFieldTouched("baseSalary", true);
+                        await formik.validateField("baseSalary");
+                        if (e.target.value.trim()) {
+                          formik.setFieldError("baseSalary", undefined);
+                        }
+                      }}
+                      onBlur={formik.handleBlur}
+                      name="baseSalary"
+                      className={`mt-2 h-11 w-full rounded-xl border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${formik.touched.baseSalary && formik.errors.baseSalary
+                        ? "border-red-300 bg-red-50"
+                        : "border-slate-200 bg-[#F6F8FC]"
+                        }`}
+                      inputMode="numeric"
+                      placeholder="Type Here"
+                    />
+                    {formik.touched.baseSalary && formik.errors.baseSalary && (
+                      <p className="mt-1 text-xs text-red-600">{formik.errors.baseSalary}</p>
+                    )}
+                  </label>
 
-              <label>
-                <RequiredFieldLabel>Average Total Compensation</RequiredFieldLabel>
-                <input
-                  value={formik.values.averageTotalCompensation}
-                  onChange={async (e) => {
-                    formik.handleChange(e);
-                    formik.setFieldTouched("averageTotalCompensation", true);
-                    await formik.validateField("averageTotalCompensation");
-                    if (e.target.value.trim()) {
-                      formik.setFieldError("averageTotalCompensation", undefined);
-                    }
-                  }}
-                  onBlur={formik.handleBlur}
-                  name="averageTotalCompensation"
-                  className={`mt-2 h-11 w-full rounded-xl border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${formik.touched.averageTotalCompensation && formik.errors.averageTotalCompensation
-                    ? "border-red-300 bg-red-50"
-                    : "border-slate-200 bg-[#F6F8FC]"
-                    }`}
-                  inputMode="numeric"
-                  placeholder="Type Here"
-                />
-                {formik.touched.averageTotalCompensation && formik.errors.averageTotalCompensation && (
-                  <p className="mt-1 text-xs text-red-600">{formik.errors.averageTotalCompensation}</p>
-                )}
-              </label>
-              <label>
-                <span className="text-sm font-medium text-slate-700">Maximum Total Compensation</span>
-                <input
-                  value={formik.values.maximumTotalCompensation}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  name="maximumTotalCompensation"
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                  inputMode="numeric"
-                  placeholder="Type Here"
-                />
-              </label>
+                  <label>
+                    <RequiredFieldLabel>Average Total Compensation</RequiredFieldLabel>
+                    <input
+                      value={formik.values.averageTotalCompensation}
+                      onChange={async (e) => {
+                        formik.handleChange(e);
+                        formik.setFieldTouched("averageTotalCompensation", true);
+                        await formik.validateField("averageTotalCompensation");
+                        if (e.target.value.trim()) {
+                          formik.setFieldError("averageTotalCompensation", undefined);
+                        }
+                      }}
+                      onBlur={formik.handleBlur}
+                      name="averageTotalCompensation"
+                      className={`mt-2 h-11 w-full rounded-xl border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${formik.touched.averageTotalCompensation && formik.errors.averageTotalCompensation
+                        ? "border-red-300 bg-red-50"
+                        : "border-slate-200 bg-[#F6F8FC]"
+                        }`}
+                      inputMode="numeric"
+                      placeholder="Type Here"
+                    />
+                    {formik.touched.averageTotalCompensation && formik.errors.averageTotalCompensation && (
+                      <p className="mt-1 text-xs text-red-600">{formik.errors.averageTotalCompensation}</p>
+                    )}
+                  </label>
+                  <label>
+                    <span className="text-sm font-medium text-slate-700">Maximum Total Compensation</span>
+                    <input
+                      value={formik.values.maximumTotalCompensation}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      name="maximumTotalCompensation"
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      inputMode="numeric"
+                      placeholder="Type Here"
+                    />
+                  </label>
                 </div>
               </>
             )}
@@ -1488,118 +1500,118 @@ export default function EmployerJobPostingEditor({
             {editorView === "advanced" && currentStep === 4 && (
               <>
                 <div className="grid gap-4 md:grid-cols-2">
-              <label>
-                <span className="text-sm font-medium text-slate-700">Training Program Available</span>
-                <input
-                  value={formik.values.trainingProgramAvailable}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  name="trainingProgramAvailable"
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                  placeholder="Type Here"
-                />
-              </label>
-              <label>
-                <span className="text-sm font-medium text-slate-700">Training Program Duration</span>
-                <input
-                  value={formik.values.trainingProgramDuration}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  name="trainingProgramDuration"
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                  placeholder="Type Here"
-                />
-              </label>
-              <label>
-                <span className="text-sm font-medium text-slate-700">Sales Department Tenure</span>
-                <input
-                  value={formik.values.salesDepartmentTenure}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  name="salesDepartmentTenure"
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                  placeholder="Type Here"
-                />
-              </label>
-              <label>
-                <span className="text-sm font-medium text-slate-700">Sales Department Size</span>
-                <input
-                  value={formik.values.salesDepartmentSize}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  name="salesDepartmentSize"
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                  placeholder="Type Here"
-                />
-              </label>
-              <label>
-                <span className="text-sm font-medium text-slate-700">Sales Manager Tenure</span>
-                <input
-                  value={formik.values.salesManagerTenure}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  name="salesManagerTenure"
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                  placeholder="Type Here"
-                />
-              </label>
-              <label>
-                <span className="text-sm font-medium text-slate-700">Company Tenure</span>
-                <input
-                  value={formik.values.companyTenure}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  name="companyTenure"
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                  placeholder="Type Here"
-                />
-              </label>
-              <label>
-                <span className="text-sm font-medium text-slate-700">Sales Methodology</span>
-                <AnimatedSelect
-                  value={formik.values.salesMethodology}
-                  options={salesMethodologyOptions}
-                  onChange={(value) => {
-                    formik.setFieldValue("salesMethodology", value, true);
-                    formik.setFieldTouched("salesMethodology", true);
-                  }}
-                />
-              </label>
-              <label>
-                <span className="text-sm font-medium text-slate-700">Coaching Routine & Coach Type</span>
-                <AnimatedSelect
-                  value={formik.values.coachingRoutineCoachType}
-                  options={coachingRoutineCoachTypeOptions}
-                  onChange={(value) => {
-                    formik.setFieldValue("coachingRoutineCoachType", value, true);
-                    formik.setFieldTouched("coachingRoutineCoachType", true);
-                  }}
-                />
-              </label>
-              <label>
-                <span className="text-sm font-medium text-slate-700">KPIs / Measurements</span>
-                <AnimatedMultiSelect
-                  value={formik.values.kpisMeasurements}
-                  options={kpisMeasurementsOptions}
-                  onChange={(values) => {
-                    formik.setFieldValue("kpisMeasurements", values, true);
-                    formik.setFieldTouched("kpisMeasurements", true);
-                  }}
-                />
-              </label>
-              <label className="md:col-span-2">
-                <span className="text-sm font-medium text-slate-700">Sales Rep Benefits / Perks</span>
-                <textarea
-                  rows={3}
-                  value={formik.values.salesRepBenefitsPerks}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  name="salesRepBenefitsPerks"
-                  className="mt-2 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                  placeholder="Type Here"
-                />
-              </label>
-            </div>
+                  <label>
+                    <span className="text-sm font-medium text-slate-700">Training Program Available</span>
+                    <input
+                      value={formik.values.trainingProgramAvailable}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      name="trainingProgramAvailable"
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="Type Here"
+                    />
+                  </label>
+                  <label>
+                    <span className="text-sm font-medium text-slate-700">Training Program Duration</span>
+                    <input
+                      value={formik.values.trainingProgramDuration}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      name="trainingProgramDuration"
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="Type Here"
+                    />
+                  </label>
+                  <label>
+                    <span className="text-sm font-medium text-slate-700">Sales Department Tenure</span>
+                    <input
+                      value={formik.values.salesDepartmentTenure}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      name="salesDepartmentTenure"
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="Type Here"
+                    />
+                  </label>
+                  <label>
+                    <span className="text-sm font-medium text-slate-700">Sales Department Size</span>
+                    <input
+                      value={formik.values.salesDepartmentSize}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      name="salesDepartmentSize"
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="Type Here"
+                    />
+                  </label>
+                  <label>
+                    <span className="text-sm font-medium text-slate-700">Sales Manager Tenure</span>
+                    <input
+                      value={formik.values.salesManagerTenure}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      name="salesManagerTenure"
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="Type Here"
+                    />
+                  </label>
+                  <label>
+                    <span className="text-sm font-medium text-slate-700">Company Tenure</span>
+                    <input
+                      value={formik.values.companyTenure}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      name="companyTenure"
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="Type Here"
+                    />
+                  </label>
+                  <label>
+                    <span className="text-sm font-medium text-slate-700">Sales Methodology</span>
+                    <AnimatedSelect
+                      value={formik.values.salesMethodology}
+                      options={salesMethodologyOptions}
+                      onChange={(value) => {
+                        formik.setFieldValue("salesMethodology", value, true);
+                        formik.setFieldTouched("salesMethodology", true);
+                      }}
+                    />
+                  </label>
+                  <label>
+                    <span className="text-sm font-medium text-slate-700">Coaching Routine & Coach Type</span>
+                    <AnimatedSelect
+                      value={formik.values.coachingRoutineCoachType}
+                      options={coachingRoutineCoachTypeOptions}
+                      onChange={(value) => {
+                        formik.setFieldValue("coachingRoutineCoachType", value, true);
+                        formik.setFieldTouched("coachingRoutineCoachType", true);
+                      }}
+                    />
+                  </label>
+                  <label>
+                    <span className="text-sm font-medium text-slate-700">KPIs / Measurements</span>
+                    <AnimatedMultiSelect
+                      value={formik.values.kpisMeasurements}
+                      options={kpisMeasurementsOptions}
+                      onChange={(values) => {
+                        formik.setFieldValue("kpisMeasurements", values, true);
+                        formik.setFieldTouched("kpisMeasurements", true);
+                      }}
+                    />
+                  </label>
+                  <label className="md:col-span-2">
+                    <span className="text-sm font-medium text-slate-700">Sales Rep Benefits / Perks</span>
+                    <textarea
+                      rows={3}
+                      value={formik.values.salesRepBenefitsPerks}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      name="salesRepBenefitsPerks"
+                      className="mt-2 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="Type Here"
+                    />
+                  </label>
+                </div>
               </>
             )}
             <div className="flex items-center justify-between rounded-xl border border-[#dbe4ff] bg-[#f8faff] px-4 py-3 text-sm mb-4">
@@ -1633,17 +1645,17 @@ export default function EmployerJobPostingEditor({
           <div className="flex items-center justify-end gap-3">
             {editorView === "regular" ? (
               <>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 cursor-pointer"
-            >
-              Cancel
-            </button>
-                {(!initialPosting || initialPosting.status === "draft") && (
                 <button
                   type="button"
-                  onClick={async () => {
+                  onClick={onClose}
+                  className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-2.5 text-sm font-medium text-slate-600 shadow-sm cursor-pointer transition-all duration-200 hover:bg-slate-100 hover:border-slate-300 hover:shadow active:scale-[0.98]"
+                >
+                  Cancel
+                </button>
+                {(!initialPosting || initialPosting.status === "draft") && (
+                  <button
+                    type="button"
+                    onClick={async () => {
                       setSavingDraft(true);
                       try {
                         const values = formik.values;
@@ -1726,9 +1738,9 @@ export default function EmployerJobPostingEditor({
                       }
                     }}
                     disabled={savingDraft || publishing}
-                    className={`flex min-w-[120px] items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 ${savingDraft
-                      ? "border-slate-400 bg-slate-400 text-white"
-                      : "border-slate-300 text-slate-600"
+                    className={`flex min-w-[120px] items-center justify-center gap-2 rounded-2xl border px-5 py-2.5 text-sm font-medium cursor-pointer transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-70 ${savingDraft
+                      ? "border-slate-400 bg-slate-400 text-white shadow-inner"
+                      : "border-slate-200 bg-white text-slate-600 shadow-sm enabled:hover:bg-slate-50 enabled:hover:border-slate-300 enabled:hover:shadow active:scale-[0.98]"
                       }`}
                   >
                     {savingDraft ? (
@@ -1744,8 +1756,8 @@ export default function EmployerJobPostingEditor({
                     const regularFields = ["title", "requiredExperience", "adVisibility", "adDuration", "description", "jobRegion", "salesInteractionFormat", "employmentScope", "employmentType", "languagesRequired", "customerTypes", "leadOrigin", "baseSalary", "averageTotalCompensation"];
                     await formik.setTouched(
                       regularFields.reduce((acc, key) => {
-                          acc[key] = true;
-                          return acc;
+                        acc[key] = true;
+                        return acc;
                       }, {} as Record<string, boolean>),
                     );
                     const errors = await formik.validateForm();
@@ -1870,7 +1882,7 @@ export default function EmployerJobPostingEditor({
                     }
                   }}
                   disabled={submitting || publishing}
-                  className="flex min-w-[100px] items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+                  className="flex min-w-[110px] items-center justify-center gap-2 rounded-2xl bg-[#2146f5] px-5 py-2.5 text-sm font-semibold text-white shadow-md cursor-pointer transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-70 enabled:hover:bg-[#1a38c7] enabled:hover:shadow-lg enabled:hover:-translate-y-0.5 active:scale-[0.98]"
                 >
                   {publishing ? (
                     <Loader2 className="h-5 w-5 animate-spin" />
@@ -1886,9 +1898,9 @@ export default function EmployerJobPostingEditor({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 cursor-pointer"
+                  className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-2.5 text-sm font-medium text-slate-600 shadow-sm cursor-pointer transition-all duration-200 hover:bg-slate-100 hover:border-slate-300 hover:shadow active:scale-[0.98]"
                 >
-                  Cancelvalidator
+                  Cancel
                 </button>
                 <button
                   type="button"
@@ -1916,7 +1928,7 @@ export default function EmployerJobPostingEditor({
                     }
                     setCurrentStep(2);
                   }}
-                  className="rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+                  className="rounded-2xl bg-[#2146f5] px-5 py-2.5 text-sm font-semibold text-white shadow-md cursor-pointer transition-all duration-200 hover:bg-[#1a38c7] hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.98]"
                 >
                   Next
                 </button>
@@ -1926,7 +1938,7 @@ export default function EmployerJobPostingEditor({
                 <button
                   type="button"
                   onClick={() => setCurrentStep(1)}
-                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 cursor-pointer"
+                  className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-2.5 text-sm font-medium text-slate-600 shadow-sm cursor-pointer transition-all duration-200 hover:bg-slate-100 hover:border-slate-300 hover:shadow active:scale-[0.98]"
                 >
                   Back
                 </button>
@@ -1948,7 +1960,7 @@ export default function EmployerJobPostingEditor({
                     }
                     setCurrentStep(3);
                   }}
-                  className="rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+                  className="rounded-2xl bg-[#2146f5] px-5 py-2.5 text-sm font-semibold text-white shadow-md cursor-pointer transition-all duration-200 hover:bg-[#1a38c7] hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.98]"
                 >
                   Next
                 </button>
@@ -1980,7 +1992,7 @@ export default function EmployerJobPostingEditor({
                     }
                     setCurrentStep(4);
                   }}
-                  className="rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+                  className="rounded-2xl bg-[#2146f5] px-5 py-2.5 text-sm font-semibold text-white shadow-md cursor-pointer transition-all duration-200 hover:bg-[#1a38c7] hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.98]"
                 >
                   Next
                 </button>
@@ -1990,394 +2002,474 @@ export default function EmployerJobPostingEditor({
                 <button
                   type="button"
                   onClick={() => setCurrentStep(3)}
-                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 cursor-pointer"
+                  className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-2.5 text-sm font-medium text-slate-600 shadow-sm cursor-pointer transition-all duration-200 hover:bg-slate-100 hover:border-slate-300 hover:shadow active:scale-[0.98]"
                 >
                   Back
                 </button>
-            {(!initialPosting || initialPosting.status === "draft") && (
-              <button
-                type="button"
-                onClick={async () => {
-                  setSavingDraft(true);
-                  try {
-                    const values = formik.values;
-                    const baseSalary = Number(values.baseSalary.replace(/,/g, "").trim()) || 0;
-                    const averageTotalCompensation = Number(
-                      values.averageTotalCompensation.replace(/,/g, "").trim(),
-                    ) || 0;
+                {(!initialPosting || initialPosting.status === "draft") && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setSavingDraft(true);
+                      try {
+                        const values = formik.values;
+                        const baseSalary = Number(values.baseSalary.replace(/,/g, "").trim()) || 0;
+                        const averageTotalCompensation = Number(
+                          values.averageTotalCompensation.replace(/,/g, "").trim(),
+                        ) || 0;
 
-                    const maximumTotalCompensation = hasText(values.maximumTotalCompensation)
-                      ? Number(values.maximumTotalCompensation.replace(/,/g, "").trim())
-                      : null;
-                    const averageDealSize = hasText(values.averageDealSize)
-                      ? Number(values.averageDealSize.replace(/,/g, "").trim())
-                      : null;
+                        const maximumTotalCompensation = hasText(values.maximumTotalCompensation)
+                          ? Number(values.maximumTotalCompensation.replace(/,/g, "").trim())
+                          : null;
+                        const averageDealSize = hasText(values.averageDealSize)
+                          ? Number(values.averageDealSize.replace(/,/g, "").trim())
+                          : null;
 
-                    const payload: EmployerJobPostingPayload & { status?: "DRAFT" } = {
-                      title: values.title.trim() || "Untitled",
-                      description: hasText(values.description) ? values.description.trim() : null,
-                      requiredExperience: hasText(values.requiredExperience) ? values.requiredExperience : null,
-                      adVisibility: hasText(values.adVisibility) ? values.adVisibility : null,
-                      adDuration: hasText(values.adDuration) ? Number(values.adDuration) : null,
-                      minimumRequirements: hasText(values.minimumRequirements)
-                        ? values.minimumRequirements.trim()
-                        : null,
-                      jobRegion: hasText(values.jobRegion) ? values.jobRegion : null,
-                      salesInteractionFormat: hasText(values.salesInteractionFormat)
-                        ? values.salesInteractionFormat
-                        : null,
-                      employmentScope: hasText(values.employmentScope) ? values.employmentScope : null,
-                      languagesRequired: serializeMultiSelect(values.languagesRequired),
-                      employmentType: hasText(values.employmentType) ? values.employmentType : null,
-                      customerTypes: serializeMultiSelect(values.customerTypes),
-                      leadOrigin: serializeMultiSelect(values.leadOrigin),
-                      baseSalary: Math.round(baseSalary),
-                      averageTotalCompensation: Math.round(averageTotalCompensation),
-                      keyResponsibilities: hasText(values.keyResponsibilities)
-                        ? values.keyResponsibilities.trim()
-                        : null,
-                      workLocation: hasText(values.workLocation) ? values.workLocation.trim() : null,
-                      daysWorkingHoursRange: serializeMultiSelect(values.daysWorkingHoursRange),
-                      productsServicesSold: hasText(values.productsServicesSold)
-                        ? values.productsServicesSold.trim()
-                        : null,
-                      averageTenureSalesReps: hasText(values.averageTenureSalesReps)
-                        ? values.averageTenureSalesReps.trim()
-                        : null,
-                      averageDealSize: averageDealSize != null ? Math.round(averageDealSize) : null,
-                      maximumTotalCompensation:
-                        maximumTotalCompensation != null ? Math.round(maximumTotalCompensation) : null,
-                      trainingProgramAvailable: hasText(values.trainingProgramAvailable)
-                        ? values.trainingProgramAvailable.trim()
-                        : null,
-                      trainingProgramDuration: hasText(values.trainingProgramDuration)
-                        ? values.trainingProgramDuration.trim()
-                        : null,
-                      salesDepartmentTenure: hasText(values.salesDepartmentTenure)
-                        ? values.salesDepartmentTenure.trim()
-                        : null,
-                      salesDepartmentSize: hasText(values.salesDepartmentSize)
-                        ? values.salesDepartmentSize.trim()
-                        : null,
-                      salesManagerTenure: hasText(values.salesManagerTenure) ? values.salesManagerTenure.trim() : null,
-                      companyTenure: hasText(values.companyTenure) ? values.companyTenure.trim() : null,
-                      salesMethodology: hasText(values.salesMethodology) ? values.salesMethodology : null,
-                      salesRepBenefitsPerks: hasText(values.salesRepBenefitsPerks)
-                        ? values.salesRepBenefitsPerks.trim()
-                        : null,
-                      kpisMeasurements: serializeMultiSelect(values.kpisMeasurements),
-                      coachingRoutineCoachType: hasText(values.coachingRoutineCoachType)
-                        ? values.coachingRoutineCoachType
-                        : null,
+                        const payload: EmployerJobPostingPayload & { status?: "DRAFT" } = {
+                          title: values.title.trim() || "Untitled",
+                          description: hasText(values.description) ? values.description.trim() : null,
+                          requiredExperience: hasText(values.requiredExperience) ? values.requiredExperience : null,
+                          adVisibility: hasText(values.adVisibility) ? values.adVisibility : null,
+                          adDuration: hasText(values.adDuration) ? Number(values.adDuration) : null,
+                          minimumRequirements: hasText(values.minimumRequirements)
+                            ? values.minimumRequirements.trim()
+                            : null,
+                          jobRegion: hasText(values.jobRegion) ? values.jobRegion : null,
+                          salesInteractionFormat: hasText(values.salesInteractionFormat)
+                            ? values.salesInteractionFormat
+                            : null,
+                          employmentScope: hasText(values.employmentScope) ? values.employmentScope : null,
+                          languagesRequired: serializeMultiSelect(values.languagesRequired),
+                          employmentType: hasText(values.employmentType) ? values.employmentType : null,
+                          customerTypes: serializeMultiSelect(values.customerTypes),
+                          leadOrigin: serializeMultiSelect(values.leadOrigin),
+                          baseSalary: Math.round(baseSalary),
+                          averageTotalCompensation: Math.round(averageTotalCompensation),
+                          keyResponsibilities: hasText(values.keyResponsibilities)
+                            ? values.keyResponsibilities.trim()
+                            : null,
+                          workLocation: hasText(values.workLocation) ? values.workLocation.trim() : null,
+                          daysWorkingHoursRange: serializeMultiSelect(values.daysWorkingHoursRange),
+                          productsServicesSold: hasText(values.productsServicesSold)
+                            ? values.productsServicesSold.trim()
+                            : null,
+                          averageTenureSalesReps: hasText(values.averageTenureSalesReps)
+                            ? values.averageTenureSalesReps.trim()
+                            : null,
+                          averageDealSize: averageDealSize != null ? Math.round(averageDealSize) : null,
+                          maximumTotalCompensation:
+                            maximumTotalCompensation != null ? Math.round(maximumTotalCompensation) : null,
+                          trainingProgramAvailable: hasText(values.trainingProgramAvailable)
+                            ? values.trainingProgramAvailable.trim()
+                            : null,
+                          trainingProgramDuration: hasText(values.trainingProgramDuration)
+                            ? values.trainingProgramDuration.trim()
+                            : null,
+                          salesDepartmentTenure: hasText(values.salesDepartmentTenure)
+                            ? values.salesDepartmentTenure.trim()
+                            : null,
+                          salesDepartmentSize: hasText(values.salesDepartmentSize)
+                            ? values.salesDepartmentSize.trim()
+                            : null,
+                          salesManagerTenure: hasText(values.salesManagerTenure) ? values.salesManagerTenure.trim() : null,
+                          companyTenure: hasText(values.companyTenure) ? values.companyTenure.trim() : null,
+                          salesMethodology: hasText(values.salesMethodology) ? values.salesMethodology : null,
+                          salesRepBenefitsPerks: hasText(values.salesRepBenefitsPerks)
+                            ? values.salesRepBenefitsPerks.trim()
+                            : null,
+                          kpisMeasurements: serializeMultiSelect(values.kpisMeasurements),
+                          coachingRoutineCoachType: hasText(values.coachingRoutineCoachType)
+                            ? values.coachingRoutineCoachType
+                            : null,
                           editorMode: "ADVANCED",
-                      status: "DRAFT",
-                    };
+                          status: "DRAFT",
+                        };
 
-                    await onSubmit(payload);
-                  } catch (error) {
-                    toast.error("Failed to save as draft");
-                  } finally {
-                    setSavingDraft(false);
-                  }
-                }}
-                disabled={savingDraft || publishing}
-                className={`flex min-w-[120px] items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 ${savingDraft
-                  ? "border-slate-400 bg-slate-400 text-white"
-                  : "border-slate-300 text-slate-600"
-                  }`}
-              >
-                {savingDraft ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                ) : (
-                  "Save as Draft"
+                        await onSubmit(payload);
+                      } catch (error) {
+                        toast.error("Failed to save as draft");
+                      } finally {
+                        setSavingDraft(false);
+                      }
+                    }}
+                    disabled={savingDraft || publishing}
+                    className={`flex min-w-[120px] items-center justify-center gap-2 rounded-2xl border px-5 py-2.5 text-sm font-medium cursor-pointer transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-70 ${savingDraft
+                      ? "border-slate-400 bg-slate-400 text-white shadow-inner"
+                      : "border-slate-200 bg-white text-slate-600 shadow-sm enabled:hover:bg-slate-50 enabled:hover:border-slate-300 enabled:hover:shadow active:scale-[0.98]"
+                      }`}
+                  >
+                    {savingDraft ? (
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                    ) : (
+                      "Save as Draft"
+                    )}
+                  </button>
                 )}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={async () => {
-                await formik.setTouched(
-                  Object.keys(formik.values).reduce(
-                    (acc, key) => {
-                      acc[key] = true;
-                      return acc;
-                    },
-                    {} as Record<string, boolean>,
-                  ),
-                );
-                const errors = await formik.validateForm();
-                if (Object.keys(errors).length > 0) {
-                  return;
-                }
-
-                const isPublished = initialPosting && (initialPosting.status === "live" || initialPosting.status === "closed" || initialPosting.status === "expired");
-                const isDraft = initialPosting && (initialPosting.status === "draft");
-                const isNewJob = !initialPosting;
-
-                setPublishing(true);
-                try {
-                  const values = formik.values;
-                  const baseSalary = Number(values.baseSalary.replace(/,/g, "").trim()) || 0;
-                  const averageTotalCompensation = Number(
-                    values.averageTotalCompensation.replace(/,/g, "").trim(),
-                  ) || 0;
-                  const maximumTotalCompensation = hasText(values.maximumTotalCompensation)
-                    ? Number(values.maximumTotalCompensation.replace(/,/g, "").trim())
-                    : null;
-                  const averageDealSize = hasText(values.averageDealSize)
-                    ? Number(values.averageDealSize.replace(/,/g, "").trim())
-                    : null;
-
-                  const payload: EmployerJobPostingPayload = {
-                    title: values.title.trim(),
-                    description: hasText(values.description) ? values.description.trim() : null,
-                    requiredExperience: hasText(values.requiredExperience) ? values.requiredExperience : null,
-                    adVisibility: hasText(values.adVisibility) ? values.adVisibility : null,
-                    adDuration: hasText(values.adDuration) ? Number(values.adDuration) : null,
-                    minimumRequirements: hasText(values.minimumRequirements)
-                      ? values.minimumRequirements.trim()
-                      : null,
-                    jobRegion: hasText(values.jobRegion) ? values.jobRegion : null,
-                    salesInteractionFormat: hasText(values.salesInteractionFormat)
-                      ? values.salesInteractionFormat
-                      : null,
-                    employmentScope: hasText(values.employmentScope) ? values.employmentScope : null,
-                    languagesRequired: serializeMultiSelect(values.languagesRequired),
-                    employmentType: hasText(values.employmentType) ? values.employmentType : null,
-                    customerTypes: serializeMultiSelect(values.customerTypes),
-                    leadOrigin: serializeMultiSelect(values.leadOrigin),
-                    baseSalary: Math.round(baseSalary),
-                    averageTotalCompensation: Math.round(averageTotalCompensation),
-                    keyResponsibilities: hasText(values.keyResponsibilities)
-                      ? values.keyResponsibilities.trim()
-                      : null,
-                    workLocation: hasText(values.workLocation) ? values.workLocation.trim() : null,
-                    daysWorkingHoursRange: serializeMultiSelect(values.daysWorkingHoursRange),
-                    productsServicesSold: hasText(values.productsServicesSold)
-                      ? values.productsServicesSold.trim()
-                      : null,
-                    averageTenureSalesReps: hasText(values.averageTenureSalesReps)
-                      ? values.averageTenureSalesReps.trim()
-                      : null,
-                    averageDealSize: averageDealSize != null ? Math.round(averageDealSize) : null,
-                    maximumTotalCompensation:
-                      maximumTotalCompensation != null ? Math.round(maximumTotalCompensation) : null,
-                    trainingProgramAvailable: hasText(values.trainingProgramAvailable)
-                      ? values.trainingProgramAvailable.trim()
-                      : null,
-                    trainingProgramDuration: hasText(values.trainingProgramDuration)
-                      ? values.trainingProgramDuration.trim()
-                      : null,
-                    salesDepartmentTenure: hasText(values.salesDepartmentTenure)
-                      ? values.salesDepartmentTenure.trim()
-                      : null,
-                    salesDepartmentSize: hasText(values.salesDepartmentSize)
-                      ? values.salesDepartmentSize.trim()
-                      : null,
-                    salesManagerTenure: hasText(values.salesManagerTenure) ? values.salesManagerTenure.trim() : null,
-                    companyTenure: hasText(values.companyTenure) ? values.companyTenure.trim() : null,
-                    salesMethodology: hasText(values.salesMethodology) ? values.salesMethodology : null,
-                    salesRepBenefitsPerks: hasText(values.salesRepBenefitsPerks)
-                      ? values.salesRepBenefitsPerks.trim()
-                      : null,
-                    kpisMeasurements: serializeMultiSelect(values.kpisMeasurements),
-                    coachingRoutineCoachType: hasText(values.coachingRoutineCoachType)
-                      ? values.coachingRoutineCoachType
-                      : null,
-                  };
-
-                  let jobId: string | null;
-
-                  if (isPublished) {
-                    await onSubmit(payload);
-                    jobId = initialPosting.id;
-                    onClose();
-                  } else if (isDraft) {
-                    await onSubmit(payload);
-                    jobId = initialPosting.id;
-
-                    if (onPublish && jobId) {
-                      await onPublish(jobId);
-                    }
-                    onClose();
-                  } else if (isNewJob) {
-                    const savedJobId = await onSubmit(payload);
-                    jobId = savedJobId;
-
-                    if (!jobId) {
-                      toast.error("Failed to create job posting. Please try again.");
-                      setPublishing(false);
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await formik.setTouched(
+                      Object.keys(formik.values).reduce(
+                        (acc, key) => {
+                          acc[key] = true;
+                          return acc;
+                        },
+                        {} as Record<string, boolean>,
+                      ),
+                    );
+                    const errors = await formik.validateForm();
+                    if (Object.keys(errors).length > 0) {
                       return;
                     }
 
-                    if (onPublish) {
-                      await onPublish(jobId);
-                    } else {
-                      toast.error("Publish handler not available");
+                    const isPublished = initialPosting && (initialPosting.status === "live" || initialPosting.status === "closed" || initialPosting.status === "expired");
+                    const isDraft = initialPosting && (initialPosting.status === "draft");
+                    const isNewJob = !initialPosting;
+
+                    setPublishing(true);
+                    try {
+                      const values = formik.values;
+                      const baseSalary = Number(values.baseSalary.replace(/,/g, "").trim()) || 0;
+                      const averageTotalCompensation = Number(
+                        values.averageTotalCompensation.replace(/,/g, "").trim(),
+                      ) || 0;
+                      const maximumTotalCompensation = hasText(values.maximumTotalCompensation)
+                        ? Number(values.maximumTotalCompensation.replace(/,/g, "").trim())
+                        : null;
+                      const averageDealSize = hasText(values.averageDealSize)
+                        ? Number(values.averageDealSize.replace(/,/g, "").trim())
+                        : null;
+
+                      const payload: EmployerJobPostingPayload = {
+                        title: values.title.trim(),
+                        description: hasText(values.description) ? values.description.trim() : null,
+                        requiredExperience: hasText(values.requiredExperience) ? values.requiredExperience : null,
+                        adVisibility: hasText(values.adVisibility) ? values.adVisibility : null,
+                        adDuration: hasText(values.adDuration) ? Number(values.adDuration) : null,
+                        minimumRequirements: hasText(values.minimumRequirements)
+                          ? values.minimumRequirements.trim()
+                          : null,
+                        jobRegion: hasText(values.jobRegion) ? values.jobRegion : null,
+                        salesInteractionFormat: hasText(values.salesInteractionFormat)
+                          ? values.salesInteractionFormat
+                          : null,
+                        employmentScope: hasText(values.employmentScope) ? values.employmentScope : null,
+                        languagesRequired: serializeMultiSelect(values.languagesRequired),
+                        employmentType: hasText(values.employmentType) ? values.employmentType : null,
+                        customerTypes: serializeMultiSelect(values.customerTypes),
+                        leadOrigin: serializeMultiSelect(values.leadOrigin),
+                        baseSalary: Math.round(baseSalary),
+                        averageTotalCompensation: Math.round(averageTotalCompensation),
+                        keyResponsibilities: hasText(values.keyResponsibilities)
+                          ? values.keyResponsibilities.trim()
+                          : null,
+                        workLocation: hasText(values.workLocation) ? values.workLocation.trim() : null,
+                        daysWorkingHoursRange: serializeMultiSelect(values.daysWorkingHoursRange),
+                        productsServicesSold: hasText(values.productsServicesSold)
+                          ? values.productsServicesSold.trim()
+                          : null,
+                        averageTenureSalesReps: hasText(values.averageTenureSalesReps)
+                          ? values.averageTenureSalesReps.trim()
+                          : null,
+                        averageDealSize: averageDealSize != null ? Math.round(averageDealSize) : null,
+                        maximumTotalCompensation:
+                          maximumTotalCompensation != null ? Math.round(maximumTotalCompensation) : null,
+                        trainingProgramAvailable: hasText(values.trainingProgramAvailable)
+                          ? values.trainingProgramAvailable.trim()
+                          : null,
+                        trainingProgramDuration: hasText(values.trainingProgramDuration)
+                          ? values.trainingProgramDuration.trim()
+                          : null,
+                        salesDepartmentTenure: hasText(values.salesDepartmentTenure)
+                          ? values.salesDepartmentTenure.trim()
+                          : null,
+                        salesDepartmentSize: hasText(values.salesDepartmentSize)
+                          ? values.salesDepartmentSize.trim()
+                          : null,
+                        salesManagerTenure: hasText(values.salesManagerTenure) ? values.salesManagerTenure.trim() : null,
+                        companyTenure: hasText(values.companyTenure) ? values.companyTenure.trim() : null,
+                        salesMethodology: hasText(values.salesMethodology) ? values.salesMethodology : null,
+                        salesRepBenefitsPerks: hasText(values.salesRepBenefitsPerks)
+                          ? values.salesRepBenefitsPerks.trim()
+                          : null,
+                        kpisMeasurements: serializeMultiSelect(values.kpisMeasurements),
+                        coachingRoutineCoachType: hasText(values.coachingRoutineCoachType)
+                          ? values.coachingRoutineCoachType
+                          : null,
+                      };
+
+                      let jobId: string | null;
+
+                      if (isPublished) {
+                        await onSubmit(payload);
+                        jobId = initialPosting.id;
+                        onClose();
+                      } else if (isDraft) {
+                        await onSubmit(payload);
+                        jobId = initialPosting.id;
+
+                        if (onPublish && jobId) {
+                          await onPublish(jobId);
+                        }
+                        onClose();
+                      } else if (isNewJob) {
+                        const savedJobId = await onSubmit(payload);
+                        jobId = savedJobId;
+
+                        if (!jobId) {
+                          toast.error("Failed to create job posting. Please try again.");
+                          setPublishing(false);
+                          return;
+                        }
+
+                        if (onPublish) {
+                          await onPublish(jobId);
+                        } else {
+                          toast.error("Publish handler not available");
+                        }
+                        onClose();
+                      }
+                    } catch (error) {
+                      toast.error(isPublished ? "Failed to update job posting" : "Failed to publish job posting");
+                    } finally {
+                      setPublishing(false);
                     }
-                    onClose();
-                  }
-                } catch (error) {
-                  toast.error(isPublished ? "Failed to update job posting" : "Failed to publish job posting");
-                } finally {
-                  setPublishing(false);
-                }
-              }}
-              disabled={submitting || publishing}
-              className="flex min-w-[100px] items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
-            >
-              {publishing ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                initialPosting && (initialPosting.status === "live" || initialPosting.status === "closed" || initialPosting.status === "expired")
-                  ? "Update"
-                  : "Publish"
-              )}
-            </button>
+                  }}
+                  disabled={submitting || publishing}
+                  className="flex min-w-[110px] items-center justify-center gap-2 rounded-2xl bg-[#2146f5] px-5 py-2.5 text-sm font-semibold text-white shadow-md cursor-pointer transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-70 enabled:hover:bg-[#1a38c7] enabled:hover:shadow-lg enabled:hover:-translate-y-0.5 active:scale-[0.98]"
+                >
+                  {publishing ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : (
+                    initialPosting && (initialPosting.status === "live" || initialPosting.status === "closed" || initialPosting.status === "expired")
+                      ? "Update"
+                      : "Publish"
+                  )}
+                </button>
               </>
             )}
           </div>
         </div>
       </div>
 
-      {
-        publishConfirmOpen && (
+      {aiFillModalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b102c]/55 p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]">
-            <div className="flex flex-col items-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-purple-400 to-blue-500">
-                <Rocket className="h-8 w-8 text-white" />
+          <div className="w-full max-w-3xl rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]" dir="rtl">
+            <div className="flex items-center gap-3 border-b border-slate-200 pb-4">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F4F7FF]">
+                <Sparkles className="h-5 w-5 text-[#2146f5]" />
               </div>
-              <h2 className="mt-4 text-center text-lg font-semibold">Are You Sure You Want To Publish The Job Posting?</h2>
-              <p className="mt-2 text-center text-sm text-slate-600">
-                Once published, it will be visible to candidates and go live automatically.
-              </p>
+              <h2 className="text-lg font-semibold">Fill with AI</h2>
             </div>
-
-            <div className="mt-6 flex items-center justify-center gap-3">
+            <p className="mt-3 text-sm text-slate-600">
+              Describe the role, company, or requirements. AI will fill the job posting fields.
+            </p>
+            <textarea
+              value={aiFillDescription}
+              onChange={(e) => setAiFillDescription(e.target.value)}
+              placeholder="e.g. Full-time B2B sales rep in Tel Aviv, 2+ years experience, Hebrew + English, base 15k + commission..."
+              rows={10}
+              className="mt-3 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50/50 px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+              disabled={aiFillLoading}
+            />
+            <div className="mt-5 flex items-center justify-end gap-3">
               <button
                 type="button"
                 onClick={() => {
-                  setPublishConfirmOpen(false);
+                  setAiFillModalOpen(false);
+                  setAiFillDescription("");
                 }}
-                className="rounded-xl border border-[#2146f5] bg-white px-4 py-2 text-sm font-semibold text-[#2146f5] cursor-pointer"
+                disabled={aiFillLoading}
+                className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-2.5 text-sm font-medium text-slate-600 shadow-sm cursor-pointer transition-all duration-200 hover:bg-slate-100 hover:border-slate-300 hover:shadow disabled:opacity-70 disabled:cursor-not-allowed"
               >
-                Go back to editing
+                Cancel
               </button>
               <button
                 type="button"
+                disabled={aiFillLoading || !aiFillDescription.trim()}
                 onClick={async () => {
-                  setPublishing(true);
+                  setAiFillLoading(true);
                   try {
-                    const values = formik.values;
-                    const baseSalary = Number(values.baseSalary.replace(/,/g, "").trim());
-                    const averageTotalCompensation = Number(
-                      values.averageTotalCompensation.replace(/,/g, "").trim(),
-                    );
-                    const maximumTotalCompensation = hasText(values.maximumTotalCompensation)
-                      ? Number(values.maximumTotalCompensation.replace(/,/g, "").trim())
-                      : null;
-                    const averageDealSize = hasText(values.averageDealSize)
-                      ? Number(values.averageDealSize.replace(/,/g, "").trim())
-                      : null;
-
-                    const payload: EmployerJobPostingPayload & { status?: "DRAFT" } = {
-                      title: values.title.trim(),
-                      description: hasText(values.description) ? values.description.trim() : null,
-                      requiredExperience: hasText(values.requiredExperience) ? values.requiredExperience : null,
-                      adVisibility: hasText(values.adVisibility) ? values.adVisibility : null,
-                      adDuration: hasText(values.adDuration) ? Number(values.adDuration) : null,
-                      minimumRequirements: hasText(values.minimumRequirements)
-                        ? values.minimumRequirements.trim()
-                        : null,
-                      jobRegion: hasText(values.jobRegion) ? values.jobRegion : null,
-                      salesInteractionFormat: hasText(values.salesInteractionFormat)
-                        ? values.salesInteractionFormat
-                        : null,
-                      employmentScope: hasText(values.employmentScope) ? values.employmentScope : null,
-                      languagesRequired: serializeMultiSelect(values.languagesRequired),
-                      employmentType: hasText(values.employmentType) ? values.employmentType : null,
-                      customerTypes: serializeMultiSelect(values.customerTypes),
-                      leadOrigin: serializeMultiSelect(values.leadOrigin),
-                      baseSalary: Math.round(baseSalary),
-                      averageTotalCompensation: Math.round(averageTotalCompensation),
-                      keyResponsibilities: hasText(values.keyResponsibilities)
-                        ? values.keyResponsibilities.trim()
-                        : null,
-                      workLocation: hasText(values.workLocation) ? values.workLocation.trim() : null,
-                      daysWorkingHoursRange: serializeMultiSelect(values.daysWorkingHoursRange),
-                      productsServicesSold: hasText(values.productsServicesSold)
-                        ? values.productsServicesSold.trim()
-                        : null,
-                      averageTenureSalesReps: hasText(values.averageTenureSalesReps)
-                        ? values.averageTenureSalesReps.trim()
-                        : null,
-                      averageDealSize: averageDealSize != null ? Math.round(averageDealSize) : null,
-                      maximumTotalCompensation:
-                        maximumTotalCompensation != null ? Math.round(maximumTotalCompensation) : null,
-                      trainingProgramAvailable: hasText(values.trainingProgramAvailable)
-                        ? values.trainingProgramAvailable.trim()
-                        : null,
-                      trainingProgramDuration: hasText(values.trainingProgramDuration)
-                        ? values.trainingProgramDuration.trim()
-                        : null,
-                      salesDepartmentTenure: hasText(values.salesDepartmentTenure)
-                        ? values.salesDepartmentTenure.trim()
-                        : null,
-                      salesDepartmentSize: hasText(values.salesDepartmentSize)
-                        ? values.salesDepartmentSize.trim()
-                        : null,
-                      salesManagerTenure: hasText(values.salesManagerTenure) ? values.salesManagerTenure.trim() : null,
-                      companyTenure: hasText(values.companyTenure) ? values.companyTenure.trim() : null,
-                      salesMethodology: hasText(values.salesMethodology) ? values.salesMethodology : null,
-                      salesRepBenefitsPerks: hasText(values.salesRepBenefitsPerks)
-                        ? values.salesRepBenefitsPerks.trim()
-                        : null,
-                      kpisMeasurements: serializeMultiSelect(values.kpisMeasurements),
-                      coachingRoutineCoachType: hasText(values.coachingRoutineCoachType)
-                        ? values.coachingRoutineCoachType
-                        : null,
-                        editorMode: editorView === "regular" ? "REGULAR" : "ADVANCED",
-                      status: "DRAFT",
-                    };
-
-                    const savedJobId = await onSubmit(payload);
-
-                    const jobId = initialPosting?.id || savedJobId;
-
-                    if (!jobId) {
-                      toast.error("Failed to get job ID. Please try again.");
-                      setPublishing(false);
-                      setPublishConfirmOpen(false);
+                    const res = await fetch("/api/jobs/ai-fill", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ description: aiFillDescription.trim() }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                      toast.error(data?.error ?? "Failed to generate");
                       return;
                     }
-
-                    if (onPublish) {
-                      await onPublish(jobId);
-                    } else {
-                      toast.error("Publish handler not available");
-                    }
-
-                    setPublishConfirmOpen(false);
-                    onClose();
-                  } catch (error) {
-                    toast.error("Failed to publish job posting");
+                    const merged: FormState = {
+                      ...emptyState,
+                      ...data,
+                      languagesRequired: Array.isArray(data.languagesRequired) ? data.languagesRequired : [],
+                      customerTypes: Array.isArray(data.customerTypes) ? data.customerTypes : [],
+                      leadOrigin: Array.isArray(data.leadOrigin) ? data.leadOrigin : [],
+                      daysWorkingHoursRange: Array.isArray(data.daysWorkingHoursRange) ? data.daysWorkingHoursRange : [],
+                      kpisMeasurements: Array.isArray(data.kpisMeasurements) ? data.kpisMeasurements : [],
+                    };
+                    formik.setValues(merged);
+                    setAiFillModalOpen(false);
+                    setAiFillDescription("");
+                    toast.success("Job posting fields filled");
+                  } catch {
+                    toast.error("Failed to generate");
                   } finally {
-                    setPublishing(false);
+                    setAiFillLoading(false);
                   }
                 }}
-                disabled={publishing}
-                className="inline-flex min-w-[120px] items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+                className="flex min-w-[110px] items-center justify-center gap-2 rounded-2xl bg-[#2146f5] px-5 py-2.5 text-sm font-semibold text-white shadow-md cursor-pointer transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-70 enabled:hover:bg-[#1a38c7] enabled:hover:shadow-lg enabled:hover:-translate-y-0.5"
               >
-                {publishing ? (
+                {aiFillLoading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  "Yes, publish"
+                  "Generate"
                 )}
               </button>
             </div>
           </div>
         </div>
+      )}
+
+      {
+        publishConfirmOpen && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b102c]/55 p-4">
+            <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]">
+              <div className="flex flex-col items-center">
+                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-purple-400 to-blue-500">
+                  <Rocket className="h-8 w-8 text-white" />
+                </div>
+                <h2 className="mt-4 text-center text-lg font-semibold">Are You Sure You Want To Publish The Job Posting?</h2>
+                <p className="mt-2 text-center text-sm text-slate-600">
+                  Once published, it will be visible to candidates and go live automatically.
+                </p>
+              </div>
+
+              <div className="mt-6 flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPublishConfirmOpen(false);
+                  }}
+                  className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-2.5 text-sm font-medium text-slate-600 shadow-sm cursor-pointer transition-all duration-200 hover:bg-slate-100 hover:border-slate-300 hover:shadow active:scale-[0.98]"
+                >
+                  Go back to editing
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setPublishing(true);
+                    try {
+                      const values = formik.values;
+                      const baseSalary = Number(values.baseSalary.replace(/,/g, "").trim());
+                      const averageTotalCompensation = Number(
+                        values.averageTotalCompensation.replace(/,/g, "").trim(),
+                      );
+                      const maximumTotalCompensation = hasText(values.maximumTotalCompensation)
+                        ? Number(values.maximumTotalCompensation.replace(/,/g, "").trim())
+                        : null;
+                      const averageDealSize = hasText(values.averageDealSize)
+                        ? Number(values.averageDealSize.replace(/,/g, "").trim())
+                        : null;
+
+                      const payload: EmployerJobPostingPayload & { status?: "DRAFT" } = {
+                        title: values.title.trim(),
+                        description: hasText(values.description) ? values.description.trim() : null,
+                        requiredExperience: hasText(values.requiredExperience) ? values.requiredExperience : null,
+                        adVisibility: hasText(values.adVisibility) ? values.adVisibility : null,
+                        adDuration: hasText(values.adDuration) ? Number(values.adDuration) : null,
+                        minimumRequirements: hasText(values.minimumRequirements)
+                          ? values.minimumRequirements.trim()
+                          : null,
+                        jobRegion: hasText(values.jobRegion) ? values.jobRegion : null,
+                        salesInteractionFormat: hasText(values.salesInteractionFormat)
+                          ? values.salesInteractionFormat
+                          : null,
+                        employmentScope: hasText(values.employmentScope) ? values.employmentScope : null,
+                        languagesRequired: serializeMultiSelect(values.languagesRequired),
+                        employmentType: hasText(values.employmentType) ? values.employmentType : null,
+                        customerTypes: serializeMultiSelect(values.customerTypes),
+                        leadOrigin: serializeMultiSelect(values.leadOrigin),
+                        baseSalary: Math.round(baseSalary),
+                        averageTotalCompensation: Math.round(averageTotalCompensation),
+                        keyResponsibilities: hasText(values.keyResponsibilities)
+                          ? values.keyResponsibilities.trim()
+                          : null,
+                        workLocation: hasText(values.workLocation) ? values.workLocation.trim() : null,
+                        daysWorkingHoursRange: serializeMultiSelect(values.daysWorkingHoursRange),
+                        productsServicesSold: hasText(values.productsServicesSold)
+                          ? values.productsServicesSold.trim()
+                          : null,
+                        averageTenureSalesReps: hasText(values.averageTenureSalesReps)
+                          ? values.averageTenureSalesReps.trim()
+                          : null,
+                        averageDealSize: averageDealSize != null ? Math.round(averageDealSize) : null,
+                        maximumTotalCompensation:
+                          maximumTotalCompensation != null ? Math.round(maximumTotalCompensation) : null,
+                        trainingProgramAvailable: hasText(values.trainingProgramAvailable)
+                          ? values.trainingProgramAvailable.trim()
+                          : null,
+                        trainingProgramDuration: hasText(values.trainingProgramDuration)
+                          ? values.trainingProgramDuration.trim()
+                          : null,
+                        salesDepartmentTenure: hasText(values.salesDepartmentTenure)
+                          ? values.salesDepartmentTenure.trim()
+                          : null,
+                        salesDepartmentSize: hasText(values.salesDepartmentSize)
+                          ? values.salesDepartmentSize.trim()
+                          : null,
+                        salesManagerTenure: hasText(values.salesManagerTenure) ? values.salesManagerTenure.trim() : null,
+                        companyTenure: hasText(values.companyTenure) ? values.companyTenure.trim() : null,
+                        salesMethodology: hasText(values.salesMethodology) ? values.salesMethodology : null,
+                        salesRepBenefitsPerks: hasText(values.salesRepBenefitsPerks)
+                          ? values.salesRepBenefitsPerks.trim()
+                          : null,
+                        kpisMeasurements: serializeMultiSelect(values.kpisMeasurements),
+                        coachingRoutineCoachType: hasText(values.coachingRoutineCoachType)
+                          ? values.coachingRoutineCoachType
+                          : null,
+                        editorMode: editorView === "regular" ? "REGULAR" : "ADVANCED",
+                        status: "DRAFT",
+                      };
+
+                      const savedJobId = await onSubmit(payload);
+
+                      const jobId = initialPosting?.id || savedJobId;
+
+                      if (!jobId) {
+                        toast.error("Failed to get job ID. Please try again.");
+                        setPublishing(false);
+                        setPublishConfirmOpen(false);
+                        return;
+                      }
+
+                      if (onPublish) {
+                        await onPublish(jobId);
+                      } else {
+                        toast.error("Publish handler not available");
+                      }
+
+                      setPublishConfirmOpen(false);
+                      onClose();
+                    } catch (error) {
+                      toast.error("Failed to publish job posting");
+                    } finally {
+                      setPublishing(false);
+                    }
+                  }}
+                  disabled={publishing}
+                  className="inline-flex min-w-[120px] items-center justify-center gap-2 rounded-2xl bg-[#2146f5] px-5 py-2.5 text-sm font-semibold text-white shadow-md cursor-pointer transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-70 enabled:hover:bg-[#1a38c7] enabled:hover:shadow-lg enabled:hover:-translate-y-0.5 active:scale-[0.98]"
+                >
+                  {publishing ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    "Yes, publish"
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
         )
       }
     </div >
