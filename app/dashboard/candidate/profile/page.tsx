@@ -100,6 +100,8 @@ export default function CandidateProfilePage() {
   const [editingHistoryId, setEditingHistoryId] = useState<string | null>(null);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [historyModalVisible, setHistoryModalVisible] = useState(false);
+  const [deleteHistoryConfirmId, setDeleteHistoryConfirmId] = useState<string | null>(null);
+  const [deleteHistoryConfirmVisible, setDeleteHistoryConfirmVisible] = useState(false);
   const [profilePictureUrl, setProfilePictureUrl] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const initialHistoryIdsRef = useRef<Set<string>>(new Set());
@@ -335,6 +337,24 @@ export default function CandidateProfilePage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [historyModalOpen]);
 
+  useEffect(() => {
+    if (deleteHistoryConfirmId != null) {
+      const id = requestAnimationFrame(() => setDeleteHistoryConfirmVisible(true));
+      return () => cancelAnimationFrame(id);
+    } else {
+      setDeleteHistoryConfirmVisible(false);
+    }
+  }, [deleteHistoryConfirmId]);
+
+  useEffect(() => {
+    if (deleteHistoryConfirmId == null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeDeleteHistoryConfirm();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [deleteHistoryConfirmId]);
+
   const parseOptionalNumber = (value: string) => {
     const normalized = value.replace(/,/g, "").trim();
     if (!normalized) {
@@ -532,6 +552,24 @@ export default function CandidateProfilePage() {
       setEditingHistoryId(null);
       closeHistoryModal();
     }
+  };
+
+  const openDeleteHistoryConfirm = (id: string) => {
+    setDeleteHistoryConfirmId(id);
+  };
+
+  const closeDeleteHistoryConfirm = () => {
+    setDeleteHistoryConfirmVisible(false);
+  };
+
+  const handleDeleteHistoryConfirmTransitionEnd = () => {
+    if (!deleteHistoryConfirmVisible) setDeleteHistoryConfirmId(null);
+  };
+
+  const confirmDeleteHistoryEntry = () => {
+    if (!deleteHistoryConfirmId) return;
+    deleteHistoryEntry(deleteHistoryConfirmId);
+    closeDeleteHistoryConfirm();
   };
 
   const closeHistoryModal = () => {
@@ -1197,6 +1235,53 @@ export default function CandidateProfilePage() {
             </div>
           ) : null}
 
+          {deleteHistoryConfirmId != null ? (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b102c]/55 p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="delete-history-confirm-title"
+            >
+              <div
+                className={`absolute inset-0 transition-opacity duration-200 ease-out ${deleteHistoryConfirmVisible ? "opacity-100" : "opacity-0"}`}
+                onClick={closeDeleteHistoryConfirm}
+                onKeyDown={(e) => e.key === "Escape" && closeDeleteHistoryConfirm()}
+              />
+              <div
+                className={`relative w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)] transition-all duration-200 ease-out ${deleteHistoryConfirmVisible ? "opacity-100 scale-100" : "opacity-0 scale-95"}`}
+                onTransitionEnd={handleDeleteHistoryConfirmTransitionEnd}
+              >
+                <div className="flex flex-col items-center">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-pink-500">
+                    <Trash2 className="h-8 w-8 text-white" />
+                  </div>
+                  <h2 id="delete-history-confirm-title" className="mt-4 text-center text-lg font-semibold">
+                    Are You Sure You Want To Delete This Employment History Entry?
+                  </h2>
+                  <p className="mt-2 text-center text-sm text-slate-600">
+                    This action cannot be undone.
+                  </p>
+                </div>
+                <div className="mt-6 flex items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={closeDeleteHistoryConfirm}
+                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-600 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={confirmDeleteHistoryEntry}
+                    className="inline-flex min-w-[90px] min-h-[40px] items-center justify-center rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : null}
+
           <div className="mt-6">
             <div className="mt-3 space-y-3">
               {historyEntries.map((entry) => {
@@ -1235,7 +1320,7 @@ export default function CandidateProfilePage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => deleteHistoryEntry(entry.id)}
+                          onClick={() => openDeleteHistoryConfirm(entry.id)}
                           className="flex h-7 w-7 items-center justify-center rounded-lg text-red-500 transition-colors hover:bg-red-50 cursor-pointer"
                           aria-label="Delete entry"
                           title="Delete entry"
