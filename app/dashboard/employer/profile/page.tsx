@@ -5,6 +5,7 @@ import { Camera, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { ProfileSelect } from "@/app/components/ProfileSelect";
+import { EmployerProfileSkeleton } from "@/app/components/ProfilePageSkeleton";
 import EmployerDashboardShell from "../components/EmployerDashboardShell";
 
 const INDUSTRY_OPTIONS = [
@@ -45,6 +46,11 @@ export default function EmployerProfilePage() {
   const [companyDescription, setCompanyDescription] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [businessIdType, setBusinessIdType] = useState("");
+  const [businessIdValue, setBusinessIdValue] = useState("");
+  const [billingEmail, setBillingEmail] = useState("");
+  const [billingAddress, setBillingAddress] = useState("");
+  const [contactName, setContactName] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -67,6 +73,11 @@ export default function EmployerProfilePage() {
             companySize?: string | null;
             companyDescription?: string | null;
             logoUrl?: string | null;
+            businessIdType?: string | null;
+            businessIdValue?: string | null;
+            billingEmail?: string | null;
+            billingAddress?: string | null;
+            contactName?: string | null;
           };
         };
 
@@ -89,6 +100,11 @@ export default function EmployerProfilePage() {
         setCompanySize(employer.companySize ?? "");
         setCompanyDescription(employer.companyDescription ?? "");
         setLogoUrl(employer.logoUrl ?? "");
+        setBusinessIdType(employer.businessIdType ?? "");
+        setBusinessIdValue(employer.businessIdValue ?? "");
+        setBillingEmail(employer.billingEmail ?? "");
+        setBillingAddress(employer.billingAddress ?? "");
+        setContactName(employer.contactName ?? "");
       } catch {
         if (active) setError("Unexpected network error while loading profile.");
       } finally {
@@ -152,6 +168,11 @@ export default function EmployerProfilePage() {
           companySize: companySize || null,
           companyDescription: companyDescription.trim() || null,
           logoUrl: logoUrl || null,
+          businessIdType: businessIdType.trim() || null,
+          businessIdValue: businessIdValue.trim() || null,
+          billingEmail: billingEmail.trim() || null,
+          billingAddress: billingAddress.trim() || null,
+          contactName: contactName.trim() || null,
         }),
       });
 
@@ -182,9 +203,7 @@ export default function EmployerProfilePage() {
   if (loading) {
     return (
       <EmployerDashboardShell>
-        <div className="flex min-h-[200px] items-center justify-center px-6 py-12" dir="rtl">
-          <Loader2 className="h-8 w-8 animate-spin text-[#2146f5]" />
-        </div>
+        <EmployerProfileSkeleton />
       </EmployerDashboardShell>
     );
   }
@@ -195,7 +214,7 @@ export default function EmployerProfilePage() {
         <div className="text-right">
           <h1 className="text-xl font-semibold text-slate-900">Profile</h1>
           <p className="text-sm text-slate-600">
-            Update your company details and logo.
+            Update your company details, logo, and business & billing information.
           </p>
         </div>
 
@@ -317,6 +336,63 @@ export default function EmployerProfilePage() {
               placeholder="Brief description of your company"
             />
           </label>
+        </section>
+
+        <section className="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 className="text-base font-semibold text-slate-900">
+            Business & billing details
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Used for invoices and billing communication. You can add or update these at any time.
+          </p>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <label className="text-sm font-medium text-slate-700">
+              Primary contact name
+              <input
+                value={contactName}
+                onChange={(e) => setContactName(e.target.value)}
+                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                placeholder="Contact name"
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              Billing email
+              <input
+                type="email"
+                value={billingEmail}
+                onChange={(e) => setBillingEmail(e.target.value)}
+                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                placeholder="billing@company.com"
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              Business ID type
+              <input
+                value={businessIdType}
+                onChange={(e) => setBusinessIdType(e.target.value)}
+                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                placeholder="e.g. VAT / Company ID"
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              Business ID value
+              <input
+                value={businessIdValue}
+                onChange={(e) => setBusinessIdValue(e.target.value)}
+                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                placeholder="ID value"
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700 md:col-span-2">
+              Billing address
+              <textarea
+                value={billingAddress}
+                onChange={(e) => setBillingAddress(e.target.value)}
+                className="mt-2 min-h-[90px] w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                placeholder="Full billing address"
+              />
+            </label>
+          </div>
         </section>
 
         <div className="flex items-center justify-end gap-3">

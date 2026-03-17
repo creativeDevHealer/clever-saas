@@ -60,11 +60,7 @@ export const JOB_REGION_OPTIONS = [
   { value: "north", label: "Northern Israel" },
   { value: "south", label: "Southern Israel" },
   { value: "jerusalem", label: "Jerusalem" },
-  { value: "haifa", label: "Haifa" },
-  { value: "tel_aviv", label: "Tel Aviv" },
-  { value: "beer_sheva", label: "Beer Sheva" },
-  { value: "nationwide", label: "Nationwide" },
-  { value: "remote", label: "Remote" },
+  { value: "home", label: "Work From Home" },
 ];
 
 export const AVAILABILITY_OPTIONS = [

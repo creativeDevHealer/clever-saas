@@ -1,10 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Camera, Check, Loader2, X } from "lucide-react";
+import { toast } from "sonner";
 
+import { MultiSelect } from "@/app/components/MultiSelect";
 import { ProfileSelect } from "@/app/components/ProfileSelect";
+import { CandidateProfileSkeleton } from "@/app/components/ProfilePageSkeleton";
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
+import { ISRAELI_CITIES } from "@/lib/israeli-cities";
 import {
+  AVAILABILITY_OPTIONS,
+  CANDIDATE_BENEFITS_PERKS_OPTIONS,
   CUSTOMER_TYPE_OPTIONS,
   EMPLOYMENT_SCOPE_OPTIONS,
   EMPLOYMENT_TYPE_OPTIONS,
@@ -71,9 +78,14 @@ const emptyHistoryForm = {
 };
 
 export default function CandidateProfilePage() {
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [candidateBenefitsPerks, setCandidateBenefitsPerks] = useState<string[]>([]);
   const [criteria, setCriteria] = useState(defaultCriteria);
   const [loading, setLoading] = useState(true);
-  const [hideCurrentEmployer, setHideCurrentEmployer] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -86,7 +98,11 @@ export default function CandidateProfilePage() {
   const [historyError, setHistoryError] = useState("");
   const [historyForm, setHistoryForm] = useState({ ...emptyHistoryForm });
   const [editingHistoryId, setEditingHistoryId] = useState<string | null>(null);
-  const [historySaving, setHistorySaving] = useState(false);
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
+  const [historyModalVisible, setHistoryModalVisible] = useState(false);
+  const [profilePictureUrl, setProfilePictureUrl] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const initialHistoryIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     let active = true;
@@ -115,6 +131,14 @@ export default function CandidateProfilePage() {
             availability?: string | null;
             customerTypes?: string | null;
             experienceBracket?: string | null;
+            profilePictureUrl?: string | null;
+            candidateBenefitsPerks?: string | null;
+          };
+          user?: {
+            firstName?: string | null;
+            lastName?: string | null;
+            email?: string | null;
+            phone?: string | null;
           };
         };
 
@@ -153,6 +177,16 @@ export default function CandidateProfilePage() {
         setExperienceBracket(candidate.experienceBracket ?? "no_experience");
         setResidenceCity(candidate.residenceCity ?? candidate.city ?? "");
         setAvailability(candidate.availability ?? "");
+        setProfilePictureUrl(candidate.profilePictureUrl ?? "");
+        const benefitsPerks = candidate.candidateBenefitsPerks ?? null;
+        setCandidateBenefitsPerks(parseMultiSelect(benefitsPerks));
+        const u = payload.user;
+        if (u) {
+          setFirstName(u.firstName ?? "");
+          setLastName(u.lastName ?? "");
+          setPhone(u.phone ?? "");
+          setEmail(u.email ?? "");
+        }
       } catch {
         if (!active) {
           return;
@@ -201,6 +235,7 @@ export default function CandidateProfilePage() {
         }
 
         setHistoryEntries(payload.entries);
+        initialHistoryIdsRef.current = new Set(payload.entries.map((e) => e.id));
       } catch {
         if (!active) return;
         setHistoryError("Unexpected network error while loading employment history.");
@@ -216,21 +251,22 @@ export default function CandidateProfilePage() {
     };
   }, []);
 
-  const completedCount = useMemo(() => {
-    const checks = [
-      criteria.agentTypes.length > 0,
-      criteria.employmentType.trim().length > 0,
-      criteria.geographicFocus.length > 0,
-      criteria.languages.length > 0,
-      criteria.employmentExtent.trim().length > 0,
-      criteria.leadOrigins.length > 0,
-      criteria.baseSalary.trim().length > 0,
-      criteria.totalSalary.trim().length > 0,
-      experienceBracket.trim().length > 0,
-      customerTypes.trim().length > 0,
-    ];
-    return checks.filter(Boolean).length;
-  }, [criteria, experienceBracket, customerTypes]);
+  useEffect(() => {
+    if (historyModalOpen) {
+      const id = requestAnimationFrame(() => setHistoryModalVisible(true));
+      return () => cancelAnimationFrame(id);
+    }
+    setHistoryModalVisible(false);
+  }, [historyModalOpen]);
+
+  useEffect(() => {
+    if (!historyModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeHistoryModal();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [historyModalOpen]);
 
   const parseOptionalNumber = (value: string) => {
     const normalized = value.replace(/,/g, "").trim();
@@ -397,118 +433,50 @@ export default function CandidateProfilePage() {
     };
   };
 
-  const submitHistory = async () => {
-    if (historySaving) {
-      return;
-    }
-
-    setHistorySaving(true);
-    setHistoryError("");
-
+  const submitHistory = () => {
     const payload = buildHistoryPayload();
-    if (!payload) {
-      setHistorySaving(false);
-      return;
-    }
-
-    try {
-      const response = await fetch(
-        editingHistoryId ? `/api/employment-history/${editingHistoryId}` : "/api/employment-history",
-        {
-          method: editingHistoryId ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        },
+    if (!payload) return;
+    const entry: HistoryEntry = {
+      id: editingHistoryId ?? `temp-${Date.now()}`,
+      startMonth: payload.startMonth,
+      startYear: payload.startYear,
+      endMonth: payload.endMonth ?? null,
+      endYear: payload.endYear ?? null,
+      isCurrent: payload.isCurrent,
+      companyName: payload.companyName,
+      companySells: payload.companySells,
+      averageDealSize: payload.averageDealSize,
+      leadOrigin: payload.leadOrigin,
+      customerTypes: serializeMultiSelect(payload.customerTypes),
+      salesInteractionFormat: payload.salesInteractionFormat,
+      roleTitle: payload.roleTitle,
+    };
+    if (editingHistoryId) {
+      setHistoryEntries((prev) =>
+        prev.map((e) => (e.id === editingHistoryId ? entry : e)),
       );
+    } else {
+      setHistoryEntries((prev) => [entry, ...prev]);
+    }
+    closeHistoryModal();
+    setHistoryError("");
+  };
 
-      const data = (await response.json()) as {
-        error?: string;
-        entry?: HistoryEntry;
-        experienceBracket?: string;
-        customerTypes?: string;
-      };
-
-      if (response.status === 401) {
-        window.location.href = "/";
-        return;
-      }
-
-      if (!response.ok || !data.entry) {
-        setHistoryError(data.error ?? "Failed to save employment history.");
-        return;
-      }
-
-      setHistoryEntries((prev) => {
-        if (editingHistoryId) {
-          return prev.map((entry) => (entry.id === editingHistoryId ? data.entry! : entry));
-        }
-        return [data.entry!, ...prev];
-      });
-
-      if (data.experienceBracket) {
-        setExperienceBracket(data.experienceBracket);
-      }
-      if (data.customerTypes) {
-        setCustomerTypes(data.customerTypes);
-      }
-
-      resetHistoryForm();
-    } catch {
-      setHistoryError("Unexpected network error while saving employment history.");
-    } finally {
-      setHistorySaving(false);
+  const deleteHistoryEntry = (id: string) => {
+    setHistoryEntries((prev) => prev.filter((e) => e.id !== id));
+    if (editingHistoryId === id) {
+      setEditingHistoryId(null);
+      closeHistoryModal();
     }
   };
 
-  const deleteHistoryEntry = async (entryId: string) => {
-    if (historySaving) {
-      return;
-    }
+  const closeHistoryModal = () => {
+    setHistoryModalVisible(false);
+    resetHistoryForm();
+  };
 
-    const confirmed = window.confirm("Delete this employment history entry?");
-    if (!confirmed) {
-      return;
-    }
-
-    setHistorySaving(true);
-    setHistoryError("");
-
-    try {
-      const response = await fetch(`/api/employment-history/${entryId}`, {
-        method: "DELETE",
-      });
-      const payload = (await response.json()) as {
-        error?: string;
-        experienceBracket?: string;
-        customerTypes?: string;
-      };
-
-      if (response.status === 401) {
-        window.location.href = "/";
-        return;
-      }
-
-      if (!response.ok) {
-        setHistoryError(payload.error ?? "Failed to delete employment history.");
-        return;
-      }
-
-      setHistoryEntries((prev) => prev.filter((entry) => entry.id !== entryId));
-      if (editingHistoryId === entryId) {
-        resetHistoryForm();
-      }
-
-      if (payload.experienceBracket) {
-        setExperienceBracket(payload.experienceBracket);
-      }
-      if (payload.customerTypes) {
-        setCustomerTypes(payload.customerTypes);
-      }
-    } catch {
-      setHistoryError("Unexpected network error while deleting employment history.");
-    } finally {
-      setHistorySaving(false);
-    }
+  const handleHistoryModalTransitionEnd = () => {
+    if (!historyModalVisible) setHistoryModalOpen(false);
   };
 
   const saveChanges = async () => {
@@ -525,6 +493,11 @@ export default function CandidateProfilePage() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          profilePictureUrl: profilePictureUrl || null,
+          firstName: firstName.trim() || null,
+          lastName: lastName.trim() || null,
+          phone: phone.trim() || null,
+          residenceCity: residenceCity || null,
           agentType: serializeMultiSelect(criteria.agentTypes) || null,
           employmentType: criteria.employmentType || null,
           jobRegion: serializeMultiSelect(criteria.geographicFocus) || null,
@@ -533,10 +506,10 @@ export default function CandidateProfilePage() {
           leadTypes: serializeMultiSelect(criteria.leadOrigins) || null,
           baseSalaryExpectation: parseOptionalNumber(criteria.baseSalary),
           totalSalaryExpectation: parseOptionalNumber(criteria.totalSalary),
-          residenceCity: residenceCity || null,
           availability: availability || null,
           experienceBracket: experienceBracket || null,
           customerTypes: customerTypes || null,
+          candidateBenefitsPerks: serializeMultiSelect(candidateBenefitsPerks) || null,
         }),
       });
 
@@ -552,8 +525,90 @@ export default function CandidateProfilePage() {
         return;
       }
 
+      const initialIds = initialHistoryIdsRef.current;
+      const currentRealIds = new Set(
+        historyEntries.filter((e) => !e.id.startsWith("temp-")).map((e) => e.id),
+      );
+      const toDelete = [...initialIds].filter((id) => !currentRealIds.has(id));
+      const toCreate = historyEntries.filter((e) => e.id.startsWith("temp-"));
+      const toUpdate = historyEntries.filter((e) => !e.id.startsWith("temp-"));
+
+      for (const id of toDelete) {
+        const delRes = await fetch(`/api/employment-history/${id}`, {
+          method: "DELETE",
+        });
+        if (!delRes.ok) {
+          setError("Failed to remove an employment history entry.");
+          return;
+        }
+      }
+
+      for (const entry of toCreate) {
+        const body = {
+          startMonth: entry.startMonth,
+          startYear: entry.startYear,
+          endMonth: entry.endMonth,
+          endYear: entry.endYear,
+          isCurrent: entry.isCurrent,
+          companyName: entry.companyName,
+          companySells: entry.companySells,
+          averageDealSize: entry.averageDealSize,
+          leadOrigin: entry.leadOrigin,
+          customerTypes: entry.customerTypes,
+          salesInteractionFormat: entry.salesInteractionFormat,
+          roleTitle: entry.roleTitle,
+        };
+        const createRes = await fetch("/api/employment-history", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!createRes.ok) {
+          const createPayload = (await createRes.json()) as { error?: string };
+          setError(createPayload.error ?? "Failed to add employment history entry.");
+          return;
+        }
+      }
+
+      for (const entry of toUpdate) {
+        const body = {
+          startMonth: entry.startMonth,
+          startYear: entry.startYear,
+          endMonth: entry.endMonth,
+          endYear: entry.endYear,
+          isCurrent: entry.isCurrent,
+          companyName: entry.companyName,
+          companySells: entry.companySells,
+          averageDealSize: entry.averageDealSize,
+          leadOrigin: entry.leadOrigin,
+          customerTypes: entry.customerTypes,
+          salesInteractionFormat: entry.salesInteractionFormat,
+          roleTitle: entry.roleTitle,
+        };
+        const patchRes = await fetch(`/api/employment-history/${entry.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!patchRes.ok) {
+          const patchPayload = (await patchRes.json()) as { error?: string };
+          setError(patchPayload.error ?? "Failed to update employment history entry.");
+          return;
+        }
+      }
+
+      if (toDelete.length > 0 || toCreate.length > 0 || toUpdate.length > 0) {
+        const histRes = await fetch("/api/employment-history", { cache: "no-store" });
+        const histPayload = (await histRes.json()) as { entries?: HistoryEntry[] };
+        if (histRes.ok && histPayload.entries) {
+          setHistoryEntries(histPayload.entries);
+          initialHistoryIdsRef.current = new Set(histPayload.entries.map((e) => e.id));
+        }
+      }
+
       setSaved(true);
       setTimeout(() => setSaved(false), 2200);
+      toast.success("Profile saved");
     } catch {
       setError("Unexpected network error while saving profile.");
     } finally {
@@ -561,13 +616,50 @@ export default function CandidateProfilePage() {
     }
   };
 
+  const handleProfilePictureUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("File size must be less than 5MB");
+      return;
+    }
+    setUploadingPhoto(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch("/api/uploads/profile-picture", {
+        method: "POST",
+        body: formData,
+      });
+      if (!response.ok) {
+        const data = (await response.json()) as { error?: string };
+        throw new Error(data.error ?? "Upload failed");
+      }
+      const data = (await response.json()) as { url: string };
+      setProfilePictureUrl(data.url);
+      toast.success("Profile photo uploaded successfully");
+    } catch {
+      toast.error("Failed to upload profile photo");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <CandidateDashboardShell>
+        <CandidateProfileSkeleton />
+      </CandidateDashboardShell>
+    );
+  }
+
   return (
     <CandidateDashboardShell>
       <div className="space-y-6 px-6 py-6 md:px-8 md:py-8" dir="rtl">
         <div className="text-right">
-          <h1 className="text-xl font-semibold text-slate-900">Profile & Criteria</h1>
+          <h1 className="text-xl font-semibold text-slate-900">Profile</h1>
           <p className="text-sm text-slate-600">
-            Update mandatory criteria and profile privacy behavior.
+            Update your photo, matching criteria, and profile settings.
           </p>
         </div>
 
@@ -578,42 +670,162 @@ export default function CandidateProfilePage() {
         ) : null}
 
         <section className="rounded-xl border border-slate-200 bg-white p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-base font-semibold text-slate-900">Mandatory matching criteria</h2>
-            <span className="rounded-full bg-[#E8EEFF] px-3 py-1 text-xs font-semibold text-[#2146f5]">
-              Completed {completedCount}/10
-            </span>
-          </div>
+          <h2 className="text-base font-semibold text-slate-900">Personal information</h2>
           <p className="mt-1 text-sm text-slate-600">
-            Changes here recalculate job compatibility percentages in real time.
+            Your photo and contact details. Email cannot be changed here.
+          </p>
+          <div className="mt-4 flex flex-col items-center">
+            <div className="relative group h-24 w-24">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleProfilePictureUpload}
+              />
+              <div className="h-24 w-24 overflow-hidden rounded-full border-2 border-slate-200 bg-gradient-to-br from-slate-100 to-slate-200">
+                {uploadingPhoto ? (
+                  <div className="flex h-full w-full items-center justify-center">
+                    <Loader2 className="h-8 w-8 animate-spin text-[#2146f5]" />
+                  </div>
+                ) : profilePictureUrl ? (
+                  <img
+                    src={profilePictureUrl}
+                    alt="Profile"
+                    className="h-full w-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Crect fill='%23e2e8f0' width='96' height='96'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2394a3b8' font-size='12'%3EPhoto%3C/text%3E%3C/svg%3E";
+                    }}
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center">
+                    <span className="text-lg font-medium text-slate-400">Photo</span>
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingPhoto}
+                className="absolute -bottom-1 -left-1 flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-md transition-all hover:scale-110 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+              >
+                <Camera className="h-4 w-4 text-[#2146f5]" />
+              </button>
+              {profilePictureUrl && !uploadingPhoto && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setProfilePictureUrl("");
+                  }}
+                  className="absolute -top-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-slate-600 shadow-md transition-all hover:scale-110 hover:bg-slate-300 cursor-pointer"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+            <p className="mt-3 text-xs text-slate-500">PNG, JPG, GIF or WEBP (max. 5MB)</p>
+          </div>
+          <div className="mt-6 grid gap-4 md:grid-cols-2">
+            <label className="text-sm font-medium text-slate-700">
+              First name
+              <input
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                placeholder="First name"
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              Last name
+              <input
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                placeholder="Last name"
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              Phone number
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                placeholder="Phone"
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              Email address
+              <input
+                type="email"
+                value={email}
+                readOnly
+                disabled
+                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-slate-100 px-3 text-sm text-slate-500 cursor-not-allowed"
+                placeholder="Email"
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700 md:col-span-2">
+              City of residence
+              <ProfileSelect
+                value={residenceCity}
+                options={ISRAELI_CITIES}
+                onChange={setResidenceCity}
+                placeholder="Select city"
+                aria-label="City of residence"
+                buttonClassName="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+              />
+            </label>
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 className="text-base font-semibold text-slate-900">Where and how you want to work</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Job region, agent type, availability, employment scope and type, lead origin.
           </p>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <label className="text-sm font-medium text-slate-700 md:col-span-2">
-              Agent type (select all that apply)
-              <div className="mt-2 flex flex-wrap gap-2">
-                {SALES_INTERACTION_FORMAT_OPTIONS.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() =>
-                      setCriteria((prev) => ({
-                        ...prev,
-                        agentTypes: toggleMultiValue(prev.agentTypes, option.value),
-                      }))
-                    }
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${criteria.agentTypes.includes(option.value)
-                      ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
-                      : "border-slate-200 text-slate-600"
-                      }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </label>
-
-            <label className="text-sm font-medium text-slate-700">
-              Employment type
+            <MultiSelect
+              label="Job Region"
+              value={criteria.geographicFocus}
+              options={JOB_REGION_OPTIONS}
+              onChange={(value) => setCriteria((prev) => ({ ...prev, geographicFocus: value }))}
+              placeholder="Select regions"
+            />
+            <MultiSelect
+              label="Sales Agent Type"
+              value={criteria.agentTypes}
+              options={SALES_INTERACTION_FORMAT_OPTIONS}
+              onChange={(value) => setCriteria((prev) => ({ ...prev, agentTypes: value }))}
+              placeholder="Select agent types"
+            />
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">Availability to Start Work</label>
+              <ProfileSelect
+                value={availability}
+                options={AVAILABILITY_OPTIONS}
+                onChange={setAvailability}
+                placeholder="Select"
+                aria-label="Availability to start work"
+                buttonClassName="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">Employment Scope</label>
+              <ProfileSelect
+                value={criteria.employmentExtent}
+                options={EMPLOYMENT_SCOPE_OPTIONS}
+                onChange={(value) =>
+                  setCriteria((prev) => ({ ...prev, employmentExtent: value }))
+                }
+                placeholder="Select"
+                aria-label="Employment scope"
+                buttonClassName="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">Employment Type</label>
               <ProfileSelect
                 value={criteria.employmentType}
                 options={EMPLOYMENT_TYPE_OPTIONS}
@@ -622,167 +834,64 @@ export default function CandidateProfilePage() {
                 }
                 placeholder="Select"
                 aria-label="Employment type"
+                buttonClassName="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
               />
-            </label>
+            </div>
+            <MultiSelect
+              label="Lead Origin / Lead Type(s)"
+              value={criteria.leadOrigins}
+              options={LEAD_ORIGIN_OPTIONS}
+              onChange={(value) => setCriteria((prev) => ({ ...prev, leadOrigins: value }))}
+              placeholder="Select lead types"
+            />
+          </div>
+        </section>
 
+        <section className="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 className="text-base font-semibold text-slate-900">Compensation and benefits</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Salary expectations, languages, and preferred benefits or perks.
+          </p>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">
-              Employment extent
-              <ProfileSelect
-                value={criteria.employmentExtent}
-                options={EMPLOYMENT_SCOPE_OPTIONS}
-                onChange={(value) =>
-                  setCriteria((prev) => ({ ...prev, employmentExtent: value }))
-                }
-                placeholder="Select"
-                aria-label="Employment extent"
-              />
-            </label>
-
-            <label className="text-sm font-medium text-slate-700 md:col-span-2">
-              Geographic focus (select all that apply)
-              <div className="mt-2 flex flex-wrap gap-2">
-                {JOB_REGION_OPTIONS.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() =>
-                      setCriteria((prev) => ({
-                        ...prev,
-                        geographicFocus: toggleMultiValue(prev.geographicFocus, option.value),
-                      }))
-                    }
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${criteria.geographicFocus.includes(option.value)
-                      ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
-                      : "border-slate-200 text-slate-600"
-                      }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </label>
-
-            <label className="text-sm font-medium text-slate-700 md:col-span-2">
-              Languages (select all that apply)
-              <div className="mt-2 flex flex-wrap gap-2">
-                {LANGUAGE_OPTIONS.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() =>
-                      setCriteria((prev) => ({
-                        ...prev,
-                        languages: toggleMultiValue(prev.languages, option.value),
-                      }))
-                    }
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${criteria.languages.includes(option.value)
-                      ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
-                      : "border-slate-200 text-slate-600"
-                      }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </label>
-
-            <label className="text-sm font-medium text-slate-700 md:col-span-2">
-              Lead origin (select all that apply)
-              <div className="mt-2 flex flex-wrap gap-2">
-                {LEAD_ORIGIN_OPTIONS.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() =>
-                      setCriteria((prev) => ({
-                        ...prev,
-                        leadOrigins: toggleMultiValue(prev.leadOrigins, option.value),
-                      }))
-                    }
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${criteria.leadOrigins.includes(option.value)
-                      ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
-                      : "border-slate-200 text-slate-600"
-                      }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </label>
-
-            <label className="text-sm font-medium text-slate-700">
-              Base salary minimum (ILS)
+              Base Salary Expectation (Min)
               <input
                 value={criteria.baseSalary}
                 onChange={(event) =>
                   setCriteria((prev) => ({ ...prev, baseSalary: event.target.value }))
                 }
-                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700"
+                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                 placeholder="e.g. 12000"
                 inputMode="numeric"
               />
             </label>
-
             <label className="text-sm font-medium text-slate-700">
-              Total compensation minimum (ILS)
+              Total Compensation Expectation (Min)
               <input
                 value={criteria.totalSalary}
                 onChange={(event) =>
                   setCriteria((prev) => ({ ...prev, totalSalary: event.target.value }))
                 }
-                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700"
+                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                 placeholder="e.g. 18000"
                 inputMode="numeric"
               />
             </label>
+            <MultiSelect
+              label="Languages"
+              value={criteria.languages}
+              options={LANGUAGE_OPTIONS}
+              onChange={(value) => setCriteria((prev) => ({ ...prev, languages: value }))}
+              placeholder="Select languages"
+            />
+            <MultiSelect
+              label="Benefits / Perks (Candidate Preferences)"
+              value={candidateBenefitsPerks}
+              options={CANDIDATE_BENEFITS_PERKS_OPTIONS}
+              onChange={setCandidateBenefitsPerks}
+              placeholder="Select benefits/perks"
+            />
           </div>
-
-          <div className="mt-5 rounded-xl border border-slate-200 bg-[#F8FAFF] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-slate-900">Derived criteria</h3>
-              <span className="text-xs font-medium text-slate-500">
-                Editable; can override values from employment history
-              </span>
-            </div>
-            <div className="mt-3 grid gap-4 sm:grid-cols-2">
-              <label className="text-sm font-medium text-slate-700">
-                Experience bracket
-                <ProfileSelect
-                  value={experienceBracket}
-                  options={REQUIRED_EXPERIENCE_OPTIONS}
-                  onChange={setExperienceBracket}
-                  placeholder="Select"
-                  aria-label="Experience bracket"
-                  buttonClassName="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                />
-              </label>
-              <div>
-                <p className="text-sm font-medium text-slate-700">Customer types</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {CUSTOMER_TYPE_OPTIONS.map((option) => (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => {
-                        const current = parseMultiSelect(customerTypes);
-                        const next = toggleMultiValue(current, option.value);
-                        setCustomerTypes(next.length ? serializeMultiSelect(next) : "none_unknown");
-                      }}
-                      className={`rounded-full border px-3 py-1 text-xs font-semibold ${parseMultiSelect(customerTypes).includes(option.value)
-                        ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
-                        : "border-slate-200 text-slate-600 hover:bg-white"
-                        }`}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-          {loading ? (
-            <p className="mt-4 text-xs text-slate-500">Loading saved profile data...</p>
-          ) : null}
         </section>
 
         <section className="rounded-xl border border-slate-200 bg-white p-5">
@@ -795,314 +904,312 @@ export default function CandidateProfilePage() {
             </div>
             {historyLoading ? (
               <span className="text-xs font-medium text-slate-500">Loading history...</span>
-            ) : null}
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  resetHistoryForm();
+                  setHistoryModalOpen(true);
+                }}
+                className="rounded-xl border border-[#2146f5] bg-white px-4 py-2 text-sm font-semibold text-[#2146f5] hover:bg-[#F6F8FC] cursor-pointer"
+              >
+                Add employment history
+              </button>
+            )}
           </div>
-
           {historyError ? (
             <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
               {historyError}
             </div>
           ) : null}
 
-          <div className="mt-4 rounded-xl border border-slate-200 bg-[#F8FAFF] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-slate-900">
-                {editingHistoryId ? "Edit entry" : "Add new entry"}
-              </h3>
-              {editingHistoryId ? (
-                <button
-                  type="button"
-                  onClick={resetHistoryForm}
-                  className="text-xs font-semibold text-slate-500"
-                >
-                  Cancel edit
-                </button>
-              ) : null}
-            </div>
-            <div className="mt-4 grid gap-4 md:grid-cols-2">
-              <label className="text-sm font-medium text-slate-700">
-                Role title
-                <input
-                  value={historyForm.roleTitle}
-                  onChange={(event) =>
-                    setHistoryForm((prev) => ({ ...prev, roleTitle: event.target.value }))
-                  }
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700"
-                />
-              </label>
-              <label className="text-sm font-medium text-slate-700">
-                Company name
-                <input
-                  value={historyForm.companyName}
-                  onChange={(event) =>
-                    setHistoryForm((prev) => ({ ...prev, companyName: event.target.value }))
-                  }
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700"
-                />
-              </label>
-              <label className="text-sm font-medium text-slate-700 md:col-span-2">
-                Company sells
-                <input
-                  value={historyForm.companySells}
-                  onChange={(event) =>
-                    setHistoryForm((prev) => ({ ...prev, companySells: event.target.value }))
-                  }
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700"
-                />
-              </label>
-              <label className="text-sm font-medium text-slate-700">
-                Average deal size
-                <input
-                  value={historyForm.averageDealSize}
-                  onChange={(event) =>
-                    setHistoryForm((prev) => ({ ...prev, averageDealSize: event.target.value }))
-                  }
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700"
-                />
-              </label>
-              <label className="text-sm font-medium text-slate-700">
-                Sales interaction format
-                <ProfileSelect
-                  value={historyForm.salesInteractionFormat}
-                  options={SALES_INTERACTION_FORMAT_OPTIONS}
-                  onChange={(value) =>
-                    setHistoryForm((prev) => ({
-                      ...prev,
-                      salesInteractionFormat: value,
-                    }))
-                  }
-                  placeholder="Select"
-                  aria-label="Sales interaction format"
-                  buttonClassName="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                />
-              </label>
-              <label className="text-sm font-medium text-slate-700">
-                Lead origin
-                <ProfileSelect
-                  value={historyForm.leadOrigin}
-                  options={LEAD_ORIGIN_OPTIONS}
-                  onChange={(value) =>
-                    setHistoryForm((prev) => ({ ...prev, leadOrigin: value }))
-                  }
-                  placeholder="Select"
-                  aria-label="Lead origin"
-                  buttonClassName="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                />
-              </label>
-              <label className="text-sm font-medium text-slate-700 md:col-span-2">
-                Customer types (select all that apply)
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {CUSTOMER_TYPE_OPTIONS.map((option) => (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() =>
+          {historyModalOpen ? (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="history-modal-title"
+            >
+              <div
+                className={`absolute inset-0 bg-slate-900/50 transition-opacity duration-200 ease-out ${historyModalVisible ? "opacity-100" : "opacity-0"
+                  }`}
+                onClick={closeHistoryModal}
+                onKeyDown={(e) => e.key === "Escape" && closeHistoryModal()}
+              />
+              <div
+                className={`relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 shadow-xl transition-all duration-200 ease-out ${historyModalVisible ? "opacity-100 scale-100" : "opacity-0 scale-95"
+                  }`}
+                onTransitionEnd={handleHistoryModalTransitionEnd}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 id="history-modal-title" className="text-base font-semibold text-slate-900">
+                    {editingHistoryId ? "Edit entry" : "Add employment history"}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={closeHistoryModal}
+                    className="rounded p-1 text-slate-500 hover:bg-slate-100 cursor-pointer"
+                    aria-label="Close"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                  <label className="text-sm font-medium text-slate-700">
+                    Role title
+                    <input
+                      value={historyForm.roleTitle}
+                      onChange={(event) =>
+                        setHistoryForm((prev) => ({ ...prev, roleTitle: event.target.value }))
+                      }
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                    />
+                  </label>
+                  <label className="text-sm font-medium text-slate-700">
+                    Company name
+                    <input
+                      value={historyForm.companyName}
+                      onChange={(event) =>
+                        setHistoryForm((prev) => ({ ...prev, companyName: event.target.value }))
+                      }
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                    />
+                  </label>
+                  <label className="text-sm font-medium text-slate-700 md:col-span-2">
+                    Company sells
+                    <input
+                      value={historyForm.companySells}
+                      onChange={(event) =>
+                        setHistoryForm((prev) => ({ ...prev, companySells: event.target.value }))
+                      }
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                    />
+                  </label>
+                  <label className="text-sm font-medium text-slate-700">
+                    Average deal size
+                    <input
+                      value={historyForm.averageDealSize}
+                      onChange={(event) =>
+                        setHistoryForm((prev) => ({ ...prev, averageDealSize: event.target.value }))
+                      }
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                    />
+                  </label>
+                  <label className="text-sm font-medium text-slate-700">
+                    Sales interaction format
+                    <ProfileSelect
+                      value={historyForm.salesInteractionFormat}
+                      options={SALES_INTERACTION_FORMAT_OPTIONS}
+                      onChange={(value) =>
                         setHistoryForm((prev) => ({
                           ...prev,
-                          customerTypes: toggleMultiValue(prev.customerTypes, option.value),
+                          salesInteractionFormat: value,
                         }))
                       }
-                      className={`rounded-full border px-3 py-1 text-xs font-semibold ${historyForm.customerTypes.includes(option.value)
-                        ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
-                        : "border-slate-200 text-slate-600"
+                      placeholder="Select"
+                      aria-label="Sales interaction format"
+                      buttonClassName="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                    />
+                  </label>
+                  <label className="text-sm font-medium text-slate-700">
+                    Lead origin
+                    <ProfileSelect
+                      value={historyForm.leadOrigin}
+                      options={LEAD_ORIGIN_OPTIONS}
+                      onChange={(value) =>
+                        setHistoryForm((prev) => ({ ...prev, leadOrigin: value }))
+                      }
+                      placeholder="Select"
+                      aria-label="Lead origin"
+                      buttonClassName="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                    />
+                  </label>
+                  <div>
+                    <MultiSelect
+                      label="Customer types"
+                      value={historyForm.customerTypes}
+                      options={CUSTOMER_TYPE_OPTIONS}
+                      onChange={(value) =>
+                        setHistoryForm((prev) => ({ ...prev, customerTypes: value }))
+                      }
+                      placeholder="Select customer types"
+                    />
+                  </div>
+                  <label className="text-sm font-medium text-slate-700">
+                    Start month
+                    <input
+                      type="number"
+                      min={1}
+                      max={12}
+                      value={historyForm.startMonth}
+                      onChange={(event) =>
+                        setHistoryForm((prev) => ({ ...prev, startMonth: event.target.value }))
+                      }
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                    />
+                  </label>
+                  <label className="text-sm font-medium text-slate-700">
+                    Start year
+                    <input
+                      type="number"
+                      min={1900}
+                      value={historyForm.startYear}
+                      onChange={(event) =>
+                        setHistoryForm((prev) => ({ ...prev, startYear: event.target.value }))
+                      }
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                    />
+                  </label>
+                  <label className="text-sm font-medium text-slate-700">
+                    End month
+                    <input
+                      type="number"
+                      min={1}
+                      max={12}
+                      value={historyForm.endMonth}
+                      onChange={(event) =>
+                        setHistoryForm((prev) => ({ ...prev, endMonth: event.target.value }))
+                      }
+                      disabled={historyForm.isCurrent}
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 disabled:bg-slate-100"
+                    />
+                  </label>
+                  <label className="text-sm font-medium text-slate-700">
+                    End year
+                    <input
+                      type="number"
+                      min={1900}
+                      value={historyForm.endYear}
+                      onChange={(event) =>
+                        setHistoryForm((prev) => ({ ...prev, endYear: event.target.value }))
+                      }
+                      disabled={historyForm.isCurrent}
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 disabled:bg-slate-100"
+                    />
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3 transition-colors hover:border-[#2146f5]/30 hover:bg-[#EEF2FF] focus-within:ring-2 focus-within:ring-[#2146f5]/20 md:col-span-2">
+                    <input
+                      type="checkbox"
+                      checked={historyForm.isCurrent}
+                      onChange={(event) =>
+                        setHistoryForm((prev) => ({
+                          ...prev,
+                          isCurrent: event.target.checked,
+                          endMonth: event.target.checked ? "" : prev.endMonth,
+                          endYear: event.target.checked ? "" : prev.endYear,
+                        }))
+                      }
+                      className="sr-only"
+                    />
+                    <span
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-all ${historyForm.isCurrent
+                        ? "border-[#2146f5] bg-[#2146f5] text-white"
+                        : "border-slate-300 bg-white text-transparent"
                         }`}
+                      aria-hidden
                     >
-                      {option.label}
-                    </button>
-                  ))}
+                      <Check className="h-3 w-3 stroke-[2.5]" />
+                    </span>
+                    <span className="text-sm font-medium text-slate-700">
+                      Currently employed in this role
+                    </span>
+                  </label>
                 </div>
-              </label>
-              <label className="text-sm font-medium text-slate-700">
-                Start month
-                <input
-                  type="number"
-                  min={1}
-                  max={12}
-                  value={historyForm.startMonth}
-                  onChange={(event) =>
-                    setHistoryForm((prev) => ({ ...prev, startMonth: event.target.value }))
-                  }
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700"
-                />
-              </label>
-              <label className="text-sm font-medium text-slate-700">
-                Start year
-                <input
-                  type="number"
-                  min={1900}
-                  value={historyForm.startYear}
-                  onChange={(event) =>
-                    setHistoryForm((prev) => ({ ...prev, startYear: event.target.value }))
-                  }
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700"
-                />
-              </label>
-              <label className="text-sm font-medium text-slate-700">
-                End month
-                <input
-                  type="number"
-                  min={1}
-                  max={12}
-                  value={historyForm.endMonth}
-                  onChange={(event) =>
-                    setHistoryForm((prev) => ({ ...prev, endMonth: event.target.value }))
-                  }
-                  disabled={historyForm.isCurrent}
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 disabled:bg-slate-100"
-                />
-              </label>
-              <label className="text-sm font-medium text-slate-700">
-                End year
-                <input
-                  type="number"
-                  min={1900}
-                  value={historyForm.endYear}
-                  onChange={(event) =>
-                    setHistoryForm((prev) => ({ ...prev, endYear: event.target.value }))
-                  }
-                  disabled={historyForm.isCurrent}
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 disabled:bg-slate-100"
-                />
-              </label>
-              <label className="flex items-center gap-2 text-sm font-medium text-slate-700 md:col-span-2">
-                <input
-                  type="checkbox"
-                  checked={historyForm.isCurrent}
-                  onChange={(event) =>
-                    setHistoryForm((prev) => ({
-                      ...prev,
-                      isCurrent: event.target.checked,
-                      endMonth: event.target.checked ? "" : prev.endMonth,
-                      endYear: event.target.checked ? "" : prev.endYear,
-                    }))
-                  }
-                  className="h-4 w-4"
-                />
-                Currently employed in this role
-              </label>
+                <div className="mt-4 flex items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={closeHistoryModal}
+                    className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={submitHistory}
+                    className="rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1a3bda] cursor-pointer"
+                  >
+                    {editingHistoryId ? "Update entry" : "Add entry"}
+                  </button>
+                </div>
+              </div>
             </div>
-            <div className="mt-4 flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={submitHistory}
-                disabled={historySaving}
-                className="rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
-              >
-                {historySaving
-                  ? "Saving..."
-                  : editingHistoryId
-                    ? "Update entry"
-                    : "Add entry"}
-              </button>
-            </div>
-          </div>
+          ) : null}
 
           <div className="mt-6">
-            <h3 className="text-sm font-semibold text-slate-900">Saved entries</h3>
-            {historyLoading ? (
-              <p className="mt-3 text-xs text-slate-500">Loading employment history...</p>
-            ) : historyEntries.length === 0 ? (
-              <p className="mt-3 text-sm text-slate-500">No employment history yet.</p>
-            ) : (
-              <div className="mt-3 space-y-3">
-                {historyEntries.map((entry) => {
-                  const entryCustomerTypes = parseMultiSelect(entry.customerTypes);
-                  const entryLabels = entryCustomerTypes.length
-                    ? entryCustomerTypes.map((value) => optionLabel(CUSTOMER_TYPE_OPTIONS, value))
-                    : ["None/Unknown"];
-                  const rangeEnd = entry.isCurrent
-                    ? "Present"
-                    : formatHistoryDate(entry.endMonth, entry.endYear) || "Present";
-                  return (
-                    <div
-                      key={entry.id}
-                      className="rounded-xl border border-slate-200 bg-white p-4"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <p className="text-sm font-semibold text-slate-900">{entry.roleTitle}</p>
-                          <p className="text-xs text-slate-500">{entry.companyName}</p>
-                          <p className="mt-1 text-xs text-slate-500">
-                            {formatHistoryDate(entry.startMonth, entry.startYear)} — {rangeEnd}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => startEditHistory(entry)}
-                            className="text-xs font-semibold text-[#2146f5]"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deleteHistoryEntry(entry.id)}
-                            className="text-xs font-semibold text-red-500"
-                          >
-                            Delete
-                          </button>
-                        </div>
+            <div className="mt-3 space-y-3">
+              {historyEntries.map((entry) => {
+                const entryCustomerTypes = parseMultiSelect(entry.customerTypes);
+                const entryLabels = entryCustomerTypes.length
+                  ? entryCustomerTypes.map((value) => optionLabel(CUSTOMER_TYPE_OPTIONS, value))
+                  : ["None/Unknown"];
+                const rangeEnd = entry.isCurrent
+                  ? "Present"
+                  : formatHistoryDate(entry.endMonth, entry.endYear) || "Present";
+                return (
+                  <div
+                    key={entry.id}
+                    className="rounded-xl border border-slate-200 bg-white p-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">{entry.roleTitle}</p>
+                        <p className="text-xs text-slate-500">{entry.companyName}</p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {formatHistoryDate(entry.startMonth, entry.startYear)} — {rangeEnd}
+                        </p>
                       </div>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <span className="rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-600">
-                          {entry.leadOrigin}
-                        </span>
-                        <span className="rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-600">
-                          {entry.salesInteractionFormat}
-                        </span>
-                        <span className="rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-600">
-                          {entry.averageDealSize}
-                        </span>
-                      </div>
-                      <p className="mt-2 text-xs text-slate-600">
-                        Sells: {entry.companySells}
-                      </p>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {entryLabels.map((label) => (
-                          <span
-                            key={`${entry.id}-${label}`}
-                            className="rounded-full bg-[#F6F8FC] px-3 py-1 text-xs font-semibold text-slate-700"
-                          >
-                            {label}
-                          </span>
-                        ))}
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            startEditHistory(entry);
+                            setHistoryModalOpen(true);
+                          }}
+                          className="text-xs font-semibold text-[#2146f5] cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteHistoryEntry(entry.id)}
+                          className="text-xs font-semibold text-red-500"
+                        >
+                          Delete
+                        </button>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            )}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <span className="rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-600">
+                        {entry.leadOrigin}
+                      </span>
+                      <span className="rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-600">
+                        {entry.salesInteractionFormat}
+                      </span>
+                      <span className="rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-600">
+                        {entry.averageDealSize}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs text-slate-600">
+                      Sells: {entry.companySells}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {entryLabels.map((label) => (
+                        <span
+                          key={`${entry.id}-${label}`}
+                          className="rounded-full bg-[#F6F8FC] px-3 py-1 text-xs font-semibold text-slate-700"
+                        >
+                          {label}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="text-base font-semibold text-slate-900">Personal details</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Residence city is required and does not affect matching.
-          </p>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label className="text-sm font-medium text-slate-700">
-              City of residence
-              <input
-                value={residenceCity}
-                onChange={(event) => setResidenceCity(event.target.value)}
-                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700"
-                placeholder="e.g. Tel Aviv"
-              />
-            </label>
-            <label className="text-sm font-medium text-slate-700">
-              Availability to start (optional)
-              <input
-                value={availability}
-                onChange={(event) => setAvailability(event.target.value)}
-                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700"
-                placeholder="e.g. Immediate"
-              />
-            </label>
-          </div>
-        </section>
-
-        <section className="rounded-xl border border-slate-200 bg-white p-5">
+        {/* <section className="rounded-xl border border-slate-200 bg-white p-5">
           <h2 className="text-base font-semibold text-slate-900">Privacy mode</h2>
           <p className="mt-1 text-sm text-slate-600">
             Hide current employer name while keeping role and experience visible.
@@ -1126,7 +1233,7 @@ export default function CandidateProfilePage() {
           <div className="mt-4 inline-flex rounded-full bg-[#E6F8F5] px-3 py-1 text-xs font-semibold text-[#0f8f7d]">
             Completed (locked)
           </div>
-        </section>
+        </section> */}
 
         <div className="flex items-center justify-end gap-3">
           {saved ? (
@@ -1136,7 +1243,7 @@ export default function CandidateProfilePage() {
             type="button"
             onClick={saveChanges}
             disabled={saving}
-            className="rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
+            className="rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
           >
             {saving ? "Saving..." : "Save updates"}
           </button>

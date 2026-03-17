@@ -59,8 +59,12 @@ export async function GET(request: Request) {
         ? { firstName: userFirstName ?? "", lastName: userLastName ?? "" }
         : parseNameFromFullName(userFullName);
 
+    const candidate = auth.user.candidate;
     return NextResponse.json({
-      candidate: auth.user.candidate,
+      candidate: {
+        ...candidate,
+        candidateBenefitsPerks: candidate.candidateBenefitsPerks ?? null,
+      },
       user: {
         firstName: parsedFirstName || null,
         lastName: parsedLastName || null,
