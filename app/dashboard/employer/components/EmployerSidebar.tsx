@@ -93,6 +93,7 @@ export default function EmployerSidebar() {
   const [processingNotificationId, setProcessingNotificationId] = useState<string | null>(null);
   const [profileName, setProfileName] = useState("Employer");
   const [profileEmail, setProfileEmail] = useState("employer@clever.co");
+  const [profileLogoUrl, setProfileLogoUrl] = useState("");
   const [liveJobs, setLiveJobs] = useState(0);
   const [remainingQuota, setRemainingQuota] = useState(0);
   const [userId, setUserId] = useState<string | null>(null);
@@ -129,8 +130,10 @@ export default function EmployerSidebar() {
       if (onboardingResponse.ok) {
         const onboardingPayload = (await onboardingResponse.json()) as {
           subscription?: { tokensRemaining?: number } | null;
+          employer?: { logoUrl?: string | null } | null;
         };
         setRemainingQuota(onboardingPayload.subscription?.tokensRemaining ?? 0);
+        setProfileLogoUrl(onboardingPayload.employer?.logoUrl ?? "");
       }
     })();
   }, []);
@@ -319,7 +322,7 @@ export default function EmployerSidebar() {
 
   const handleProfileAction = async (id: string) => {
     if (id === "profile") {
-      router.push("/onboarding/employer/step-2");
+      router.push("/dashboard/employer/profile");
       setProfileOpen(false);
       return;
     }
@@ -419,8 +422,25 @@ export default function EmployerSidebar() {
               aria-expanded={profileOpen}
               onClick={toggleProfileMenu}
             >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#4f68ff] to-[#8ca5ff] text-[11px] font-semibold text-white ring-2 ring-white/20">
-                {profileInitials}
+              <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full ring-2 ring-white/20">
+                {profileLogoUrl ? (
+                  <img
+                    src={profileLogoUrl}
+                    alt=""
+                    className="h-full w-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                      const fallback = e.currentTarget.nextElementSibling as HTMLElement;
+                      if (fallback) fallback.style.display = "flex";
+                    }}
+                  />
+                ) : null}
+                <div
+                  className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#4f68ff] to-[#8ca5ff] text-[11px] font-semibold text-white"
+                  style={profileLogoUrl ? { display: "none" } : undefined}
+                >
+                  {profileInitials}
+                </div>
               </div>
               <div className="min-w-0 flex-1 text-right">
                 <div className="truncate text-white">{profileName}</div>
@@ -442,7 +462,7 @@ export default function EmployerSidebar() {
                     key={item.id}
                     type="button"
                     onClick={() => void handleProfileAction(item.id)}
-                    className={`flex w-full items-center justify-start px-4 py-3 text-sm font-semibold transition-colors cursor-pointer ${item.tone === "danger" ? "text-[#ff6b6b]" : "text-slate-700"
+                    className={`flex w-full items-center justify-start px-4 py-3 text-sm font-semibold transition-colors cursor-pointer hover:bg-slate-100 ${item.tone === "danger" ? "text-[#ff6b6b]" : "text-slate-700"
                       } ${index === 0 ? "" : "border-t border-slate-100"}`}
                   >
                     {item.label}

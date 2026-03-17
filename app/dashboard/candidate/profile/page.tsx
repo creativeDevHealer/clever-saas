@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { ProfileSelect } from "@/app/components/ProfileSelect";
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
 import {
   CUSTOMER_TYPE_OPTIONS,
@@ -113,6 +114,7 @@ export default function CandidateProfilePage() {
             city?: string | null;
             availability?: string | null;
             customerTypes?: string | null;
+            experienceBracket?: string | null;
           };
         };
 
@@ -148,6 +150,7 @@ export default function CandidateProfilePage() {
               : "",
         });
         setCustomerTypes(candidate.customerTypes ?? "none_unknown");
+        setExperienceBracket(candidate.experienceBracket ?? "no_experience");
         setResidenceCity(candidate.residenceCity ?? candidate.city ?? "");
         setAvailability(candidate.availability ?? "");
       } catch {
@@ -532,6 +535,8 @@ export default function CandidateProfilePage() {
           totalSalaryExpectation: parseOptionalNumber(criteria.totalSalary),
           residenceCity: residenceCity || null,
           availability: availability || null,
+          experienceBracket: experienceBracket || null,
+          customerTypes: customerTypes || null,
         }),
       });
 
@@ -609,38 +614,28 @@ export default function CandidateProfilePage() {
 
             <label className="text-sm font-medium text-slate-700">
               Employment type
-              <select
+              <ProfileSelect
                 value={criteria.employmentType}
-                onChange={(event) =>
-                  setCriteria((prev) => ({ ...prev, employmentType: event.target.value }))
+                options={EMPLOYMENT_TYPE_OPTIONS}
+                onChange={(value) =>
+                  setCriteria((prev) => ({ ...prev, employmentType: value }))
                 }
-                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700"
-              >
-                <option value="">Select</option>
-                {EMPLOYMENT_TYPE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+                placeholder="Select"
+                aria-label="Employment type"
+              />
             </label>
 
             <label className="text-sm font-medium text-slate-700">
               Employment extent
-              <select
+              <ProfileSelect
                 value={criteria.employmentExtent}
-                onChange={(event) =>
-                  setCriteria((prev) => ({ ...prev, employmentExtent: event.target.value }))
+                options={EMPLOYMENT_SCOPE_OPTIONS}
+                onChange={(value) =>
+                  setCriteria((prev) => ({ ...prev, employmentExtent: value }))
                 }
-                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700"
-              >
-                <option value="">Select</option>
-                {EMPLOYMENT_SCOPE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+                placeholder="Select"
+                aria-label="Employment extent"
+              />
             </label>
 
             <label className="text-sm font-medium text-slate-700 md:col-span-2">
@@ -746,26 +741,40 @@ export default function CandidateProfilePage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-slate-900">Derived criteria</h3>
               <span className="text-xs font-medium text-slate-500">
-                From employment history
+                Editable; can override values from employment history
               </span>
             </div>
             <div className="mt-3 grid gap-4 sm:grid-cols-2">
+              <label className="text-sm font-medium text-slate-700">
+                Experience bracket
+                <ProfileSelect
+                  value={experienceBracket}
+                  options={REQUIRED_EXPERIENCE_OPTIONS}
+                  onChange={setExperienceBracket}
+                  placeholder="Select"
+                  aria-label="Experience bracket"
+                  buttonClassName="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                />
+              </label>
               <div>
-                <p className="text-xs font-semibold text-slate-600">Experience bracket</p>
-                <div className="mt-2 inline-flex rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-700">
-                  {experienceLabel}
-                </div>
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-slate-600">Customer types</p>
+                <p className="text-sm font-medium text-slate-700">Customer types</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {customerTypeLabels.map((label) => (
-                    <span
-                      key={label}
-                      className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-700"
+                  {CUSTOMER_TYPE_OPTIONS.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => {
+                        const current = parseMultiSelect(customerTypes);
+                        const next = toggleMultiValue(current, option.value);
+                        setCustomerTypes(next.length ? serializeMultiSelect(next) : "none_unknown");
+                      }}
+                      className={`rounded-full border px-3 py-1 text-xs font-semibold ${parseMultiSelect(customerTypes).includes(option.value)
+                        ? "border-[#2146f5] bg-[#E8EEFF] text-[#2146f5]"
+                        : "border-slate-200 text-slate-600 hover:bg-white"
+                        }`}
                     >
-                      {label}
-                    </span>
+                      {option.label}
+                    </button>
                   ))}
                 </div>
               </div>
@@ -853,33 +862,32 @@ export default function CandidateProfilePage() {
               </label>
               <label className="text-sm font-medium text-slate-700">
                 Sales interaction format
-                <input
+                <ProfileSelect
                   value={historyForm.salesInteractionFormat}
-                  onChange={(event) =>
+                  options={SALES_INTERACTION_FORMAT_OPTIONS}
+                  onChange={(value) =>
                     setHistoryForm((prev) => ({
                       ...prev,
-                      salesInteractionFormat: event.target.value,
+                      salesInteractionFormat: value,
                     }))
                   }
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700"
+                  placeholder="Select"
+                  aria-label="Sales interaction format"
+                  buttonClassName="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                 />
               </label>
               <label className="text-sm font-medium text-slate-700">
                 Lead origin
-                <select
+                <ProfileSelect
                   value={historyForm.leadOrigin}
-                  onChange={(event) =>
-                    setHistoryForm((prev) => ({ ...prev, leadOrigin: event.target.value }))
+                  options={LEAD_ORIGIN_OPTIONS}
+                  onChange={(value) =>
+                    setHistoryForm((prev) => ({ ...prev, leadOrigin: value }))
                   }
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700"
-                >
-                  <option value="">Select</option>
-                  {LEAD_ORIGIN_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="Select"
+                  aria-label="Lead origin"
+                  buttonClassName="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                />
               </label>
               <label className="text-sm font-medium text-slate-700 md:col-span-2">
                 Customer types (select all that apply)
