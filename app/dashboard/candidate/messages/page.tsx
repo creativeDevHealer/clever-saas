@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Briefcase, Search, Smile, X } from "lucide-react";
+import { ArrowLeft, Briefcase, ChevronDown, ChevronRight, Search, Smile, X } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
@@ -19,6 +20,12 @@ import {
 } from "@/lib/matching-criteria";
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
 import CandidateMessagesToolbar from "../components/CandidateMessagesToolbar";
+
+const EmojiPicker = dynamic(
+  () => import("emoji-picker-react").then((mod) => mod.default),
+  { ssr: false },
+);
+
 
 function optionLabel(options: Array<{ value: string; label: string }>, value: string) {
   const v = value?.trim().toLowerCase();
@@ -42,13 +49,56 @@ type CandidateMessage = {
   from: "candidate" | "employer";
   body: string;
   at: string;
+  createdAt: string;
 };
+
+function mergeServerWithPendingMessages(
+  fromServer: CandidateMessage[],
+  current: CandidateMessage[],
+): CandidateMessage[] {
+  const pending = current.filter((m) => m.id.startsWith("temp-"));
+  const merged = [...fromServer];
+  for (const p of pending) {
+    const alreadyHave = merged.some((m) => m.body === p.body && m.from === p.from);
+    if (!alreadyHave) merged.push(p);
+  }
+  return merged;
+}
 
 function getInitials(name: string) {
   const chunks = name.trim().split(/\s+/).filter(Boolean);
   if (chunks.length === 0) return "U";
   if (chunks.length === 1) return chunks[0].slice(0, 1).toUpperCase();
   return `${chunks[0].slice(0, 1)}${chunks[chunks.length - 1].slice(0, 1)}`.toUpperCase();
+}
+
+function getDateKey(iso: string): string {
+  return iso.slice(0, 10);
+}
+
+function formatDateLabel(iso: string): string {
+  const d = new Date(iso);
+  const key = getDateKey(iso);
+  const today = getDateKey(new Date().toISOString());
+  const yesterday = getDateKey(new Date(Date.now() - 864e5).toISOString());
+  if (key === today) return "Today";
+  if (key === yesterday) return "Yesterday";
+  return new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" }).format(d);
+}
+
+function groupMessagesByDate(messages: CandidateMessage[]): { dateKey: string; label: string; messages: CandidateMessage[] }[] {
+  const byDate = new Map<string, CandidateMessage[]>();
+  for (const m of messages) {
+    const key = getDateKey(m.createdAt);
+    if (!byDate.has(key)) byDate.set(key, []);
+    byDate.get(key)!.push(m);
+  }
+  const keys = Array.from(byDate.keys()).sort();
+  return keys.map((dateKey) => ({
+    dateKey,
+    label: formatDateLabel(dateKey + "T12:00:00.000Z"),
+    messages: byDate.get(dateKey)!,
+  }));
 }
 
 function section(
@@ -184,6 +234,13 @@ export default function CandidateMessagesPage() {
   const [userInitials, setUserInitials] = useState("U");
   const canSendMessages = true;
   const channelRef = useRef<RealtimeChannel | null>(null);
+  const messageConversationIdRef = useRef("");
+  const messagesScrollRef = useRef<HTMLDivElement>(null);
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
+  const [scrollToBottomTrigger, setScrollToBottomTrigger] = useState(0);
+  const [collapsedDateKeys, setCollapsedDateKeys] = useState<Set<string>>(new Set());
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const emojiPickerContainerRef = useRef<HTMLDivElement>(null);
   const [jobModalOpen, setJobModalOpen] = useState(false);
   const [jobModalJobId, setJobModalJobId] = useState<string | null>(null);
   const [jobModalDetails, setJobModalDetails] = useState<Record<string, unknown> | null>(null);
@@ -314,14 +371,21 @@ export default function CandidateMessagesPage() {
         minute: "2-digit",
       });
 
-      setMessages(
-        payload.messages.map((message) => ({
-          id: message.id,
-          from: message.sender.role === "CANDIDATE" ? "candidate" : "employer",
-          body: message.body,
-          at: timeFormatter.format(new Date(message.createdAt)),
-        })),
-      );
+      const fromApi = payload.messages.map((message) => ({
+        id: message.id,
+        from: (message.sender.role === "CANDIDATE" ? "candidate" : "employer") as "candidate" | "employer",
+        body: message.body,
+        at: timeFormatter.format(new Date(message.createdAt)),
+        createdAt: message.createdAt,
+      }));
+
+      setMessages((prev) => {
+        const sameConversation = messageConversationIdRef.current === conversationId;
+        messageConversationIdRef.current = conversationId;
+        return sameConversation
+          ? mergeServerWithPendingMessages(fromApi, prev)
+          : fromApi;
+      });
     } catch {
       setError("Unexpected network error while loading messages.");
     } finally {
@@ -429,10 +493,68 @@ export default function CandidateMessagesPage() {
 
   const selectedThread = visibleThreads.find((thread) => thread.id === selectedId) ?? visibleThreads[0];
 
+  const dateGroups = useMemo(
+    () => (messages.length ? groupMessagesByDate(messages) : []),
+    [messages],
+  );
+
+  const toggleDateGroup = useCallback((dateKey: string) => {
+    setCollapsedDateKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(dateKey)) next.delete(dateKey);
+      else next.add(dateKey);
+      return next;
+    });
+  }, []);
+
   const selectThread = (id: string) => {
     setSelectedId(id);
     setThreads((prev) => prev.map((thread) => (thread.id === id ? { ...thread, unread: false } : thread)));
   };
+
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = "smooth") => {
+    const el = messagesScrollRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior });
+      setShowScrollToBottom(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (scrollToBottomTrigger > 0) scrollToBottom("smooth");
+  }, [scrollToBottomTrigger, scrollToBottom]);
+
+  const checkAtBottom = useCallback(() => {
+    const el = messagesScrollRef.current;
+    if (!el) return;
+    const threshold = 80;
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= threshold;
+    setShowScrollToBottom(!atBottom);
+  }, []);
+
+  useEffect(() => {
+    const el = messagesScrollRef.current;
+    if (!el) return;
+    checkAtBottom();
+    el.addEventListener("scroll", checkAtBottom);
+    const ro = new ResizeObserver(checkAtBottom);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", checkAtBottom);
+      ro.disconnect();
+    };
+  }, [selectedId, messages.length, checkAtBottom]);
+
+  useEffect(() => {
+    if (!showEmojiPicker) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (emojiPickerContainerRef.current && !emojiPickerContainerRef.current.contains(e.target as Node)) {
+        setShowEmojiPicker(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [showEmojiPicker]);
 
   const sendMessage = async (e?: React.FormEvent) => {
     if (e) {
@@ -460,11 +582,13 @@ export default function CandidateMessagesPage() {
         from: "candidate" as const,
         body: body,
         at: timeFormatter.format(new Date()),
+        createdAt: new Date().toISOString(),
       },
     ]);
 
     const originalDraft = body;
     setDraft("");
+    setScrollToBottomTrigger((t) => t + 1);
 
     try {
       const response = await fetch(`/api/conversations/${selectedThread.id}/messages`, {
@@ -615,7 +739,10 @@ export default function CandidateMessagesPage() {
                     ) : null}
                   </div>
 
-                  <div className="flex-1 overflow-y-auto px-5 py-4">
+                  <div
+                    ref={messagesScrollRef}
+                    className="flex-1 overflow-y-auto px-5 py-4 relative"
+                  >
                     <div className="space-y-3">
                       {messagesLoading ? (
                         <>
@@ -632,26 +759,74 @@ export default function CandidateMessagesPage() {
                           ))}
                         </>
                       ) : (
-                        messages.map((message) => (
-                          <div
-                            key={message.id}
-                            className={`flex ${message.from === "candidate" ? "justify-start" : "justify-end"}`}
-                          >
-                            <div
-                              className={`max-w-[65%] rounded-2xl px-4 py-2 text-sm ${message.from === "candidate"
-                                ? "bg-[#2146f5] text-white"
-                                : "bg-[#D7F7F4] text-[#0f8f7d]"
-                                }`}
-                            >
-                              <p>{message.body}</p>
-                              <p className={`mt-1 text-[11px] ${message.from === "candidate" ? "text-white/70" : "text-[#0f8f7d]/70"}`}>
-                                {message.at}
-                              </p>
-                            </div>
-                          </div>
-                        ))
+                        <>
+                          {dateGroups.map(({ dateKey, label, messages: groupMessages }) => {
+                            const isCollapsed = collapsedDateKeys.has(dateKey);
+                            return (
+                              <div key={dateKey} className="space-y-3">
+                                <div className="sticky top-0 z-10 flex items-center gap-2 bg-transparent -mx-5 px-5 py-2">
+                                  <div className="flex-1 h-px bg-[#E2E8FF]" />
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleDateGroup(dateKey)}
+                                    className="flex items-center gap-1.5 rounded-full border border-[#E2E8FF] bg-[#F7F9FF] px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-[#EEF2FF] cursor-pointer shrink-0"
+                                    aria-expanded={!isCollapsed}
+                                  >
+                                    {isCollapsed ? (
+                                      <ChevronRight className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <ChevronDown className="h-3.5 w-3.5" />
+                                    )}
+                                    <span>{label}</span>
+                                  </button>
+                                  <div className="flex-1 h-px bg-[#E2E8FF]" />
+                                </div>
+                                <div
+                                  className="grid"
+                                  style={{
+                                    gridTemplateRows: isCollapsed ? "0fr" : "1fr",
+                                    transition: "grid-template-rows 0.25s ease-out",
+                                  }}
+                                >
+                                  <div className="min-h-0 overflow-hidden">
+                                    <div className="space-y-3 pt-1">
+                                      {groupMessages.map((message) => (
+                                        <div
+                                          key={message.id}
+                                          className={`flex ${message.from === "candidate" ? "justify-start" : "justify-end"}`}
+                                        >
+                                          <div
+                                            className={`max-w-[65%] rounded-2xl px-4 py-2 text-sm ${message.from === "candidate"
+                                              ? "bg-[#2146f5] text-white"
+                                              : "bg-[#D7F7F4] text-[#0f8f7d]"
+                                              }`}
+                                          >
+                                            <p>{message.body}</p>
+                                            <p className={`mt-1 text-[11px] ${message.from === "candidate" ? "text-white/70" : "text-[#0f8f7d]/70"}`}>
+                                              {message.at}
+                                            </p>
+                                          </div>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </>
                       )}
                     </div>
+                    {showScrollToBottom && (
+                      <button
+                        type="button"
+                        onClick={() => scrollToBottom("smooth")}
+                        className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full bg-white/95 text-slate-600 shadow-md border border-slate-200 hover:bg-slate-50 cursor-pointer h-9 w-9"
+                        aria-label="Scroll to bottom"
+                      >
+                        <ChevronDown className="h-5 w-5" />
+                      </button>
+                    )}
                   </div>
 
                   <div className="relative border-t border-[#EEF2FF] px-5 py-4">
@@ -676,14 +851,28 @@ export default function CandidateMessagesPage() {
                             className="w-full rounded-full border border-[#E2E8FF] bg-[#F7F9FF] py-3 pl-12 pr-11 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
                             placeholder="...Type message"
                           />
-                          <div className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center gap-2">
+                          <div ref={emojiPickerContainerRef} className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center gap-2">
                             <button
                               type="button"
-                              className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 cursor-pointer"
-                              aria-label="Emoji"
+                              onClick={() => setShowEmojiPicker((prev) => !prev)}
+                              className={`flex h-8 w-8 items-center justify-center rounded-full cursor-pointer ${showEmojiPicker ? "bg-[#E2E8FF] text-[#2146f5]" : "text-slate-500 hover:bg-slate-100"}`}
+                              aria-label="Pick an emoji"
+                              aria-expanded={showEmojiPicker}
                             >
-                              <Smile className="h-5 w-5 text-[#6B7385]" />
+                              <Smile className="h-5 w-5" />
                             </button>
+                            <div className="absolute bottom-full left-0 mb-2 z-20">
+                              {showEmojiPicker && (
+                                <EmojiPicker
+                                  theme={undefined}
+                                  width={320}
+                                  height={400}
+                                  onEmojiClick={(data) => {
+                                    setDraft((prev) => prev + data.emoji);
+                                  }}
+                                />
+                              )}
+                            </div>
                             <button
                               className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2146f5] text-white cursor-pointer"
                               type="submit"

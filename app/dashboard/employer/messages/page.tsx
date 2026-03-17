@@ -9,6 +9,20 @@ import { X } from "lucide-react";
 import EmployerDashboardShell from "../components/EmployerDashboardShell";
 import EmployerMessagesPanel, { type EmployerThread } from "../components/EmployerMessagesPanel";
 import EmployerMessagesToolbar from "../components/EmployerMessagesToolbar";
+import type { ThreadMessage } from "../components/EmployerMessagesPanel";
+
+function mergeServerWithPendingMessages(
+  fromServer: ThreadMessage[],
+  current: ThreadMessage[],
+): ThreadMessage[] {
+  const pending = current.filter((m) => m.id.startsWith("temp-"));
+  const merged = [...fromServer];
+  for (const p of pending) {
+    const alreadyHave = merged.some((m) => m.body === p.body && m.from === p.from);
+    if (!alreadyHave) merged.push(p);
+  }
+  return merged;
+}
 
 function getInitials(name: string) {
   const chunks = name.trim().split(/\s+/).filter(Boolean);
@@ -193,6 +207,7 @@ export default function EmployerMessagesPage() {
   const [profileModalCandidateId, setProfileModalCandidateId] = useState<string | null>(null);
   const [profileModalData, setProfileModalData] = useState<Record<string, unknown> | null>(null);
   const [profileModalLoading, setProfileModalLoading] = useState(false);
+  const [scrollToBottomTrigger, setScrollToBottomTrigger] = useState(0);
 
   const fetchThreads = useCallback(async () => {
     setLoading(true);
@@ -302,18 +317,21 @@ export default function EmployerMessagesPage() {
         minute: "2-digit",
       });
 
+      const fromApi = messageList.map((message) => ({
+        id: message.id,
+        body: message.body,
+        from: (message.sender.role === "EMPLOYER" ? "employer" : "candidate") as "employer" | "candidate",
+        at: timeFormatter.format(new Date(message.createdAt)),
+        createdAt: message.createdAt,
+      }));
+
       setThreads((prev) =>
         prev.map((thread) =>
           thread.id === conversationId
             ? {
               ...thread,
               unread: false,
-              messages: messageList.map((message) => ({
-                id: message.id,
-                body: message.body,
-                from: message.sender.role === "EMPLOYER" ? "employer" : "candidate",
-                at: timeFormatter.format(new Date(message.createdAt)),
-              })),
+              messages: mergeServerWithPendingMessages(fromApi, thread.messages),
             }
             : thread,
         ),
@@ -490,6 +508,7 @@ export default function EmployerMessagesPage() {
                 body: trimmed,
                 from: "employer" as const,
                 at: timeFormatter.format(new Date()),
+                createdAt: new Date().toISOString(),
               },
             ],
           }
@@ -498,6 +517,7 @@ export default function EmployerMessagesPage() {
     );
 
     setDraftMessage("");
+    setScrollToBottomTrigger((t) => t + 1);
 
     void (async () => {
       try {
@@ -602,6 +622,7 @@ export default function EmployerMessagesPage() {
         userInitials={userInitials}
         threadsLoading={loading}
         messagesLoading={messagesLoading}
+        scrollToBottomTrigger={scrollToBottomTrigger}
       />
 
       {profileModalOpen && (

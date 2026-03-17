@@ -1,10 +1,20 @@
-import { ArrowLeft, Search, Smile, User } from "lucide-react";
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { ArrowLeft, ChevronDown, ChevronRight, Search, Smile, User } from "lucide-react";
+
+const EmojiPicker = dynamic(
+  () => import("emoji-picker-react").then((mod) => mod.default),
+  { ssr: false },
+);
 
 export type ThreadMessage = {
   id: string;
   from: "candidate" | "employer";
   body: string;
   at: string;
+  createdAt: string;
 };
 
 export type EmployerThread = {
@@ -26,6 +36,35 @@ function getInitials(name: string) {
   return `${chunks[0].slice(0, 1)}${chunks[chunks.length - 1].slice(0, 1)}`.toUpperCase();
 }
 
+function getDateKey(iso: string): string {
+  return iso.slice(0, 10);
+}
+
+function formatDateLabel(iso: string): string {
+  const d = new Date(iso);
+  const key = getDateKey(iso);
+  const today = getDateKey(new Date().toISOString());
+  const yesterday = getDateKey(new Date(Date.now() - 864e5).toISOString());
+  if (key === today) return "Today";
+  if (key === yesterday) return "Yesterday";
+  return new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" }).format(d);
+}
+
+function groupMessagesByDate(messages: ThreadMessage[]): { dateKey: string; label: string; messages: ThreadMessage[] }[] {
+  const byDate = new Map<string, ThreadMessage[]>();
+  for (const m of messages) {
+    const key = getDateKey(m.createdAt);
+    if (!byDate.has(key)) byDate.set(key, []);
+    byDate.get(key)!.push(m);
+  }
+  const keys = Array.from(byDate.keys()).sort();
+  return keys.map((dateKey) => ({
+    dateKey,
+    label: formatDateLabel(dateKey + "T12:00:00.000Z"),
+    messages: byDate.get(dateKey)!,
+  }));
+}
+
 type EmployerMessagesPanelProps = {
   threads: EmployerThread[];
   activeThreadId: string;
@@ -39,6 +78,7 @@ type EmployerMessagesPanelProps = {
   userInitials?: string;
   threadsLoading?: boolean;
   messagesLoading?: boolean;
+  scrollToBottomTrigger?: number;
 };
 
 export default function EmployerMessagesPanel({
@@ -54,8 +94,72 @@ export default function EmployerMessagesPanel({
   userInitials = "U",
   threadsLoading = false,
   messagesLoading = false,
+  scrollToBottomTrigger = 0,
 }: EmployerMessagesPanelProps) {
   const activeThread = threads.find((thread) => thread.id === activeThreadId) ?? threads[0];
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
+  const [collapsedDateKeys, setCollapsedDateKeys] = useState<Set<string>>(new Set());
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const emojiPickerContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showEmojiPicker) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (emojiPickerContainerRef.current && !emojiPickerContainerRef.current.contains(e.target as Node)) {
+        setShowEmojiPicker(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [showEmojiPicker]);
+
+  const dateGroups = useMemo(
+    () => (activeThread?.messages.length ? groupMessagesByDate(activeThread.messages) : []),
+    [activeThread?.messages],
+  );
+
+  const toggleDateGroup = useCallback((dateKey: string) => {
+    setCollapsedDateKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(dateKey)) next.delete(dateKey);
+      else next.add(dateKey);
+      return next;
+    });
+  }, []);
+
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = "smooth") => {
+    const el = scrollContainerRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior });
+      setShowScrollToBottom(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (scrollToBottomTrigger > 0) scrollToBottom("smooth");
+  }, [scrollToBottomTrigger, scrollToBottom]);
+
+  const checkAtBottom = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const threshold = 80;
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= threshold;
+    setShowScrollToBottom(!atBottom);
+  }, []);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    checkAtBottom();
+    el.addEventListener("scroll", checkAtBottom);
+    const ro = new ResizeObserver(checkAtBottom);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", checkAtBottom);
+      ro.disconnect();
+    };
+  }, [activeThreadId, activeThread?.messages.length, checkAtBottom]);
 
   return (
     <section className="flex h-full flex-col overflow-hidden px-6 py-6">
@@ -157,7 +261,10 @@ export default function EmployerMessagesPanel({
                 ) : null}
               </div>
 
-              <div className="flex-1 overflow-y-auto px-5 py-4">
+              <div
+                ref={scrollContainerRef}
+                className="flex-1 overflow-y-auto px-5 py-4 relative"
+              >
                 <div className="space-y-3">
                   {messagesLoading ? (
                     <>
@@ -174,30 +281,78 @@ export default function EmployerMessagesPanel({
                       ))}
                     </>
                   ) : (
-                    activeThread.messages.map((message) => (
-                      <div
-                        key={message.id}
-                        className={`flex ${message.from === "employer" ? "justify-start" : "justify-end"
-                          }`}
-                      >
-                        <div
-                          className={`max-w-[65%] rounded-2xl px-4 py-2 text-sm ${message.from === "employer"
-                            ? "bg-[#E6ECFF] text-slate-700"
-                            : "bg-[#D7F7F4] text-[#0f8f7d]"
-                            }`}
-                        >
-                          <p>{message.body}</p>
-                          <p
-                            className={`mt-1 text-[11px] ${message.from === "employer" ? "text-slate-500" : "text-[#0f8f7d]/70"
-                              }`}
-                          >
-                            {message.at}
-                          </p>
-                        </div>
-                      </div>
-                    ))
+                    <>
+                      {dateGroups.map(({ dateKey, label, messages: groupMessages }) => {
+                        const isCollapsed = collapsedDateKeys.has(dateKey);
+                        return (
+                          <div key={dateKey} className="space-y-3">
+                            <div className="sticky top-0 z-10 flex items-center gap-2 bg-transparent -mx-5 px-5 py-2">
+                              <div className="flex-1 h-px bg-[#E2E8FF]" />
+                              <button
+                                type="button"
+                                onClick={() => toggleDateGroup(dateKey)}
+                                className="flex items-center gap-1.5 rounded-full border border-[#E2E8FF] bg-[#F7F9FF] px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-[#EEF2FF] cursor-pointer shrink-0"
+                                aria-expanded={!isCollapsed}
+                              >
+                                {isCollapsed ? (
+                                  <ChevronRight className="h-3.5 w-3.5" />
+                                ) : (
+                                  <ChevronDown className="h-3.5 w-3.5" />
+                                )}
+                                <span>{label}</span>
+                              </button>
+                              <div className="flex-1 h-px bg-[#E2E8FF]" />
+                            </div>
+                            <div
+                              className="grid"
+                              style={{
+                                gridTemplateRows: isCollapsed ? "0fr" : "1fr",
+                                transition: "grid-template-rows 0.25s ease-out",
+                              }}
+                            >
+                              <div className="min-h-0 overflow-hidden">
+                                <div className="space-y-3 pt-1">
+                                  {groupMessages.map((message) => (
+                                    <div
+                                      key={message.id}
+                                      className={`flex ${message.from === "employer" ? "justify-start" : "justify-end"
+                                        }`}
+                                    >
+                                      <div
+                                        className={`max-w-[65%] rounded-2xl px-4 py-2 text-sm ${message.from === "employer"
+                                          ? "bg-[#E6ECFF] text-slate-700"
+                                          : "bg-[#D7F7F4] text-[#0f8f7d]"
+                                          }`}
+                                      >
+                                        <p>{message.body}</p>
+                                        <p
+                                          className={`mt-1 text-[11px] ${message.from === "employer" ? "text-slate-500" : "text-[#0f8f7d]/70"
+                                            }`}
+                                        >
+                                          {message.at}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </>
                   )}
                 </div>
+                {showScrollToBottom && (
+                  <button
+                    type="button"
+                    onClick={() => scrollToBottom("smooth")}
+                    className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full bg-white/95 text-slate-600 shadow-md border border-slate-200 hover:bg-slate-50 cursor-pointer h-9 w-9"
+                    aria-label="Scroll to bottom"
+                  >
+                    <ChevronDown className="h-5 w-5" />
+                  </button>
+                )}
               </div>
             </>
           ) : (
@@ -248,14 +403,28 @@ export default function EmployerMessagesPanel({
                 className="w-full rounded-full border border-[#E2E8FF] bg-[#F7F9FF] py-3 pl-12 pr-11 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
                 placeholder="...Type message"
               />
-              <div className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center gap-2">
+              <div ref={emojiPickerContainerRef} className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center gap-2">
                 <button
                   type="button"
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 cursor-pointer"
-                  aria-label="Emoji"
+                  onClick={() => setShowEmojiPicker((prev) => !prev)}
+                  className={`flex h-8 w-8 items-center justify-center rounded-full cursor-pointer ${showEmojiPicker ? "bg-[#E2E8FF] text-[#2146f5]" : "text-slate-500 hover:bg-slate-100"}`}
+                  aria-label="Pick an emoji"
+                  aria-expanded={showEmojiPicker}
                 >
-                  <Smile className="h-5 w-5 text-[#6B7385]" />
+                  <Smile className="h-5 w-5" />
                 </button>
+                <div className="absolute bottom-full left-0 mb-2 z-20">
+                  {showEmojiPicker && (
+                    <EmojiPicker
+                      theme={undefined}
+                      width={320}
+                      height={400}
+                      onEmojiClick={(data) => {
+                        onDraftMessageChange(draftMessage + data.emoji);
+                      }}
+                    />
+                  )}
+                </div>
                 <button
                   className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2146f5] text-white cursor-pointer"
                   type="submit"
