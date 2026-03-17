@@ -7,6 +7,7 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
+import { computeCustomerTypes, computeExperienceBracket } from "@/lib/experience";
 import { prisma } from "@/lib/prisma";
 import { candidateSearchQuerySchema } from "@/lib/validators";
 
@@ -206,28 +207,52 @@ export async function GET(request: Request) {
             id: true,
           },
         },
+        employmentHistory: {
+          select: {
+            startMonth: true,
+            startYear: true,
+            endMonth: true,
+            endYear: true,
+            isCurrent: true,
+            customerTypes: true,
+          },
+        },
       },
       orderBy: { updatedAt: "desc" },
     });
 
     return NextResponse.json({
-      candidates: candidates.map((candidate) => ({
-        id: candidate.id,
-        userId: candidate.user.id,
-        fullName: getPublicCandidateName(
-          candidate.user.fullName,
-          false,
-        ),
-        email: candidate.user.email,
-        agentType: candidate.agentType,
-        availability: candidate.availability,
-        baseSalaryExpectation: candidate.baseSalaryExpectation,
-        totalSalaryExpectation: candidate.totalSalaryExpectation,
-        jobRegion: (candidate as any).jobRegion,
-        residenceCity: (candidate as any).residenceCity,
-        assessment: candidate.assessment,
-        shortlisted: candidate.favorites.length > 0,
-      })),
+      candidates: candidates.map((candidate) => {
+        const history = candidate.employmentHistory.map((e) => ({
+          startMonth: e.startMonth,
+          startYear: e.startYear,
+          endMonth: e.endMonth,
+          endYear: e.endYear,
+          isCurrent: e.isCurrent,
+          customerTypes: e.customerTypes,
+        }));
+        const experienceBracket = computeExperienceBracket(history);
+        const customerTypes = computeCustomerTypes(history);
+        return {
+          id: candidate.id,
+          userId: candidate.user.id,
+          fullName: getPublicCandidateName(
+            candidate.user.fullName,
+            false,
+          ),
+          email: candidate.user.email,
+          agentType: candidate.agentType,
+          availability: candidate.availability,
+          baseSalaryExpectation: candidate.baseSalaryExpectation,
+          totalSalaryExpectation: candidate.totalSalaryExpectation,
+          jobRegion: (candidate as any).jobRegion,
+          residenceCity: (candidate as any).residenceCity,
+          assessment: candidate.assessment,
+          shortlisted: candidate.favorites.length > 0,
+          experienceBracket,
+          customerTypes,
+        };
+      }),
     });
   } catch (error) {
     logApiError(context, error);

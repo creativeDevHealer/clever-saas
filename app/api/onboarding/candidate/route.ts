@@ -8,6 +8,7 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
+import { computeCustomerTypes, computeExperienceBracket } from "@/lib/experience";
 import { recalculateCandidateMatches } from "@/lib/match-service";
 import { prisma } from "@/lib/prisma";
 import { candidateOnboardingSchema } from "@/lib/validators";
@@ -60,10 +61,26 @@ export async function GET(request: Request) {
         : parseNameFromFullName(userFullName);
 
     const candidate = auth.user.candidate;
+    const entries = await prisma.employmentHistory.findMany({
+      where: { candidateId: candidate.id },
+    });
+    const history = entries.map((e) => ({
+      startMonth: e.startMonth,
+      startYear: e.startYear,
+      endMonth: e.endMonth,
+      endYear: e.endYear,
+      isCurrent: e.isCurrent,
+      customerTypes: e.customerTypes,
+    }));
+    const experienceBracket = computeExperienceBracket(history);
+    const customerTypes = computeCustomerTypes(history);
+
     return NextResponse.json({
       candidate: {
         ...candidate,
         candidateBenefitsPerks: candidate.candidateBenefitsPerks ?? null,
+        experienceBracket,
+        customerTypes,
       },
       user: {
         firstName: parsedFirstName || null,
@@ -98,7 +115,8 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    const { firstName, lastName, phone, email, ...candidateData } = parsed.data;
+    const { firstName, lastName, phone, email, experienceBracket, customerTypes, ...candidateData } =
+      parsed.data as typeof parsed.data & { experienceBracket?: string; customerTypes?: string };
 
     const updatePromises: Array<Promise<unknown>> = [];
 

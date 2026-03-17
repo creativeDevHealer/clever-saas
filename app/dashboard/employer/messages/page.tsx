@@ -204,7 +204,7 @@ export default function EmployerMessagesPage() {
         error?: string;
         conversations?: Array<{
           id: string;
-          candidate: { id: string; fullName: string };
+          candidate: { id: string; fullName: string; profilePictureUrl?: string | null };
           job?: { title: string } | null;
           lastMessage?: {
             body: string;
@@ -233,6 +233,7 @@ export default function EmployerMessagesPage() {
         id: conversation.id,
         candidateId: conversation.candidate.id,
         candidateName: conversation.candidate.fullName,
+        candidateProfilePictureUrl: conversation.candidate.profilePictureUrl ?? null,
         role: conversation.job?.title ?? "General conversation",
         preview: conversation.lastMessage?.body ?? "No messages yet",
         updatedAt: formatter.format(new Date(conversation.updatedAt)),

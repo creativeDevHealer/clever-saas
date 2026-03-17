@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Camera, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -52,6 +52,19 @@ export default function EmployerProfilePage() {
   const [billingAddress, setBillingAddress] = useState("");
   const [contactName, setContactName] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const initialSnapshotRef = useRef<{
+    companyName: string;
+    website: string;
+    industry: string;
+    companySize: string;
+    companyDescription: string;
+    logoUrl: string;
+    businessIdType: string;
+    businessIdValue: string;
+    billingEmail: string;
+    billingAddress: string;
+    contactName: string;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -105,6 +118,19 @@ export default function EmployerProfilePage() {
         setBillingEmail(employer.billingEmail ?? "");
         setBillingAddress(employer.billingAddress ?? "");
         setContactName(employer.contactName ?? "");
+        initialSnapshotRef.current = {
+          companyName: employer.companyName ?? "",
+          website: employer.website ?? "",
+          industry: employer.industry ?? "",
+          companySize: employer.companySize ?? "",
+          companyDescription: employer.companyDescription ?? "",
+          logoUrl: employer.logoUrl ?? "",
+          businessIdType: employer.businessIdType ?? "",
+          businessIdValue: employer.businessIdValue ?? "",
+          billingEmail: employer.billingEmail ?? "",
+          billingAddress: employer.billingAddress ?? "",
+          contactName: employer.contactName ?? "",
+        };
       } catch {
         if (active) setError("Unexpected network error while loading profile.");
       } finally {
@@ -190,13 +216,56 @@ export default function EmployerProfilePage() {
 
       setSaved(true);
       setTimeout(() => setSaved(false), 2200);
-      toast.success("Profile saved");
+      toast.success("Profile updated successfully");
+      initialSnapshotRef.current = {
+        companyName: companyName.trim(),
+        website: website.trim(),
+        industry,
+        companySize,
+        companyDescription: companyDescription.trim(),
+        logoUrl,
+        businessIdType: businessIdType.trim(),
+        businessIdValue: businessIdValue.trim(),
+        billingEmail: billingEmail.trim(),
+        billingAddress: billingAddress.trim(),
+        contactName: contactName.trim(),
+      };
     } catch {
       setError("Unexpected network error while saving profile.");
     } finally {
       setSaving(false);
     }
   };
+
+  const isDirty = useMemo(() => {
+    const initial = initialSnapshotRef.current;
+    if (!initial) return false;
+    return (
+      companyName !== initial.companyName ||
+      website !== initial.website ||
+      industry !== initial.industry ||
+      companySize !== initial.companySize ||
+      companyDescription !== initial.companyDescription ||
+      logoUrl !== initial.logoUrl ||
+      businessIdType !== initial.businessIdType ||
+      businessIdValue !== initial.businessIdValue ||
+      billingEmail !== initial.billingEmail ||
+      billingAddress !== initial.billingAddress ||
+      contactName !== initial.contactName
+    );
+  }, [
+    companyName,
+    website,
+    industry,
+    companySize,
+    companyDescription,
+    logoUrl,
+    businessIdType,
+    businessIdValue,
+    billingEmail,
+    billingAddress,
+    contactName,
+  ]);
 
   const allRequiredComplete = companyName.trim().length > 0 && logoUrl.trim().length > 0;
 
@@ -396,16 +465,17 @@ export default function EmployerProfilePage() {
         </section>
 
         <div className="flex items-center justify-end gap-3">
-          {saved ? (
-            <span className="text-xs font-medium text-[#0f8f7d]">Saved successfully.</span>
-          ) : null}
           <button
             type="button"
             onClick={saveChanges}
-            disabled={saving || !allRequiredComplete}
-            className="rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
+            disabled={saving || !isDirty}
+            className="flex min-w-[120px] h-[38px] items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
           >
-            {saving ? "Saving..." : "Save updates"}
+            {saving ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            ) : (
+              "Save updates"
+            )}
           </button>
         </div>
       </div>

@@ -99,8 +99,6 @@ model CandidateProfile {
   certificationStartYear        Int?
   certificationEndYear          Int?
   assessmentCompletedAt         DateTime?
-  experienceBracket             String?
-  customerTypes                 String?
   user                          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   assessment                    CandidateAssessment?
   employmentHistory             EmploymentHistory[]

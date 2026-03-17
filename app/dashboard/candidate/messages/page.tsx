@@ -29,6 +29,7 @@ function optionLabel(options: Array<{ value: string; label: string }>, value: st
 type CandidateThread = {
   id: string;
   employer: string;
+  employerLogoUrl?: string | null;
   role: string;
   jobId: string | null;
   preview: string;
@@ -212,7 +213,7 @@ export default function CandidateMessagesPage() {
         error?: string;
         conversations?: Array<{
           id: string;
-          employer: { companyName?: string | null; fullName: string };
+          employer: { companyName?: string | null; fullName: string; logoUrl?: string | null };
           job?: { id: string; title: string } | null;
           lastMessage?: { body: string; sender?: { role?: "CANDIDATE" | "EMPLOYER" } } | null;
           updatedAt: string;
@@ -240,6 +241,7 @@ export default function CandidateMessagesPage() {
       const mapped = payload.conversations.map((conversation) => ({
         id: conversation.id,
         employer: conversation.employer.companyName || conversation.employer.fullName,
+        employerLogoUrl: conversation.employer.logoUrl ?? null,
         role: conversation.job?.title ?? "General conversation",
         jobId: conversation.job?.id ?? null,
         preview: conversation.lastMessage?.body ?? "No messages yet",
@@ -561,7 +563,17 @@ export default function CandidateMessagesPage() {
                       </div>
                       <div className="flex items-center gap-2 flex-shrink-0">
                         {thread.unread ? <span className="mt-1 h-2 w-2 rounded-full bg-[#ff6b6b]" /> : null}
-                        <div className="h-9 w-9 rounded-full bg-gradient-to-br from-[#f7b6d2] to-[#a9d7ff]" />
+                        {thread.employerLogoUrl ? (
+                          <img
+                            src={thread.employerLogoUrl}
+                            alt=""
+                            className="h-9 w-9 rounded-full object-cover border border-slate-200"
+                          />
+                        ) : (
+                          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#f7b6d2] to-[#a9d7ff] text-xs font-semibold text-slate-600">
+                            {getInitials(thread.employer)}
+                          </div>
+                        )}
                       </div>
                     </button>
                   ))
@@ -572,7 +584,17 @@ export default function CandidateMessagesPage() {
               {selectedThread ? (
                 <>
                   <div className="flex items-center gap-3 border-b border-[#EEF2FF] px-5 py-4">
-                    <div className="h-10 w-10 shrink-0 rounded-full bg-gradient-to-br from-[#f7b6d2] to-[#a9d7ff]" />
+                    {selectedThread.employerLogoUrl ? (
+                      <img
+                        src={selectedThread.employerLogoUrl}
+                        alt=""
+                        className="h-10 w-10 shrink-0 rounded-full object-cover border border-slate-200"
+                      />
+                    ) : (
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#f7b6d2] to-[#a9d7ff] text-sm font-semibold text-slate-600">
+                        {getInitials(selectedThread.employer)}
+                      </div>
+                    )}
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-slate-800">{selectedThread.employer}</p>
                       <p className="text-xs text-slate-400">{selectedThread.role}</p>

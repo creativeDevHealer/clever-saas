@@ -46,8 +46,6 @@ export const candidateOnboardingSchema = z.object({
   certificationStartYear: z.number().int().optional().nullable(),
   certificationEndYear: z.number().int().optional().nullable(),
   onboardingRole: z.enum(["candidate", "employer"]).optional(),
-  experienceBracket: z.string().optional().nullable(),
-  customerTypes: z.string().optional().nullable(),
 });
 
 export const employerOnboardingSchema = z.object({

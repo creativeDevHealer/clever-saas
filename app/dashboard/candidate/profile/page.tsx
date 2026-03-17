@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Check, Loader2, X } from "lucide-react";
+import { Camera, Check, Loader2, FileEdit, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { MultiSelect } from "@/app/components/MultiSelect";
@@ -103,6 +103,73 @@ export default function CandidateProfilePage() {
   const [profilePictureUrl, setProfilePictureUrl] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const initialHistoryIdsRef = useRef<Set<string>>(new Set());
+  const initialSnapshotRef = useRef<string | null>(null);
+  const hasSetInitialSnapshotRef = useRef(false);
+
+  const getProfileSnapshot = () =>
+    JSON.stringify({
+      firstName,
+      lastName,
+      phone,
+      profilePictureUrl,
+      residenceCity,
+      criteria,
+      availability,
+      candidateBenefitsPerks,
+      historyEntries: historyEntries.map(({ id, ...rest }) => rest),
+    });
+
+  useEffect(() => {
+    if (loading || historyLoading) return;
+    if (!hasSetInitialSnapshotRef.current) {
+      hasSetInitialSnapshotRef.current = true;
+      initialSnapshotRef.current = getProfileSnapshot();
+    }
+  }, [
+    loading,
+    historyLoading,
+    firstName,
+    lastName,
+    phone,
+    profilePictureUrl,
+    residenceCity,
+    criteria,
+    availability,
+    candidateBenefitsPerks,
+    historyEntries,
+  ]);
+
+  const isDirty = useMemo(() => {
+    if (initialSnapshotRef.current === null) return false;
+    return getProfileSnapshot() !== initialSnapshotRef.current;
+  }, [
+    firstName,
+    lastName,
+    phone,
+    profilePictureUrl,
+    residenceCity,
+    criteria,
+    availability,
+    candidateBenefitsPerks,
+    historyEntries,
+  ]);
+
+  useEffect(() => {
+    if (saved) {
+      initialSnapshotRef.current = getProfileSnapshot();
+    }
+  }, [
+    saved,
+    firstName,
+    lastName,
+    phone,
+    profilePictureUrl,
+    residenceCity,
+    criteria,
+    availability,
+    candidateBenefitsPerks,
+    historyEntries,
+  ]);
 
   useEffect(() => {
     let active = true;
@@ -282,9 +349,6 @@ export default function CandidateProfilePage() {
     return Math.max(0, Math.round(parsed));
   };
 
-  const toggleMultiValue = (values: string[], value: string) =>
-    values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
-
   const optionLabel = (options: Array<{ value: string; label: string }>, value: string) =>
     options.find((option) => option.value === value)?.label ?? value;
 
@@ -414,7 +478,7 @@ export default function CandidateProfilePage() {
       "Sales interaction format",
     );
     if (!salesInteractionFormat) return null;
-    const roleTitle = requireText(historyForm.roleTitle, "Role title");
+    const roleTitle = requireText(historyForm.roleTitle, "Job Title");
     if (!roleTitle) return null;
 
     return {
@@ -507,8 +571,6 @@ export default function CandidateProfilePage() {
           baseSalaryExpectation: parseOptionalNumber(criteria.baseSalary),
           totalSalaryExpectation: parseOptionalNumber(criteria.totalSalary),
           availability: availability || null,
-          experienceBracket: experienceBracket || null,
-          customerTypes: customerTypes || null,
           candidateBenefitsPerks: serializeMultiSelect(candidateBenefitsPerks) || null,
         }),
       });
@@ -608,7 +670,7 @@ export default function CandidateProfilePage() {
 
       setSaved(true);
       setTimeout(() => setSaved(false), 2200);
-      toast.success("Profile saved");
+      toast.success("Profile updated successfully");
     } catch {
       setError("Unexpected network error while saving profile.");
     } finally {
@@ -659,7 +721,7 @@ export default function CandidateProfilePage() {
         <div className="text-right">
           <h1 className="text-xl font-semibold text-slate-900">Profile</h1>
           <p className="text-sm text-slate-600">
-            Update your photo, matching criteria, and profile settings.
+            Update your photo and profile settings.
           </p>
         </div>
 
@@ -720,7 +782,7 @@ export default function CandidateProfilePage() {
                   }}
                   className="absolute -top-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-slate-600 shadow-md transition-all hover:scale-110 hover:bg-slate-300 cursor-pointer"
                 >
-                  <X className="h-3 w-3" />
+                  <X className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
@@ -751,7 +813,8 @@ export default function CandidateProfilePage() {
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                dir="rtl"
+                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 text-right focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                 placeholder="Phone"
               />
             </label>
@@ -956,7 +1019,7 @@ export default function CandidateProfilePage() {
                 </div>
                 <div className="mt-4 grid gap-4 md:grid-cols-2">
                   <label className="text-sm font-medium text-slate-700">
-                    Role title
+                    Job Title
                     <input
                       value={historyForm.roleTitle}
                       onChange={(event) =>
@@ -995,35 +1058,34 @@ export default function CandidateProfilePage() {
                       className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                     />
                   </label>
-                  <label className="text-sm font-medium text-slate-700">
-                    Sales interaction format
-                    <ProfileSelect
-                      value={historyForm.salesInteractionFormat}
+                  <div>
+                    <MultiSelect
+                      label="Sales interaction format"
+                      value={parseMultiSelect(historyForm.salesInteractionFormat)}
                       options={SALES_INTERACTION_FORMAT_OPTIONS}
                       onChange={(value) =>
                         setHistoryForm((prev) => ({
                           ...prev,
-                          salesInteractionFormat: value,
+                          salesInteractionFormat: serializeMultiSelect(value),
                         }))
                       }
-                      placeholder="Select"
-                      aria-label="Sales interaction format"
-                      buttonClassName="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="Select formats"
                     />
-                  </label>
-                  <label className="text-sm font-medium text-slate-700">
-                    Lead origin
-                    <ProfileSelect
-                      value={historyForm.leadOrigin}
+                  </div>
+                  <div>
+                    <MultiSelect
+                      label="Lead origin"
+                      value={parseMultiSelect(historyForm.leadOrigin)}
                       options={LEAD_ORIGIN_OPTIONS}
                       onChange={(value) =>
-                        setHistoryForm((prev) => ({ ...prev, leadOrigin: value }))
+                        setHistoryForm((prev) => ({
+                          ...prev,
+                          leadOrigin: serializeMultiSelect(value),
+                        }))
                       }
-                      placeholder="Select"
-                      aria-label="Lead origin"
-                      buttonClassName="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="Select lead origins"
                     />
-                  </label>
+                  </div>
                   <div>
                     <MultiSelect
                       label="Customer types"
@@ -1158,33 +1220,47 @@ export default function CandidateProfilePage() {
                           {formatHistoryDate(entry.startMonth, entry.startYear)} — {rangeEnd}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center">
                         <button
                           type="button"
                           onClick={() => {
                             startEditHistory(entry);
                             setHistoryModalOpen(true);
                           }}
-                          className="text-xs font-semibold text-[#2146f5] cursor-pointer"
+                          className="flex h-7 w-7 items-center justify-center rounded-lg text-[#2146f5] transition-colors hover:bg-[#2146f5]/10 cursor-pointer"
+                          aria-label="Edit entry"
+                          title="Edit entry"
                         >
-                          Edit
+                          <FileEdit className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
                           onClick={() => deleteHistoryEntry(entry.id)}
-                          className="text-xs font-semibold text-red-500"
+                          className="flex h-7 w-7 items-center justify-center rounded-lg text-red-500 transition-colors hover:bg-red-50 cursor-pointer"
+                          aria-label="Delete entry"
+                          title="Delete entry"
                         >
-                          Delete
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <span className="rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-600">
-                        {entry.leadOrigin}
-                      </span>
-                      <span className="rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-600">
-                        {entry.salesInteractionFormat}
-                      </span>
+                      {parseMultiSelect(entry.leadOrigin).map((value) => (
+                        <span
+                          key={`${entry.id}-lead-${value}`}
+                          className="rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-600"
+                        >
+                          {optionLabel(LEAD_ORIGIN_OPTIONS, value)}
+                        </span>
+                      ))}
+                      {parseMultiSelect(entry.salesInteractionFormat).map((value) => (
+                        <span
+                          key={`${entry.id}-format-${value}`}
+                          className="rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-600"
+                        >
+                          {optionLabel(SALES_INTERACTION_FORMAT_OPTIONS, value)}
+                        </span>
+                      ))}
                       <span className="rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-600">
                         {entry.averageDealSize}
                       </span>
@@ -1209,43 +1285,18 @@ export default function CandidateProfilePage() {
           </div>
         </section>
 
-        {/* <section className="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="text-base font-semibold text-slate-900">Privacy mode</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Hide current employer name while keeping role and experience visible.
-          </p>
-          <label className="mt-4 inline-flex items-center gap-2 text-sm text-slate-700">
-            <input
-              type="checkbox"
-              checked={hideCurrentEmployer}
-              onChange={(event) => setHideCurrentEmployer(event.target.checked)}
-              className="h-4 w-4"
-            />
-            Enable current employer anonymity
-          </label>
-        </section>
-
-        <section className="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="text-base font-semibold text-slate-900">Professional Sales Assessment</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Assessment is optional and one-time only in the current product scope.
-          </p>
-          <div className="mt-4 inline-flex rounded-full bg-[#E6F8F5] px-3 py-1 text-xs font-semibold text-[#0f8f7d]">
-            Completed (locked)
-          </div>
-        </section> */}
-
         <div className="flex items-center justify-end gap-3">
-          {saved ? (
-            <span className="text-xs font-medium text-[#0f8f7d]">Saved successfully.</span>
-          ) : null}
           <button
             type="button"
             onClick={saveChanges}
-            disabled={saving}
-            className="rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
+            disabled={saving || !isDirty}
+            className="flex min-w-[120px] h-[38px] items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
           >
-            {saving ? "Saving..." : "Save updates"}
+            {saving ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            ) : (
+              "Save updates"
+            )}
           </button>
         </div>
       </div>

@@ -212,6 +212,12 @@ export default function EmployerSidebar() {
     if (pathname?.startsWith("/dashboard/employer/messages")) {
       return "messages";
     }
+    if (pathname?.startsWith("/dashboard/employer/profile")) {
+      return "profile";
+    }
+    if (pathname === "/dashboard/employer" || pathname === "/dashboard/employer/") {
+      return "ads";
+    }
     return "ads";
   }, [pathname]);
 

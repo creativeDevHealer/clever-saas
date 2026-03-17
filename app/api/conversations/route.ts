@@ -61,6 +61,7 @@ export async function GET(request: Request) {
           userId: conversation.candidate.user.id,
           fullName: conversation.candidate.user.fullName,
           email: conversation.candidate.user.email,
+          profilePictureUrl: conversation.candidate.profilePictureUrl ?? null,
         },
         employer: {
           id: conversation.employer.id,
@@ -68,6 +69,7 @@ export async function GET(request: Request) {
           fullName: conversation.employer.user.fullName,
           email: conversation.employer.user.email,
           companyName: conversation.employer.companyName,
+          logoUrl: conversation.employer.logoUrl ?? null,
         },
         job: conversation.job,
         lastMessage: conversation.messages[0] ?? null,

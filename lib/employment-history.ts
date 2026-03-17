@@ -29,7 +29,10 @@ export async function refreshCandidateExperience(
     customerTypes: entry.customerTypes,
   }));
 
+  const experienceBracket = computeExperienceBracket(history);
+  const customerTypes = computeCustomerTypes(history);
+
   await recalculateCandidateMatches(prisma, candidateId);
 
-  return { experienceBracket: null, customerTypes: null };
+  return { experienceBracket, customerTypes };
 }
