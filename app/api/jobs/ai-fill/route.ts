@@ -62,6 +62,7 @@ daysWorkingHoursRange: array of sunday_thursday, sunday_friday, monday_friday, a
 salesMethodology: one of empathetic, assertive, flexible
 kpisMeasurements: array of conversion_rate, monthly_sales_targets, daily_sales_targets, daily_call_volume, average_call_duration, deal_cancellation_rate, number_of_meetings_scheduled, number_of_meetings_completed, number_of_leads_in_pipeline, number_of_quotes_proposals_sent, customer_satisfaction, other
 coachingRoutineCoachType: one of yes, no
+trainingProgramAvailable: exactly "Yes" or "No" (use "" if unknown)
 `;
 
 export async function POST(request: Request) {

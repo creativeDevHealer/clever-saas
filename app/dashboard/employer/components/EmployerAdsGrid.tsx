@@ -1,5 +1,20 @@
-import { Car, Circle, FileUp, PencilLine, RefreshCcw, Rocket, Trash2, Users, Wallet } from "lucide-react";
+"use client";
 
+import { useEffect, useRef, useState } from "react";
+import {
+  Car,
+  Circle,
+  FileUp,
+  MoreVertical,
+  PencilLine,
+  RefreshCcw,
+  Rocket,
+  Trash2,
+  Users,
+  Wallet,
+} from "lucide-react";
+
+import { LANGUAGE_OPTIONS } from "@/lib/matching-criteria";
 import {
   type EmployerPosting,
   type EmployerPostingStatus,
@@ -19,7 +34,6 @@ function getExpirationDate(posting: EmployerPosting): string | null {
   }
   return null;
 }
-import { LANGUAGE_OPTIONS } from "@/lib/matching-criteria";
 
 type EmployerAdsGridProps = {
   postings: EmployerPosting[];
@@ -173,6 +187,36 @@ function JobCardSkeleton() {
 }
 
 function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: JobCardHandlers }) {
+  const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
+  const [actionsMenuShouldRender, setActionsMenuShouldRender] = useState(false);
+  const [actionsMenuVisible, setActionsMenuVisible] = useState(false);
+  const actionsMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (actionsMenuOpen) {
+      setActionsMenuShouldRender(true);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => setActionsMenuVisible(true));
+      });
+    } else {
+      setActionsMenuVisible(false);
+      const timer = window.setTimeout(() => setActionsMenuShouldRender(false), 200);
+      return () => window.clearTimeout(timer);
+    }
+  }, [actionsMenuOpen]);
+
+  useEffect(() => {
+    if (!actionsMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const el = actionsMenuRef.current;
+      if (el && !el.contains(e.target as Node)) {
+        setActionsMenuOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [actionsMenuOpen]);
+
   const ui = statusUi[posting.status];
   const criteriaValid = posting.mandatoryCount >= 10;
   const languages = parseLanguages(posting.languagesRequired ?? posting.languages);
@@ -183,52 +227,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
     : null;
 
   return (
-    <div className="group relative rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-shadow hover:shadow-[0_18px_40px_rgba(15,23,42,0.1)] overflow-hidden">
-      <div className="absolute inset-0 bg-slate-100/20 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity duration-200 rounded-2xl z-10 flex items-center justify-center gap-3">
-        <div className="relative group/btn">
-          <button
-            type="button"
-            onClick={() => handlers.onViewCandidates?.(posting.id, posting.title)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-md transition-colors cursor-pointer"
-            aria-label="View candidates"
-          >
-            <Users className="h-4 w-4" />
-          </button>
-          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
-            View Candidates
-            <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
-          </div>
-        </div>
-        <div className="relative group/btn">
-          <button
-            type="button"
-            onClick={() => handlers.onEdit(posting.id)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-md transition-colors cursor-pointer"
-            aria-label="Edit posting"
-          >
-            <PencilLine className="h-4 w-4" />
-          </button>
-          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
-            Edit
-            <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
-          </div>
-        </div>
-        <div className="relative group/btn">
-          <button
-            type="button"
-            onClick={() => handlers.onDelete(posting.id)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-red-600 hover:bg-red-50 shadow-md transition-colors cursor-pointer"
-            aria-label="Delete posting"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
-          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity cursor-pointer pointer-events-none z-20">
-            Delete
-            <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
-          </div>
-        </div>
-      </div>
-
+    <div className="relative flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-shadow hover:shadow-[0_18px_40px_rgba(15,23,42,0.1)]">
       <div className="flex items-start justify-between mb-3">
         <div className="flex items-center gap-3">
           <div className="flex flex-col gap-0.5">
@@ -271,6 +270,51 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
               </span>
             </div>
           )}
+          <div ref={actionsMenuRef} className="relative flex-shrink-0">
+            <button
+              type="button"
+              onClick={() => setActionsMenuOpen((open) => !open)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 cursor-pointer"
+              aria-expanded={actionsMenuOpen}
+              aria-haspopup="menu"
+              aria-label="Job actions"
+            >
+              <MoreVertical
+                className={`h-5 w-5 transition-transform duration-200 ${actionsMenuOpen ? "rotate-90" : ""}`}
+              />
+            </button>
+            {actionsMenuShouldRender ? (
+              <div
+                className={`absolute right-0 top-full z-40 mt-1 w-40 origin-top-right overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-[0_10px_40px_rgba(15,23,42,0.15)] transition-all duration-200 ease-out ${actionsMenuVisible ? "translate-y-0 scale-100 opacity-100" : "-translate-y-1 scale-95 opacity-0"}`}
+                role="menu"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    handlers.onEdit(posting.id);
+                    setActionsMenuOpen(false);
+                  }}
+                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
+                >
+                  <PencilLine className="h-4 w-4 shrink-0 text-slate-500" />
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    handlers.onDelete(posting.id);
+                    setActionsMenuOpen(false);
+                  }}
+                  className="flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2.5 text-left text-sm font-semibold text-red-600 transition-colors hover:bg-red-50 cursor-pointer"
+                >
+                  <Trash2 className="h-4 w-4 shrink-0" />
+                  Delete
+                </button>
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -369,6 +413,19 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
           <p className="text-[11px] text-slate-400">{ui.hint}</p>
         </div>
       )}
+
+      {handlers.onViewCandidates ? (
+        <div className="mt-auto w-full pt-4">
+          <button
+            type="button"
+            onClick={() => handlers.onViewCandidates?.(posting.id, posting.title)}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 cursor-pointer"
+          >
+            <Users className="h-4 w-4 shrink-0" />
+            View Candidates
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

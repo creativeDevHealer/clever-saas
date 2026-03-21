@@ -137,31 +137,35 @@ export async function GET(request: Request) {
       type CandidateJobItem = (typeof jobs)[number];
       const threshold = getMatchThreshold();
       const mapped = jobs
-        .map((job: CandidateJobItem) => ({
-          id: job.id,
-          title: job.title,
-          iconUrl: job.employer?.logoUrl ?? null,
-          description: job.description,
-          adVisibility: job.adVisibility,
-          jobRegion: job.jobRegion,
-          workLocation: job.workLocation,
-          salesInteractionFormat: job.salesInteractionFormat,
-          employmentType: job.employmentType,
-          employmentScope: job.employmentScope,
-          baseSalary: job.baseSalary,
-          averageTotalCompensation: job.averageTotalCompensation,
-          languagesRequired: job.languagesRequired,
-          employerId: job.employerId,
-          employerName:
-            job.adVisibility === "Anonymous" || job.employer.companyAnonymous === true
+        .map((job: CandidateJobItem) => {
+          const anonymousEmployer =
+            job.adVisibility === "Anonymous" || job.employer.companyAnonymous === true;
+          return {
+            id: job.id,
+            title: job.title,
+            iconUrl: anonymousEmployer ? null : (job.employer?.logoUrl ?? null),
+            description: job.description,
+            adVisibility: job.adVisibility,
+            jobRegion: job.jobRegion,
+            workLocation: job.workLocation,
+            salesInteractionFormat: job.salesInteractionFormat,
+            employmentType: job.employmentType,
+            employmentScope: job.employmentScope,
+            baseSalary: job.baseSalary,
+            averageTotalCompensation: job.averageTotalCompensation,
+            languagesRequired: job.languagesRequired,
+            employerId: job.employerId,
+            employerName: anonymousEmployer
               ? "Anonymous employer"
               : job.employer.companyName ?? job.employer.user.fullName,
-          scorePercent: job.matches[0]?.scorePercent ?? 0,
-          publishedAt: job.publishedAt,
-          expiresAt: job.expiresAt,
-          adDuration: (job as { adDuration?: number | null }).adDuration ?? null,
-          applied: Boolean(job.applications[0]),
-        }))
+            anonymousEmployer,
+            scorePercent: job.matches[0]?.scorePercent ?? 0,
+            publishedAt: job.publishedAt,
+            expiresAt: job.expiresAt,
+            adDuration: (job as { adDuration?: number | null }).adDuration ?? null,
+            applied: Boolean(job.applications[0]),
+          };
+        })
         .filter((job: { scorePercent: number }) => job.scorePercent >= threshold)
         .sort((a: { scorePercent: number }, b: { scorePercent: number }) => b.scorePercent - a.scorePercent);
 

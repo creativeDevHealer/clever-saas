@@ -12,6 +12,7 @@ type JobApplication = {
   id: string;
   title: string;
   company: string;
+  employerAnonymous?: boolean;
   matchPercent: number;
   status: ApplicationStatus;
   updatedAt: string;

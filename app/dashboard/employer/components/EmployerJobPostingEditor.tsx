@@ -213,68 +213,198 @@ function hasText(value: string) {
   return value.trim().length > 0;
 }
 
-const validationSchema = Yup.object({
-  title: Yup.string().required("Job title is required").min(2, "Job title must be at least 2 characters"),
-  description: Yup.string().nullable(),
-  requiredExperience: Yup.string().required("Required experience is required"),
-  adVisibility: Yup.string().required("Ad visibility is required"),
-  adDuration: Yup.string().required("Ad duration is required"),
-  minimumRequirements: Yup.string().nullable(),
-  jobRegion: Yup.string().required("Job region is required"),
-  salesInteractionFormat: Yup.string().required("Sales interaction format is required"),
-  employmentScope: Yup.string().required("Employment scope is required"),
-  languagesRequired: Yup.array().of(Yup.string()).min(1, "At least one language is required"),
-  employmentType: Yup.string().required("Employment type is required"),
-  customerTypes: Yup.array().of(Yup.string()).min(1, "At least one customer type is required"),
-  leadOrigin: Yup.array().of(Yup.string()).min(1, "At least one lead origin is required"),
-  baseSalary: Yup.string()
-    .required("Base salary is required")
-    .test("is-number", "Base salary must be a valid number", (value) => {
-      if (!value) return false;
+const TRAINING_PROGRAM_AVAILABLE_STANDARD = new Set(["", "Yes", "No"]);
+
+function normalizeTrainingProgramAvailableInput(value: string | null | undefined): string {
+  if (value == null) return "";
+  const s = String(value).trim();
+  if (!s) return "";
+  const lower = s.toLowerCase();
+  if (lower === "yes" || lower === "y") return "Yes";
+  if (lower === "no" || lower === "n") return "No";
+  return s;
+}
+
+function createJobPostingValidationSchema(editorView: "regular" | "advanced") {
+  return Yup.object({
+    title: Yup.string().required("Job title is required").min(2, "Job title must be at least 2 characters"),
+    description: Yup.string().nullable(),
+    requiredExperience: Yup.string().required("Required experience is required"),
+    adVisibility: Yup.string().required("Ad visibility is required"),
+    adDuration: Yup.string().required("Ad duration is required"),
+    minimumRequirements:
+      editorView === "advanced"
+        ? Yup.string().required("Minimum requirements is required")
+        : Yup.string().nullable(),
+    jobRegion: Yup.string().required("Job region is required"),
+    salesInteractionFormat: Yup.string().required("Sales interaction format is required"),
+    employmentScope: Yup.string().required("Employment scope is required"),
+    languagesRequired: Yup.array().of(Yup.string()).min(1, "At least one language is required"),
+    employmentType: Yup.string().required("Employment type is required"),
+    customerTypes: Yup.array().of(Yup.string()).min(1, "At least one customer type is required"),
+    leadOrigin: Yup.array().of(Yup.string()).min(1, "At least one lead origin is required"),
+    baseSalary: Yup.string()
+      .required("Base salary is required")
+      .test("is-number", "Base salary must be a valid number", (value) => {
+        if (!value) return false;
+        const num = Number(value.replace(/,/g, "").trim());
+        return Number.isFinite(num) && num >= 0;
+      }),
+    averageTotalCompensation: Yup.string()
+      .required("Average total compensation is required")
+      .test("is-number", "Average total compensation must be a valid number", (value) => {
+        if (!value) return false;
+        const num = Number(value.replace(/,/g, "").trim());
+        return Number.isFinite(num) && num >= 0;
+      })
+      .test("greater-than-base", "Average total compensation must be greater than or equal to base salary", function (value) {
+        const baseSalary = this.parent.baseSalary;
+        if (!value || !baseSalary) return true;
+        const avgComp = Number(value.replace(/,/g, "").trim());
+        const base = Number(baseSalary.replace(/,/g, "").trim());
+        if (!Number.isFinite(avgComp) || !Number.isFinite(base)) return true;
+        return avgComp >= base;
+      }),
+    keyResponsibilities:
+      editorView === "advanced"
+        ? Yup.string().required("Key responsibilities is required")
+        : Yup.string().nullable(),
+    workLocation: Yup.string().nullable(),
+    daysWorkingHoursRange: Yup.array().of(Yup.string()).nullable(),
+    productsServicesSold: Yup.string().nullable(),
+    averageTenureSalesReps: Yup.string().nullable(),
+    averageDealSize: Yup.string().nullable().test("is-number", "Average deal size must be a valid number", (value) => {
+      if (!value) return true;
       const num = Number(value.replace(/,/g, "").trim());
       return Number.isFinite(num) && num >= 0;
     }),
-  averageTotalCompensation: Yup.string()
-    .required("Average total compensation is required")
-    .test("is-number", "Average total compensation must be a valid number", (value) => {
-      if (!value) return false;
+    maximumTotalCompensation: Yup.string().nullable().test("is-number", "Maximum total compensation must be a valid number", (value) => {
+      if (!value) return true;
       const num = Number(value.replace(/,/g, "").trim());
       return Number.isFinite(num) && num >= 0;
-    })
-    .test("greater-than-base", "Average total compensation must be greater than or equal to base salary", function (value) {
-      const baseSalary = this.parent.baseSalary;
-      if (!value || !baseSalary) return true;
-      const avgComp = Number(value.replace(/,/g, "").trim());
-      const base = Number(baseSalary.replace(/,/g, "").trim());
-      if (!Number.isFinite(avgComp) || !Number.isFinite(base)) return true;
-      return avgComp >= base;
     }),
-  keyResponsibilities: Yup.string().nullable(),
-  workLocation: Yup.string().nullable(),
-  daysWorkingHoursRange: Yup.array().of(Yup.string()).nullable(),
-  productsServicesSold: Yup.string().nullable(),
-  averageTenureSalesReps: Yup.string().nullable(),
-  averageDealSize: Yup.string().nullable().test("is-number", "Average deal size must be a valid number", (value) => {
-    if (!value) return true;
-    const num = Number(value.replace(/,/g, "").trim());
-    return Number.isFinite(num) && num >= 0;
-  }),
-  maximumTotalCompensation: Yup.string().nullable().test("is-number", "Maximum total compensation must be a valid number", (value) => {
-    if (!value) return true;
-    const num = Number(value.replace(/,/g, "").trim());
-    return Number.isFinite(num) && num >= 0;
-  }),
-  trainingProgramAvailable: Yup.string().nullable(),
-  trainingProgramDuration: Yup.string().nullable(),
-  salesDepartmentTenure: Yup.string().nullable(),
-  salesDepartmentSize: Yup.string().nullable(),
-  salesManagerTenure: Yup.string().nullable(),
-  companyTenure: Yup.string().nullable(),
-  salesMethodology: Yup.string().nullable(),
-  salesRepBenefitsPerks: Yup.string().nullable(),
-  kpisMeasurements: Yup.array().of(Yup.string()).nullable(),
-  coachingRoutineCoachType: Yup.string().nullable(),
-});
+    trainingProgramAvailable: Yup.string().nullable(),
+    trainingProgramDuration: Yup.string().nullable(),
+    salesDepartmentTenure: Yup.string().nullable(),
+    salesDepartmentSize: Yup.string().nullable(),
+    salesManagerTenure: Yup.string().nullable(),
+    companyTenure: Yup.string().nullable(),
+    salesMethodology: Yup.string().nullable(),
+    salesRepBenefitsPerks: Yup.string().nullable(),
+    kpisMeasurements: Yup.array().of(Yup.string()).nullable(),
+    coachingRoutineCoachType: Yup.string().nullable(),
+  });
+}
+
+function focusFirstInvalidField(fieldOrder: string[], errors: Record<string, unknown>) {
+  for (const name of fieldOrder) {
+    if (!errors[name]) continue;
+    const byName = document.querySelector<HTMLElement>(`[name="${CSS.escape(name)}"]`);
+    const byData = document.querySelector<HTMLElement>(`[data-form-field="${CSS.escape(name)}"]`);
+    const el = byName ?? byData;
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (byData) {
+        const btn = el.querySelector<HTMLElement>("button[type='button']");
+        (btn ?? el).focus({ preventScroll: true });
+      } else {
+        el.focus({ preventScroll: true });
+      }
+    }
+    break;
+  }
+}
+
+const ADVANCED_PUBLISH_FOCUS_ORDER = [
+  "title",
+  "requiredExperience",
+  "adVisibility",
+  "adDuration",
+  "description",
+  "keyResponsibilities",
+  "minimumRequirements",
+  "jobRegion",
+  "daysWorkingHoursRange",
+  "workLocation",
+  "salesInteractionFormat",
+  "employmentScope",
+  "employmentType",
+  "languagesRequired",
+  "productsServicesSold",
+  "customerTypes",
+  "leadOrigin",
+  "averageTenureSalesReps",
+  "averageDealSize",
+  "baseSalary",
+  "averageTotalCompensation",
+  "maximumTotalCompensation",
+  "trainingProgramAvailable",
+  "trainingProgramDuration",
+  "salesDepartmentTenure",
+  "salesDepartmentSize",
+  "salesManagerTenure",
+  "companyTenure",
+  "salesMethodology",
+  "coachingRoutineCoachType",
+  "kpisMeasurements",
+  "salesRepBenefitsPerks",
+];
+
+const ADVANCED_STEP_1_FIELDS = new Set([
+  "title",
+  "requiredExperience",
+  "adVisibility",
+  "adDuration",
+  "description",
+  "keyResponsibilities",
+  "minimumRequirements",
+]);
+const ADVANCED_STEP_2_FIELDS = new Set([
+  "jobRegion",
+  "daysWorkingHoursRange",
+  "workLocation",
+  "salesInteractionFormat",
+  "employmentScope",
+  "employmentType",
+  "languagesRequired",
+]);
+const ADVANCED_STEP_3_FIELDS = new Set([
+  "productsServicesSold",
+  "customerTypes",
+  "leadOrigin",
+  "averageTenureSalesReps",
+  "averageDealSize",
+  "baseSalary",
+  "averageTotalCompensation",
+  "maximumTotalCompensation",
+]);
+
+function getAdvancedStepForField(field: string): 1 | 2 | 3 | 4 {
+  if (ADVANCED_STEP_1_FIELDS.has(field)) return 1;
+  if (ADVANCED_STEP_2_FIELDS.has(field)) return 2;
+  if (ADVANCED_STEP_3_FIELDS.has(field)) return 3;
+  return 4;
+}
+
+/** When publishing from Advanced step 4, earlier steps may be unmounted — switch step then focus. */
+function focusFirstInvalidFieldAdvanced(
+  errors: Record<string, unknown>,
+  currentStep: number,
+  setCurrentStep: (n: number) => void,
+) {
+  for (const name of ADVANCED_PUBLISH_FOCUS_ORDER) {
+    if (!errors[name]) continue;
+    const targetStep = getAdvancedStepForField(name);
+    const runFocus = () => focusFirstInvalidField([name], errors);
+    if (targetStep !== currentStep) {
+      setCurrentStep(targetStep);
+      window.setTimeout(runFocus, 150);
+    } else {
+      runFocus();
+    }
+    break;
+  }
+}
 
 function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -294,6 +424,7 @@ type AnimatedSelectProps = {
   placeholder?: string;
   className?: string;
   error?: boolean;
+  formField?: string;
 };
 
 const DROPDOWN_OPEN_UP_THRESHOLD = 350;
@@ -305,6 +436,7 @@ function AnimatedSelect({
   placeholder = "Select",
   className = "",
   error = false,
+  formField,
 }: AnimatedSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [openUp, setOpenUp] = useState(false);
@@ -358,7 +490,12 @@ function AnimatedSelect({
   };
 
   return (
-    <div ref={containerRef} className={`relative ${className}`} dir="rtl">
+    <div
+      ref={containerRef}
+      className={`relative ${className}`}
+      dir="rtl"
+      data-form-field={formField}
+    >
       <button
         type="button"
         onClick={handleToggle}
@@ -419,6 +556,7 @@ type AnimatedMultiSelectProps = {
   placeholder?: string;
   className?: string;
   error?: boolean;
+  formField?: string;
 };
 
 function AnimatedMultiSelect({
@@ -428,6 +566,7 @@ function AnimatedMultiSelect({
   placeholder = "Select",
   className = "",
   error = false,
+  formField,
 }: AnimatedMultiSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [openUp, setOpenUp] = useState(false);
@@ -492,7 +631,12 @@ function AnimatedMultiSelect({
   };
 
   return (
-    <div ref={containerRef} className={`relative ${className}`} dir="rtl">
+    <div
+      ref={containerRef}
+      className={`relative ${className}`}
+      dir="rtl"
+      data-form-field={formField}
+    >
       <button
         type="button"
         onClick={handleToggle}
@@ -575,7 +719,9 @@ function buildInitialForm(initialPosting?: EmployerPosting | null): FormState {
     averageTenureSalesReps: initialPosting.averageTenureSalesReps ?? "",
     averageDealSize: initialPosting.averageDealSize != null ? String(initialPosting.averageDealSize) : "",
     maximumTotalCompensation: initialPosting.maximumTotalCompensation != null ? String(initialPosting.maximumTotalCompensation) : "",
-    trainingProgramAvailable: initialPosting.trainingProgramAvailable ?? "",
+    trainingProgramAvailable: normalizeTrainingProgramAvailableInput(
+      initialPosting.trainingProgramAvailable,
+    ),
     trainingProgramDuration: initialPosting.trainingProgramDuration ?? "",
     salesDepartmentTenure: initialPosting.salesDepartmentTenure ?? "",
     salesDepartmentSize: initialPosting.salesDepartmentSize ?? "",
@@ -608,6 +754,11 @@ export default function EmployerJobPostingEditor({
   const [aiFillModalOpen, setAiFillModalOpen] = useState(false);
   const [aiFillDescription, setAiFillDescription] = useState("");
   const [aiFillLoading, setAiFillLoading] = useState(false);
+
+  const validationSchema = useMemo(
+    () => createJobPostingValidationSchema(editorView),
+    [editorView],
+  );
 
   const formik = useFormik<FormState>({
     initialValues: buildInitialForm(initialPosting),
@@ -871,6 +1022,7 @@ export default function EmployerJobPostingEditor({
                     value={formik.values.requiredExperience}
                     options={requiredExperienceOptions}
                     error={!!(formik.touched.requiredExperience && formik.errors.requiredExperience)}
+                    formField="requiredExperience"
                     onChange={async (value) => {
                       formik.setFieldTouched("requiredExperience", true);
                       await formik.setFieldValue("requiredExperience", value, true);
@@ -887,6 +1039,7 @@ export default function EmployerJobPostingEditor({
                     value={formik.values.adVisibility}
                     options={adVisibilityOptions}
                     error={!!(formik.touched.adVisibility && formik.errors.adVisibility)}
+                    formField="adVisibility"
                     onChange={async (value) => {
                       formik.setFieldTouched("adVisibility", true);
                       await formik.setFieldValue("adVisibility", value, true);
@@ -903,6 +1056,7 @@ export default function EmployerJobPostingEditor({
                     value={formik.values.adDuration}
                     options={adDurationOptions}
                     error={!!(formik.touched.adDuration && formik.errors.adDuration)}
+                    formField="adDuration"
                     onChange={async (value) => {
                       formik.setFieldTouched("adDuration", true);
                       await formik.setFieldValue("adDuration", value, true);
@@ -931,6 +1085,7 @@ export default function EmployerJobPostingEditor({
                     value={formik.values.jobRegion}
                     options={JOB_REGION_OPTIONS}
                     error={!!(formik.touched.jobRegion && formik.errors.jobRegion)}
+                    formField="jobRegion"
                     onChange={async (value) => {
                       formik.setFieldTouched("jobRegion", true);
                       await formik.setFieldValue("jobRegion", value, true);
@@ -947,6 +1102,7 @@ export default function EmployerJobPostingEditor({
                     value={formik.values.salesInteractionFormat}
                     options={salesInteractionFormatOptions}
                     error={!!(formik.touched.salesInteractionFormat && formik.errors.salesInteractionFormat)}
+                    formField="salesInteractionFormat"
                     onChange={async (value) => {
                       formik.setFieldTouched("salesInteractionFormat", true);
                       await formik.setFieldValue("salesInteractionFormat", value, true);
@@ -963,6 +1119,7 @@ export default function EmployerJobPostingEditor({
                     value={formik.values.employmentScope}
                     options={employmentScopeOptions}
                     error={!!(formik.touched.employmentScope && formik.errors.employmentScope)}
+                    formField="employmentScope"
                     onChange={async (value) => {
                       formik.setFieldTouched("employmentScope", true);
                       await formik.setFieldValue("employmentScope", value, true);
@@ -979,6 +1136,7 @@ export default function EmployerJobPostingEditor({
                     value={formik.values.employmentType}
                     options={EMPLOYMENT_TYPE_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label }))}
                     error={!!(formik.touched.employmentType && formik.errors.employmentType)}
+                    formField="employmentType"
                     onChange={async (value) => {
                       formik.setFieldTouched("employmentType", true);
                       await formik.setFieldValue("employmentType", value, true);
@@ -995,6 +1153,7 @@ export default function EmployerJobPostingEditor({
                     value={formik.values.languagesRequired}
                     options={LANGUAGE_OPTIONS}
                     error={!!(formik.touched.languagesRequired && formik.errors.languagesRequired)}
+                    formField="languagesRequired"
                     onChange={async (values) => {
                       formik.setFieldTouched("languagesRequired", true);
                       await formik.setFieldValue("languagesRequired", values, true);
@@ -1011,6 +1170,7 @@ export default function EmployerJobPostingEditor({
                     value={formik.values.customerTypes}
                     options={CUSTOMER_TYPE_OPTIONS}
                     error={!!(formik.touched.customerTypes && formik.errors.customerTypes)}
+                    formField="customerTypes"
                     onChange={async (values) => {
                       formik.setFieldTouched("customerTypes", true);
                       await formik.setFieldValue("customerTypes", values, true);
@@ -1027,6 +1187,7 @@ export default function EmployerJobPostingEditor({
                     value={formik.values.leadOrigin}
                     options={LEAD_ORIGIN_OPTIONS}
                     error={!!(formik.touched.leadOrigin && formik.errors.leadOrigin)}
+                    formField="leadOrigin"
                     onChange={async (values) => {
                       formik.setFieldTouched("leadOrigin", true);
                       await formik.setFieldValue("leadOrigin", values, true);
@@ -1114,6 +1275,7 @@ export default function EmployerJobPostingEditor({
                       value={formik.values.requiredExperience}
                       options={requiredExperienceOptions}
                       error={!!(formik.touched.requiredExperience && formik.errors.requiredExperience)}
+                      formField="requiredExperience"
                       onChange={async (value) => {
                         formik.setFieldTouched("requiredExperience", true);
                         await formik.setFieldValue("requiredExperience", value, true);
@@ -1133,6 +1295,7 @@ export default function EmployerJobPostingEditor({
                       value={formik.values.adVisibility}
                       options={adVisibilityOptions}
                       error={!!(formik.touched.adVisibility && formik.errors.adVisibility)}
+                      formField="adVisibility"
                       onChange={async (value) => {
                         formik.setFieldTouched("adVisibility", true);
                         await formik.setFieldValue("adVisibility", value, true);
@@ -1152,6 +1315,7 @@ export default function EmployerJobPostingEditor({
                       value={formik.values.adDuration}
                       options={adDurationOptions}
                       error={!!(formik.touched.adDuration && formik.errors.adDuration)}
+                      formField="adDuration"
                       onChange={async (value) => {
                         formik.setFieldTouched("adDuration", true);
                         await formik.setFieldValue("adDuration", value, true);
@@ -1179,16 +1343,31 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label className="md:col-span-2">
-                    <span className="text-sm font-medium text-slate-700">Key Responsibilities</span>
+                    <RequiredFieldLabel>Key Responsibilities</RequiredFieldLabel>
                     <textarea
                       name="keyResponsibilities"
                       rows={3}
                       value={formik.values.keyResponsibilities}
-                      onChange={formik.handleChange}
+                      onChange={async (e) => {
+                        formik.handleChange(e);
+                        formik.setFieldTouched("keyResponsibilities", true);
+                        await formik.validateField("keyResponsibilities");
+                        if (e.target.value.trim()) {
+                          formik.setFieldError("keyResponsibilities", undefined);
+                        }
+                      }}
                       onBlur={formik.handleBlur}
-                      className="mt-2 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      className={`mt-2 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${formik.touched.keyResponsibilities && formik.errors.keyResponsibilities
+                        ? "border-red-300 bg-red-50"
+                        : "border-slate-200 bg-[#F6F8FC]"
+                        }`}
                       placeholder="Type Here"
                     />
+                    {formik.touched.keyResponsibilities && formik.errors.keyResponsibilities && (
+                      <p className="mt-1 text-xs text-red-600">
+                        {String(formik.errors.keyResponsibilities)}
+                      </p>
+                    )}
                   </label>
 
                   <label className="md:col-span-2">
@@ -1231,6 +1410,7 @@ export default function EmployerJobPostingEditor({
                       value={formik.values.jobRegion}
                       options={JOB_REGION_OPTIONS}
                       error={!!(formik.touched.jobRegion && formik.errors.jobRegion)}
+                      formField="jobRegion"
                       onChange={async (value) => {
                         formik.setFieldTouched("jobRegion", true);
                         await formik.setFieldValue("jobRegion", value, true);
@@ -1274,6 +1454,7 @@ export default function EmployerJobPostingEditor({
                       value={formik.values.salesInteractionFormat}
                       options={salesInteractionFormatOptions}
                       error={!!(formik.touched.salesInteractionFormat && formik.errors.salesInteractionFormat)}
+                      formField="salesInteractionFormat"
                       onChange={async (value) => {
                         formik.setFieldTouched("salesInteractionFormat", true);
                         await formik.setFieldValue("salesInteractionFormat", value, true);
@@ -1293,6 +1474,7 @@ export default function EmployerJobPostingEditor({
                       value={formik.values.employmentScope}
                       options={employmentScopeOptions}
                       error={!!(formik.touched.employmentScope && formik.errors.employmentScope)}
+                      formField="employmentScope"
                       onChange={async (value) => {
                         formik.setFieldTouched("employmentScope", true);
                         await formik.setFieldValue("employmentScope", value, true);
@@ -1315,6 +1497,7 @@ export default function EmployerJobPostingEditor({
                         label: opt.label,
                       }))}
                       error={!!(formik.touched.employmentType && formik.errors.employmentType)}
+                      formField="employmentType"
                       onChange={async (value) => {
                         formik.setFieldTouched("employmentType", true);
                         await formik.setFieldValue("employmentType", value, true);
@@ -1334,6 +1517,7 @@ export default function EmployerJobPostingEditor({
                       value={formik.values.languagesRequired}
                       options={LANGUAGE_OPTIONS}
                       error={!!(formik.touched.languagesRequired && formik.errors.languagesRequired)}
+                      formField="languagesRequired"
                       onChange={async (values) => {
                         formik.setFieldTouched("languagesRequired", true);
                         await formik.setFieldValue("languagesRequired", values, true);
@@ -1371,6 +1555,7 @@ export default function EmployerJobPostingEditor({
                       value={formik.values.customerTypes}
                       options={CUSTOMER_TYPE_OPTIONS}
                       error={!!(formik.touched.customerTypes && formik.errors.customerTypes)}
+                      formField="customerTypes"
                       onChange={async (values) => {
                         formik.setFieldTouched("customerTypes", true);
                         await formik.setFieldValue("customerTypes", values, true);
@@ -1390,6 +1575,7 @@ export default function EmployerJobPostingEditor({
                       value={formik.values.leadOrigin}
                       options={LEAD_ORIGIN_OPTIONS}
                       error={!!(formik.touched.leadOrigin && formik.errors.leadOrigin)}
+                      formField="leadOrigin"
                       onChange={async (values) => {
                         formik.setFieldTouched("leadOrigin", true);
                         await formik.setFieldValue("leadOrigin", values, true);
@@ -1499,14 +1685,23 @@ export default function EmployerJobPostingEditor({
                 <div className="grid gap-4 md:grid-cols-2">
                   <label>
                     <span className="text-sm font-medium text-slate-700">Training Program Available</span>
-                    <input
+                    <select
                       value={formik.values.trainingProgramAvailable}
                       onChange={formik.handleChange}
                       onBlur={formik.handleBlur}
                       name="trainingProgramAvailable"
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      placeholder="Type Here"
-                    />
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 cursor-pointer"
+                    >
+                      {!TRAINING_PROGRAM_AVAILABLE_STANDARD.has(formik.values.trainingProgramAvailable) &&
+                        hasText(formik.values.trainingProgramAvailable) ? (
+                        <option value={formik.values.trainingProgramAvailable}>
+                          Previously saved: {formik.values.trainingProgramAvailable}
+                        </option>
+                      ) : null}
+                      <option value="">Select…</option>
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
                   </label>
                   <label>
                     <span className="text-sm font-medium text-slate-700">Training Program Duration</span>
@@ -1760,7 +1955,7 @@ export default function EmployerJobPostingEditor({
                     const errors = await formik.validateForm();
                     const hasErrors = regularFields.some((key) => (errors as Record<string, unknown>)[key]);
                     if (hasErrors) {
-                      toast.error("Please complete all required fields");
+                      focusFirstInvalidField(regularFields, errors as Record<string, unknown>);
                       return;
                     }
 
@@ -1902,25 +2097,26 @@ export default function EmployerJobPostingEditor({
                 <button
                   type="button"
                   onClick={async () => {
-                    const step1Fields = ["title", "requiredExperience", "adVisibility", "adDuration", "description", "keyResponsibilities", "minimumRequirements"];
+                    const step1Fields = [
+                      "title",
+                      "requiredExperience",
+                      "adVisibility",
+                      "adDuration",
+                      "description",
+                      "keyResponsibilities",
+                      "minimumRequirements",
+                    ];
                     await formik.setTouched(
                       step1Fields.reduce((acc, key) => {
                         acc[key] = true;
                         return acc;
                       }, {} as Record<string, boolean>),
+                      true,
                     );
-                    if (!formik.values.keyResponsibilities?.trim()) {
-                      toast.error("Key Responsibilities is required in step 1");
-                      return;
-                    }
-                    if (!formik.values.minimumRequirements?.trim()) {
-                      toast.error("Minimum Requirements is required in step 1");
-                      return;
-                    }
                     const errors = await formik.validateForm();
                     const step1Errors = step1Fields.filter((key) => (errors as Record<string, unknown>)[key]);
                     if (step1Errors.length > 0) {
-                      toast.error("Please complete all required fields in step 1");
+                      focusFirstInvalidField(step1Fields, errors as Record<string, unknown>);
                       return;
                     }
                     setCurrentStep(2);
@@ -1942,17 +2138,24 @@ export default function EmployerJobPostingEditor({
                 <button
                   type="button"
                   onClick={async () => {
-                    const step2Fields = ["jobRegion", "salesInteractionFormat", "employmentScope", "employmentType", "languagesRequired"];
+                    const step2Fields = [
+                      "jobRegion",
+                      "salesInteractionFormat",
+                      "employmentScope",
+                      "employmentType",
+                      "languagesRequired",
+                    ];
                     await formik.setTouched(
                       step2Fields.reduce((acc, key) => {
                         acc[key] = true;
                         return acc;
                       }, {} as Record<string, boolean>),
+                      true,
                     );
                     const errors = await formik.validateForm();
                     const step2Errors = step2Fields.filter((key) => (errors as Record<string, unknown>)[key]);
                     if (step2Errors.length > 0) {
-                      toast.error("Please complete all required fields in step 2");
+                      focusFirstInvalidField(step2Fields, errors as Record<string, unknown>);
                       return;
                     }
                     setCurrentStep(3);
@@ -1974,17 +2177,23 @@ export default function EmployerJobPostingEditor({
                 <button
                   type="button"
                   onClick={async () => {
-                    const step3Fields = ["customerTypes", "leadOrigin", "baseSalary", "averageTotalCompensation"];
+                    const step3Fields = [
+                      "customerTypes",
+                      "leadOrigin",
+                      "baseSalary",
+                      "averageTotalCompensation",
+                    ];
                     await formik.setTouched(
                       step3Fields.reduce((acc, key) => {
                         acc[key] = true;
                         return acc;
                       }, {} as Record<string, boolean>),
+                      true,
                     );
                     const errors = await formik.validateForm();
                     const step3Errors = step3Fields.filter((key) => (errors as Record<string, unknown>)[key]);
                     if (step3Errors.length > 0) {
-                      toast.error("Please complete all required fields in step 3");
+                      focusFirstInvalidField(step3Fields, errors as Record<string, unknown>);
                       return;
                     }
                     setCurrentStep(4);
@@ -2113,9 +2322,15 @@ export default function EmployerJobPostingEditor({
                         },
                         {} as Record<string, boolean>,
                       ),
+                      true,
                     );
                     const errors = await formik.validateForm();
                     if (Object.keys(errors).length > 0) {
+                      focusFirstInvalidFieldAdvanced(
+                        errors as Record<string, unknown>,
+                        currentStep,
+                        setCurrentStep,
+                      );
                       return;
                     }
 
@@ -2305,6 +2520,9 @@ export default function EmployerJobPostingEditor({
                       leadOrigin: Array.isArray(data.leadOrigin) ? data.leadOrigin : [],
                       daysWorkingHoursRange: Array.isArray(data.daysWorkingHoursRange) ? data.daysWorkingHoursRange : [],
                       kpisMeasurements: Array.isArray(data.kpisMeasurements) ? data.kpisMeasurements : [],
+                      trainingProgramAvailable: normalizeTrainingProgramAvailableInput(
+                        (data as { trainingProgramAvailable?: string }).trainingProgramAvailable,
+                      ),
                     };
                     formik.setValues(merged);
                     setAiFillModalOpen(false);
