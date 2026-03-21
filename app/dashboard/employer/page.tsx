@@ -847,7 +847,7 @@ export default function EmployerDashboard() {
             className="w-full max-w-lg max-h-[85vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4" dir="rtl">
               <h2 id="candidates-modal-title" className="text-lg font-semibold text-slate-900">
                 Candidates — {candidatesModalJobTitle || "Job"}
               </h2>

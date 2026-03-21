@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { isPrivacyMaskString } from "@/lib/employer-candidate-privacy";
 
 function getInitials(name: string) {
   const chunks = name.trim().split(/\s+/).filter(Boolean);
@@ -22,6 +23,7 @@ function field(label: string, value: string | number | null | undefined, opts?: 
 
 export function CandidateProfileModalContent({ candidate }: { candidate: Record<string, unknown> }) {
   const fullName = candidate.fullName as string | undefined;
+  const lastName = candidate.lastName as string | null | undefined;
   const email = candidate.email as string | null | undefined;
   const phone = candidate.phone as string | null | undefined;
   const agentType = candidate.agentType as string | null | undefined;
@@ -45,8 +47,8 @@ export function CandidateProfileModalContent({ candidate }: { candidate: Record<
   const coverLetterUrl = candidate.coverLetterUrl as string | null | undefined;
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-start gap-4">
+    <div className="space-y-5" dir="rtl">
+      <div className="flex items-center gap-4">
         {profilePictureUrl ? (
           <img
             src={profilePictureUrl}
@@ -67,7 +69,16 @@ export function CandidateProfileModalContent({ candidate }: { candidate: Record<
         <h3 className="text-sm font-semibold text-slate-900 mb-3">Contact</h3>
         <div className="space-y-3">
           {field("Email", email)}
-          {field("Phone", phone)}
+          {phone ? (
+            <div>
+              <p className="text-xs font-medium text-slate-500">Phone</p>
+              <p
+                className={`mt-1 text-sm ${isPrivacyMaskString(phone) ? "text-slate-600" : "text-slate-700"}`}
+              >
+                {phone}
+              </p>
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -120,7 +131,20 @@ export function CandidateProfileModalContent({ candidate }: { candidate: Record<
             {employmentHistory.map((entry, i) => (
               <li key={i} className="text-sm text-slate-700">
                 <span className="font-medium">{entry.roleTitle ?? "—"}</span>
-                {entry.companyName ? ` at ${entry.companyName}` : ""}
+                {entry.companyName ? (
+                  <>
+                    {" at "}
+                    <span
+                      className={
+                        isPrivacyMaskString(entry.companyName)
+                          ? "text-slate-600"
+                          : ""
+                      }
+                    >
+                      {entry.companyName}
+                    </span>
+                  </>
+                ) : null}
                 {entry.startYear != null || entry.endYear != null
                   ? ` (${entry.startYear ?? "?"} – ${entry.endYear ?? "Present"})`
                   : ""}
@@ -216,6 +240,7 @@ export function EmployerCandidateProfileModal({
     >
       <div
         className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-xl"
+        dir="rtl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 flex-shrink-0">

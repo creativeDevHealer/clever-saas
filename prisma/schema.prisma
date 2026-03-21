@@ -85,6 +85,7 @@ model CandidateProfile {
   totalSalaryExpectation        Int?
   languages                     String?
   candidateBenefitsPerks        String?
+  currentEmployerAnonymous      Boolean            @default(false)
   resumeUrl                     String?
   coverLetterUrl                String?
   introVideoUrl                 String?

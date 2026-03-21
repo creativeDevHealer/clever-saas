@@ -115,8 +115,23 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    const { firstName, lastName, phone, email, experienceBracket, customerTypes, ...candidateData } =
-      parsed.data as typeof parsed.data & { experienceBracket?: string; customerTypes?: string };
+    const {
+      firstName,
+      lastName,
+      phone,
+      email,
+      experienceBracket,
+      customerTypes,
+      currentEmployerAnonymous,
+      ...candidateData
+    } = parsed.data as typeof parsed.data & { experienceBracket?: string; customerTypes?: string };
+
+    const hasCurrentEmployment = await prisma.employmentHistory.findFirst({
+      where: { candidateId: auth.user.candidate.id, isCurrent: true },
+      select: { id: true },
+    });
+    const effectiveAnonymous =
+      currentEmployerAnonymous === true && hasCurrentEmployment ? true : false;
 
     const updatePromises: Array<Promise<unknown>> = [];
 
@@ -143,7 +158,12 @@ export async function PATCH(request: Request) {
     updatePromises.push(
       prisma.candidateProfile.update({
         where: { id: auth.user.candidate.id },
-        data: candidateData,
+        data: {
+          ...candidateData,
+          ...(currentEmployerAnonymous !== undefined
+            ? { currentEmployerAnonymous: effectiveAnonymous }
+            : {}),
+        },
       }),
     );
 

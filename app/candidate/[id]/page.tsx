@@ -14,10 +14,13 @@ import {
   SALES_INTERACTION_FORMAT_OPTIONS,
   parseMultiSelect,
 } from "@/lib/matching-criteria";
+import { isPrivacyMaskString } from "@/lib/employer-candidate-privacy";
 
 type CandidateDetails = {
   id: string;
   fullName: string;
+  firstName?: string | null;
+  lastName?: string | null;
   email: string | null;
   phone: string | null;
   residenceCity: string | null;
@@ -219,6 +222,12 @@ export default function CandidatePublicProfilePage() {
               <p className="text-xs font-medium text-slate-500">Full Name</p>
               <p className="mt-1 text-sm text-slate-900">{candidate.fullName}</p>
             </div>
+            {isPrivacyMaskString(candidate.lastName) ? (
+              <div>
+                <p className="text-xs font-medium text-slate-500">Last Name</p>
+                <p className="mt-1 text-sm text-slate-900">{candidate.lastName}</p>
+              </div>
+            ) : null}
             {candidate.email ? (
               <div>
                 <p className="text-xs font-medium text-slate-500">Email</p>
@@ -228,7 +237,11 @@ export default function CandidatePublicProfilePage() {
             {candidate.phone ? (
               <div>
                 <p className="text-xs font-medium text-slate-500">Phone</p>
-                <p className="mt-1 text-sm text-slate-900">{candidate.phone}</p>
+                <p
+                  className={`mt-1 text-sm ${isPrivacyMaskString(candidate.phone) ? "italic text-slate-600" : "text-slate-900"}`}
+                >
+                  {candidate.phone}
+                </p>
               </div>
             ) : null}
             {candidate.residenceCity ? (
@@ -395,7 +408,11 @@ export default function CandidatePublicProfilePage() {
               {candidate.employmentHistory.map((h, i) => (
                 <div key={i} className="border-t border-slate-100 pt-4 first:border-t-0 first:pt-0">
                   <p className="font-semibold text-slate-900">{h.roleTitle}</p>
-                  <p className="text-sm text-slate-600">{h.companyName}</p>
+                  <p
+                    className={`text-sm ${isPrivacyMaskString(h.companyName) ? "italic text-slate-600" : "text-slate-600"}`}
+                  >
+                    {h.companyName}
+                  </p>
                   <p className="text-xs text-slate-500 mt-1">
                     {h.startMonth}/{h.startYear} –{" "}
                     {h.isCurrent ? "Present" : `${h.endMonth ?? ""}/${h.endYear ?? ""}`}

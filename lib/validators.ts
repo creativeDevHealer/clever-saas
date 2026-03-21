@@ -28,6 +28,7 @@ export const candidateOnboardingSchema = z.object({
   totalSalaryExpectation: z.number().int().nonnegative().optional().nullable(),
   languages: z.string().optional().nullable(),
   candidateBenefitsPerks: z.string().optional().nullable(),
+  currentEmployerAnonymous: z.boolean().optional(),
   firstName: z.string().optional().nullable(),
   lastName: z.string().optional().nullable(),
   phone: z.string().optional().nullable(),

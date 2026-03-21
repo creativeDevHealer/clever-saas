@@ -102,11 +102,17 @@ export default function CandidateProfilePage() {
   const [historyModalVisible, setHistoryModalVisible] = useState(false);
   const [deleteHistoryConfirmId, setDeleteHistoryConfirmId] = useState<string | null>(null);
   const [deleteHistoryConfirmVisible, setDeleteHistoryConfirmVisible] = useState(false);
+  const [currentEmployerAnonymous, setCurrentEmployerAnonymous] = useState(false);
   const [profilePictureUrl, setProfilePictureUrl] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const initialHistoryIdsRef = useRef<Set<string>>(new Set());
   const initialSnapshotRef = useRef<string | null>(null);
   const hasSetInitialSnapshotRef = useRef(false);
+
+  const hasCurrentEmployment = useMemo(
+    () => historyEntries.some((e) => e.isCurrent),
+    [historyEntries],
+  );
 
   const getProfileSnapshot = () =>
     JSON.stringify({
@@ -118,6 +124,7 @@ export default function CandidateProfilePage() {
       criteria,
       availability,
       candidateBenefitsPerks,
+      currentEmployerAnonymous,
       historyEntries: historyEntries.map(({ id, ...rest }) => rest),
     });
 
@@ -138,6 +145,7 @@ export default function CandidateProfilePage() {
     criteria,
     availability,
     candidateBenefitsPerks,
+    currentEmployerAnonymous,
     historyEntries,
   ]);
 
@@ -153,8 +161,15 @@ export default function CandidateProfilePage() {
     criteria,
     availability,
     candidateBenefitsPerks,
+    currentEmployerAnonymous,
     historyEntries,
   ]);
+
+  useEffect(() => {
+    if (!hasCurrentEmployment && currentEmployerAnonymous) {
+      setCurrentEmployerAnonymous(false);
+    }
+  }, [hasCurrentEmployment, currentEmployerAnonymous]);
 
   useEffect(() => {
     if (saved) {
@@ -170,6 +185,7 @@ export default function CandidateProfilePage() {
     criteria,
     availability,
     candidateBenefitsPerks,
+    currentEmployerAnonymous,
     historyEntries,
   ]);
 
@@ -202,6 +218,7 @@ export default function CandidateProfilePage() {
             experienceBracket?: string | null;
             profilePictureUrl?: string | null;
             candidateBenefitsPerks?: string | null;
+            currentEmployerAnonymous?: boolean | null;
           };
           user?: {
             firstName?: string | null;
@@ -249,6 +266,7 @@ export default function CandidateProfilePage() {
         setProfilePictureUrl(candidate.profilePictureUrl ?? "");
         const benefitsPerks = candidate.candidateBenefitsPerks ?? null;
         setCandidateBenefitsPerks(parseMultiSelect(benefitsPerks));
+        setCurrentEmployerAnonymous(Boolean(candidate.currentEmployerAnonymous));
         const u = payload.user;
         if (u) {
           setFirstName(u.firstName ?? "");
@@ -591,40 +609,6 @@ export default function CandidateProfilePage() {
     setError("");
 
     try {
-      const response = await fetch("/api/onboarding/candidate", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          profilePictureUrl: profilePictureUrl || null,
-          firstName: firstName.trim() || null,
-          lastName: lastName.trim() || null,
-          phone: phone.trim() || null,
-          residenceCity: residenceCity || null,
-          agentType: serializeMultiSelect(criteria.agentTypes) || null,
-          employmentType: criteria.employmentType || null,
-          jobRegion: serializeMultiSelect(criteria.geographicFocus) || null,
-          languages: serializeMultiSelect(criteria.languages) || null,
-          employmentScope: criteria.employmentExtent || null,
-          leadTypes: serializeMultiSelect(criteria.leadOrigins) || null,
-          baseSalaryExpectation: parseOptionalNumber(criteria.baseSalary),
-          totalSalaryExpectation: parseOptionalNumber(criteria.totalSalary),
-          availability: availability || null,
-          candidateBenefitsPerks: serializeMultiSelect(candidateBenefitsPerks) || null,
-        }),
-      });
-
-      const payload = (await response.json()) as { error?: string };
-
-      if (response.status === 401) {
-        window.location.href = "/";
-        return;
-      }
-
-      if (!response.ok) {
-        setError(payload.error ?? "Failed to save profile.");
-        return;
-      }
-
       const initialIds = initialHistoryIdsRef.current;
       const currentRealIds = new Set(
         historyEntries.filter((e) => !e.id.startsWith("temp-")).map((e) => e.id),
@@ -697,13 +681,51 @@ export default function CandidateProfilePage() {
         }
       }
 
+      let stillHasCurrent = historyEntries.some((e) => e.isCurrent);
+
       if (toDelete.length > 0 || toCreate.length > 0 || toUpdate.length > 0) {
         const histRes = await fetch("/api/employment-history", { cache: "no-store" });
         const histPayload = (await histRes.json()) as { entries?: HistoryEntry[] };
         if (histRes.ok && histPayload.entries) {
           setHistoryEntries(histPayload.entries);
           initialHistoryIdsRef.current = new Set(histPayload.entries.map((e) => e.id));
+          stillHasCurrent = histPayload.entries.some((e) => e.isCurrent);
         }
+      }
+
+      const response = await fetch("/api/onboarding/candidate", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profilePictureUrl: profilePictureUrl || null,
+          firstName: firstName.trim() || null,
+          lastName: lastName.trim() || null,
+          phone: phone.trim() || null,
+          residenceCity: residenceCity || null,
+          agentType: serializeMultiSelect(criteria.agentTypes) || null,
+          employmentType: criteria.employmentType || null,
+          jobRegion: serializeMultiSelect(criteria.geographicFocus) || null,
+          languages: serializeMultiSelect(criteria.languages) || null,
+          employmentScope: criteria.employmentExtent || null,
+          leadTypes: serializeMultiSelect(criteria.leadOrigins) || null,
+          baseSalaryExpectation: parseOptionalNumber(criteria.baseSalary),
+          totalSalaryExpectation: parseOptionalNumber(criteria.totalSalary),
+          availability: availability || null,
+          candidateBenefitsPerks: serializeMultiSelect(candidateBenefitsPerks) || null,
+          currentEmployerAnonymous: stillHasCurrent && currentEmployerAnonymous,
+        }),
+      });
+
+      const payload = (await response.json()) as { error?: string };
+
+      if (response.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+
+      if (!response.ok) {
+        setError(payload.error ?? "Failed to save profile.");
+        return;
       }
 
       setSaved(true);
@@ -1022,6 +1044,25 @@ export default function CandidateProfilePage() {
             <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
               {historyError}
             </div>
+          ) : null}
+
+          {hasCurrentEmployment ? (
+            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-[#F6F8FC] p-4">
+              <input
+                type="checkbox"
+                checked={currentEmployerAnonymous}
+                onChange={(e) => setCurrentEmployerAnonymous(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
+                aria-describedby="current-employer-anonymous-help"
+              />
+              <span className="text-sm text-slate-700">
+                <span className="font-medium text-slate-900">Hide my current employer from recruiters</span>
+                <span id="current-employer-anonymous-help" className="mt-1 block text-slate-600">
+                  Recruiters still see your first name, but your last name, phone, and current employer
+                  company are shown as asterisks matching the length of each value.
+                </span>
+              </span>
+            </label>
           ) : null}
 
           {historyModalOpen ? (

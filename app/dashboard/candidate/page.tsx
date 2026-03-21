@@ -922,22 +922,6 @@ export default function CandidateDashboardPage() {
             >
               <div className="flex items-start justify-between gap-4 border-b border-slate-200 p-6 flex-shrink-0" dir="rtl">
                 <div className="flex-1 flex items-start gap-4">
-                  {!loadingJobDetails &&
-                  jobDetails &&
-                  jobDetails.adVisibility !== "Anonymous" &&
-                  !jobDetails.employer?.companyAnonymous &&
-                  jobDetails.employer?.logoUrl ? (
-                    <div className="h-16 w-16 rounded-xl overflow-hidden border-2 border-slate-200 flex-shrink-0">
-                      <img
-                        src={jobDetails.employer.logoUrl}
-                        alt={jobDetails.employer.companyName || "Company logo"}
-                        className="h-full w-full object-cover"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).style.display = "none";
-                        }}
-                      />
-                    </div>
-                  ) : null}
                   <div className="text-right flex-1">
                     <h2 className="text-xl font-semibold">Job Details</h2>
                     {loadingJobDetails ? (
@@ -1028,9 +1012,25 @@ export default function CandidateDashboardPage() {
                     <div className="rounded-2xl border border-slate-200 bg-white p-6">
                       <h3 className="text-base font-semibold text-slate-900 mb-4">Company Information</h3>
                       <div className="space-y-4">
+                        {!loadingJobDetails &&
+                          jobDetails &&
+                          jobDetails.adVisibility !== "Anonymous" &&
+                          !jobDetails.employer?.companyAnonymous &&
+                          jobDetails.employer?.logoUrl ? (
+                          <div className="h-16 w-16 rounded-xl overflow-hidden border-2 border-slate-200 flex-shrink-0">
+                            <img
+                              src={jobDetails.employer.logoUrl}
+                              alt={jobDetails.employer.companyName || "Company logo"}
+                              className="h-full w-full object-cover"
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).style.display = "none";
+                              }}
+                            />
+                          </div>
+                        ) : null}
                         {jobDetails.adVisibility !== "Anonymous" &&
-                        !jobDetails.employer?.companyAnonymous &&
-                        (jobDetails.employer?.companyName || jobDetails.employer?.user?.fullName) ? (
+                          !jobDetails.employer?.companyAnonymous &&
+                          (jobDetails.employer?.companyName || jobDetails.employer?.user?.fullName) ? (
                           <div>
                             <p className="text-xs font-medium text-slate-500">Company</p>
                             <p className="mt-1 text-sm text-slate-900">

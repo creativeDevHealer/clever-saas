@@ -8,6 +8,7 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
+import { buildEmployerMaskedIdentity } from "@/lib/employer-candidate-privacy";
 import { prisma } from "@/lib/prisma";
 import { createConversationSchema } from "@/lib/validators";
 
@@ -34,7 +35,9 @@ export async function GET(request: Request) {
       include: {
         candidate: {
           include: {
-            user: { select: { id: true, fullName: true, email: true } },
+            user: {
+              select: { id: true, fullName: true, firstName: true, lastName: true, email: true },
+            },
           },
         },
         employer: {
@@ -59,12 +62,24 @@ export async function GET(request: Request) {
           auth.user.role === UserRole.CANDIDATE &&
           (conversation.job?.adVisibility === "Anonymous" ||
             conversation.employer.companyAnonymous === true);
+        const candidatePrivacyRestricted =
+          auth.user.role === UserRole.EMPLOYER &&
+          Boolean(
+            (conversation.candidate as { currentEmployerAnonymous?: boolean }).currentEmployerAnonymous,
+          );
+        const candidateFullName = candidatePrivacyRestricted
+          ? buildEmployerMaskedIdentity({
+              fullName: conversation.candidate.user.fullName,
+              firstName: conversation.candidate.user.firstName,
+              lastName: conversation.candidate.user.lastName,
+            }).fullName
+          : conversation.candidate.user.fullName;
         return {
           id: conversation.id,
           candidate: {
             id: conversation.candidate.id,
             userId: conversation.candidate.user.id,
-            fullName: conversation.candidate.user.fullName,
+            fullName: candidateFullName,
             email: conversation.candidate.user.email,
             profilePictureUrl: conversation.candidate.profilePictureUrl ?? null,
           },

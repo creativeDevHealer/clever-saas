@@ -8,6 +8,11 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
+import {
+  applyEmployerPrivacyToUserFields,
+  redactCurrentEmployerCompanyName,
+  redactPhoneForEmployer,
+} from "@/lib/employer-candidate-privacy";
 import { prisma } from "@/lib/prisma";
 
 type Params = {
@@ -72,6 +77,19 @@ export async function GET(request: Request, { params }: Params) {
       return NextResponse.json({ error: "Candidate not found" }, { status: 404 });
     }
 
+    const privacyRestricted = Boolean(
+      (candidate as { currentEmployerAnonymous?: boolean }).currentEmployerAnonymous,
+    );
+
+    const visibleNames = applyEmployerPrivacyToUserFields(
+      {
+        fullName: candidate.user.fullName,
+        firstName: candidate.user.firstName,
+        lastName: candidate.user.lastName,
+      },
+      privacyRestricted,
+    );
+
     const application = await prisma.application.findFirst({
       where: {
         candidateId: candidate.id,
@@ -102,11 +120,11 @@ export async function GET(request: Request, { params }: Params) {
     return NextResponse.json({
       candidate: {
         id: candidate.id,
-        fullName: candidate.user.fullName,
-        firstName: candidate.user.firstName,
-        lastName: candidate.user.lastName,
+        fullName: visibleNames.fullName,
+        firstName: visibleNames.firstName,
+        lastName: visibleNames.lastName,
         email: candidate.user.email,
-        phone: candidate.user.phone,
+        phone: redactPhoneForEmployer(candidate.user.phone, privacyRestricted),
         agentType: candidate.agentType,
         availability: candidate.availability,
         leadTypes: candidate.leadTypes,
@@ -131,7 +149,14 @@ export async function GET(request: Request, { params }: Params) {
         certificationName: candidate.certificationName,
         certificationStartYear: candidate.certificationStartYear,
         certificationEndYear: candidate.certificationEndYear,
-        employmentHistory: candidate.employmentHistory,
+        employmentHistory: candidate.employmentHistory.map((entry) => ({
+          ...entry,
+          companyName: redactCurrentEmployerCompanyName(
+            entry.companyName,
+            entry.isCurrent,
+            privacyRestricted,
+          ),
+        })),
         assessment: candidate.assessment,
         fitPercent: match?.scorePercent ?? 0,
         applicationNote: application?.note ?? null,

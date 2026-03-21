@@ -7,6 +7,7 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
+import { buildEmployerMaskedIdentity } from "@/lib/employer-candidate-privacy";
 import { computeCustomerTypes, computeExperienceBracket } from "@/lib/experience";
 import { prisma } from "@/lib/prisma";
 import { candidateSearchQuerySchema } from "@/lib/validators";
@@ -189,7 +190,7 @@ export async function GET(request: Request) {
       },
       include: {
         user: {
-          select: { id: true, fullName: true, email: true },
+          select: { id: true, fullName: true, firstName: true, lastName: true, email: true },
         },
         assessment: {
           select: {
@@ -233,13 +234,20 @@ export async function GET(request: Request) {
         }));
         const experienceBracket = computeExperienceBracket(history);
         const customerTypes = computeCustomerTypes(history);
+        const privacyRestricted = Boolean(
+          (candidate as { currentEmployerAnonymous?: boolean }).currentEmployerAnonymous,
+        );
+        const fullName = privacyRestricted
+          ? buildEmployerMaskedIdentity({
+              fullName: candidate.user.fullName,
+              firstName: candidate.user.firstName,
+              lastName: candidate.user.lastName,
+            }).fullName
+          : getPublicCandidateName(candidate.user.fullName, false);
         return {
           id: candidate.id,
           userId: candidate.user.id,
-          fullName: getPublicCandidateName(
-            candidate.user.fullName,
-            false,
-          ),
+          fullName,
           email: candidate.user.email,
           agentType: candidate.agentType,
           availability: candidate.availability,

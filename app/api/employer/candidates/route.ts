@@ -7,6 +7,7 @@ import {
   unauthorizedResponse,
 } from "@/lib/auth";
 import { serverErrorResponse } from "@/lib/api";
+import { buildEmployerMaskedIdentity } from "@/lib/employer-candidate-privacy";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -78,7 +79,7 @@ export async function GET(request: Request) {
       include: {
         candidate: true,
         candidateUser: {
-          select: { fullName: true, email: true, id: true },
+          select: { fullName: true, firstName: true, lastName: true, email: true, id: true },
         },
         job: {
           select: { title: true, id: true },
@@ -154,11 +155,22 @@ export async function GET(request: Request) {
       const conversationKey = `${application.candidateId}:${application.jobId}`;
       const hasConversation = conversationKeysWithMessages.has(conversationKey);
 
+      const privacyRestricted = Boolean(
+        (application.candidate as { currentEmployerAnonymous?: boolean }).currentEmployerAnonymous,
+      );
+      const candidateName = privacyRestricted
+        ? buildEmployerMaskedIdentity({
+            fullName: application.candidateUser.fullName,
+            firstName: application.candidateUser.firstName,
+            lastName: application.candidateUser.lastName,
+          }).fullName
+        : application.candidateUser.fullName;
+
       return {
         applicationId: application.id,
         candidateId: application.candidate.id,
         candidateUserId: application.candidateUser.id,
-        candidateName: application.candidateUser.fullName,
+        candidateName,
         candidateEmail: application.candidateUser.email,
         agentType: application.candidate.agentType,
         profilePictureUrl: application.candidate.profilePictureUrl,
