@@ -156,7 +156,7 @@ export async function GET(request: Request) {
             languagesRequired: job.languagesRequired,
             employerId: job.employerId,
             employerName: anonymousEmployer
-              ? "Anonymous employer"
+              ? ""
               : job.employer.companyName ?? job.employer.user.fullName,
             anonymousEmployer,
             scorePercent: job.matches[0]?.scorePercent ?? 0,

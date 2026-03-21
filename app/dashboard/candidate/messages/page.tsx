@@ -37,6 +37,7 @@ type CandidateThread = {
   id: string;
   employer: string;
   employerLogoUrl?: string | null;
+  employerIdentityHidden: boolean;
   role: string;
   jobId: string | null;
   preview: string;
@@ -270,7 +271,12 @@ export default function CandidateMessagesPage() {
         error?: string;
         conversations?: Array<{
           id: string;
-          employer: { companyName?: string | null; fullName: string; logoUrl?: string | null };
+          employer: {
+            companyName?: string | null;
+            fullName: string;
+            logoUrl?: string | null;
+            identityHidden?: boolean;
+          };
           job?: { id: string; title: string } | null;
           lastMessage?: { body: string; sender?: { role?: "CANDIDATE" | "EMPLOYER" } } | null;
           updatedAt: string;
@@ -295,16 +301,24 @@ export default function CandidateMessagesPage() {
         year: "numeric",
       });
 
-      const mapped = payload.conversations.map((conversation) => ({
-        id: conversation.id,
-        employer: conversation.employer.companyName || conversation.employer.fullName,
-        employerLogoUrl: conversation.employer.logoUrl ?? null,
-        role: conversation.job?.title ?? "General conversation",
-        jobId: conversation.job?.id ?? null,
-        preview: conversation.lastMessage?.body ?? "No messages yet",
-        unread: Boolean(conversation.lastMessage?.sender?.role === "EMPLOYER"),
-        updatedAt: formatter.format(new Date(conversation.updatedAt)),
-      }));
+      const mapped = payload.conversations.map((conversation) => {
+        const hidden = Boolean(conversation.employer.identityHidden);
+        const label = hidden
+          ? ""
+          : conversation.employer.companyName || conversation.employer.fullName;
+        const jobTitle = conversation.job?.title ?? "General conversation";
+        return {
+          id: conversation.id,
+          employer: label,
+          employerLogoUrl: hidden ? null : conversation.employer.logoUrl ?? null,
+          employerIdentityHidden: hidden,
+          role: jobTitle,
+          jobId: conversation.job?.id ?? null,
+          preview: conversation.lastMessage?.body ?? "No messages yet",
+          unread: Boolean(conversation.lastMessage?.sender?.role === "EMPLOYER"),
+          updatedAt: formatter.format(new Date(conversation.updatedAt)),
+        };
+      });
 
       setThreads(mapped);
 
@@ -681,13 +695,15 @@ export default function CandidateMessagesPage() {
                         }`}
                     >
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-slate-800 truncate">{thread.employer}</p>
+                        <p className="text-sm font-semibold text-slate-800 truncate">
+                          {thread.employerIdentityHidden ? thread.role : thread.employer}
+                        </p>
                         <p className="mt-1 text-xs text-slate-400 line-clamp-2">{thread.preview}</p>
                         <p className="mt-2 text-[11px] text-slate-400">{thread.updatedAt}</p>
                       </div>
                       <div className="flex items-center gap-2 flex-shrink-0">
                         {thread.unread ? <span className="mt-1 h-2 w-2 rounded-full bg-[#ff6b6b]" /> : null}
-                        {thread.employerLogoUrl ? (
+                        {thread.employerIdentityHidden ? null : thread.employerLogoUrl ? (
                           <img
                             src={thread.employerLogoUrl}
                             alt=""
@@ -708,7 +724,7 @@ export default function CandidateMessagesPage() {
               {selectedThread ? (
                 <>
                   <div className="flex items-center gap-3 border-b border-[#EEF2FF] px-5 py-4">
-                    {selectedThread.employerLogoUrl ? (
+                    {selectedThread.employerIdentityHidden ? null : selectedThread.employerLogoUrl ? (
                       <img
                         src={selectedThread.employerLogoUrl}
                         alt=""
@@ -720,8 +736,12 @@ export default function CandidateMessagesPage() {
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-slate-800">{selectedThread.employer}</p>
-                      <p className="text-xs text-slate-400">{selectedThread.role}</p>
+                      <p className="text-sm font-semibold text-slate-800">
+                        {selectedThread.employerIdentityHidden ? selectedThread.role : selectedThread.employer}
+                      </p>
+                      {!selectedThread.employerIdentityHidden ? (
+                        <p className="text-xs text-slate-400">{selectedThread.role}</p>
+                      ) : null}
                     </div>
                     {selectedThread.jobId ? (
                       <button

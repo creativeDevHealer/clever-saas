@@ -55,6 +55,7 @@ export default function CandidateJobsPage() {
           };
           employer: {
             name: string;
+            employerAnonymous?: boolean;
           };
         }>;
       };
@@ -78,6 +79,7 @@ export default function CandidateJobsPage() {
           id: application.id,
           title: application.job.title,
           company: application.employer.name,
+          employerAnonymous: Boolean(application.employer.employerAnonymous),
           matchPercent: application.fitPercent,
           status: application.stage.toLowerCase() as ApplicationStatus,
           updatedAt: formatter.format(new Date(application.updatedAt)),

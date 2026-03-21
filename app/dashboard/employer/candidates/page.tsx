@@ -10,6 +10,7 @@ import {
 import EmployerCandidatesGrid from "../components/EmployerCandidatesGrid";
 import EmployerCandidatesToolbar from "../components/EmployerCandidatesToolbar";
 import EmployerDashboardShell from "../components/EmployerDashboardShell";
+import { EmployerCandidateProfileModal } from "../components/EmployerCandidateProfileModal";
 import { type EmployerAgentFilter, type EmployerAgentType } from "../components/ads-types";
 
 type CandidateSort = "match" | "recent" | "name";
@@ -66,6 +67,18 @@ export default function EmployerCandidatesPage() {
   const [candidateDetails, setCandidateDetails] = useState<any>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [processingMessageId, setProcessingMessageId] = useState<string | null>(null);
+  const [publicProfileModalOpen, setPublicProfileModalOpen] = useState(false);
+  const [publicProfileModalCandidateId, setPublicProfileModalCandidateId] = useState<string | null>(null);
+
+  const openPublicProfileModal = useCallback((candidateId: string) => {
+    setPublicProfileModalCandidateId(candidateId);
+    setPublicProfileModalOpen(true);
+  }, []);
+
+  const closePublicProfileModal = useCallback(() => {
+    setPublicProfileModalOpen(false);
+    setPublicProfileModalCandidateId(null);
+  }, []);
 
   const fetchRows = useCallback(async () => {
     setLoading(true);
@@ -447,14 +460,13 @@ export default function EmployerCandidatesPage() {
                   ) : null}
 
                   <div className="flex justify-start">
-                    <a
-                      href={`/candidate/${candidateDetails.id}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={() => openPublicProfileModal(candidateDetails.id)}
                       className="inline-flex items-center justify-center rounded-full bg-[#2146f5] px-6 py-3 text-sm font-semibold text-white hover:bg-[#1a3bda] transition-colors cursor-pointer"
                     >
                       View Public Profile
-                    </a>
+                    </button>
                   </div>
                 </div>
               ) : null}
@@ -462,6 +474,13 @@ export default function EmployerCandidatesPage() {
           </div>
         </div>
       ) : null}
+
+      <EmployerCandidateProfileModal
+        open={publicProfileModalOpen}
+        onClose={closePublicProfileModal}
+        candidateId={publicProfileModalCandidateId}
+        overlayZClass="z-[60]"
+      />
     </EmployerDashboardShell>
   );
 }

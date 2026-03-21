@@ -6,6 +6,7 @@ type JobApplication = {
   id: string;
   title: string;
   company: string;
+  employerAnonymous?: boolean;
   matchPercent: number;
   status: ApplicationStatus;
   updatedAt: string;
@@ -205,7 +206,9 @@ function ApplicationCard({
 
       <div className="mb-3">
         <h3 className="text-base font-semibold text-slate-900 truncate mb-1">{application.title}</h3>
-        <p className="text-xs text-slate-500 truncate">{application.company}</p>
+        {!application.employerAnonymous && application.company ? (
+          <p className="text-xs text-slate-500 truncate">{application.company}</p>
+        ) : null}
         <p className="text-xs text-slate-400 mt-1">Updated: {application.updatedAt}</p>
       </div>
 

@@ -9,6 +9,7 @@ import { getSupabaseClient } from "@/lib/supabase-client";
 import EmployerAdsGrid from "./components/EmployerAdsGrid";
 import EmployerAdsToolbar from "./components/EmployerAdsToolbar";
 import EmployerDashboardShell from "./components/EmployerDashboardShell";
+import { EmployerCandidateProfileModal } from "./components/EmployerCandidateProfileModal";
 import EmployerJobPostingEditor, {
   type EmployerJobPostingPayload,
 } from "./components/EmployerJobPostingEditor";
@@ -203,6 +204,18 @@ export default function EmployerDashboard() {
     Array<{ candidateId: string; candidateName: string; fitPercent: number; profilePictureUrl?: string | null }>
   >([]);
   const [candidatesModalLoading, setCandidatesModalLoading] = useState(false);
+  const [candidateProfileModalOpen, setCandidateProfileModalOpen] = useState(false);
+  const [candidateProfileModalCandidateId, setCandidateProfileModalCandidateId] = useState<string | null>(null);
+
+  const openCandidateProfileModal = useCallback((candidateId: string) => {
+    setCandidateProfileModalCandidateId(candidateId);
+    setCandidateProfileModalOpen(true);
+  }, []);
+
+  const closeCandidateProfileModal = useCallback(() => {
+    setCandidateProfileModalOpen(false);
+    setCandidateProfileModalCandidateId(null);
+  }, []);
 
   const openViewCandidates = useCallback((jobId: string, jobTitle: string) => {
     setCandidatesModalJobId(jobId);
@@ -938,16 +951,15 @@ export default function EmployerDashboard() {
                             </div>
                           </div>
                         </div>
-                        <a
-                          href={`/candidate/${c.candidateId}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                          aria-label="View public profile"
-                          title="View public profile"
+                        <button
+                          type="button"
+                          onClick={() => openCandidateProfileModal(c.candidateId)}
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+                          aria-label="View candidate profile"
+                          title="View candidate profile"
                         >
                           <ExternalLink className="h-4 w-4" />
-                        </a>
+                        </button>
                       </li>
                     );
                   })}
@@ -957,6 +969,13 @@ export default function EmployerDashboard() {
           </div>
         </div>
       )}
+
+      <EmployerCandidateProfileModal
+        open={candidateProfileModalOpen}
+        onClose={closeCandidateProfileModal}
+        candidateId={candidateProfileModalCandidateId}
+        overlayZClass="z-[60]"
+      />
 
       {/* Purchase modal commented out - purchase feature skipped
       {purchaseOpen ? (

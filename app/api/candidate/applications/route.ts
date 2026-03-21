@@ -56,29 +56,34 @@ export async function GET(request: Request) {
     });
 
     return NextResponse.json({
-      applications: applications.map((application) => ({
-        id: application.id,
-        note: application.note,
-        stage: application.stage,
-        bookmarked: application.bookmarked,
-        updatedAt: application.updatedAt,
-        createdAt: application.createdAt,
-        fitPercent: application.job.matches[0]?.scorePercent ?? 0,
-        job: {
-          id: application.job.id,
-          title: application.job.title,
-          status: application.job.status,
-          publishedAt: application.job.publishedAt,
-        },
-        employer: {
-          id: application.job.employer.id,
-          name:
-            application.job.employer.companyAnonymous === true
-              ? "Anonymous employer"
+      applications: applications.map((application) => {
+        const hidden =
+          application.job.adVisibility === "Anonymous" ||
+          application.job.employer.companyAnonymous === true;
+        return {
+          id: application.id,
+          note: application.note,
+          stage: application.stage,
+          bookmarked: application.bookmarked,
+          updatedAt: application.updatedAt,
+          createdAt: application.createdAt,
+          fitPercent: application.job.matches[0]?.scorePercent ?? 0,
+          job: {
+            id: application.job.id,
+            title: application.job.title,
+            status: application.job.status,
+            publishedAt: application.job.publishedAt,
+          },
+          employer: {
+            id: application.job.employer.id,
+            name: hidden
+              ? ""
               : application.job.employer.companyName ??
               application.job.employer.user.fullName,
-        },
-      })),
+            employerAnonymous: hidden,
+          },
+        };
+      }),
     });
   } catch (error) {
     logApiError(context, error);

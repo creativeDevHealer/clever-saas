@@ -72,24 +72,23 @@ export async function GET(_request: Request, { params }: Params) {
       return forbiddenResponse("Not allowed to access this job");
     }
 
-    // For candidates, handle anonymous company information
-    const isAnonymous = auth.user.role === "CANDIDATE" && job.employer.companyAnonymous;
+    const isAnonymous =
+      auth.user.role === "CANDIDATE" &&
+      (job.adVisibility === "Anonymous" || job.employer.companyAnonymous === true);
 
     const jobResponse: any = {
       ...job,
       missingMandatoryCriteria: validateMandatoryCriteria(job).missing,
     };
 
-    // If anonymous, hide company name and logo for candidates
     if (isAnonymous) {
       jobResponse.employer = {
         id: job.employer.id,
         companyName: null,
         logoUrl: null,
-        // Keep industry visible
         industry: job.employer.industry,
         companyAnonymous: true,
-        user: job.employer.user,
+        user: { fullName: null },
       };
     }
 

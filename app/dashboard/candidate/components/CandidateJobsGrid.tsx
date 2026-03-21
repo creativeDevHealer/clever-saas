@@ -19,6 +19,7 @@ export type RecommendedJob = {
   company: string;
   title: string;
   iconUrl: string | null;
+  anonymousEmployer?: boolean;
   description: string | null;
   location: string;
   agentType: string;
@@ -245,6 +246,7 @@ function JobCard({
     : null;
 
   const isApplying = applyingJobId === job.id;
+  const hideEmployer = Boolean(job.anonymousEmployer);
 
   return (
     <div className="relative flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-shadow hover:shadow-[0_18px_40px_rgba(15,23,42,0.1)]">
@@ -257,7 +259,7 @@ function JobCard({
           <div className="h-2 w-2 rounded-full bg-teal-500 flex-shrink-0" />
         </div>
         <div className="flex items-center gap-1 flex-shrink-0">
-          {job.iconUrl ? (
+          {!hideEmployer && job.iconUrl ? (
             <div className="h-12 w-12 rounded-full overflow-hidden border-2 border-slate-200 flex-shrink-0">
               <img
                 src={job.iconUrl}
@@ -268,13 +270,13 @@ function JobCard({
                 }}
               />
             </div>
-          ) : (
+          ) : !hideEmployer ? (
             <div className="h-12 w-12 rounded-full bg-gradient-to-br from-purple-100 to-purple-200 border-2 border-purple-200 flex items-center justify-center flex-shrink-0">
               <span className="text-xs font-medium text-purple-300">
                 {job.company.charAt(0).toUpperCase()}
               </span>
             </div>
-          )}
+          ) : null}
           <div ref={actionsMenuRef} className="relative flex-shrink-0">
             <button
               type="button"
@@ -347,8 +349,9 @@ function JobCard({
         </div>
       </div>
 
-      {/* Company name */}
-      <p className="text-xs text-slate-500 mb-2">{job.company}</p>
+      {!hideEmployer && job.company ? (
+        <p className="text-xs text-slate-500 mb-2">{job.company}</p>
+      ) : null}
 
       {/* Job title */}
       <h3 className="text-base font-semibold text-slate-900 mb-3">{job.title}</h3>

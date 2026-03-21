@@ -43,7 +43,7 @@ export async function GET(request: Request) {
           },
         },
         job: {
-          select: { id: true, title: true },
+          select: { id: true, title: true, adVisibility: true },
         },
         messages: {
           take: 1,
@@ -54,27 +54,34 @@ export async function GET(request: Request) {
     });
 
     return NextResponse.json({
-      conversations: conversations.map((conversation) => ({
-        id: conversation.id,
-        candidate: {
-          id: conversation.candidate.id,
-          userId: conversation.candidate.user.id,
-          fullName: conversation.candidate.user.fullName,
-          email: conversation.candidate.user.email,
-          profilePictureUrl: conversation.candidate.profilePictureUrl ?? null,
-        },
-        employer: {
-          id: conversation.employer.id,
-          userId: conversation.employer.user.id,
-          fullName: conversation.employer.user.fullName,
-          email: conversation.employer.user.email,
-          companyName: conversation.employer.companyName,
-          logoUrl: conversation.employer.logoUrl ?? null,
-        },
-        job: conversation.job,
-        lastMessage: conversation.messages[0] ?? null,
-        updatedAt: conversation.updatedAt,
-      })),
+      conversations: conversations.map((conversation) => {
+        const identityHidden =
+          auth.user.role === UserRole.CANDIDATE &&
+          (conversation.job?.adVisibility === "Anonymous" ||
+            conversation.employer.companyAnonymous === true);
+        return {
+          id: conversation.id,
+          candidate: {
+            id: conversation.candidate.id,
+            userId: conversation.candidate.user.id,
+            fullName: conversation.candidate.user.fullName,
+            email: conversation.candidate.user.email,
+            profilePictureUrl: conversation.candidate.profilePictureUrl ?? null,
+          },
+          employer: {
+            id: conversation.employer.id,
+            userId: conversation.employer.user.id,
+            fullName: identityHidden ? "" : conversation.employer.user.fullName,
+            email: conversation.employer.user.email,
+            companyName: identityHidden ? null : conversation.employer.companyName,
+            logoUrl: identityHidden ? null : conversation.employer.logoUrl ?? null,
+            identityHidden,
+          },
+          job: conversation.job,
+          lastMessage: conversation.messages[0] ?? null,
+          updatedAt: conversation.updatedAt,
+        };
+      }),
     });
   } catch (error) {
     logApiError(context, error);
