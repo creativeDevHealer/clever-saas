@@ -326,7 +326,7 @@ function JobCard({
                   )}
                   {job.favorited ? "Remove favorite" : "Add to favorites"}
                 </button>
-                <button
+                {/* <button
                   type="button"
                   role="menuitem"
                   onClick={() => {
@@ -342,7 +342,7 @@ function JobCard({
                     <AlertTriangle className="h-4 w-4 shrink-0" />
                   )}
                   Report job
-                </button>
+                </button> */}
               </div>
             ) : null}
           </div>

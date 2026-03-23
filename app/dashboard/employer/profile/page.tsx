@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Loader2, X } from "lucide-react";
+import { Camera, CheckCircle2, Circle, ExternalLink, Loader2, UploadCloud, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { ProfileSelect } from "@/app/components/ProfileSelect";
@@ -51,7 +51,19 @@ export default function EmployerProfilePage() {
   const [billingEmail, setBillingEmail] = useState("");
   const [billingAddress, setBillingAddress] = useState("");
   const [contactName, setContactName] = useState("");
+  const [companyRegistrationDocumentUrl, setCompanyRegistrationDocumentUrl] = useState("");
+  const [companyRegistrationStatus, setCompanyRegistrationStatus] = useState<
+    "NOT_SUBMITTED" | "PENDING" | "VERIFIED" | "REJECTED"
+  >("NOT_SUBMITTED");
+  const [companyRegistrationSubmittedAt, setCompanyRegistrationSubmittedAt] = useState("");
+  const [companyRegistrationReviewedAt, setCompanyRegistrationReviewedAt] = useState("");
+  const [companyRegistrationRejectedReason, setCompanyRegistrationRejectedReason] = useState("");
+  const [uploadingCompanyRegistrationDocument, setUploadingCompanyRegistrationDocument] = useState(false);
+  const [selectedCompanyRegistrationFiles, setSelectedCompanyRegistrationFiles] = useState<File[]>([]);
+  const [employerOnboardingCompleted, setEmployerOnboardingCompleted] = useState(false);
+  const [subscriptionActive, setSubscriptionActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const companyRegistrationFileInputRef = useRef<HTMLInputElement>(null);
   const initialSnapshotRef = useRef<{
     companyName: string;
     website: string;
@@ -80,6 +92,7 @@ export default function EmployerProfilePage() {
         const payload = (await response.json()) as {
           error?: string;
           employer?: {
+            onboardingCompleted?: boolean | null;
             companyName?: string | null;
             website?: string | null;
             industry?: string | null;
@@ -91,6 +104,14 @@ export default function EmployerProfilePage() {
             billingEmail?: string | null;
             billingAddress?: string | null;
             contactName?: string | null;
+            companyRegistrationDocumentUrl?: string | null;
+            companyRegistrationStatus?: "NOT_SUBMITTED" | "PENDING" | "VERIFIED" | "REJECTED" | null;
+            companyRegistrationSubmittedAt?: string | null;
+            companyRegistrationReviewedAt?: string | null;
+            companyRegistrationRejectedReason?: string | null;
+          };
+          subscription?: {
+            active?: boolean | null;
           };
         };
 
@@ -118,6 +139,13 @@ export default function EmployerProfilePage() {
         setBillingEmail(employer.billingEmail ?? "");
         setBillingAddress(employer.billingAddress ?? "");
         setContactName(employer.contactName ?? "");
+        setCompanyRegistrationDocumentUrl(employer.companyRegistrationDocumentUrl ?? "");
+        setCompanyRegistrationStatus(employer.companyRegistrationStatus ?? "NOT_SUBMITTED");
+        setCompanyRegistrationSubmittedAt(employer.companyRegistrationSubmittedAt ?? "");
+        setCompanyRegistrationReviewedAt(employer.companyRegistrationReviewedAt ?? "");
+        setCompanyRegistrationRejectedReason(employer.companyRegistrationRejectedReason ?? "");
+        setEmployerOnboardingCompleted(Boolean(employer.onboardingCompleted));
+        setSubscriptionActive(Boolean(payload.subscription?.active));
         initialSnapshotRef.current = {
           companyName: employer.companyName ?? "",
           website: employer.website ?? "",
@@ -173,6 +201,92 @@ export default function EmployerProfilePage() {
       toast.error("Failed to upload company logo");
     } finally {
       setUploadingLogo(false);
+    }
+  };
+
+  const handleCompanyRegistrationFileSelection = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    if (files.length === 0) return;
+
+    const allowedExtensions = [".pdf", ".doc", ".docx"];
+    const validFiles: File[] = [];
+    for (const file of files) {
+      const fileName = file.name.toLowerCase();
+      const hasAllowedExtension = allowedExtensions.some((ext) => fileName.endsWith(ext));
+      if (!hasAllowedExtension) {
+        toast.error(`Unsupported file type: ${file.name}`);
+        continue;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error(`File is too large: ${file.name}`);
+        continue;
+      }
+      validFiles.push(file);
+    }
+
+    if (validFiles.length > 0) {
+      setSelectedCompanyRegistrationFiles((prev) => {
+        const known = new Set(prev.map((f) => `${f.name}-${f.size}-${f.lastModified}`));
+        const merged = [...prev];
+        for (const file of validFiles) {
+          const key = `${file.name}-${file.size}-${file.lastModified}`;
+          if (!known.has(key)) {
+            merged.push(file);
+            known.add(key);
+          }
+        }
+        return merged;
+      });
+    }
+    event.target.value = "";
+  };
+
+  const removeSelectedCompanyRegistrationFile = (indexToRemove: number) => {
+    setSelectedCompanyRegistrationFiles((prev) => prev.filter((_, index) => index !== indexToRemove));
+  };
+
+  const uploadSelectedCompanyRegistrationFiles = async () => {
+    if (uploadingCompanyRegistrationDocument || selectedCompanyRegistrationFiles.length === 0) return;
+
+    setUploadingCompanyRegistrationDocument(true);
+    try {
+      const formData = new FormData();
+      for (const file of selectedCompanyRegistrationFiles) {
+        formData.append("files", file);
+      }
+
+      const response = await fetch("/api/uploads/company-registration", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = (await response.json()) as {
+        error?: string;
+        urls?: string[];
+        companyRegistrationDocumentUrl?: string;
+        status?: "NOT_SUBMITTED" | "PENDING" | "VERIFIED" | "REJECTED";
+      };
+
+      if (!response.ok) {
+        throw new Error(data.error ?? "Upload failed");
+      }
+
+      setCompanyRegistrationDocumentUrl(data.companyRegistrationDocumentUrl ?? companyRegistrationDocumentUrl);
+      setCompanyRegistrationStatus(data.status ?? "PENDING");
+      setCompanyRegistrationSubmittedAt(new Date().toISOString());
+      setCompanyRegistrationReviewedAt("");
+      setCompanyRegistrationRejectedReason("");
+      setSelectedCompanyRegistrationFiles([]);
+      toast.success(
+        data.urls && data.urls.length > 1
+          ? `${data.urls.length} company documents uploaded`
+          : "Company document uploaded",
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to upload document";
+      toast.error(message);
+    } finally {
+      setUploadingCompanyRegistrationDocument(false);
     }
   };
 
@@ -268,6 +382,47 @@ export default function EmployerProfilePage() {
   ]);
 
   const allRequiredComplete = companyName.trim().length > 0 && logoUrl.trim().length > 0;
+  const companyRegistrationStatusUi: Record<
+    "NOT_SUBMITTED" | "PENDING" | "VERIFIED" | "REJECTED",
+    { label: string; className: string }
+  > = {
+    NOT_SUBMITTED: { label: "Not submitted", className: "bg-slate-100 text-slate-600" },
+    PENDING: { label: "Pending verification", className: "bg-amber-100 text-amber-700" },
+    VERIFIED: { label: "Verified", className: "bg-emerald-100 text-emerald-700" },
+    REJECTED: { label: "Rejected", className: "bg-red-100 text-red-700" },
+  };
+  const submittedAtLabel = companyRegistrationSubmittedAt
+    ? new Date(companyRegistrationSubmittedAt).toLocaleDateString()
+    : "-";
+  const reviewedAtLabel = companyRegistrationReviewedAt
+    ? new Date(companyRegistrationReviewedAt).toLocaleDateString()
+    : "-";
+  const uploadedCompanyRegistrationUrls = companyRegistrationDocumentUrl
+    .split("\n")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const employerBusinessBillingCompleted =
+    contactName.trim().length > 0 &&
+    billingEmail.trim().length > 0 &&
+    billingAddress.trim().length > 0 &&
+    businessIdType.trim().length > 0 &&
+    businessIdValue.trim().length > 0;
+  const employerChecklistItems = useMemo(
+    () => [
+      { label: "Company profile", completed: employerOnboardingCompleted || allRequiredComplete },
+      { label: "Business & billing details", completed: employerBusinessBillingCompleted },
+      { label: "Company registration", completed: companyRegistrationStatus === "VERIFIED" },
+      { label: "Payment & Subscription", completed: subscriptionActive },
+    ],
+    [
+      allRequiredComplete,
+      companyRegistrationStatus,
+      employerBusinessBillingCompleted,
+      employerOnboardingCompleted,
+      subscriptionActive,
+    ],
+  );
+  const employerChecklistCompletedCount = employerChecklistItems.filter((item) => item.completed).length;
 
   if (loading) {
     return (
@@ -463,6 +618,127 @@ export default function EmployerProfilePage() {
             </label>
           </div>
         </section>
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.04)]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">Company registration</h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Upload a company registration document for verification.
+              </p>
+            </div>
+            <span
+              className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${companyRegistrationStatusUi[companyRegistrationStatus].className}`}
+            >
+              {companyRegistrationStatusUi[companyRegistrationStatus].label}
+            </span>
+          </div>
+          <div className="mt-4 grid gap-4 lg:grid-cols-[1.25fr_1fr]">
+            <div className="rounded-xl border border-[#2146f5]/25 bg-gradient-to-br from-[#eef2ff] to-white p-5">
+              <p className="text-sm font-semibold text-slate-900">Upload registration document</p>
+              <p className="mt-1 text-sm text-slate-600">
+                Supported formats: PDF, DOC, DOCX. Maximum size: 10MB.
+              </p>
+              {selectedCompanyRegistrationFiles.length === 0 ? (
+                <button
+                  type="button"
+                  onClick={() => companyRegistrationFileInputRef.current?.click()}
+                  disabled={uploadingCompanyRegistrationDocument}
+                  className="mt-4 inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
+                >
+                  <UploadCloud className="h-4 w-4" />
+                  Select company documents
+                </button>
+              ) : null}
+              <input
+                ref={companyRegistrationFileInputRef}
+                type="file"
+                accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                className="hidden"
+                multiple
+                onChange={handleCompanyRegistrationFileSelection}
+              />
+              {selectedCompanyRegistrationFiles.length > 0 ? (
+                <div className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-3">
+                  <p className="text-xs font-medium text-slate-500">Selected files</p>
+                  <div className="mt-2 space-y-2">
+                    {selectedCompanyRegistrationFiles.map((file, index) => (
+                      <div
+                        key={`${file.name}-${file.size}-${file.lastModified}`}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 py-2 text-sm text-slate-700"
+                      >
+                        <span className="truncate">{file.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => removeSelectedCompanyRegistrationFile(index)}
+                          disabled={uploadingCompanyRegistrationDocument}
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-200 disabled:opacity-50 cursor-pointer"
+                          aria-label={`Remove ${file.name}`}
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={uploadSelectedCompanyRegistrationFiles}
+                    disabled={uploadingCompanyRegistrationDocument}
+                    className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
+                  >
+                    {uploadingCompanyRegistrationDocument ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      </>
+                    ) : (
+                      "Upload selected files"
+                    )}
+                  </button>
+                </div>
+              ) : null}
+              <div className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <p className="text-xs font-medium text-slate-500">Uploaded files</p>
+                {uploadedCompanyRegistrationUrls.length === 0 ? (
+                  <p className="mt-1 text-sm text-slate-700">No document uploaded yet</p>
+                ) : (
+                  <div className="mt-2 space-y-2">
+                    {uploadedCompanyRegistrationUrls.map((url, index) => (
+                      <div
+                        key={`${url}-${index}`}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 py-2 text-sm text-slate-700"
+                      >
+                        <span className="truncate">Document {index + 1}</span>
+                        <a
+                          href={url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-[#2146f5] hover:underline"
+                        >
+                          <span className="mt-1">View file</span>
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="space-y-3">
+              <div className="rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3">
+                <p className="text-xs font-medium text-slate-500">Submitted at</p>
+                <p className="mt-1 text-sm font-medium text-slate-700">{submittedAtLabel}</p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3">
+                <p className="text-xs font-medium text-slate-500">Reviewed at</p>
+                <p className="mt-1 text-sm font-medium text-slate-700">{reviewedAtLabel}</p>
+              </div>
+            </div>
+          </div>
+          {companyRegistrationStatus === "REJECTED" && companyRegistrationRejectedReason ? (
+            <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {companyRegistrationRejectedReason}
+            </div>
+          ) : null}
+        </section>
 
         <div className="flex items-center justify-end gap-3">
           <button
@@ -477,6 +753,36 @@ export default function EmployerProfilePage() {
               "Save updates"
             )}
           </button>
+        </div>
+        <div className="fixed bottom-6 left-10 z-40 w-[360px] max-w-[calc(100vw-3rem)] overflow-hidden rounded-2xl border border-slate-300/80 bg-slate-50 p-5 text-slate-900 shadow-[0_18px_45px_rgba(15,23,42,0.16)] backdrop-blur">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xl font-semibold leading-tight text-slate-900">Complete your profile checklist</p>
+              <p className="mt-1 text-xs font-medium text-slate-500">
+                {employerChecklistCompletedCount}/{employerChecklistItems.length} completed
+              </p>
+            </div>
+          </div>
+          <div className="mt-4 space-y-2">
+            {employerChecklistItems.map((item, index) => (
+              <div
+                key={item.label}
+                className={`flex items-center justify-between rounded-xl border px-3 py-2.5 transition-colors ${item.completed
+                  ? "border-emerald-200 bg-emerald-50/80"
+                  : "border-slate-200 bg-slate-50/90"
+                  }`}
+              >
+                <p className={`text-sm ${item.completed ? "font-semibold text-slate-900" : "text-slate-600"}`}>
+                  {index + 1}. {item.label}
+                </p>
+                {item.completed ? (
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                ) : (
+                  <Circle className="h-4 w-4 text-slate-400" />
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </EmployerDashboardShell>

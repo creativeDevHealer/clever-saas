@@ -28,7 +28,7 @@ const navItems = [
   { id: "search", label: "Matched Jobs", href: "/dashboard/candidate", Icon: Search },
   { id: "jobs", label: "My Applications", href: "/dashboard/candidate/jobs", Icon: Briefcase },
   { id: "messages", label: "Messages", href: "/dashboard/candidate/messages", Icon: Mail },
-  { id: "profile", label: "Profile & Criteria", href: "/dashboard/candidate/profile", Icon: User },
+  // { id: "profile", label: "Profile & Criteria", href: "/dashboard/candidate/profile", Icon: User },
 ];
 
 const profileMenuItems = [

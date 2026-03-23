@@ -54,6 +54,13 @@ enum CandidateAssessmentStatus {
   FAILED
 }
 
+enum CompanyRegistrationStatus {
+  NOT_SUBMITTED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
 model User {
   id             String           @id @default(cuid())
   email          String           @unique
@@ -156,6 +163,11 @@ model EmployerProfile {
   businessIdValue             String?
   billingEmail                String?
   billingAddress              String?
+  companyRegistrationDocumentUrl String?
+  companyRegistrationStatus   CompanyRegistrationStatus @default(NOT_SUBMITTED)
+  companyRegistrationSubmittedAt DateTime?
+  companyRegistrationReviewedAt DateTime?
+  companyRegistrationRejectedReason String?
   contactName                 String?
   logoUrl                     String?
   companyAnonymous            Boolean                @default(false)

@@ -1,4 +1,6 @@
-import { Mail, Star, X } from "lucide-react";
+import { useState } from "react";
+import { Loader2, Mail, Star, X } from "lucide-react";
+import { toast } from "sonner";
 
 type ApplicationStatus = "new" | "contacted" | "interview" | "hired";
 
@@ -17,7 +19,7 @@ type JobApplication = {
 type CandidateApplicationsGridProps = {
   applications: JobApplication[];
   loading?: boolean;
-  onWithdraw: (id: string) => void;
+  onWithdraw: (id: string) => Promise<boolean>;
   onToggleBookmark: (id: string) => void;
   onViewNote: (note: string) => void;
   withdrawingId: string | null;
@@ -226,6 +228,10 @@ export default function CandidateApplicationsGrid({
   withdrawingId,
   bookmarkingId,
 }: CandidateApplicationsGridProps) {
+  const [confirmWithdrawApplication, setConfirmWithdrawApplication] = useState<JobApplication | null>(null);
+  const confirmWithdrawInFlight =
+    confirmWithdrawApplication != null && withdrawingId === confirmWithdrawApplication.id;
+
   if (loading) {
     return (
       <section className="px-6 py-6" dir="ltr">
@@ -252,20 +258,72 @@ export default function CandidateApplicationsGrid({
   }
 
   return (
-    <section className="px-6 py-6" dir="ltr">
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {applications.map((application) => (
-          <ApplicationCard
-            key={application.id}
-            application={application}
-            onWithdraw={onWithdraw}
-            onToggleBookmark={onToggleBookmark}
-            onViewNote={onViewNote}
-            withdrawingId={withdrawingId}
-            bookmarkingId={bookmarkingId}
-          />
-        ))}
-      </div>
-    </section>
+    <>
+      <section className="px-6 py-6" dir="ltr">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {applications.map((application) => (
+            <ApplicationCard
+              key={application.id}
+              application={application}
+              onWithdraw={() => setConfirmWithdrawApplication(application)}
+              onToggleBookmark={onToggleBookmark}
+              onViewNote={onViewNote}
+              withdrawingId={withdrawingId}
+              bookmarkingId={bookmarkingId}
+            />
+          ))}
+        </div>
+      </section>
+
+      {confirmWithdrawApplication ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="candidate-withdraw-confirm-title"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl" dir="ltr">
+            <h3 id="candidate-withdraw-confirm-title" className="text-lg font-semibold text-slate-900">
+              Withdraw application?
+            </h3>
+            <p className="mt-2 text-sm text-slate-600">
+              Are you sure you want to withdraw your application for{" "}
+              <span className="font-semibold text-slate-900">{confirmWithdrawApplication.title}</span>?
+            </p>
+            <div className="mt-5 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                disabled={confirmWithdrawInFlight}
+                onClick={() => setConfirmWithdrawApplication(null)}
+                className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={confirmWithdrawInFlight}
+                onClick={async () => {
+                  const id = confirmWithdrawApplication.id;
+                  const ok = await onWithdraw(id);
+                  if (ok) {
+                    toast.success("Application withdrawn.");
+                    setConfirmWithdrawApplication(null);
+                  }
+                }}
+                className="inline-flex h-10 min-w-[148px] items-center justify-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700 cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {confirmWithdrawInFlight ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                  </>
+                ) : (
+                  "Confirm withdraw"
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }

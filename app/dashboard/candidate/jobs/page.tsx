@@ -114,9 +114,9 @@ export default function CandidateJobsPage() {
     });
   }, [applications, statusFilter, search, bookmarkedOnly]);
 
-  const withdraw = async (id: string) => {
+  const withdraw = async (id: string): Promise<boolean> => {
     if (withdrawingId) {
-      return;
+      return false;
     }
 
     setWithdrawingId(id);
@@ -130,17 +130,19 @@ export default function CandidateJobsPage() {
 
       if (response.status === 401) {
         window.location.href = "/";
-        return;
+        return false;
       }
 
       if (!response.ok) {
         setError(payload.error ?? "Failed to withdraw application.");
-        return;
+        return false;
       }
 
       setApplications((prev) => prev.filter((job) => job.id !== id));
+      return true;
     } catch {
       setError("Unexpected network error while withdrawing.");
+      return false;
     } finally {
       setWithdrawingId(null);
     }

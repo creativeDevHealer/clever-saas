@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Award, Camera, Check, Loader2, FileEdit, Trash2, X } from "lucide-react";
+import { Award, Camera, Check, CheckCircle2, Circle, Loader2, FileEdit, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { MultiSelect } from "@/app/components/MultiSelect";
@@ -143,6 +143,7 @@ export default function CandidateProfilePage() {
   );
   const [assessmentFailedAt, setAssessmentFailedAt] = useState<string | null>(null);
   const [assessmentRetakeAvailableAt, setAssessmentRetakeAvailableAt] = useState<string | null>(null);
+  const [onboardingCompleted, setOnboardingCompleted] = useState(false);
   const [profilePictureUrl, setProfilePictureUrl] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const initialHistoryIdsRef = useRef<Set<string>>(new Set());
@@ -194,6 +195,20 @@ export default function CandidateProfilePage() {
         return { label: "Not started", className: "border-slate-200 bg-white text-slate-700" };
     }
   }, [assessmentStatus]);
+  const candidateChecklistItems = useMemo(
+    () => [
+      { label: "Mandatory 8 criterials", completed: onboardingCompleted },
+      {
+        label: "Experiences and customer types",
+        completed:
+          historyEntries.length > 0 ||
+          (experienceBracket !== "no_experience" && customerTypes !== "none_unknown"),
+      },
+      { label: "Take profile sales assessment", completed: assessmentStatus === "PASSED" },
+    ],
+    [assessmentStatus, customerTypes, experienceBracket, historyEntries.length, onboardingCompleted],
+  );
+  const candidateChecklistCompletedCount = candidateChecklistItems.filter((item) => item.completed).length;
 
   const getProfileSnapshot = () =>
     JSON.stringify({
@@ -300,6 +315,7 @@ export default function CandidateProfilePage() {
             profilePictureUrl?: string | null;
             candidateBenefitsPerks?: string | null;
             currentEmployerAnonymous?: boolean | null;
+            onboardingCompleted?: boolean | null;
             assessmentStatus?: "NOT_STARTED" | "PASSED" | "FAILED" | null;
             assessmentFailedAt?: string | null;
             assessmentRetakeAvailableAt?: string | null;
@@ -351,6 +367,7 @@ export default function CandidateProfilePage() {
         const benefitsPerks = candidate.candidateBenefitsPerks ?? null;
         setCandidateBenefitsPerks(parseMultiSelect(benefitsPerks));
         setCurrentEmployerAnonymous(Boolean(candidate.currentEmployerAnonymous));
+        setOnboardingCompleted(Boolean(candidate.onboardingCompleted));
         setAssessmentStatus(candidate.assessmentStatus ?? "NOT_STARTED");
         setAssessmentFailedAt(candidate.assessmentFailedAt ?? null);
         setAssessmentRetakeAvailableAt(candidate.assessmentRetakeAvailableAt ?? null);
@@ -1563,6 +1580,36 @@ export default function CandidateProfilePage() {
               "Save updates"
             )}
           </button>
+        </div>
+        <div className="fixed bottom-6 left-10 z-40 w-[360px] max-w-[calc(100vw-3rem)] overflow-hidden rounded-2xl border border-slate-300/80 bg-slate-50 p-5 text-slate-900 shadow-[0_18px_45px_rgba(15,23,42,0.16)] backdrop-blur">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xl font-semibold leading-tight text-slate-900">Complete your profile checklist</p>
+              <p className="mt-1 text-xs font-medium text-slate-500">
+                {candidateChecklistCompletedCount}/{candidateChecklistItems.length} completed
+              </p>
+            </div>
+          </div>
+          <div className="mt-4 space-y-2">
+            {candidateChecklistItems.map((item, index) => (
+              <div
+                key={item.label}
+                className={`flex items-center justify-between rounded-xl border px-3 py-2.5 transition-colors ${item.completed
+                  ? "border-emerald-200 bg-emerald-50/80"
+                  : "border-slate-200 bg-slate-50/90"
+                  }`}
+              >
+                <p className={`text-sm ${item.completed ? "font-semibold text-slate-900" : "text-slate-600"}`}>
+                  {index + 1}. {item.label}
+                </p>
+                {item.completed ? (
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                ) : (
+                  <Circle className="h-4 w-4 text-slate-400" />
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </CandidateDashboardShell>

@@ -561,7 +561,7 @@ export default function EmployerSidebar() {
                           <p className="mt-2 text-[11px] text-slate-400">{formattedAt}</p>
                         </div>
                         <div className="flex items-center gap-2 self-center flex-shrink-0">
-                          <div className="relative group/btn">
+                          {/* <div className="relative group/btn">
                             <button
                               className={`inline-flex h-7 w-7 items-center justify-center rounded-full bg-white border border-slate-200 text-[#2146f5] shadow-sm transition-colors ${processingNotificationId === item.id
                                 ? "opacity-50 cursor-not-allowed"
@@ -580,7 +580,7 @@ export default function EmployerSidebar() {
                                 <div className="absolute top-full left-4 -mt-1 border-4 border-transparent border-t-slate-900" />
                               </div>
                             ) : null}
-                          </div>
+                          </div> */}
                           <div className="relative group/btn">
                             <button
                               className={`inline-flex h-7 w-7 items-center justify-center rounded-full bg-white border border-slate-200 shadow-sm transition-colors ${processingNotificationId === item.id
