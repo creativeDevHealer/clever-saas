@@ -1,7 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Camera, CheckCircle2, Circle, ExternalLink, Loader2, UploadCloud, X } from "lucide-react";
+import {
+  Camera,
+  CheckCircle2,
+  Circle,
+  ExternalLink,
+  ListChecks,
+  Loader2,
+  UploadCloud,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { ProfileSelect } from "@/app/components/ProfileSelect";
@@ -34,6 +43,8 @@ const COMPANY_SIZE_OPTIONS = [
   { value: "1001+", label: "1001+ employees" },
 ];
 
+const EMPLOYER_PROFILE_CHECKLIST_EXPANDED_KEY = "clever-employer-profile-checklist-expanded";
+
 export default function EmployerProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -62,6 +73,7 @@ export default function EmployerProfilePage() {
   const [selectedCompanyRegistrationFiles, setSelectedCompanyRegistrationFiles] = useState<File[]>([]);
   const [employerOnboardingCompleted, setEmployerOnboardingCompleted] = useState(false);
   const [subscriptionActive, setSubscriptionActive] = useState(false);
+  const [profileChecklistExpanded, setProfileChecklistExpanded] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const companyRegistrationFileInputRef = useRef<HTMLInputElement>(null);
   const initialSnapshotRef = useRef<{
@@ -77,6 +89,17 @@ export default function EmployerProfilePage() {
     billingAddress: string;
     contactName: string;
   } | null>(null);
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(EMPLOYER_PROFILE_CHECKLIST_EXPANDED_KEY);
+      if (stored !== null) {
+        setProfileChecklistExpanded(stored === "true");
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -740,7 +763,7 @@ export default function EmployerProfilePage() {
           ) : null}
         </section>
 
-        <div className="flex items-center justify-end gap-3">
+        <div className="flex items-center justify-start gap-3">
           <button
             type="button"
             onClick={saveChanges}
@@ -754,35 +777,91 @@ export default function EmployerProfilePage() {
             )}
           </button>
         </div>
-        <div className="fixed bottom-6 left-10 z-40 w-[360px] max-w-[calc(100vw-3rem)] overflow-hidden rounded-2xl border border-slate-300/80 bg-slate-50 p-5 text-slate-900 shadow-[0_18px_45px_rgba(15,23,42,0.16)] backdrop-blur">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-xl font-semibold leading-tight text-slate-900">Complete your profile checklist</p>
-              <p className="mt-1 text-xs font-medium text-slate-500">
-                {employerChecklistCompletedCount}/{employerChecklistItems.length} completed
-              </p>
+        <div
+          className="pointer-events-none fixed bottom-6 left-10 z-40 h-14 w-14 overflow-visible"
+          aria-live="polite"
+        >
+          <div
+            className={`absolute bottom-0 left-0 w-[360px] max-w-[calc(100vw-3rem)] origin-bottom-left overflow-hidden rounded-2xl border border-slate-300/80 bg-slate-50 p-5 text-slate-900 shadow-[0_18px_45px_rgba(15,23,42,0.16)] backdrop-blur transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${profileChecklistExpanded
+              ? "pointer-events-auto z-20 translate-y-0 scale-100 opacity-100"
+              : "pointer-events-none z-0 translate-y-2 scale-[0.94] opacity-0"
+              }`}
+            role="region"
+            aria-label="רשימת השלמת פרופיל"
+            aria-hidden={!profileChecklistExpanded}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-xl font-semibold leading-tight text-slate-900">Complete your profile checklist</p>
+                <p className="mt-1 text-xs font-medium text-slate-500">
+                  {employerChecklistCompletedCount}/{employerChecklistItems.length} completed
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileChecklistExpanded(false);
+                  try {
+                    localStorage.setItem(EMPLOYER_PROFILE_CHECKLIST_EXPANDED_KEY, "false");
+                  } catch {
+                    /* ignore */
+                  }
+                }}
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40"
+                aria-expanded="true"
+                aria-controls="employer-profile-checklist-panel"
+                title="הסתר רשימה"
+              >
+                <X className="h-4 w-4" aria-hidden />
+                <span className="sr-only">הסתר רשימת השלמת פרופיל</span>
+              </button>
+            </div>
+            <div id="employer-profile-checklist-panel" className="mt-4 space-y-2">
+              {employerChecklistItems.map((item, index) => (
+                <div
+                  key={item.label}
+                  className={`flex items-center justify-between rounded-xl border px-3 py-2.5 transition-colors ${item.completed
+                    ? "border-emerald-200 bg-emerald-50/80"
+                    : "border-slate-200 bg-slate-50/90"
+                    }`}
+                >
+                  <p className={`text-sm ${item.completed ? "font-semibold text-slate-900" : "text-slate-600"}`}>
+                    {index + 1}. {item.label}
+                  </p>
+                  {item.completed ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  ) : (
+                    <Circle className="h-4 w-4 shrink-0 text-slate-400" />
+                  )}
+                </div>
+              ))}
             </div>
           </div>
-          <div className="mt-4 space-y-2">
-            {employerChecklistItems.map((item, index) => (
-              <div
-                key={item.label}
-                className={`flex items-center justify-between rounded-xl border px-3 py-2.5 transition-colors ${item.completed
-                  ? "border-emerald-200 bg-emerald-50/80"
-                  : "border-slate-200 bg-slate-50/90"
-                  }`}
-              >
-                <p className={`text-sm ${item.completed ? "font-semibold text-slate-900" : "text-slate-600"}`}>
-                  {index + 1}. {item.label}
-                </p>
-                {item.completed ? (
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                ) : (
-                  <Circle className="h-4 w-4 text-slate-400" />
-                )}
-              </div>
-            ))}
-          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setProfileChecklistExpanded(true);
+              try {
+                localStorage.setItem(EMPLOYER_PROFILE_CHECKLIST_EXPANDED_KEY, "true");
+              } catch {
+              }
+            }}
+            className={`absolute bottom-0 left-0 flex h-14 w-14 items-center justify-center rounded-full border border-slate-300/80 bg-white text-slate-900 shadow-[0_18px_45px_rgba(15,23,42,0.16)] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40 cursor-pointer ${profileChecklistExpanded
+              ? "pointer-events-none z-0 scale-90 opacity-0"
+              : "pointer-events-auto z-20 scale-100 opacity-100"
+              }`}
+            aria-expanded="false"
+            aria-label="הצג רשימת השלמת פרופיל"
+            title="הצג רשימת השלמת פרופיל"
+          >
+            <ListChecks className="h-6 w-6" aria-hidden />
+            {employerChecklistCompletedCount < employerChecklistItems.length ? (
+              <span className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2146f5] px-1 text-[10px] font-bold leading-none text-white">
+                {employerChecklistItems.length - employerChecklistCompletedCount}
+              </span>
+            ) : null}
+          </button>
         </div>
       </div>
     </EmployerDashboardShell>
