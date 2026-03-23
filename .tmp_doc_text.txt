@@ -1,0 +1,403 @@
+
+# Clever – Website Copy Document
+### For developer reference: All content is in Hebrew (RTL). English notes explain structure only.
+### The site has ONE page with a toggle that switches between two modes: `employer` and `agent (candidate)`.
+
+---
+
+---
+
+# PAGE A — EMPLOYER MODE (`/employer`)
+> Displayed when toggle is set to "בעל עסק" (employer)
+
+---
+
+## `<header>` — Navbar
+> Sticky top bar. Shown on all pages.
+
+| Element | Type | Hebrew Content |
+|---|---|---|
+| Logo | `<img>` | clever. |
+| Nav link | `<a>` | יצירת קשר |
+| Button (outlined) | `<button>` | הרשמה |
+| Button (filled/primary) | `<button>` | התחברות |
+| Toggle label left | `<span>` | בעל עסק |
+| Toggle switch | `<button role="switch">` | — *(no text, interactive)* |
+| Toggle label right | `<span>` | סוכן |
+
+---
+
+## `<section id="hero">` — Hero Section
+> Full-screen dark navy background. Left side: visual mockup. Right side: text + CTA.
+
+| Element | Type | Hebrew Content |
+|---|---|---|
+| Pre-title / eyebrow | `<span>` | גם לחפש וגם לגייס |
+| Main headline | `<h1>` | אנשי מכירות במקום אחד |
+| Subheadline / description | `<p>` | הפלטפורמה היחידה שמחברת אותך ישר לאנשי המכירות שמתאימים לעסק שלך — עם אחוזי התאמה ברורים, שחוסכים לך זמן וכסף על מועמדים לא רלוונטיים. |
+| CTA button (primary, large) | `<button>` | פרסם מודעה |
+| Below-CTA caption | `<span>` | הדרך לאיש המכירות הבא שלך מתחילה עכשיו |
+| Search bar — dropdown 1 | `<button>` (dropdown trigger) | מה אתה מחפש? |
+| Search bar — dropdown 2 | `<button>` (dropdown trigger) | כמה ניסיון דרוש? |
+| Search bar — dropdown 3 | `<button>` (dropdown trigger) | אזור מגורים |
+
+---
+
+## `<section id="features">` — Features Cards Section
+> Light grey background. Section title at top. Row of 5 cards below, each with icon + heading + one-line description.
+
+| Element | Type | Hebrew Content |
+|---|---|---|
+| Section eyebrow | `<span>` | הכירו את Clever! |
+| Section title | `<h2>` | פתרונות גיוס חכמים ומדויקים |
+| **Card 1** — heading | `<h3>` | הגשת מועמדות אנונימית |
+| **Card 1** — body | `<p>` | הסוכנים מגישים את עצמם בלי שם ובלי פוליטיקה — אתה בוחר לפי כישורים בלבד. |
+| **Card 2** — heading | `<h3>` | סוכני מכירות בלבד |
+| **Card 2** — body | `<p>` | כל מי שנמצא בפלטפורמה הוא איש מכירות. אין בלבול, אין רעש — רק אנשי מכירות אמיתיים. |
+| **Card 3** — heading | `<h3>` | התרשמות ישירה |
+| **Card 3** — body | `<p>` | חלק מהסוכנים מעלים הקלטות עבודה — כשיש, אתה שומע אותם ממש לפני שמחליט להתקדם. |
+| **Card 4** — heading | `<h3>` | אבחון מועמד |
+| **Card 4** — body | `<p>` | סוכנים שבחרו לעבור אבחון מציגים פרופיל מקצועי מעמיק יותר — מה שמאפשר לך להשוות בין מועמדים בצורה מדויקת. |
+| **Card 5** — heading | `<h3>` | הצגת אחוזי התאמה למשרה |
+| **Card 5** — body | `<p>` | המערכת מחשבת ומציגה אחוז התאמה לכל מועמד — כך תסנן בשניות ולא בשעות. |
+
+---
+
+## `<section id="match">` — Match Score Section
+> Dark starfield background. Large heading on right. App screenshot mockup on left. CTA button below heading.
+
+| Element | Type | Hebrew Content |
+|---|---|---|
+| Section heading | `<h2>` | מצא את המועמדים שלך בקלות לפי אחוזי התאמה למשרה |
+| Description | `<p>` | גלה מועמדים שמתאימים בדיוק למשרה שפרסמת. אחוזי ההתאמה מאפשרים סינון מהיר ובחירה חכמה של הסוכן הנכון — הכל במקום אחד, ברור וממוקד. |
+| CTA button | `<button>` | הצטרפו עכשיו |
+
+---
+
+## `<section id="how-it-works">` — 3-Step Process Section
+> Light grey background. Section title at top center. 3 steps displayed with number + side label + description. Each step has a screenshot mockup.
+
+| Element | Type | Hebrew Content |
+|---|---|---|
+| Section eyebrow | `<span>` | אבחון מועמדים |
+| Section subtitle | `<h2>` | שחוסכים לך זמן, כסף ומאמץ. |
+| **Step 1** — number | `<span>` | 1 |
+| **Step 1** — side label (small bold) | `<h4>` | פרסמו תוך דקות |
+| **Step 1** — step name | `<h3>` | פרסם את המשרה שלך |
+| **Step 1** — description | `<p>` | מלאו את פרטי המשרה, הגדירו את הניסיון הנדרש, סוג הסוכן ואזור העבודה — ותוך כמה דקות המשרה עולה לאוויר ומגיעה לאנשי מכירות רלוונטיים. |
+| **Step 2** — number | `<span>` | 2 |
+| **Step 2** — side label | `<h4>` | רק מי שמתאים |
+| **Step 2** — step name | `<h3>` | קבלו מועמדים עם אחוזי התאמה |
+| **Step 2** — description | `<p>` | המערכת מציגה לכם מועמדים עם אחוז התאמה ברור לכל משרה. סוכנים שעברו אבחון או העלו הקלטות יוצגו עם מידע נוסף — מה שמאפשר לכם להשוות בין מועמדים בקלות. |
+| **Step 3** — number | `<span>` | 3 |
+| **Step 3** — side label | `<h4>` | מידע שמסייע לבחור נכון |
+| **Step 3** — step name | `<h3>` | החליטו בביטחון |
+| **Step 3** — description | `<p>` | כל פרופיל מוצג בצורה נקייה וברורה. כאשר סוכן בחר להעלות הקלטות או לעבור אבחון — תראו יותר. כך אתם בוחרים עם יותר ביטחון ופחות ניחושים. |
+
+---
+
+## `<section id="comparison">` — Comparison Table Section
+> Dark navy background. Heading + subtitle on right. Comparison table with 4 columns (Clever highlighted).
+
+| Element | Type | Hebrew Content |
+|---|---|---|
+| Section heading | `<h2>` | למה דווקא אצלנו? |
+| Section description | `<p>` | כל הכלים שצריך כדי לגייס את איש המכירות הנכון — בלי לבזבזת זמן על מי שלא מתאים. |
+| **Table header** — competitor 1 | `<th>` | אוולובוס |
+| **Table header** — competitor 2 | `<th>` | לינקדאין |
+| **Table header** — competitor 3 | `<th>` | פייסבוק |
+| **Table header** — Clever (highlighted column) | `<th>` | Clever *(logo image)* |
+| **Row 1** — label | `<td>` | איכות |
+| **Row 1** — competitor 1 | `<td>` | כל סוג מועמד |
+| **Row 1** — competitor 2 | `<td>` | ללא סינון לסוכנים |
+| **Row 1** — competitor 3 | `<td>` | ללא סינון |
+| **Row 1** — Clever | `<td>` | אנשי מכירות בלבד, מסוננים לפי התאמה |
+| **Row 2** — label | `<td>` | עלות |
+| **Row 2** — competitor 1 | `<td>` | מנוי גבוה |
+| **Row 2** — competitor 2 | `<td>` | עלות פרסום משתנה |
+| **Row 2** — competitor 3 | `<td>` | עלות פרסום בלבד |
+| **Row 2** — Clever | `<td>` | תשלום פר-משרה, ברור ומדויק |
+| **Row 3** — label | `<td>` | תמורה |
+| **Row 3** — competitor 1 | `<td>` | קורות חיים בלבד |
+| **Row 3** — competitor 2 | `<td>` | פרופיל כללי |
+| **Row 3** — competitor 3 | `<td>` | פנייה לא מסוננת |
+| **Row 3** — Clever | `<td>` | אחוזי התאמה + פרופיל מלא + הקלטות כשיש |
+| **Row 4** — label | `<td>` | שקיפות |
+| **Row 4** — competitor 1 | `<td>` | ראיון ראשון בעיוורון |
+| **Row 4** — competitor 2 | `<td>` | ראיון ראשון בעיוורון |
+| **Row 4** — competitor 3 | `<td>` | ראיון ראשון בעיוורון |
+| **Row 4** — Clever | `<td>` | רואים מה יש לפני שמתקשרים ✓ |
+| CTA button inside Clever column | `<button>` | הצטרפו אלינו עכשיו |
+| **Mobile comparison bar** — label 1 | `<span>` | עלות |
+| **Mobile comparison bar** — value 1 | `<span>` | תשלום ישיר, ללא הפתעות |
+| **Mobile comparison bar** — label 2 | `<span>` | איכות |
+| **Mobile comparison bar** — value 2 | `<span>` | אנשי מכירות בלבד |
+| **Mobile comparison bar** — label 3 | `<span>` | תמורה |
+| **Mobile comparison bar** — value 3 | `<span>` | פרופיל + אחוזי התאמה |
+| **Mobile comparison bar** — label 4 | `<span>` | שקיפות |
+| **Mobile comparison bar** — value 4 | `<span>` | מידע מלא לפני שמחליטים |
+
+---
+
+## `<section id="assessment">` — Assessment Feature Section
+> White/light background. Text block on left. Screenshot of assessment questionnaire UI on right.
+
+| Element | Type | Hebrew Content |
+|---|---|---|
+| Section eyebrow | `<span>` | אבחון מועמדים |
+| Section heading | `<h2>` | לדעת יותר — לפני שמתקשרים |
+| Description | `<p>` | סוכנים שבחרו לעבור אבחון מציגים פרופיל מקצועי שכולל את סגנון העבודה שלהם, חוזקות ותחומי התמחות. זה לא חובה — אבל כשיש אבחון, ההחלטה שלך קלה יותר ומבוססת הרבה יותר. |
+
+---
+
+## `<section id="faq">` — FAQ Section
+> Dark navy background. Accordion list of 7 questions.
+
+| Element | Type | Hebrew Content |
+|---|---|---|
+| Section heading | `<h2>` | שאלות נפוצות |
+| **Q1** — question | `<button>` (accordion trigger) | האם השימוש ב-Clever עולה כסף? |
+| **Q1** — answer | `<p>` (accordion content) | Clever פועל על בסיס תשלום פר-מודעה. אין מנוי חודשי מחייב — אתם משלמים רק כשאתם מפרסמים. |
+| **Q2** — question | `<button>` | כמה זמן לוקח לפרסם מודעה? |
+| **Q2** — answer | `<p>` | לאחר השלמת כל שדות החובה ואישור התשלום, המשרה עולה לאוויר באופן מיידי. |
+| **Q3** — question | `<button>` | האם אפשר לערוך את המשרה לאחר פרסום? |
+| **Q3** — answer | `<p>` | כן. ניתן לעדכן את פרטי המשרה גם לאחר הפרסום, בכפוף לכללי החבילה הפעילה. |
+| **Q4** — question | `<button>` | מה ההבדל בין סוכן עם אבחון לסוכן בלי? |
+| **Q4** — answer | `<p>` | סוכן שעבר אבחון מציג פרופיל מקצועי מעמיק יותר — כולל סגנון מכירה וחוזקות. זה נותן לכם יותר מידע לפני ההחלטה, אבל גם סוכנים ללא אבחון מופיעים עם אחוזי התאמה. |
+| **Q5** — question | `<button>` | האם כל הסוכנים מעלים הקלטות? |
+| **Q5** — answer | `<p>` | לא — הקלטות הן רשות. סוכנים שבחרו להעלות יוצגו עם אינדיקציה ברורה, כך שתוכלו לסנן לפי זה אם זה חשוב לכם. |
+| **Q6** — question | `<button>` | האם אפשר לנהל את הגיוס עם עוד אנשים? |
+| **Q6** — answer | `<p>` | כן. אפשר להוסיף משתמשים נוספים ולנהל תהליך גיוס משותף מתוך אותו חשבון חברה. |
+| **Q7** — question | `<button>` | מה קורה למשרות כשהחבילה מסתיימת? |
+| **Q7** — answer | `<p>` | המשרות הקיימות נשארות זמינות לצפייה לפי הגדרות המערכת, ופרסום חדש ידרוש חידוש חבילה. |
+
+---
+
+## `<section id="cta-bottom">` — Bottom CTA Banner
+> Dark navy/gradient background. Centered text. App mockup images on left and right sides.
+
+| Element | Type | Hebrew Content |
+|---|---|---|
+| Heading line 1 | `<h2>` (first line) | איש המכירות הבא שלך |
+| Heading line 2 | `<h2>` (second line, bold) | במרחק מודעה אחת |
+| Description | `<p>` | לא עוד מעבר בין אינספור קורות חיים. קבלו רק מועמדים מסוננים עם אחוזי התאמה ברורים — בדיוק לצרכים של העסק שלך. |
+| CTA button (primary, large) | `<button>` | פרסם מודעה עכשיו |
+
+---
+
+## `<footer>` — Footer
+> Dark background. Logo + tagline on right. 4 link columns. Social icons. Copyright.
+
+| Element | Type | Hebrew Content |
+|---|---|---|
+| Logo | `<img>` | clever. |
+| Tagline | `<p>` | *(short brand description — to be written by client)* |
+| Social — YouTube | `<a>` | YouTube |
+| Social — Instagram | `<a>` | Instagram |
+| Social — TikTok | `<a>` | TikTok |
+| Social — Facebook | `<a>` | Facebook |
+| **Column 1** — label | `<h4>` | קישורים |
+| **Column 1** — link 1 | `<a>` | כל סוכני המכירות |
+| **Column 1** — link 2 | `<a>` | המשרות שלי |
+| **Column 1** — link 3 | `<a>` | Clever - המערכת |
+| **Column 1** — link 4 | `<a>` | כל המועמדים |
+| **Column 2** — label | `<h4>` | סוגי סוכני מכירות |
+| **Column 2** — link 1 | `<a>` | סוכן מכירות טלפוני |
+| **Column 2** — link 2 | `<a>` | סוכן מכירות שטח |
+| **Column 2** — link 3 | `<a>` | סוכן מכירות פרונטלי |
+| **Column 2** — link 4 | `<a>` | סוכן מכירות אונליין |
+| **Column 3** — label | `<h4>` | מדיניות |
+| **Column 3** — link 1 | `<a>` | נגישות |
+| **Column 3** — link 2 | `<a>` | פרטיות |
+| **Column 3** — link 3 | `<a>` | תנאי שימוש |
+| **Column 4** — label | `<h4>` | עוד |
+| **Column 4** — link 1 | `<a>` | שאלות נפוצות |
+| **Column 4** — link 2 | `<a>` | יצירת קשר |
+| Copyright | `<span>` | © 2025 Clever |
+
+---
+---
+
+# PAGE B — AGENT / CANDIDATE MODE (toggle: "סוכן")
+> Displayed when toggle is switched to "סוכן". Same page structure as employer — only content changes. Sections that are identical to employer are marked below.
+
+---
+
+## `<header>` — Navbar
+> **Same as employer.** Toggle label changes active state only.
+
+---
+
+## `<section id="hero">` — Hero Section
+> Same layout as employer hero. Image on left changes to male candidate with sales performance chart.
+
+| Element | Type | Hebrew Content |
+|---|---|---|
+| Pre-title / eyebrow | `<span>` | גם לחפש וגם למצוא |
+| Main headline | `<h1>` | את המשרה הבאה שלך במקום אחד |
+| Subheadline | `<p>` | הפלטפורמה שמביאה לך הצעות עבודה שמתאימות לך — לפי הכישורים שלך, סגנון המכירה שלך ואזור העבודה שלך. |
+| CTA button (primary, large) | `<button>` | חפש משרה |
+| Below-CTA caption | `<span>` | הדרך למשרה הבאה מתחילה עכשיו |
+| Search bar — dropdown 1 | `<button>` (dropdown trigger) | סוג הסוכן |
+| Search bar — dropdown 2 | `<button>` (dropdown trigger) | סוג לידים |
+| Search bar — dropdown 3 | `<button>` (dropdown trigger) | סוג קהל |
+
+---
+
+## `<section id="features">` — Features Cards Section
+> **Same layout as employer.** 5 cards. Only card content changes.
+
+| Element | Type | Hebrew Content |
+|---|---|---|
+| Section eyebrow | `<span>` | הכירו את Clever! |
+| Section title | `<h2>` | פתרונות גיוס חכמים ומדויקים |
+| **Card 1** — heading | `<h3>` | הגשת מועמדות אנונימית |
+| **Card 1** — body | `<p>` | הגש את עצמך בלי לחשוף פרטים מיותרים — תתקבל על בסיס כישורים בלבד, לא על בסיס שם או היכרויות. |
+| **Card 2** — heading | `<h3>` | משרות מכירות בלבד |
+| **Card 2** — body | `<p>` | כל המשרות בפלטפורמה הן במכירות. אין בלבול, אין משרות לא רלוונטיות — רק הזדמנויות שמתאימות לך. |
+| **Card 3** — heading | `<h3>` | התרשמות ישירה |
+| **Card 3** — body | `<p>` | רוצה לבלוט? העלה הקלטת שיחה שמייצגת אותך — מעסיקים שרואים אותך כבר יודעים למה הם רוצים לדבר איתך. |
+| **Card 4** — heading | `<h3>` | אבחון מועמד |
+| **Card 4** — body | `<p>` | בחר לעבור אבחון מקצועי קצר ותציג למעסיקים פרופיל מעמיק יותר — הכישורים, החוזקות וסגנון המכירה שלך, בצורה מסודרת. |
+| **Card 5** — heading | `<h3>` | ראה את אחוזי ההתאמה שלך לכל משרה |
+| **Card 5** — body | `<p>` | עוד לפני שאתה מגיש — תראה כמה אתה מתאים. כך תשקיע את הזמן שלך רק איפה שיש סיכוי אמיתי. |
+
+---
+
+## `<section id="match">` — Match Score Section
+> **Same layout as employer.**
+
+| Element | Type | Hebrew Content |
+|---|---|---|
+| Section heading | `<h2>` | מצא את המשרות שמתאימות לך לפי אחוזי התאמה |
+| Description | `<p>` | גלה הצעות עבודה שמתאימות לפרופיל שלך, עם אחוזי התאמה שמאפשרים לך להתמקד ולהגיש רק על מה שרלוונטי — הכל במקום אחד, ברור וממוקד. |
+| CTA button | `<button>` | הצטרפו עכשיו |
+
+---
+
+## `<section id="how-it-works">` — 3-Step Process Section
+> **Same layout as employer.** Step content changes.
+
+| Element | Type | Hebrew Content |
+|---|---|---|
+| Section eyebrow | `<span>` | אבחון מועמדים |
+| Section subtitle | `<h2>` | שחוסכים לך זמן, כסף ומאמץ. |
+| **Step 1** — number | `<span>` | 1 |
+| **Step 1** — side label | `<h4>` | פרופיל שמדבר בשמך |
+| **Step 1** — step name | `<h3>` | הירשם ובנה פרופיל |
+| **Step 1** — description | `<p>` | מלא פרטים בסיסיים על הניסיון שלך, סוג הלידים שאתה עובד איתם וסוג הקהל שאתה מוכר לו — תוך כמה דקות יש לך פרופיל פעיל. |
+| **Step 2** — number | `<span>` | 2 |
+| **Step 2** — side label | `<h4>` | אתה מחליט כמה להציג |
+| **Step 2** — step name | `<h3>` | בחר איך להציג את עצמך |
+| **Step 2** — description | `<p>` | רוצה לבלוט? עבור אבחון קצר, העלה הקלטת שיחה, או שניהם. רוצה להישאר פשוט? גם זה בסדר — אחוזי ההתאמה עובדים לכולם. |
+| **Step 3** — number | `<span>` | 3 |
+| **Step 3** — side label | `<h4>` | הם מגיעים אליך |
+| **Step 3** — step name | `<h3>` | קבל פניות ממעסיקים מתאימים |
+| **Step 3** — description | `<p>` | מעסיקים שפרסמו משרה רלוונטית רואים את הפרופיל שלך ופונים. אתה לא רץ אחרי עבודה — ההצעות הנכונות מגיעות אליך. |
+
+---
+
+## `<section id="comparison">` — Comparison Table Section
+> **Same layout as employer.** Content changes.
+
+| Element | Type | Hebrew Content |
+|---|---|---|
+| Section heading | `<h2>` | למה דווקא אצלנו? |
+| Section description | `<p>` | פלטפורמה שבנויה בשביל אנשי מכירות — לא בשביל כולם. |
+| **Row 1** — label | `<td>` | איכות |
+| **Row 1** — competitor 1 | `<td>` | משרות מכל סוג |
+| **Row 1** — competitor 2 | `<td>` | חיפוש כללי |
+| **Row 1** — competitor 3 | `<td>` | קבוצות לא מסוננות |
+| **Row 1** — Clever | `<td>` | רק משרות מכירות רלוונטיות |
+| **Row 2** — label | `<td>` | עלות |
+| **Row 2** — competitor 1 | `<td>` | חלקי |
+| **Row 2** — competitor 2 | `<td>` | חינם / פרימיום |
+| **Row 2** — competitor 3 | `<td>` | חינם |
+| **Row 2** — Clever | `<td>` | חינמי לחלוטין לסוכנים |
+| **Row 3** — label | `<td>` | תמורה |
+| **Row 3** — competitor 1 | `<td>` | קורות חיים בלבד |
+| **Row 3** — competitor 2 | `<td>` | פרופיל כללי |
+| **Row 3** — competitor 3 | `<td>` | פוסט / קישור |
+| **Row 3** — Clever | `<td>` | אחוזי התאמה + כלים לבלוט |
+| **Row 4** — label | `<td>` | שקיפות |
+| **Row 4** — competitor 1 | `<td>` | לא ידוע |
+| **Row 4** — competitor 2 | `<td>` | לא ידוע |
+| **Row 4** — competitor 3 | `<td>` | לא ידוע |
+| **Row 4** — Clever | `<td>` | ראה כמה אתה מתאים לכל משרה לפני שמגיש ✓ |
+| CTA button inside Clever column | `<button>` | הצטרפו אלינו עכשיו |
+| **Mobile comparison bar** — label 1 | `<span>` | עלות |
+| **Mobile comparison bar** — value 1 | `<span>` | חינמי לסוכנים לחלוטין |
+| **Mobile comparison bar** — label 2 | `<span>` | איכות |
+| **Mobile comparison bar** — value 2 | `<span>` | משרות מכירות בלבד |
+| **Mobile comparison bar** — label 3 | `<span>` | תמורה |
+| **Mobile comparison bar** — value 3 | `<span>` | פרופיל + אחוזי התאמה + כלים לבלוט |
+| **Mobile comparison bar** — label 4 | `<span>` | שקיפות |
+| **Mobile comparison bar** — value 4 | `<span>` | ראה את ציון ההתאמה שלך מראש |
+
+---
+
+## `<section id="assessment">` — Assessment Section
+> **Same layout as employer.** Content changes.
+
+| Element | Type | Hebrew Content |
+|---|---|---|
+| Section eyebrow | `<span>` | אבחון מועמדים |
+| Section heading | `<h2>` | רוצה שמעסיקים יכירו אותך טוב יותר? זה הכלי שלך |
+| Description | `<p>` | האבחון הוא אופציונלי — אבל סוכנים שבחרו לעבור אותו מציגים פרופיל מקצועי מעמיק יותר. תוך כמה דקות אתה מסכם את סגנון העבודה שלך, תחומי ההתמחות שלך וסוג הקהל שאתה הכי חזק איתו — ומעסיקים רואים את זה בצורה מסודרת. |
+
+---
+
+## `<section id="faq">` — FAQ Section
+> **Same layout as employer.** Questions change.
+
+| Element | Type | Hebrew Content |
+|---|---|---|
+| Section heading | `<h2>` | שאלות נפוצות |
+| **Q1** — question | `<button>` | האם השימוש ב-Clever עולה כסף לסוכן? |
+| **Q1** — answer | `<p>` | לא. הרשמה ושימוש ב-Clever הם חינמיים לחלוטין עבור סוכני מכירות. |
+| **Q2** — question | `<button>` | האם אני חייב לעבור אבחון? |
+| **Q2** — answer | `<p>` | לא. האבחון הוא רשות לחלוטין. סוכנים שבחרו לעבור אותו מציגים פרופיל עשיר יותר — אך גם ללא אבחון תוצג עם אחוזי התאמה רלוונטיים. |
+| **Q3** — question | `<button>` | האם אני חייב להעלות הקלטות? |
+| **Q3** — answer | `<p>` | לא. הקלטות הן אופציונליות לחלוטין. אם בחרת להעלות — תבלוט. אם לא — הפרופיל שלך עדיין עובד. |
+| **Q4** — question | `<button>` | מה אחוז ההתאמה מייצג? |
+| **Q4** — answer | `<p>` | אחוז ההתאמה מחושב לפי ניסיון, התמחות ואזור עבודה ביחס לדרישות המשרה הספציפית. |
+| **Q5** — question | `<button>` | האם המידע שלי גלוי לכולם? |
+| **Q5** — answer | `<p>` | ניתן להגיש מועמדות באופן אנונימי — הפרטים המזהים שלך לא יוצגו עד שתחליט להתקדם עם מעסיק. |
+| **Q6** — question | `<button>` | מה קורה אחרי שמעסיק מוצא אותי? |
+| **Q6** — answer | `<p>` | המעסיק פונה אליך דרך המערכת. אתה מחליט אם להתקדם — ללא לחץ. |
+| **Q7** — question | `<button>` | האם אפשר לעדכן את הפרופיל בהמשך? |
+| **Q7** — answer | `<p>` | כן. ניתן לעדכן את פרטי הפרופיל, להוסיף הקלטות ולערוך את הפרטים בכל עת. |
+
+---
+
+## `<section id="cta-bottom">` — Bottom CTA Banner
+> **Same layout as employer.** Content changes.
+
+| Element | Type | Hebrew Content |
+|---|---|---|
+| Heading line 1 | `<h2>` (first line) | המשרה הבאה שלך |
+| Heading line 2 | `<h2>` (second line, bold) | במרחק פרופיל אחד |
+| Description | `<p>` | לא עוד שליחת קורות חיים לאין-סוף. הירשם בחינם, הצג את עצמך כמו שנוח לך — ותן למעסיקים הנכונים למצוא אותך. |
+| CTA button (primary, large) | `<button>` | הצטרפו עכשיו בחינם |
+
+---
+
+## `<footer>` — Footer
+> **Identical to employer footer.**
+
+---
+
+## Developer Notes
+
+> **Toggle behavior:** When user clicks the toggle switch, all section content that differs between modes should swap. Sections marked "Same layout as employer" share identical structure — only the text strings change. Consider using a single component with conditional content based on `mode: 'employer' | 'agent'`.
+
+> **Text direction:** All Hebrew content is RTL. Set `dir="rtl"` on `<html>` or at the page level.
+
+> **Fonts:** Hebrew requires a font that supports the Hebrew character set (e.g. Rubik, Assistant, or Heebo from Google Fonts).
+
+> **CTA buttons:** Primary buttons are filled blue. Secondary/outline buttons have a border only. The bottom CTA section has one large full-width button on mobile.
+
+> **FAQ accordion:** Each `<button>` toggles the visibility of its adjacent `<p>` answer. Only one answer should be open at a time.
+
+> **Comparison table:** On mobile, replace the full table with the "השוואה מהירה" (quick comparison) bar — a simplified list of 4 label/value rows for the Clever column only.
+

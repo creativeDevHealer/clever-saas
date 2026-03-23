@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -68,11 +68,72 @@ const faqs: FaqItem[] = [
 
 const compareHeaders = ["אוולובוס", "לינקדאין", "פייסבוק"] as const;
 
-const compareRows = [
-  { label: "עלות", cells: ["לורם איפסום לורם", "לורם איפסום לורם", "לורם איפסום לורם"] },
-  { label: "איכות", cells: ["לורם איפסום לורם", "לורם איפסום לורם", "לורם איפסום לורם"] },
-  { label: "תמורה", cells: ["לורם איפסום לורם", "לורם איפסום לורם", "לורם איפסום לורם"] },
-  { label: "איכות", cells: ["לורם איפסום לורם", "לורם איפסום לורם", "לורם איפסום לורם"] },
+type CompareTableRow = {
+  label: string;
+  cells: [string, string, string];
+  clever: string;
+};
+
+const compareRowsEmployer: CompareTableRow[] = [
+  {
+    label: "איכות",
+    cells: ["כל סוג מועמד", "ללא סינון לסוכנים", "ללא סינון"],
+    clever: "אנשי מכירות בלבד, מסוננים לפי התאמה",
+  },
+  {
+    label: "עלות",
+    cells: ["מנוי גבוה", "עלות פרסום משתנה", "עלות פרסום בלבד"],
+    clever: "תשלום פר-משרה, ברור ומדויק",
+  },
+  {
+    label: "תמורה",
+    cells: ["קורות חיים בלבד", "פרופיל כללי", "פנייה לא מסוננת"],
+    clever: "אחוזי התאמה + פרופיל מלא + הקלטות כשיש",
+  },
+  {
+    label: "שקיפות",
+    cells: ["ראיון ראשון בעיוורון", "ראיון ראשון בעיוורון", "ראיון ראשון בעיוורון"],
+    clever: "רואים מה יש לפני שמתקשרים",
+  },
+];
+
+const compareRowsAgent: CompareTableRow[] = [
+  {
+    label: "איכות",
+    cells: ["משרות מכל סוג", "חיפוש כללי", "קבוצות לא מסוננות"],
+    clever: "רק משרות מכירות רלוונטיות",
+  },
+  {
+    label: "עלות",
+    cells: ["חלקי", "חינם / פרימיום", "חינם"],
+    clever: "חינמי לחלוטין לסוכנים",
+  },
+  {
+    label: "תמורה",
+    cells: ["קורות חיים בלבד", "פרופיל כללי", "פוסט / קישור"],
+    clever: "אחוזי התאמה + כלים לבלוט",
+  },
+  {
+    label: "שקיפות",
+    cells: ["לא ידוע", "לא ידוע", "לא ידוע"],
+    clever: "ראה כמה אתה מתאים לכל משרה לפני שמגיש",
+  },
+];
+
+type MobileCompareRow = { label: string; value: string };
+
+const mobileCompareEmployer: MobileCompareRow[] = [
+  { label: "עלות", value: "תשלום ישיר, ללא הפתעות" },
+  { label: "איכות", value: "אנשי מכירות בלבד" },
+  { label: "תמורה", value: "פרופיל + אחוזי התאמה" },
+  { label: "שקיפות", value: "מידע מלא לפני שמחליטים" },
+];
+
+const mobileCompareAgent: MobileCompareRow[] = [
+  { label: "עלות", value: "חינמי לסוכנים לחלוטין" },
+  { label: "איכות", value: "משרות מכירות בלבד" },
+  { label: "תמורה", value: "פרופיל + אחוזי התאמה + כלים לבלוט" },
+  { label: "שקיפות", value: "ראה את ציון ההתאמה שלך מראש" },
 ];
 
 const heroAgentTypeOptions = [
@@ -158,6 +219,11 @@ export default function LandingPage({
   const router = useRouter();
   const [openFaqIndexes, setOpenFaqIndexes] = useState<number[]>([0]);
   const [selectedRole, setSelectedRole] = useState<"agent" | "business">(variant === "employer" ? "business" : "agent");
+
+  const compareRows =
+    selectedRole === "business" ? compareRowsEmployer : compareRowsAgent;
+  const mobileCompareRows =
+    selectedRole === "business" ? mobileCompareEmployer : mobileCompareAgent;
 
   const [heroAudienceType, setHeroAudienceType] = useState("");
   const [heroLeadType, setHeroLeadType] = useState("");
@@ -988,8 +1054,13 @@ export default function LandingPage({
               למה דווקא אצלנו?
             </h2>
             <p className="mt-4 text-[14px] min-[670px]:text-[18px] font-light text-[#D3D7EF] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
-              גלו מועמדים שמתאימים בדיוק למשרה שלכם, עם אחוזי התאמה שמאפשרים סינון מהיר
-              ובחירה חכמה של הסוכן הנכון – הכל במקום אחד, ברור וממוקד.
+              {selectedRole === "agent" ? (
+                <>פלטפורמה שבנויה בשביל אנשי מכירות — לא בשביל כולם.</>
+              ) : (
+                <>
+                  כל הכלים שצריך כדי לגייס את איש המכירות הנכון — בלי לבזבז זמן על מי שלא מתאים.
+                </>
+              )}
             </p>
           </div>
 
@@ -1003,7 +1074,9 @@ export default function LandingPage({
                     </p>
                   ))}
                   <div />
-                  <p className="faq-title-semibold text-right text-[18px] leading-[40px] text-white sm:text-[20px] sm:leading-[48px] lg:text-[20px] lg:leading-[58px]">איכות</p>
+                  <p className="faq-title-semibold text-right text-[18px] leading-[40px] text-white sm:text-[20px] sm:leading-[48px] lg:text-[20px] lg:leading-[58px]" aria-hidden="true">
+                    &nbsp;
+                  </p>
                 </div>
 
                 <div>
@@ -1015,7 +1088,7 @@ export default function LandingPage({
                       {row.cells.map((cell, cellIndex) => (
                         <p
                           key={`compare-cell-${rowIndex}-${cellIndex}`}
-                          className="footer-title-regular whitespace-nowrap font-light text-center text-[20px] leading-[24px] text-[#E4E7F7]"
+                          className="footer-title-regular whitespace-normal font-light text-center text-[18px] leading-[24px] text-[#E4E7F7] sm:text-[20px]"
                         >
                           {cell}
                         </p>
@@ -1037,12 +1110,12 @@ export default function LandingPage({
                 >
                   <Image src="/images/logo-white.svg" alt="logo-white" width={127} height={30} className="mr-0 h-8 w-auto" />
                   <div className="mt-[60px] sm:mt-[68px] lg:mt-[66px]">
-                    {compareRows.map((_, idx) => (
-                      <div key={`highlight-row-${idx}`} className="flex h-[92px] items-center justify-between">
-                        <span className="footer-title-regular whitespace-nowrap text-[24px] leading-[26px] text-white">
-                          לורם איפסום לורם
+                    {compareRows.map((row, idx) => (
+                      <div key={`highlight-row-${idx}`} className="flex h-[92px] items-center justify-between gap-3">
+                        <span className="footer-title-regular whitespace-normal text-right text-[17px] leading-[22px] text-white sm:text-[20px] sm:leading-[26px]">
+                          {row.clever}
                         </span>
-                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-full border-2 border-[#75DBE1] bg-[#10A397] text-white">
+                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#75DBE1] bg-[#10A397] text-white">
                           <Check className="h-5 w-5" strokeWidth={3} />
                         </span>
                       </div>
@@ -1059,15 +1132,15 @@ export default function LandingPage({
             </div>
           </div>
 
-          <div className="hidden mt-10 rounded-2xl border border-white/20 bg-white/5 p-5 lg:hidden scroll-animate" data-animation="fade-up" style={{ animationDelay: "300ms" }}>
+          <div className="mt-10 block rounded-2xl border border-white/20 bg-white/5 p-5 lg:hidden scroll-animate" data-animation="fade-up" style={{ animationDelay: "300ms" }}>
             <p className="faq-title-semibold text-center text-2xl text-white">השוואה מהירה</p>
             <div className="mt-5 space-y-4">
-              {compareRows.map((row, idx) => (
+              {mobileCompareRows.map((row, idx) => (
                 <div key={`mobile-row-${idx}`} className="rounded-xl border border-white/15 bg-white/5 p-4 scroll-animate" data-animation="fade-up" style={{ animationDelay: `${400 + idx * 100}ms` }}>
                   <p className="faq-title-semibold text-right text-lg text-[#E8EBFA]">{row.label}</p>
-                  <div className="mt-2 flex items-center justify-between">
-                    <p className="footer-title-regular text-base text-[#D8DCF2]">לורם איפסום לורם</p>
-                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#10A397] text-white">
+                  <div className="mt-2 flex items-center justify-between gap-3">
+                    <p className="footer-title-regular text-right text-base text-[#D8DCF2]">{row.value}</p>
+                    <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#10A397] text-white">
                       <Check className="h-4 w-4" strokeWidth={3} />
                     </span>
                   </div>
