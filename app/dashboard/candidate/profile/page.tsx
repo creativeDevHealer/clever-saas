@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Check, Loader2, FileEdit, Trash2, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Award, Camera, Check, Loader2, FileEdit, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { MultiSelect } from "@/app/components/MultiSelect";
@@ -77,7 +78,41 @@ const emptyHistoryForm = {
   roleTitle: "",
 };
 
+const addMonths = (date: Date, months: number) => {
+  const result = new Date(date);
+  const dayOfMonth = result.getDate();
+  result.setDate(1);
+  result.setMonth(result.getMonth() + months);
+  const maxDay = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate();
+  result.setDate(Math.min(dayOfMonth, maxDay));
+  return result;
+};
+
+const getRemainingMonthsDays = (now: Date, target: Date) => {
+  if (target <= now) {
+    return { months: 0, days: 0 };
+  }
+
+  let cursor = new Date(now);
+  let months = 0;
+
+  while (true) {
+    const next = addMonths(cursor, 1);
+    if (next <= target) {
+      months += 1;
+      cursor = next;
+      continue;
+    }
+    break;
+  }
+
+  const msPerDay = 24 * 60 * 60 * 1000;
+  const days = Math.max(0, Math.ceil((target.getTime() - cursor.getTime()) / msPerDay));
+  return { months, days };
+};
+
 export default function CandidateProfilePage() {
+  const router = useRouter();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
@@ -103,6 +138,11 @@ export default function CandidateProfilePage() {
   const [deleteHistoryConfirmId, setDeleteHistoryConfirmId] = useState<string | null>(null);
   const [deleteHistoryConfirmVisible, setDeleteHistoryConfirmVisible] = useState(false);
   const [currentEmployerAnonymous, setCurrentEmployerAnonymous] = useState(false);
+  const [assessmentStatus, setAssessmentStatus] = useState<"NOT_STARTED" | "PASSED" | "FAILED">(
+    "NOT_STARTED",
+  );
+  const [assessmentFailedAt, setAssessmentFailedAt] = useState<string | null>(null);
+  const [assessmentRetakeAvailableAt, setAssessmentRetakeAvailableAt] = useState<string | null>(null);
   const [profilePictureUrl, setProfilePictureUrl] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const initialHistoryIdsRef = useRef<Set<string>>(new Set());
@@ -113,6 +153,47 @@ export default function CandidateProfilePage() {
     () => historyEntries.some((e) => e.isCurrent),
     [historyEntries],
   );
+  const assessmentNextAvailableAt = useMemo(() => {
+    if (assessmentStatus !== "FAILED") {
+      return null;
+    }
+    if (assessmentRetakeAvailableAt) {
+      const availableDate = new Date(assessmentRetakeAvailableAt);
+      if (!Number.isNaN(availableDate.getTime())) {
+        return availableDate;
+      }
+    }
+    if (assessmentFailedAt) {
+      const failedDate = new Date(assessmentFailedAt);
+      if (!Number.isNaN(failedDate.getTime())) {
+        return addMonths(failedDate, 3);
+      }
+    }
+    return null;
+  }, [assessmentStatus, assessmentFailedAt, assessmentRetakeAvailableAt]);
+  const assessmentCooldownActive = useMemo(() => {
+    if (!assessmentNextAvailableAt) {
+      return false;
+    }
+    return assessmentNextAvailableAt.getTime() > Date.now();
+  }, [assessmentNextAvailableAt]);
+  const assessmentRemainingLabel = useMemo(() => {
+    if (!assessmentCooldownActive || !assessmentNextAvailableAt) {
+      return "";
+    }
+    const remaining = getRemainingMonthsDays(new Date(), assessmentNextAvailableAt);
+    return `${remaining.months} months ${remaining.days} days`;
+  }, [assessmentCooldownActive, assessmentNextAvailableAt]);
+  const assessmentStatusBadge = useMemo(() => {
+    switch (assessmentStatus) {
+      case "PASSED":
+        return { label: "Passed", className: "border-emerald-200 bg-emerald-50 text-emerald-800" };
+      case "FAILED":
+        return { label: "Failed", className: "border-rose-200 bg-rose-50 text-rose-800" };
+      default:
+        return { label: "Not started", className: "border-slate-200 bg-white text-slate-700" };
+    }
+  }, [assessmentStatus]);
 
   const getProfileSnapshot = () =>
     JSON.stringify({
@@ -219,6 +300,9 @@ export default function CandidateProfilePage() {
             profilePictureUrl?: string | null;
             candidateBenefitsPerks?: string | null;
             currentEmployerAnonymous?: boolean | null;
+            assessmentStatus?: "NOT_STARTED" | "PASSED" | "FAILED" | null;
+            assessmentFailedAt?: string | null;
+            assessmentRetakeAvailableAt?: string | null;
           };
           user?: {
             firstName?: string | null;
@@ -267,6 +351,9 @@ export default function CandidateProfilePage() {
         const benefitsPerks = candidate.candidateBenefitsPerks ?? null;
         setCandidateBenefitsPerks(parseMultiSelect(benefitsPerks));
         setCurrentEmployerAnonymous(Boolean(candidate.currentEmployerAnonymous));
+        setAssessmentStatus(candidate.assessmentStatus ?? "NOT_STARTED");
+        setAssessmentFailedAt(candidate.assessmentFailedAt ?? null);
+        setAssessmentRetakeAvailableAt(candidate.assessmentRetakeAvailableAt ?? null);
         const u = payload.user;
         if (u) {
           setFirstName(u.firstName ?? "");
@@ -824,6 +911,14 @@ export default function CandidateProfilePage() {
                     <span className="text-lg font-medium text-slate-400">Photo</span>
                   </div>
                 )}
+                {assessmentStatus === "PASSED" ? (
+                  <span
+                    className="absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-[#2146f5] to-[#4f7cff] shadow-md"
+                    title="Blue Badge — Professional Sales Assessment passed (display only)"
+                  >
+                    <Award className="h-4 w-4 text-white" aria-hidden />
+                  </span>
+                ) : null}
               </div>
               <button
                 type="button"
@@ -840,7 +935,7 @@ export default function CandidateProfilePage() {
                     e.stopPropagation();
                     setProfilePictureUrl("");
                   }}
-                  className="absolute -top-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-slate-600 shadow-md transition-all hover:scale-110 hover:bg-slate-300 cursor-pointer"
+                  className="absolute top-0 right-0 flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-slate-600 shadow-md transition-all hover:scale-110 hover:bg-slate-300 cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -1045,7 +1140,6 @@ export default function CandidateProfilePage() {
               {historyError}
             </div>
           ) : null}
-
           {hasCurrentEmployment ? (
             <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-[#F6F8FC] p-4">
               <input
@@ -1407,6 +1501,51 @@ export default function CandidateProfilePage() {
                   </div>
                 );
               })}
+            </div>
+          </div>
+        </section>
+
+        <section className="mt-4 overflow-hidden rounded-2xl border border-[#2146f5]/30 bg-gradient-to-br from-[#eef2ff] via-[#f8f9ff] to-white p-5 shadow-[0_10px_30px_rgba(33,70,245,0.08)]">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-3">
+              <span className="inline-flex items-center rounded-full border border-[#2146f5]/20 bg-white px-3 py-1 text-xs font-semibold text-[#2146f5]">
+                Candidate exclusive
+              </span>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-base font-semibold text-slate-900">Professional Sales Assessment</p>
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${assessmentStatusBadge.className}`}
+                  >
+                    {assessmentStatusBadge.label}
+                  </span>
+                </div>
+                <p className="mt-1 max-w-2xl text-sm text-slate-600">
+                  Take this assessment from your profile to verify your sales capability. <br />
+                  Passing the assessment unlocks the Blue Badge on your candidate profile.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={assessmentCooldownActive}
+              onClick={() => {
+                if (assessmentCooldownActive) return;
+                router.push("/dashboard/candidate/assessment");
+              }}
+              className={`rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition ${assessmentCooldownActive
+                ? "cursor-not-allowed bg-slate-400"
+                : "cursor-pointer bg-[#2146f5] hover:bg-[#1b39c7]"
+                }`}
+            >
+              {assessmentStatus === "PASSED" ? "View assessment" : "Start assessment"}
+            </button>
+          </div>
+          <div className="mt-4">
+            <div className="rounded-xl border border-[#2146f5]/20 bg-white/90 px-3 py-2 text-xs font-medium text-slate-700">
+              {assessmentCooldownActive
+                ? `Available again in: ${assessmentRemainingLabel}`
+                : "Availability: Once every 3 months"}
             </div>
           </div>
         </section>

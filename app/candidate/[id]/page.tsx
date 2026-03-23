@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Award } from "lucide-react";
 import {
   AVAILABILITY_OPTIONS,
   EMPLOYMENT_SCOPE_OPTIONS,
@@ -65,6 +65,7 @@ type CandidateDetails = {
     proactivityScore: number | null;
     resilienceScore: number | null;
   } | null;
+  professionalSalesBlueBadge?: boolean;
 };
 
 export default function CandidatePublicProfilePage() {
@@ -164,19 +165,40 @@ export default function CandidatePublicProfilePage() {
         <div className="rounded-2xl border border-slate-200 bg-white p-6">
           <div className="flex items-start gap-4">
             {candidate.profilePictureUrl ? (
-              <div className="h-20 w-20 rounded-full overflow-hidden border-2 border-slate-200 flex-shrink-0">
-                <img
-                  src={candidate.profilePictureUrl}
-                  alt={candidate.fullName}
-                  className="h-full w-full object-cover"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).style.display = "none";
-                  }}
-                />
+              <div className="relative h-20 w-20 flex-shrink-0">
+                <div className="h-20 w-20 rounded-full overflow-hidden border-2 border-slate-200">
+                  <img
+                    src={candidate.profilePictureUrl}
+                    alt={candidate.fullName}
+                    className="h-full w-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).style.display = "none";
+                    }}
+                  />
+                </div>
+                {candidate.professionalSalesBlueBadge ? (
+                  <span
+                    className="absolute -right-0.5 -top-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-[#2146f5] to-[#4f7cff] shadow-md"
+                    title="Professional Sales Assessment — Blue Badge"
+                  >
+                    <Award className="h-3.5 w-3.5 text-white" aria-hidden />
+                  </span>
+                ) : null}
               </div>
             ) : null}
             <div className="flex-1 min-w-0">
-              <h1 className="text-2xl font-semibold text-slate-900">{candidate.fullName}</h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl font-semibold text-slate-900">{candidate.fullName}</h1>
+                {candidate.professionalSalesBlueBadge && !candidate.profilePictureUrl ? (
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full border border-[#2146f5]/30 bg-[#eef2ff] px-2.5 py-0.5 text-xs font-semibold text-[#2146f5]"
+                    title="Professional Sales Assessment — Blue Badge"
+                  >
+                    <Award className="h-3.5 w-3.5" aria-hidden />
+                    Blue Badge
+                  </span>
+                ) : null}
+              </div>
               {candidate.appliedFor ? (
                 <p className="mt-1 text-sm text-slate-600">Applied for: {candidate.appliedFor}</p>
               ) : null}

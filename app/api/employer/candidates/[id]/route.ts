@@ -161,6 +161,7 @@ export async function GET(request: Request, { params }: Params) {
         fitPercent: match?.scorePercent ?? 0,
         applicationNote: application?.note ?? null,
         appliedFor: application?.job.title ?? null,
+        professionalSalesBlueBadge: candidate.assessmentStatus === "PASSED",
       },
     });
   } catch (error) {

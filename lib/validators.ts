@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { validateStaticProfessionalSalesAnswers } from "@/lib/static-professional-sales-assessment";
+
 export const registerSchema = z.object({
   fullName: z.string().min(2),
   email: z.email(),
@@ -200,16 +202,23 @@ export const messageSchema = z.object({
   body: z.string().min(1).max(2000),
 });
 
-export const assessmentSubmissionSchema = z.object({
-  answers: z
-    .array(
-      z.object({
-        questionId: z.number().int().positive(),
-        optionId: z.number().int().positive(),
-      }),
-    )
-    .min(1),
-});
+export const assessmentSubmissionSchema = z
+  .object({
+    answers: z
+      .array(
+        z.object({
+          questionId: z.number().int().min(1).max(15),
+          optionId: z.number().int().min(1).max(4),
+        }),
+      )
+      .length(15),
+  })
+  .superRefine((data, ctx) => {
+    const message = validateStaticProfessionalSalesAnswers(data.answers);
+    if (message) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message, path: ["answers"] });
+    }
+  });
 
 export const favoriteCandidateSchema = z.object({
   candidateId: z.string().min(1),

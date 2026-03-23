@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { Award, X } from "lucide-react";
 import { isPrivacyMaskString } from "@/lib/employer-candidate-privacy";
 
 function getInitials(name: string) {
@@ -43,6 +43,7 @@ export function CandidateProfileModalContent({ candidate }: { candidate: Record<
   const educationEndYear = candidate.educationEndYear as number | null | undefined;
   const employmentHistory = candidate.employmentHistory as Array<{ roleTitle?: string; companyName?: string; startYear?: number; endYear?: number | null }> | undefined;
   const assessment = candidate.assessment as { confidenceScore?: number | null; objectionHandlingScore?: number | null; proactivityScore?: number | null; resilienceScore?: number | null } | null | undefined;
+  const professionalSalesBlueBadge = Boolean(candidate.professionalSalesBlueBadge);
   const resumeUrl = candidate.resumeUrl as string | null | undefined;
   const coverLetterUrl = candidate.coverLetterUrl as string | null | undefined;
 
@@ -50,19 +51,37 @@ export function CandidateProfileModalContent({ candidate }: { candidate: Record<
     <div className="space-y-5" dir="rtl">
       <div className="flex items-center gap-4">
         {profilePictureUrl ? (
-          <img
-            src={profilePictureUrl}
-            alt={fullName ?? "Candidate"}
-            className="h-16 w-16 rounded-full object-cover border-2 border-slate-200"
-          />
+          <div className="relative h-16 w-16 shrink-0">
+            <img
+              src={profilePictureUrl}
+              alt={fullName ?? "Candidate"}
+              className="h-16 w-16 rounded-full object-cover border-2 border-slate-200"
+            />
+            {professionalSalesBlueBadge ? (
+              <span
+                className="absolute -right-0.5 -top-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-[#2146f5] to-[#4f7cff] shadow-md"
+                title="Professional Sales Assessment — Blue Badge"
+              >
+                <Award className="h-3 w-3 text-white" aria-hidden />
+              </span>
+            ) : null}
+          </div>
         ) : (
-          <div className="h-16 w-16 rounded-full bg-gradient-to-br from-[#f7b6d2] to-[#a9d7ff] flex items-center justify-center text-xl font-semibold text-slate-600">
-            {fullName ? getInitials(fullName) : "?"}
+          <div className="relative h-16 w-16 shrink-0">
+            <div className="h-16 w-16 rounded-full bg-gradient-to-br from-[#f7b6d2] to-[#a9d7ff] flex items-center justify-center text-xl font-semibold text-slate-600">
+              {fullName ? getInitials(fullName) : "?"}
+            </div>
+            {professionalSalesBlueBadge ? (
+              <span
+                className="absolute -right-0.5 -top-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-[#2146f5] to-[#4f7cff] shadow-md"
+                title="Professional Sales Assessment — Blue Badge"
+              >
+                <Award className="h-3 w-3 text-white" aria-hidden />
+              </span>
+            ) : null}
           </div>
         )}
-        <div className="flex-1 min-w-0">
-          {field("Name", fullName)}
-        </div>
+        <div className="flex-1 min-w-0">{field("Name", fullName)}</div>
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
