@@ -99,7 +99,8 @@ function resolvePostAuthRoute(user: {
 
   if (!user.candidate?.onboardingCompleted) {
     const step = user.candidate?.onboardingStep ?? 2;
-    if (step >= 4) return "/onboarding/candidate/step-4";
+    if (step >= 5) return "/onboarding/candidate/step-5";
+    if (step === 4) return "/onboarding/candidate/step-4";
     if (step === 3) return "/onboarding/candidate/step-3";
     return "/onboarding/candidate/step-2";
   }

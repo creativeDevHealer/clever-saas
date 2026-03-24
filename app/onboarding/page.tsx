@@ -24,12 +24,12 @@ const roleContent = {
     title: "Candidate (Sales Agent)",
     subtitle: "Get matched with relevant sales opportunities.",
     points: [
-      "5-step onboarding flow",
-      "Complete 10 mandatory matching criteria once",
+      "4-step onboarding flow",
+      "Core preferences and salary captured in one step",
       "Professional sales assessment is optional (one-time)",
     ],
     nextRoute: "/onboarding/candidate/step-2",
-    totalSteps: 5,
+    totalSteps: 4,
     Icon: UserRound,
   },
 } as const;

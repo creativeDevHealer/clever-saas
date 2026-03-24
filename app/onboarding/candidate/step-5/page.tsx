@@ -222,7 +222,7 @@ export default function CandidateOnboardingStepFivePage() {
           </div>
           <div className="mx-auto mt-8 w-full max-w-[700px]">
             <div className="flex items-center justify-between gap-4">
-              <p className="text-sm font-medium text-slate-600">Step 5 of 5</p>
+              <p className="text-sm font-medium text-slate-600">Step 4 of 4</p>
               <p className="text-sm font-medium text-slate-500">Last step</p>
             </div>
             <div className="mt-2 h-[6px] w-full rounded-full bg-slate-200">

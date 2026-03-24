@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { Autocomplete } from "@/app/components/Autocomplete";
 import { MultiSelect } from "@/app/components/MultiSelect";
 import { ProfileSelect } from "@/app/components/ProfileSelect";
 import { CandidateProfileSkeleton } from "@/app/components/ProfilePageSkeleton";
@@ -1028,13 +1029,13 @@ export default function CandidateProfilePage() {
             </label>
             <label className="text-sm font-medium text-slate-700 md:col-span-2">
               City of residence
-              <ProfileSelect
+              <Autocomplete
                 value={residenceCity}
                 options={ISRAELI_CITIES}
                 onChange={setResidenceCity}
-                placeholder="Select city"
+                placeholder="Type to search city"
                 aria-label="City of residence"
-                buttonClassName="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                dir="rtl"
               />
             </label>
           </div>

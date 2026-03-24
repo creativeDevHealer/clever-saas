@@ -1,115 +1,13 @@
 "use client";
 
-import { AlertCircle, Camera, Check, ChevronDown, Loader2, X } from "lucide-react";
+import { AlertCircle, Camera, Loader2, X } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { Autocomplete } from "@/app/components/Autocomplete";
 import { ISRAELI_CITIES } from "@/lib/israeli-cities";
-
-const DROPDOWN_OPEN_UP_THRESHOLD = 250;
-
-type AnimatedSelectOption = { value: string; label: string };
-
-function AnimatedSelect({
-  value,
-  options,
-  onChange,
-  placeholder = "Select",
-  "aria-label": ariaLabel,
-}: {
-  value: string;
-  options: AnimatedSelectOption[];
-  onChange: (value: string) => void;
-  placeholder?: string;
-  "aria-label"?: string;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [openUp, setOpenUp] = useState(false);
-  const [isVisible, setIsVisible] = useState(false);
-  const [shouldRender, setShouldRender] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  const selectedOption = options.find((opt) => opt.value === value);
-  const displayValue = selectedOption?.label || placeholder;
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    if (isOpen) document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (isOpen) {
-      setShouldRender(true);
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => setIsVisible(true));
-      });
-    } else {
-      setIsVisible(false);
-      const timer = setTimeout(() => setShouldRender(false), 200);
-      return () => clearTimeout(timer);
-    }
-  }, [isOpen]);
-
-  const handleToggle = () => {
-    if (!isOpen && containerRef.current && typeof window !== "undefined") {
-      const rect = containerRef.current.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
-      setOpenUp(spaceBelow < DROPDOWN_OPEN_UP_THRESHOLD);
-    }
-    setIsOpen(!isOpen);
-  };
-
-  return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={handleToggle}
-        aria-expanded={isOpen}
-        aria-haspopup="listbox"
-        aria-label={ariaLabel}
-        className="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-      >
-        <span className={selectedOption ? "text-slate-900" : "text-slate-400"}>{displayValue}</span>
-        <ChevronDown
-          className={`h-4 w-4 text-slate-400 transition-transform duration-200 shrink-0 ${isOpen ? "rotate-180" : ""}`}
-        />
-      </button>
-      {shouldRender && (
-        <div
-          role="listbox"
-          className={`absolute left-0 z-50 w-full max-h-60 overflow-y-auto overflow-x-hidden rounded-xl border border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.15)] transition-all duration-200 ${openUp ? "bottom-full mb-1" : "top-full mt-1"} ${isVisible ? "translate-y-0 opacity-100" : openUp ? "translate-y-2 opacity-0" : "-translate-y-2 opacity-0"}`}
-        >
-          {options.map((option) => {
-            const selected = option.value === value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => {
-                  onChange(option.value);
-                  setIsOpen(false);
-                }}
-                role="option"
-                aria-selected={selected}
-                className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-sm transition-colors ${selected ? "bg-[#F4F7FF] text-slate-900 font-medium" : "bg-white text-slate-700 hover:bg-slate-50"}`}
-              >
-                <span>{option.label}</span>
-                {selected && <Check className="h-4 w-4 text-[#2146f5] shrink-0" />}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
 
 function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -460,11 +358,11 @@ export default function CandidateOnboardingStepTwoPage() {
 
                 <div>
                   <RequiredFieldLabel>City of Residence</RequiredFieldLabel>
-                  <AnimatedSelect
+                  <Autocomplete
                     value={residenceCity}
                     options={ISRAELI_CITIES}
                     onChange={setResidenceCity}
-                    placeholder="Select city"
+                    placeholder="Type to search city"
                     aria-label="City of Residence"
                   />
                 </div>
