@@ -1685,23 +1685,28 @@ export default function EmployerJobPostingEditor({
                 <div className="grid gap-4 md:grid-cols-2">
                   <label>
                     <span className="text-sm font-medium text-slate-700">Training Program Available</span>
-                    <select
+                    <AnimatedSelect
                       value={formik.values.trainingProgramAvailable}
-                      onChange={formik.handleChange}
-                      onBlur={formik.handleBlur}
-                      name="trainingProgramAvailable"
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 cursor-pointer"
-                    >
-                      {!TRAINING_PROGRAM_AVAILABLE_STANDARD.has(formik.values.trainingProgramAvailable) &&
-                        hasText(formik.values.trainingProgramAvailable) ? (
-                        <option value={formik.values.trainingProgramAvailable}>
-                          Previously saved: {formik.values.trainingProgramAvailable}
-                        </option>
-                      ) : null}
-                      <option value="">Select…</option>
-                      <option value="Yes">Yes</option>
-                      <option value="No">No</option>
-                    </select>
+                      options={[
+                        ...(!TRAINING_PROGRAM_AVAILABLE_STANDARD.has(formik.values.trainingProgramAvailable) &&
+                          hasText(formik.values.trainingProgramAvailable)
+                          ? [
+                            {
+                              value: formik.values.trainingProgramAvailable,
+                              label: `Previously saved: ${formik.values.trainingProgramAvailable}`,
+                            },
+                          ]
+                          : []),
+                        { value: "Yes", label: "Yes" },
+                        { value: "No", label: "No" },
+                      ]}
+                      formField="trainingProgramAvailable"
+                      onChange={async (value) => {
+                        formik.setFieldTouched("trainingProgramAvailable", true);
+                        await formik.setFieldValue("trainingProgramAvailable", value, true);
+                      }}
+                      placeholder="Select"
+                    />
                   </label>
                   <label>
                     <span className="text-sm font-medium text-slate-700">Training Program Duration</span>

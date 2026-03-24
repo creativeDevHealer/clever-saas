@@ -44,12 +44,13 @@ type EmployerAdsGridProps = {
   onRenew: (id: string) => void;
   onClose: (id: string) => void;
   onViewCandidates?: (jobId: string, jobTitle: string) => void;
+  onViewPosting?: (jobId: string) => void;
   // onOpenPurchase: () => void; // Commented out - purchase feature skipped
 };
 
 type JobCardHandlers = Pick<
   EmployerAdsGridProps,
-  "onDelete" | "onEdit" | "onPublish" | "onRenew" | "onClose" | "onViewCandidates"
+  "onDelete" | "onEdit" | "onPublish" | "onRenew" | "onClose" | "onViewCandidates" | "onViewPosting"
 // | "onOpenPurchase" // Commented out - purchase feature skipped
 >;
 
@@ -137,7 +138,10 @@ function renderPrimaryAction(
     return (
       <button
         type="button"
-        onClick={() => handlers.onRenew(posting.id)}
+        onClick={(event) => {
+          event.stopPropagation();
+          handlers.onRenew(posting.id);
+        }}
         className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#2146f5] px-3 py-1.5 text-xs font-semibold text-white"
       >
         <RefreshCcw className="h-3.5 w-3.5" />
@@ -226,8 +230,24 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
       : posting.description
     : null;
 
+  const openPostingView = () => {
+    handlers.onViewPosting?.(posting.id);
+  };
+
   return (
-    <div className="relative flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-shadow hover:shadow-[0_18px_40px_rgba(15,23,42,0.1)]">
+    <div
+      className="relative flex h-full cursor-pointer flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_24px_48px_rgba(15,23,42,0.12)]"
+      onClick={openPostingView}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openPostingView();
+        }
+      }}
+      aria-label={`Open full view for ${posting.title}`}
+    >
       <div className="flex items-start justify-between mb-3">
         <div className="flex items-center gap-3">
           <div className="flex flex-col gap-0.5">
@@ -273,7 +293,10 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
           <div ref={actionsMenuRef} className="relative flex-shrink-0">
             <button
               type="button"
-              onClick={() => setActionsMenuOpen((open) => !open)}
+              onClick={(event) => {
+                event.stopPropagation();
+                setActionsMenuOpen((open) => !open);
+              }}
               className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 cursor-pointer"
               aria-expanded={actionsMenuOpen}
               aria-haspopup="menu"
@@ -287,11 +310,13 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
               <div
                 className={`absolute right-0 top-full z-40 mt-1 w-40 origin-top-right overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-[0_10px_40px_rgba(15,23,42,0.15)] transition-all duration-200 ease-out ${actionsMenuVisible ? "translate-y-0 scale-100 opacity-100" : "-translate-y-1 scale-95 opacity-0"}`}
                 role="menu"
+                onClick={(event) => event.stopPropagation()}
               >
                 <button
                   type="button"
                   role="menuitem"
-                  onClick={() => {
+                  onClick={(event) => {
+                    event.stopPropagation();
                     handlers.onEdit(posting.id);
                     setActionsMenuOpen(false);
                   }}
@@ -303,7 +328,8 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
                 <button
                   type="button"
                   role="menuitem"
-                  onClick={() => {
+                  onClick={(event) => {
+                    event.stopPropagation();
                     handlers.onDelete(posting.id);
                     setActionsMenuOpen(false);
                   }}
@@ -418,7 +444,10 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
         <div className="mt-auto w-full pt-4">
           <button
             type="button"
-            onClick={() => handlers.onViewCandidates?.(posting.id, posting.title)}
+            onClick={(event) => {
+              event.stopPropagation();
+              handlers.onViewCandidates?.(posting.id, posting.title);
+            }}
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 cursor-pointer"
           >
             <Users className="h-4 w-4 shrink-0" />
@@ -439,6 +468,7 @@ export default function EmployerAdsGrid({
   onRenew,
   onClose,
   onViewCandidates,
+  onViewPosting,
   // onOpenPurchase, // Commented out - purchase feature skipped
 }: EmployerAdsGridProps) {
   if (loading) {
@@ -473,7 +503,7 @@ export default function EmployerAdsGrid({
           <JobCard
             key={posting.id}
             posting={posting}
-            handlers={{ onDelete, onEdit, onPublish, onRenew, onClose, onViewCandidates }}
+            handlers={{ onDelete, onEdit, onPublish, onRenew, onClose, onViewCandidates, onViewPosting }}
           />
         ))}
       </div>

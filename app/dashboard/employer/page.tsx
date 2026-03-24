@@ -13,6 +13,7 @@ import { EmployerCandidateProfileModal } from "./components/EmployerCandidatePro
 import EmployerJobPostingEditor, {
   type EmployerJobPostingPayload,
 } from "./components/EmployerJobPostingEditor";
+import EmployerJobPostingViewModal from "./components/EmployerJobPostingViewModal";
 import {
   type EmployerAdsSort,
   type EmployerAgentFilter,
@@ -206,6 +207,7 @@ export default function EmployerDashboard() {
   const [candidatesModalLoading, setCandidatesModalLoading] = useState(false);
   const [candidateProfileModalOpen, setCandidateProfileModalOpen] = useState(false);
   const [candidateProfileModalCandidateId, setCandidateProfileModalCandidateId] = useState<string | null>(null);
+  const [viewPostingId, setViewPostingId] = useState<string | null>(null);
 
   const openCandidateProfileModal = useCallback((candidateId: string) => {
     setCandidateProfileModalCandidateId(candidateId);
@@ -518,6 +520,11 @@ export default function EmployerDashboard() {
     return postings.find((posting) => posting.id === editingPostingId) ?? null;
   }, [postings, editingPostingId]);
 
+  const currentViewingPosting = useMemo(() => {
+    if (!viewPostingId) return null;
+    return postings.find((posting) => posting.id === viewPostingId) ?? null;
+  }, [postings, viewPostingId]);
+
   const runAction = useCallback(
     async (action: () => Promise<void>) => {
       if (submitting) {
@@ -557,6 +564,14 @@ export default function EmployerDashboard() {
     setEditingPostingId(null);
     setEditorError("");
   };
+
+  const openViewPosting = useCallback((jobId: string) => {
+    setViewPostingId(jobId);
+  }, []);
+
+  const closeViewPosting = useCallback(() => {
+    setViewPostingId(null);
+  }, []);
 
   const savePosting = async (payload: EmployerJobPostingPayload & { status?: "DRAFT" }): Promise<string | null> => {
     if (submitting) {
@@ -820,6 +835,7 @@ export default function EmployerDashboard() {
           onRenew={renewPosting}
           onClose={closePosting}
           onViewCandidates={openViewCandidates}
+          onViewPosting={openViewPosting}
         />
       </EmployerDashboardShell>
 
@@ -975,6 +991,12 @@ export default function EmployerDashboard() {
         onClose={closeCandidateProfileModal}
         candidateId={candidateProfileModalCandidateId}
         overlayZClass="z-[60]"
+      />
+
+      <EmployerJobPostingViewModal
+        open={Boolean(currentViewingPosting)}
+        posting={currentViewingPosting}
+        onClose={closeViewPosting}
       />
 
       {/* Purchase modal commented out - purchase feature skipped
