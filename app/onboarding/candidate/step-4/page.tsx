@@ -1,112 +1,52 @@
 "use client";
 
-import { AlertCircle, Check, ChevronDown, Loader2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from 'next/image';
+import { FileUp } from "lucide-react";
 
-import {
-  CANDIDATE_BENEFITS_PERKS_OPTIONS,
-  LANGUAGE_OPTIONS,
-  parseMultiSelect,
-  serializeMultiSelect,
-} from "@/lib/matching-criteria";
+type UploadKind = "resume" | "cover" | "other";
+type UploadState = Record<UploadKind, File | null>;
 
-function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-1">
-      <span className="text-sm font-medium text-slate-700 mt-0.5">{children}</span>
-      <div className="flex h-5 w-5 items-center justify-center rounded-full bg-white">
-        <AlertCircle className="h-4 w-4 text-slate-400" />
-      </div>
-    </div>
-  );
-}
+const uploadCards: Array<{ id: keyof UploadState; title: string; hint: string }> = [
+  { id: "resume", title: "Resume", hint: "PDF, DOCX" },
+  { id: "cover", title: "Cover note", hint: "Optional" },
+  { id: "other", title: "Other file", hint: "Certification or reference" },
+];
 
-const DROPDOWN_OPEN_UP_THRESHOLD = 250;
-
-type MultiSelectProps = {
-  value: string[];
-  options: Array<{ value: string; label: string }>;
-  onChange: (value: string[]) => void;
-  placeholder?: string;
-};
-
-function MultiSelect({ value, options, onChange, placeholder = "Select" }: MultiSelectProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [openUp, setOpenUp] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const selectedOptions = options.filter((opt) => value.includes(opt.value));
-  const displayValue = selectedOptions.length > 0 ? selectedOptions.map((opt) => opt.label).join(", ") : placeholder;
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    if (isOpen) document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isOpen]);
-
-  const handleToggle = () => {
-    if (!isOpen && containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect();
-      const spaceBelow = typeof window !== "undefined" ? window.innerHeight - rect.bottom : 0;
-      setOpenUp(spaceBelow < DROPDOWN_OPEN_UP_THRESHOLD);
-    }
-    setIsOpen(!isOpen);
-  };
-
-  const toggleOption = (optionValue: string) => {
-    if (value.includes(optionValue)) {
-      onChange(value.filter((v) => v !== optionValue));
-    } else {
-      onChange([...value, optionValue]);
-    }
-  };
-
-  return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={handleToggle}
-        className="mt-2 flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-      >
-        <span className={`min-w-0 flex-1 truncate text-left ${selectedOptions.length > 0 ? "text-slate-700" : "text-slate-400"}`} title={displayValue}>{displayValue}</span>
-        <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`} />
-      </button>
-      {isOpen && (
-        <div className={`absolute z-40 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg ${openUp ? "bottom-full mb-1" : "top-full mt-1"}`}>
-          {options.map((option) => {
-            const selected = value.includes(option.value);
-            return (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => toggleOption(option.value)}
-                className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-sm ${selected ? "bg-[#F4F7FF] text-slate-900" : "bg-white text-slate-700 hover:bg-slate-50"}`}
-              >
-                <span>{option.label}</span>
-                {selected ? <Check className="h-4 w-4 text-slate-500" /> : null}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
+function fileLabelFromUrl(value: string) {
+  if (!value) return "";
+  if (!value.includes("/")) return value;
+  try {
+    const decoded = decodeURIComponent(value);
+    return decoded.split("/").pop() ?? value;
+  } catch {
+    return value.split("/").pop() ?? value;
+  }
 }
 
 export default function CandidateOnboardingStepFourPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [skipping, setSkipping] = useState(false);
+  const [uploadingKind, setUploadingKind] = useState<UploadKind | null>(null);
   const [error, setError] = useState("");
-  const [baseSalary, setBaseSalary] = useState("");
-  const [totalSalary, setTotalSalary] = useState("");
-  const [languages, setLanguages] = useState<string[]>([]);
-  const [candidateBenefitsPerks, setCandidateBenefitsPerks] = useState<string[]>([]);
+  const [about, setAbout] = useState("");
+  const [achievements, setAchievements] = useState("");
+  const [uploads, setUploads] = useState<UploadState>({
+    resume: null,
+    cover: null,
+    other: null,
+  });
+  const [existingUploadUrls, setExistingUploadUrls] = useState<Record<UploadKind, string>>({
+    resume: "",
+    cover: "",
+    other: "",
+  });
+  const [hideCurrentEmployer, setHideCurrentEmployer] = useState(false);
+  const [introVideoUrl, setIntroVideoUrl] = useState("");
+  const [salesCallRecordingUrl, setSalesCallRecordingUrl] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -118,10 +58,14 @@ export default function CandidateOnboardingStepFourPage() {
         const payload = (await response.json()) as {
           error?: string;
           candidate?: {
-            baseSalaryExpectation?: number | null;
-            totalSalaryExpectation?: number | null;
-            languages?: string | null;
-            candidateBenefitsPerks?: string | null;
+            about?: string | null;
+            achievements?: string | null;
+            hideCurrentEmployer?: boolean;
+            resumeUrl?: string | null;
+            coverLetterUrl?: string | null;
+            introVideoUrl?: string | null;
+            salesCallRecordingUrl?: string | null;
+            otherFileUrl?: string | null;
           };
         };
         if (!active) return;
@@ -134,10 +78,16 @@ export default function CandidateOnboardingStepFourPage() {
           return;
         }
         const c = payload.candidate;
-        setBaseSalary(c.baseSalaryExpectation != null ? String(c.baseSalaryExpectation) : "");
-        setTotalSalary(c.totalSalaryExpectation != null ? String(c.totalSalaryExpectation) : "");
-        setLanguages(parseMultiSelect(c.languages));
-        setCandidateBenefitsPerks(parseMultiSelect(c.candidateBenefitsPerks));
+        setAbout(c.about ?? "");
+        setAchievements(c.achievements ?? "");
+        setHideCurrentEmployer(Boolean(c.hideCurrentEmployer));
+        setIntroVideoUrl(c.introVideoUrl ?? "");
+        setSalesCallRecordingUrl(c.salesCallRecordingUrl ?? "");
+        setExistingUploadUrls({
+          resume: c.resumeUrl ?? "",
+          cover: c.coverLetterUrl ?? "",
+          other: c.otherFileUrl ?? "",
+        });
       } catch {
         if (active) setError("Unexpected network error while loading onboarding data.");
       } finally {
@@ -145,43 +95,64 @@ export default function CandidateOnboardingStepFourPage() {
       }
     };
     void loadProfile();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [router]);
 
-  const parseOptionalNumber = (value: string) => {
-    const normalized = value.replace(/,/g, "").trim();
-    if (!normalized) return null;
-    const parsed = Number(normalized);
-    if (!Number.isFinite(parsed)) return null;
-    return Math.max(0, Math.round(parsed));
+  const uploadSelectedFile = async (kind: UploadKind, file: File) => {
+    setUploadingKind(kind);
+    const formData = new FormData();
+    formData.set("kind", kind);
+    formData.set("file", file);
+    const response = await fetch("/api/uploads/candidate", { method: "POST", body: formData });
+    const payload = (await response.json()) as { error?: string; url?: string };
+    if (response.status === 401) {
+      router.push("/");
+      throw new Error("Unauthorized");
+    }
+    if (!response.ok || !payload.url) {
+      throw new Error(payload.error ?? `Failed to upload ${kind}.`);
+    }
+    return payload.url;
   };
 
-  const allRequiredComplete = useMemo(
-    () =>
-      baseSalary.trim().length > 0 &&
-      totalSalary.trim().length > 0 &&
-      languages.length > 0,
-    [baseSalary, totalSalary, languages],
-  );
+  const canContinue = about.trim().length > 0 && achievements.trim().length > 0;
 
   const handleContinue = async () => {
-    if (!allRequiredComplete || saving) return;
+    if (saving || !canContinue) return;
     setSaving(true);
     setError("");
     try {
+      const uploadedUrls: Record<UploadKind, string> = {
+        resume: existingUploadUrls.resume,
+        cover: existingUploadUrls.cover,
+        other: existingUploadUrls.other,
+      };
+      for (const kind of Object.keys(uploads) as UploadKind[]) {
+        const file = uploads[kind];
+        if (file) uploadedUrls[kind] = await uploadSelectedFile(kind, file);
+      }
       const response = await fetch("/api/onboarding/candidate", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           onboardingStep: 4,
-          onboardingCompleted: false,
-          baseSalaryExpectation: parseOptionalNumber(baseSalary),
-          totalSalaryExpectation: parseOptionalNumber(totalSalary),
-          languages: serializeMultiSelect(languages) || null,
-          candidateBenefitsPerks: serializeMultiSelect(candidateBenefitsPerks) || null,
+          onboardingCompleted: true,
+          about: about || null,
+          achievements: achievements || null,
+          hideCurrentEmployer,
+          resumeUrl: uploadedUrls.resume || null,
+          coverLetterUrl: uploadedUrls.cover || null,
+          introVideoUrl: introVideoUrl.trim() || null,
+          salesCallRecordingUrl: salesCallRecordingUrl.trim() || null,
+          otherFileUrl: uploadedUrls.other || null,
         }),
       });
-      const payload = (await response.json()) as { error?: string };
+      const payload = (await response.json()) as {
+        error?: string;
+        candidate?: { resumeUrl?: string | null; coverLetterUrl?: string | null; otherFileUrl?: string | null };
+      };
       if (response.status === 401) {
         router.push("/");
         return;
@@ -190,122 +161,159 @@ export default function CandidateOnboardingStepFourPage() {
         setError(payload.error ?? "Failed to save step 4.");
         return;
       }
-      router.push("/onboarding/candidate/step-5");
+      setExistingUploadUrls({
+        resume: payload.candidate?.resumeUrl ?? "",
+        cover: payload.candidate?.coverLetterUrl ?? "",
+        other: payload.candidate?.otherFileUrl ?? "",
+      });
+      router.push("/dashboard/candidate");
     } catch {
       setError("Unexpected network error while saving step 4.");
     } finally {
+      setUploadingKind(null);
       setSaving(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F7F8FB]">
-        <Loader2 className="h-8 w-8 animate-spin text-[#2146f5]" />
-      </div>
-    );
-  }
-
-  const totalSteps = 5;
-  const currentStep = 4;
-  const stepsRemaining = totalSteps - currentStep;
-  const progressPercent = `${(currentStep / totalSteps) * 100}%`;
+  const handleSkip = async () => {
+    if (skipping || saving) return;
+    setSkipping(true);
+    setError("");
+    try {
+      const response = await fetch("/api/onboarding/candidate", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          onboardingStep: 4,
+          onboardingCompleted: true,
+        }),
+      });
+      if (response.status === 401) {
+        router.push("/");
+        return;
+      }
+      if (!response.ok) {
+        const payload = (await response.json()) as { error?: string };
+        setError(payload.error ?? "Failed to complete onboarding.");
+        return;
+      }
+      router.push("/dashboard/candidate");
+    } catch {
+      setError("Unexpected network error.");
+    } finally {
+      setSkipping(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#F7F8FB] text-slate-900">
       <div className="flex min-h-screen flex-col lg:flex-row">
         <section className="flex flex-1 flex-col px-8 py-10 sm:px-14 lg:px-16">
           <div className="flex items-center justify-start">
-            <Image
-              loading="eager"
-              src="/images/logo-black.svg"
-              alt="clever."
-              width={120}
-              height={40}
-              className="h-6 w-auto"
-            />
+            <Image loading="eager" src="/images/logo-black.svg" alt="clever." width={120} height={40} className="h-6 w-auto" />
           </div>
-          <div className="mx-auto mt-8 w-full max-w-[760px]">
+          <div className="mx-auto mt-8 w-full max-w-[700px]">
             <div className="flex items-center justify-between gap-4">
-              <p className="text-sm font-medium text-slate-600">Step 4 of 5</p>
-              <p className="text-sm font-medium text-slate-500">1 step remaining</p>
+              <p className="text-sm font-medium text-slate-600">Step 4 of 4</p>
+              <p className="text-sm font-medium text-slate-500">Last step</p>
             </div>
             <div className="mt-2 h-[6px] w-full rounded-full bg-slate-200">
-              <div className="h-[6px] rounded-full bg-[#12C7B1] transition-[width]" style={{ width: progressPercent }} />
+              <div className="h-[6px] rounded-full bg-[#12C7B1] transition-[width]" style={{ width: "100%" }} />
             </div>
           </div>
-          <div className="mx-auto mt-8 w-full max-w-[760px] text-left">
-            <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">Step 4 - Compensation & preferences</p>
-            <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">Compensation and benefits</h1>
+          <div className="mx-auto mt-8 w-full max-w-[700px] text-left">
+            <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">Step 4 - Professional Profile (Optional)</p>
+            <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">Add profile depth and assessment</h1>
             <p className="mt-3 text-sm leading-7 text-slate-600">
-              Base and total compensation expectations, languages, and preferred benefits/perks.
+              This step is optional but recommended. It improves visibility and helps employers understand your sales profile better.
             </p>
           </div>
           {error ? (
-            <div className="mx-auto mt-6 w-full max-w-[760px] rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+            <div className="mx-auto mt-6 w-full max-w-[700px] rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
               {error}
             </div>
           ) : null}
-          <div className="mx-auto mt-8 w-full max-w-[760px]">
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-[0_12px_35px_rgba(15,23,42,0.08)]">
-              <div className="space-y-6">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <RequiredFieldLabel>Base Salary Expectation (Min)</RequiredFieldLabel>
-                    <input
-                      type="number"
-                      value={baseSalary}
-                      onChange={(e) => setBaseSalary(e.target.value)}
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      placeholder="e.g. 12000"
-                    />
-                  </div>
-                  <div>
-                    <RequiredFieldLabel>Total Compensation Expectation (Min)</RequiredFieldLabel>
-                    <input
-                      type="number"
-                      value={totalSalary}
-                      onChange={(e) => setTotalSalary(e.target.value)}
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      placeholder="e.g. 18000"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <RequiredFieldLabel>Languages</RequiredFieldLabel>
-                  <MultiSelect value={languages} options={LANGUAGE_OPTIONS} onChange={setLanguages} placeholder="Select languages" />
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-slate-700">Benefits / Perks (Candidate Preferences)</label>
-                  <MultiSelect
-                    value={candidateBenefitsPerks}
-                    options={CANDIDATE_BENEFITS_PERKS_OPTIONS}
-                    onChange={setCandidateBenefitsPerks}
-                    placeholder="Select benefits/perks"
-                  />
-                  <p className="mt-1 text-xs text-slate-500">Multi-select (optional)</p>
-                </div>
-              </div>
-              <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-6">
-                <div className="ml-auto flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => router.push("/onboarding/candidate/step-3")}
-                    className="inline-flex items-center justify-center rounded-full border border-[#2146f5] px-10 py-3 text-sm font-semibold text-[#2146f5] cursor-pointer"
-                  >
-                    Back
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!allRequiredComplete || saving}
-                    onClick={handleContinue}
-                    className={`inline-flex items-center justify-center rounded-full px-10 py-3 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 ${allRequiredComplete ? "bg-[#2146f5]" : "bg-slate-300 text-slate-600"}`}
-                  >
-                    {saving ? "Saving..." : "Continue"}
-                  </button>
-                </div>
+          <div className="mx-auto mt-8 grid w-full max-w-[700px] gap-5">
+            <label className="text-sm font-medium text-slate-700">
+              About me
+              <textarea
+                rows={4}
+                placeholder="Describe your sales background and strengths..."
+                value={about}
+                onChange={(e) => setAbout(e.target.value)}
+                className="mt-2 min-h-[120px] w-full rounded-2xl bg-[#EFF3F8] px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30"
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              Key achievements
+              <textarea
+                rows={4}
+                placeholder="Quota achievements, win rates, or deal sizes..."
+                value={achievements}
+                onChange={(e) => setAchievements(e.target.value)}
+                className="mt-2 min-h-[120px] w-full rounded-2xl bg-[#EFF3F8] px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30"
+              />
+            </label>
+            <div>
+              <div className="text-sm font-medium text-slate-700">Uploads</div>
+              <div className="mt-3 grid gap-4 sm:grid-cols-3">
+                {uploadCards.map((card) => {
+                  const uploaded = Boolean(uploads[card.id] || existingUploadUrls[card.id]);
+                  return (
+                    <label
+                      key={card.id}
+                      htmlFor={`upload-${card.id}`}
+                      className={`cursor-pointer rounded-2xl border p-4 text-center transition ${uploaded ? "border-[#2146f5] bg-white shadow-[0_10px_24px_rgba(33,70,245,0.14)]" : "border-slate-200 bg-[#EFF3F8] hover:border-slate-300"}`}
+                    >
+                      <input
+                        id={`upload-${card.id}`}
+                        type="file"
+                        className="sr-only"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] ?? null;
+                          setUploads((prev) => ({ ...prev, [card.id]: file }));
+                        }}
+                      />
+                      <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#2146f5]">
+                        <FileUp className="h-5 w-5" />
+                      </span>
+                      <p className="mt-3 text-sm font-semibold text-slate-900">{card.title}</p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {uploads[card.id]?.name || fileLabelFromUrl(existingUploadUrls[card.id]) || card.hint}
+                      </p>
+                      {uploadingKind === card.id ? <p className="mt-1 text-[11px] font-semibold text-[#2146f5]">Uploading...</p> : null}
+                      {existingUploadUrls[card.id] ? <p className="mt-1 text-[11px] text-emerald-600">Uploaded</p> : null}
+                    </label>
+                  );
+                })}
               </div>
             </div>
+          </div>
+          <div className="mx-auto mt-10 flex w-full max-w-[700px] flex-wrap items-center gap-4">
+            <button
+              type="button"
+              onClick={handleContinue}
+              disabled={!canContinue || saving || skipping || loading || Boolean(uploadingKind)}
+              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              {saving ? "Saving..." : "Continue"}
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push("/onboarding/candidate/step-3")}
+              disabled={saving || skipping}
+              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              Back
+            </button>
+            <button
+              type="button"
+              onClick={handleSkip}
+              disabled={saving || skipping || loading || Boolean(uploadingKind)}
+              className="inline-flex h-11 items-center justify-center rounded-full border border-slate-300 px-10 text-sm font-semibold text-slate-600 cursor-pointer hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              {skipping ? "Skipping ..." : "Skip"}
+            </button>
           </div>
         </section>
         <aside className="relative flex min-h-[320px] flex-[0_0_38%] items-start justify-end overflow-hidden bg-gradient-to-b from-[#171a3f] to-[#0c1030] px-10 py-12 text-white lg:sticky lg:top-0 lg:self-start lg:h-screen lg:min-h-0">
@@ -313,8 +321,8 @@ export default function CandidateOnboardingStepFourPage() {
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
             <div className="w-full space-y-2">
-              <p className="text-[26px] font-semibold">Compensation & preferences</p>
-              <p className="text-base text-white/80">Salary expectations, languages, and benefits.</p>
+              <p className="text-[26px] font-semibold">Profile and assessment</p>
+              <p className="text-sm text-white/80">Optional profile enrichment and one-time assessment.</p>
             </div>
           </div>
         </aside>

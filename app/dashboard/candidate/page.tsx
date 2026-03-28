@@ -95,6 +95,7 @@ export default function CandidateDashboardPage() {
   const [jobDetailsModalVisible, setJobDetailsModalVisible] = useState(false);
   const [jobDetailsModalShouldRender, setJobDetailsModalShouldRender] = useState(false);
   const [candidateId, setCandidateId] = useState<string | null>(null);
+  const [showProfileCompletionPrompt, setShowProfileCompletionPrompt] = useState(false);
   const jobChannelRef = useRef<RealtimeChannel | null>(null);
 
   function getJobExpirationDate(job: RecommendedJob): string | null {
@@ -282,11 +283,33 @@ export default function CandidateDashboardPage() {
       const meResponse = await fetch("/api/auth/me", { cache: "no-store" });
       if (meResponse.ok) {
         const mePayload = (await meResponse.json()) as {
-          user?: { candidate?: { id?: string } };
+          candidate?: {
+            id?: string;
+            residenceCity?: string | null;
+            availability?: string | null;
+            employmentType?: string | null;
+            leadTypes?: string | null;
+            languages?: string | null;
+            candidateBenefitsPerks?: string | null;
+          };
         };
-        if (mePayload.user?.candidate?.id) {
-          setCandidateId(mePayload.user.candidate.id);
+        if (mePayload.candidate?.id) {
+          setCandidateId(mePayload.candidate.id);
         }
+        const hasResidenceCity = Boolean(mePayload.candidate?.residenceCity?.trim());
+        const hasAvailability = Boolean(mePayload.candidate?.availability?.trim());
+        const hasEmploymentType = Boolean(mePayload.candidate?.employmentType?.trim());
+        const hasLeadTypes = parseMultiSelect(mePayload.candidate?.leadTypes).length > 0;
+        const hasLanguages = parseMultiSelect(mePayload.candidate?.languages).length > 0;
+        const hasBenefitsPerks = parseMultiSelect(mePayload.candidate?.candidateBenefitsPerks).length > 0;
+        setShowProfileCompletionPrompt(
+          !hasResidenceCity ||
+          !hasAvailability ||
+          !hasEmploymentType ||
+          !hasLeadTypes ||
+          !hasLanguages ||
+          !hasBenefitsPerks,
+        );
       }
     })();
   }, []);
@@ -824,6 +847,7 @@ export default function CandidateDashboardPage() {
           <CandidateJobsGrid
             jobs={visibleJobs}
             loading={loading}
+            showProfileCompletionPrompt={showProfileCompletionPrompt}
             onApply={openApplyModal}
             onReport={reportJob}
             onFavorite={toggleFavorite}

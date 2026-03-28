@@ -85,13 +85,10 @@ export function isCandidateMatchingEligible(candidate: CandidateProfile) {
   const c = candidate as any;
   const required = [
     c.agentType,
-    c.employmentType,
     c.jobRegion,
-    c.languages,
     c.employmentScope,
     c.baseSalaryExpectation,
     c.totalSalaryExpectation,
-    c.leadTypes,
   ];
 
   const hasAll = required.every((value) => {

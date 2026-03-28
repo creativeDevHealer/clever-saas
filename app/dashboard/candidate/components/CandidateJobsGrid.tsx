@@ -52,6 +52,7 @@ function getExpirationDate(job: RecommendedJob): string | null {
 type CandidateJobsGridProps = {
   jobs: RecommendedJob[];
   loading?: boolean;
+  showProfileCompletionPrompt?: boolean;
   onApply: (id: string) => void;
   onReport: (id: string) => void;
   onFavorite: (id: string) => void;
@@ -449,6 +450,7 @@ function JobCard({
 export default function CandidateJobsGrid({
   jobs,
   loading = false,
+  showProfileCompletionPrompt = false,
   onApply,
   onReport,
   onFavorite,
@@ -460,11 +462,18 @@ export default function CandidateJobsGrid({
   if (loading) {
     return (
       <section className="flex flex-col h-full rounded-xl border border-slate-200 bg-white overflow-hidden">
-        <div className="flex-shrink-0 flex items-center justify-between border-b border-slate-200 px-5 py-4">
-          <h2 className="text-base font-semibold">Recommended Jobs</h2>
-          <p className="text-xs text-slate-500">
-            Ranked by mandatory-criteria compatibility
-          </p>
+        <div className="flex-shrink-0 border-b border-slate-200 px-5 py-4">
+          {showProfileCompletionPrompt ? (
+            <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+              To receive more accurate match percentages, please complete your profile.
+            </p>
+          ) : null}
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold">Recommended Jobs</h2>
+            <p className="text-xs text-slate-500">
+              Ranked by profile compatibility
+            </p>
+          </div>
         </div>
         <div className="flex-1 overflow-y-auto p-6">
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" dir="ltr">
@@ -480,11 +489,18 @@ export default function CandidateJobsGrid({
   if (jobs.length === 0) {
     return (
       <section className="flex flex-col h-full rounded-xl border border-slate-200 bg-white overflow-hidden">
-        <div className="flex-shrink-0 flex items-center justify-between border-b border-slate-200 px-5 py-4">
-          <h2 className="text-base font-semibold">Recommended Jobs</h2>
-          <p className="text-xs text-slate-500">
-            Ranked by mandatory-criteria compatibility
-          </p>
+        <div className="flex-shrink-0 border-b border-slate-200 px-5 py-4">
+          {showProfileCompletionPrompt ? (
+            <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+              To receive more accurate match percentages, please complete your profile.
+            </p>
+          ) : null}
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold">Recommended Jobs</h2>
+            <p className="text-xs text-slate-500">
+              Ranked by profile compatibility
+            </p>
+          </div>
         </div>
         <div className="flex-1 overflow-y-auto p-12 text-center">
           <p className="text-lg font-semibold text-slate-900">No matched jobs yet</p>
@@ -498,11 +514,18 @@ export default function CandidateJobsGrid({
 
   return (
     <section className="flex flex-col h-full rounded-xl border border-slate-200 bg-white overflow-hidden">
-      <div className="flex-shrink-0 flex items-center justify-between border-b border-slate-200 px-5 py-4">
-        <h2 className="text-base font-semibold">Recommended Jobs</h2>
-        <p className="text-xs text-slate-500">
-          Ranked by mandatory-criteria compatibility
-        </p>
+      <div className="flex-shrink-0 border-b border-slate-200 px-5 py-4">
+        {showProfileCompletionPrompt ? (
+          <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+            To receive more accurate match percentages, please complete your profile.
+          </p>
+        ) : null}
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold">Recommended Jobs</h2>
+          <p className="text-xs text-slate-500">
+            Ranked by profile compatibility
+          </p>
+        </div>
       </div>
       <div className="flex-1 overflow-y-auto p-6">
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" dir="ltr">

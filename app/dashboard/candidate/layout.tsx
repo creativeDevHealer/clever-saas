@@ -4,8 +4,7 @@ import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 
 function resolveCandidateOnboardingRoute(step?: number | null) {
-  if ((step ?? 2) >= 5) return "/onboarding/candidate/step-5";
-  if (step === 4) return "/onboarding/candidate/step-4";
+  if ((step ?? 2) >= 4) return "/onboarding/candidate/step-4";
   if (step === 3) return "/onboarding/candidate/step-3";
   return "/onboarding/candidate/step-2";
 }

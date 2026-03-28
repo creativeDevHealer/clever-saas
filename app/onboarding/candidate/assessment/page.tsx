@@ -5,9 +5,9 @@ import ProfessionalSalesAssessmentFlow from "@/app/components/ProfessionalSalesA
 export default function CandidateAssessmentPage() {
   return (
     <ProfessionalSalesAssessmentFlow
-      backHref="/onboarding/candidate/step-5"
-      backLabel="Back to step 5"
-      secondaryAction={{ href: "/onboarding/candidate/step-5", label: "Continue onboarding" }}
+      backHref="/onboarding/candidate/step-4"
+      backLabel="Back to step 4"
+      secondaryAction={{ href: "/onboarding/candidate/step-4", label: "Continue onboarding" }}
     />
   );
 }

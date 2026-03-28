@@ -6,9 +6,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { Autocomplete } from "@/app/components/Autocomplete";
-import { ISRAELI_CITIES } from "@/lib/israeli-cities";
-
 function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-1">
@@ -33,7 +30,6 @@ export default function CandidateOnboardingStepTwoPage() {
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [residenceCity, setResidenceCity] = useState("");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -84,7 +80,6 @@ export default function CandidateOnboardingStepTwoPage() {
         setLastName(user?.lastName ?? "");
         setPhone(user?.phone ?? "");
         setEmail(user?.email ?? "");
-        setResidenceCity(candidate.residenceCity ?? "");
       } catch {
         if (!active) {
           return;
@@ -144,10 +139,9 @@ export default function CandidateOnboardingStepTwoPage() {
       firstName.trim().length > 0 &&
       lastName.trim().length > 0 &&
       phone.trim().length > 0 &&
-      email.trim().length > 0 &&
-      residenceCity.trim().length > 0
+      email.trim().length > 0
     );
-  }, [profilePictureUrl, firstName, lastName, phone, email, residenceCity]);
+  }, [profilePictureUrl, firstName, lastName, phone, email]);
 
   const handleContinue = async () => {
     if (!allRequiredComplete || saving) {
@@ -169,7 +163,6 @@ export default function CandidateOnboardingStepTwoPage() {
           lastName: lastName.trim() || null,
           phone: phone.trim() || null,
           email: email.trim() || null,
-          residenceCity: residenceCity.trim() || null,
         }),
       });
 
@@ -201,7 +194,7 @@ export default function CandidateOnboardingStepTwoPage() {
     );
   }
 
-  const totalSteps = 5;
+  const totalSteps = 4;
   const currentStep = 2;
   const stepsRemaining = totalSteps - currentStep;
   const progressPercent = `${(currentStep / totalSteps) * 100}%`;
@@ -223,7 +216,7 @@ export default function CandidateOnboardingStepTwoPage() {
 
           <div className="mx-auto mt-8 w-full max-w-[760px]">
             <div className="flex items-center justify-between gap-4">
-              <p className="text-sm font-medium text-slate-600">Step 2 of 5</p>
+              <p className="text-sm font-medium text-slate-600">Step 2 of 4</p>
               <p className="text-sm font-medium text-slate-500">{stepsRemaining} steps remaining</p>
             </div>
             <div className="mt-2 h-[6px] w-full rounded-full bg-slate-200">
@@ -239,7 +232,7 @@ export default function CandidateOnboardingStepTwoPage() {
               Your name and contact details
             </h1>
             <p className="mt-3 text-sm leading-7 text-slate-600">
-              Add a profile photo, name, phone, email, and city of residence.
+              Add a profile photo, name, phone, and email.
             </p>
           </div>
 
@@ -355,17 +348,6 @@ export default function CandidateOnboardingStepTwoPage() {
                     <p className="mt-1 text-xs text-slate-500">Prefilled from signup, editable</p>
                   </div>
                 </div>
-
-                <div>
-                  <RequiredFieldLabel>City of Residence</RequiredFieldLabel>
-                  <Autocomplete
-                    value={residenceCity}
-                    options={ISRAELI_CITIES}
-                    onChange={setResidenceCity}
-                    placeholder="Type to search city"
-                    aria-label="City of Residence"
-                  />
-                </div>
               </div>
 
               <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-6">
@@ -404,7 +386,7 @@ export default function CandidateOnboardingStepTwoPage() {
             <div className="w-full space-y-2">
               <p className="text-[26px] font-semibold">Personal & contact</p>
               <p className="text-base text-white/80">
-                Your name, contact details, and city of residence.
+                Your name and contact details.
               </p>
             </div>
           </div>

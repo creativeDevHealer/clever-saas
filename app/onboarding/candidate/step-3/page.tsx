@@ -6,11 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import {
-  AVAILABILITY_OPTIONS,
   EMPLOYMENT_SCOPE_OPTIONS,
-  EMPLOYMENT_TYPE_OPTIONS,
   JOB_REGION_OPTIONS,
-  LEAD_ORIGIN_OPTIONS,
   SALES_INTERACTION_FORMAT_OPTIONS,
   parseMultiSelect,
   serializeMultiSelect,
@@ -175,10 +172,9 @@ export default function CandidateOnboardingStepThreePage() {
   const [error, setError] = useState("");
   const [jobRegion, setJobRegion] = useState("");
   const [agentTypes, setAgentTypes] = useState<string[]>([]);
-  const [availability, setAvailability] = useState("");
   const [employmentScope, setEmploymentScope] = useState<string[]>([]);
-  const [employmentType, setEmploymentType] = useState("");
-  const [leadTypes, setLeadTypes] = useState<string[]>([]);
+  const [baseSalary, setBaseSalary] = useState("");
+  const [totalSalary, setTotalSalary] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -192,10 +188,9 @@ export default function CandidateOnboardingStepThreePage() {
           candidate?: {
             jobRegion?: string | null;
             agentType?: string | null;
-            availability?: string | null;
             employmentScope?: string | null;
-            employmentType?: string | null;
-            leadTypes?: string | null;
+            baseSalaryExpectation?: number | null;
+            totalSalaryExpectation?: number | null;
           };
         };
         if (!active) return;
@@ -210,10 +205,9 @@ export default function CandidateOnboardingStepThreePage() {
         const c = payload.candidate;
         setJobRegion(c.jobRegion ?? "");
         setAgentTypes(parseMultiSelect(c.agentType));
-        setAvailability(c.availability ?? "");
         setEmploymentScope(parseMultiSelect(c.employmentScope));
-        setEmploymentType(c.employmentType ?? "");
-        setLeadTypes(parseMultiSelect(c.leadTypes));
+        setBaseSalary(c.baseSalaryExpectation != null ? String(c.baseSalaryExpectation) : "");
+        setTotalSalary(c.totalSalaryExpectation != null ? String(c.totalSalaryExpectation) : "");
       } catch {
         if (active) setError("Unexpected network error while loading onboarding data.");
       } finally {
@@ -224,15 +218,22 @@ export default function CandidateOnboardingStepThreePage() {
     return () => { active = false; };
   }, [router]);
 
+  const parseOptionalNumber = (value: string) => {
+    const normalized = value.replace(/,/g, "").trim();
+    if (!normalized) return null;
+    const parsed = Number(normalized);
+    if (!Number.isFinite(parsed)) return null;
+    return Math.max(0, Math.round(parsed));
+  };
+
   const allRequiredComplete = useMemo(
     () =>
       jobRegion.trim().length > 0 &&
       agentTypes.length > 0 &&
-      availability.trim().length > 0 &&
       employmentScope.length > 0 &&
-      employmentType.trim().length > 0 &&
-      leadTypes.length > 0,
-    [jobRegion, agentTypes, availability, employmentScope, employmentType, leadTypes],
+      baseSalary.trim().length > 0 &&
+      totalSalary.trim().length > 0,
+    [jobRegion, agentTypes, employmentScope, baseSalary, totalSalary],
   );
 
   const handleContinue = async () => {
@@ -248,10 +249,9 @@ export default function CandidateOnboardingStepThreePage() {
           onboardingCompleted: false,
           jobRegion: jobRegion || null,
           agentType: serializeMultiSelect(agentTypes) || null,
-          availability: availability || null,
           employmentScope: serializeMultiSelect(employmentScope) || null,
-          employmentType: employmentType || null,
-          leadTypes: serializeMultiSelect(leadTypes) || null,
+          baseSalaryExpectation: parseOptionalNumber(baseSalary),
+          totalSalaryExpectation: parseOptionalNumber(totalSalary),
         }),
       });
       const payload = (await response.json()) as { error?: string };
@@ -279,7 +279,7 @@ export default function CandidateOnboardingStepThreePage() {
     );
   }
 
-  const totalSteps = 5;
+  const totalSteps = 4;
   const currentStep = 3;
   const stepsRemaining = totalSteps - currentStep;
   const progressPercent = `${(currentStep / totalSteps) * 100}%`;
@@ -300,7 +300,7 @@ export default function CandidateOnboardingStepThreePage() {
           </div>
           <div className="mx-auto mt-8 w-full max-w-[760px]">
             <div className="flex items-center justify-between gap-4">
-              <p className="text-sm font-medium text-slate-600">Step 3 of 5</p>
+              <p className="text-sm font-medium text-slate-600">Step 3 of 4</p>
               <p className="text-sm font-medium text-slate-500">{stepsRemaining} steps remaining</p>
             </div>
             <div className="mt-2 h-[6px] w-full rounded-full bg-slate-200">
@@ -308,10 +308,10 @@ export default function CandidateOnboardingStepThreePage() {
             </div>
           </div>
           <div className="mx-auto mt-8 w-full max-w-[760px] text-left">
-            <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">Step 3 - Work preferences</p>
-            <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">Where and how you want to work</h1>
+            <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">Step 3 - Work & compensation</p>
+            <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">How you want to work and earn</h1>
             <p className="mt-3 text-sm leading-7 text-slate-600">
-              Job region, sales agent type, availability, employment scope, type, and lead types.
+              Job region, sales agent type, employment scope, and compensation expectations.
             </p>
           </div>
           {error ? (
@@ -332,24 +332,30 @@ export default function CandidateOnboardingStepThreePage() {
                     <MultiSelect value={agentTypes} options={SALES_INTERACTION_FORMAT_OPTIONS} onChange={setAgentTypes} placeholder="Select agent types" />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <RequiredFieldLabel>Availability to Start Work</RequiredFieldLabel>
-                    <Select value={availability} options={AVAILABILITY_OPTIONS} onChange={setAvailability} placeholder="Select availability" />
-                  </div>
-                  <div>
-                    <RequiredFieldLabel>Employment Scope</RequiredFieldLabel>
-                    <MultiSelect value={employmentScope} options={EMPLOYMENT_SCOPE_OPTIONS} onChange={setEmploymentScope} placeholder="Select employment scope" />
-                  </div>
+                <div>
+                  <RequiredFieldLabel>Employment Scope</RequiredFieldLabel>
+                  <MultiSelect value={employmentScope} options={EMPLOYMENT_SCOPE_OPTIONS} onChange={setEmploymentScope} placeholder="Select employment scope" />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <RequiredFieldLabel>Employment Type</RequiredFieldLabel>
-                    <Select value={employmentType} options={EMPLOYMENT_TYPE_OPTIONS} onChange={setEmploymentType} placeholder="Select employment type" />
+                    <RequiredFieldLabel>Base Salary Expectation (Min)</RequiredFieldLabel>
+                    <input
+                      type="number"
+                      value={baseSalary}
+                      onChange={(e) => setBaseSalary(e.target.value)}
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="e.g. 12000"
+                    />
                   </div>
                   <div>
-                    <RequiredFieldLabel>Lead Origin / Lead Type(s)</RequiredFieldLabel>
-                    <MultiSelect value={leadTypes} options={LEAD_ORIGIN_OPTIONS} onChange={setLeadTypes} placeholder="Select lead types" />
+                    <RequiredFieldLabel>Total Compensation Expectation (Min)</RequiredFieldLabel>
+                    <input
+                      type="number"
+                      value={totalSalary}
+                      onChange={(e) => setTotalSalary(e.target.value)}
+                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      placeholder="e.g. 18000"
+                    />
                   </div>
                 </div>
               </div>
@@ -380,8 +386,8 @@ export default function CandidateOnboardingStepThreePage() {
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
             <div className="w-full space-y-2">
-              <p className="text-[26px] font-semibold">Work preferences</p>
-              <p className="text-base text-white/80">Region, availability, employment scope and type, lead types.</p>
+              <p className="text-[26px] font-semibold">Work & compensation</p>
+              <p className="text-base text-white/80">Region, agent type, scope, and salary expectations.</p>
             </div>
           </div>
         </aside>
