@@ -114,36 +114,36 @@ function mapPostingFromApi(job: JobApiItem): EmployerPosting {
     title: job.title,
     iconUrl: job.employer?.logoUrl ?? null,
     description: job.description ?? null,
-    requiredExperience: (job as any).requiredExperience ?? job.experienceBracket ?? null,
-    adVisibility: (job as any).adVisibility ?? (job.anonymous ? "Anonymous" : "Public"),
-    adDuration: (job as any).adDuration ?? null,
-    keyResponsibilities: (job as any).keyResponsibilities ?? null,
-    minimumRequirements: (job as any).minimumRequirements ?? null,
-    jobRegion: (job as any).jobRegion ?? job.region ?? "-",
-    workLocation: (job as any).workLocation ?? job.city ?? null,
-    salesInteractionFormat: (job as any).salesInteractionFormat ?? job.agentType ?? job.interactionType ?? null,
-    employmentScope: (job as any).employmentScope ?? job.employmentExtent ?? null,
-    daysWorkingHoursRange: (job as any).daysWorkingHoursRange ?? null,
-    languagesRequired: (job as any).languagesRequired ?? job.languages ?? null,
+    requiredExperience: job.requiredExperience ?? job.experienceBracket ?? null,
+    adVisibility: job.adVisibility ?? (job.anonymous ? "Anonymous" : "Public"),
+    adDuration: job.adDuration ?? null,
+    keyResponsibilities: job.keyResponsibilities ?? null,
+    minimumRequirements: job.minimumRequirements ?? null,
+    jobRegion: job.jobRegion ?? job.region ?? "-",
+    workLocation: job.workLocation ?? job.city ?? null,
+    salesInteractionFormat: job.salesInteractionFormat ?? job.agentType ?? job.interactionType ?? null,
+    employmentScope: job.employmentScope ?? job.employmentExtent ?? null,
+    daysWorkingHoursRange: job.daysWorkingHoursRange ?? null,
+    languagesRequired: job.languagesRequired ?? job.languages ?? null,
     employmentType: job.employmentType ?? null,
-    productsServicesSold: (job as any).productsServicesSold ?? null,
+    productsServicesSold: job.productsServicesSold ?? null,
     customerTypes: job.customerTypes ?? null,
-    leadOrigin: (job as any).leadOrigin ?? job.leadTypes ?? null,
-    averageTenureSalesReps: (job as any).averageTenureSalesReps ?? null,
-    averageDealSize: (job as any).averageDealSize ?? null,
+    leadOrigin: job.leadOrigin ?? job.leadTypes ?? null,
+    averageTenureSalesReps: job.averageTenureSalesReps ?? null,
+    averageDealSize: job.averageDealSize ?? null,
     baseSalary: job.baseSalary ?? null,
-    averageTotalCompensation: (job as any).averageTotalCompensation ?? job.totalSalary ?? null,
-    maximumTotalCompensation: (job as any).maximumTotalCompensation ?? null,
-    trainingProgramAvailable: (job as any).trainingProgramAvailable ?? null,
-    trainingProgramDuration: (job as any).trainingProgramDuration ?? null,
-    salesDepartmentTenure: (job as any).salesDepartmentTenure ?? null,
-    salesDepartmentSize: (job as any).salesDepartmentSize ?? null,
-    salesManagerTenure: (job as any).salesManagerTenure ?? null,
-    companyTenure: (job as any).companyTenure ?? null,
-    salesMethodology: (job as any).salesMethodology ?? null,
-    salesRepBenefitsPerks: (job as any).salesRepBenefitsPerks ?? null,
-    kpisMeasurements: (job as any).kpisMeasurements ?? null,
-    coachingRoutineCoachType: (job as any).coachingRoutineCoachType ?? null,
+    averageTotalCompensation: job.averageTotalCompensation ?? job.totalSalary ?? null,
+    maximumTotalCompensation: job.maximumTotalCompensation ?? null,
+    trainingProgramAvailable: job.trainingProgramAvailable ?? null,
+    trainingProgramDuration: job.trainingProgramDuration ?? null,
+    salesDepartmentTenure: job.salesDepartmentTenure ?? null,
+    salesDepartmentSize: job.salesDepartmentSize ?? null,
+    salesManagerTenure: job.salesManagerTenure ?? null,
+    companyTenure: job.companyTenure ?? null,
+    salesMethodology: job.salesMethodology ?? null,
+    salesRepBenefitsPerks: job.salesRepBenefitsPerks ?? null,
+    kpisMeasurements: job.kpisMeasurements ?? null,
+    coachingRoutineCoachType: job.coachingRoutineCoachType ?? null,
     anonymous: Boolean(job.anonymous),
     region: job.region ?? "-",
     city: job.city ?? null,
@@ -201,6 +201,7 @@ export default function EmployerDashboard() {
   const [candidatesModalOpen, setCandidatesModalOpen] = useState(false);
   const [candidatesModalJobId, setCandidatesModalJobId] = useState<string | null>(null);
   const [candidatesModalJobTitle, setCandidatesModalJobTitle] = useState("");
+  const [candidatesModalSource, setCandidatesModalSource] = useState<"matched" | "applied">("matched");
   const [candidatesModalList, setCandidatesModalList] = useState<
     Array<{ candidateId: string; candidateName: string; fitPercent: number; profilePictureUrl?: string | null }>
   >([]);
@@ -222,6 +223,7 @@ export default function EmployerDashboard() {
   const openViewCandidates = useCallback((jobId: string, jobTitle: string) => {
     setCandidatesModalJobId(jobId);
     setCandidatesModalJobTitle(jobTitle);
+    setCandidatesModalSource("matched");
     setCandidatesModalOpen(true);
   }, []);
 
@@ -229,6 +231,7 @@ export default function EmployerDashboard() {
     setCandidatesModalOpen(false);
     setCandidatesModalJobId(null);
     setCandidatesModalJobTitle("");
+    setCandidatesModalSource("matched");
     setCandidatesModalList([]);
   }, []);
 
@@ -363,7 +366,7 @@ export default function EmployerDashboard() {
     }
     let active = true;
     setCandidatesModalLoading(true);
-    const url = `/api/employer/candidates?jobId=${encodeURIComponent(candidatesModalJobId)}`;
+    const url = `/api/employer/candidates?jobId=${encodeURIComponent(candidatesModalJobId)}&source=${encodeURIComponent(candidatesModalSource)}`;
     fetch(url, { cache: "no-store" })
       .then((res) => res.json())
       .then((payload: { error?: string; candidates?: Array<{ candidateId: string; candidateName: string; fitPercent: number; profilePictureUrl?: string | null }> }) => {
@@ -379,7 +382,7 @@ export default function EmployerDashboard() {
     return () => {
       active = false;
     };
-  }, [candidatesModalOpen, candidatesModalJobId]);
+  }, [candidatesModalOpen, candidatesModalJobId, candidatesModalSource]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -864,9 +867,11 @@ export default function EmployerDashboard() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4" dir="rtl">
-              <h2 id="candidates-modal-title" className="text-lg font-semibold text-slate-900">
-                Candidates — {candidatesModalJobTitle || "Job"}
-              </h2>
+              <div className="min-w-0 flex-1">
+                <h2 id="candidates-modal-title" className="text-lg font-semibold text-slate-900 truncate">
+                  Candidates — {candidatesModalJobTitle || "Job"}
+                </h2>
+              </div>
               <button
                 type="button"
                 onClick={closeCandidatesModal}
@@ -876,111 +881,148 @@ export default function EmployerDashboard() {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto px-5 py-4">
-              {candidatesModalLoading ? (
-                <ul className="space-y-3">
-                  {[1, 2, 3].map((i) => (
-                    <li
-                      key={i}
-                      className="flex items-center gap-8 rounded-xl border border-slate-100 bg-slate-50/50 px-4 py-3 animate-pulse"
-                    >
-                      <div className="h-11 w-11 shrink-0 rounded-full bg-slate-200" />
-                      <div className="min-w-0 flex-1 space-y-2">
-                        <div className="h-4 w-32 rounded bg-slate-200" />
-                        <div className="relative h-2 w-full max-w-[140px] overflow-visible">
-                          <div className="absolute left-0 top-0 h-full w-1/3 rounded-full bg-slate-200" />
-                          <div className="absolute left-1/3 top-0 h-full w-1/3 rounded-full bg-slate-200" />
-                          <div className="absolute left-2/3 top-0 h-full w-1/3 rounded-full bg-slate-200" />
-                        </div>
-                      </div>
-                      <div className="h-9 w-9 shrink-0 rounded-full bg-slate-200" />
-                    </li>
-                  ))}
-                </ul>
-              ) : candidatesModalList.length === 0 ? (
-                <p className="text-sm text-slate-500 py-6">No candidates for this job yet.</p>
-              ) : (
-                <ul className="space-y-3">
-                  {candidatesModalList.map((c) => {
-                    const matchPercent = Math.max(0, Math.min(100, c.fitPercent));
-                    let circleBorderColor = "#02A391";
-                    if (matchPercent <= 33.33) {
-                      circleBorderColor = "#FF98BD";
-                    } else if (matchPercent <= 66.66) {
-                      circleBorderColor = "#FFB561";
-                    }
-                    return (
+            <div className="flex-1 min-h-0 px-5 py-4 flex flex-col">
+              <div className="flex w-full justify-end">
+                <div
+                  className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1"
+                  role="group"
+                  aria-label="Candidate list type"
+                  dir="rtl"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={candidatesModalSource === "matched"}
+                    onClick={() => setCandidatesModalSource("matched")}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${candidatesModalSource === "matched"
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                      }`}
+                  >
+                    Suggested
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={candidatesModalSource === "applied"}
+                    onClick={() => setCandidatesModalSource("applied")}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${candidatesModalSource === "applied"
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                      }`}
+                  >
+                    Applied
+                  </button>
+                </div>
+              </div>
+              <div className="mt-2 flex-1 min-h-0 overflow-y-auto">
+                {candidatesModalLoading ? (
+                  <ul className="space-y-3">
+                    {[1, 2, 3].map((i) => (
                       <li
-                        key={c.candidateId}
-                        className="flex items-center gap-8 rounded-xl border border-slate-100 bg-slate-50/50 px-4 py-3"
+                        key={i}
+                        className="flex items-center gap-8 rounded-xl border border-slate-100 bg-slate-50/50 px-4 py-3 animate-pulse"
                       >
-                        <div className="h-11 w-11 shrink-0 rounded-full overflow-hidden border-2 border-slate-200 bg-slate-100">
-                          {c.profilePictureUrl ? (
-                            <img
-                              src={c.profilePictureUrl}
-                              alt={c.candidateName}
-                              className="h-full w-full object-cover"
-                              onError={(e) => {
-                                (e.target as HTMLImageElement).style.display = "none";
-                                (e.target as HTMLImageElement).nextElementSibling?.classList.remove("hidden");
-                              }}
-                            />
-                          ) : null}
-                          <span
-                            className={`flex h-full w-full items-center justify-center text-sm font-semibold text-slate-500 ${c.profilePictureUrl ? "hidden" : ""}`}
-                          >
-                            {c.candidateName.charAt(0).toUpperCase() || "?"}
-                          </span>
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium text-slate-900 truncate">{c.candidateName}</p>
-                          <div className="mt-2">
-                            <div className="relative h-2 w-full overflow-visible">
-                              <div
-                                className="absolute left-0 top-0 h-full bg-[#FF98BD] rounded-full"
-                                style={{ width: "calc(33.33% - 2px)" }}
-                              />
-                              <div
-                                className="absolute left-0 top-0 h-full bg-[#FFB561] rounded-full"
-                                style={{
-                                  left: "calc(33.33% + 2px)",
-                                  width: "calc(33.33% - 4px)",
-                                }}
-                              />
-                              <div
-                                className="absolute left-0 top-0 h-full bg-[#02A391] rounded-full"
-                                style={{
-                                  left: "calc(66.66% + 2px)",
-                                  width: "calc(33.34% - 2px)",
-                                }}
-                              />
-                              <div
-                                className="absolute top-1/2 -translate-y-1/2 h-4 w-4 rounded-full bg-white border-2 shadow-md transition-all duration-300 z-10"
-                                style={{
-                                  left: `calc(${matchPercent}% - 8px)`,
-                                  borderColor: circleBorderColor,
-                                }}
-                              />
-                            </div>
-                            <div className="mt-1 flex justify-end">
-                              <span className="text-xs font-semibold text-slate-700">{matchPercent}% Match</span>
-                            </div>
+                        <div className="h-11 w-11 shrink-0 rounded-full bg-slate-200" />
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div className="h-4 w-32 rounded bg-slate-200" />
+                          <div className="relative h-2 w-full max-w-[140px] overflow-visible">
+                            <div className="absolute left-0 top-0 h-full w-1/3 rounded-full bg-slate-200" />
+                            <div className="absolute left-1/3 top-0 h-full w-1/3 rounded-full bg-slate-200" />
+                            <div className="absolute left-2/3 top-0 h-full w-1/3 rounded-full bg-slate-200" />
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => openCandidateProfileModal(c.candidateId)}
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
-                          aria-label="View candidate profile"
-                          title="View candidate profile"
-                        >
-                          <ExternalLink className="h-4 w-4" />
-                        </button>
+                        <div className="h-9 w-9 shrink-0 rounded-full bg-slate-200" />
                       </li>
-                    );
-                  })}
-                </ul>
-              )}
+                    ))}
+                  </ul>
+                ) : candidatesModalList.length === 0 ? (
+                  <p className="text-sm text-center text-slate-500 py-6">
+                    {candidatesModalSource === "matched"
+                      ? "No suggested candidates with 50%+ match for this job yet."
+                      : "No candidates have applied to this job yet."}
+                  </p>
+                ) : (
+                  <ul className="space-y-3">
+                    {candidatesModalList.map((c) => {
+                      const matchPercent = Math.max(0, Math.min(100, c.fitPercent));
+                      let circleBorderColor = "#02A391";
+                      if (matchPercent <= 33.33) {
+                        circleBorderColor = "#FF98BD";
+                      } else if (matchPercent <= 66.66) {
+                        circleBorderColor = "#FFB561";
+                      }
+                      return (
+                        <li
+                          key={c.candidateId}
+                          className="flex items-center gap-8 rounded-xl border border-slate-100 bg-slate-50/50 px-4 py-3"
+                        >
+                          <div className="h-11 w-11 shrink-0 rounded-full overflow-hidden border-2 border-slate-200 bg-slate-100">
+                            {c.profilePictureUrl ? (
+                              <img
+                                src={c.profilePictureUrl}
+                                alt={c.candidateName}
+                                className="h-full w-full object-cover"
+                                onError={(e) => {
+                                  (e.target as HTMLImageElement).style.display = "none";
+                                  (e.target as HTMLImageElement).nextElementSibling?.classList.remove("hidden");
+                                }}
+                              />
+                            ) : null}
+                            <span
+                              className={`flex h-full w-full items-center justify-center text-sm font-semibold text-slate-500 ${c.profilePictureUrl ? "hidden" : ""}`}
+                            >
+                              {c.candidateName.charAt(0).toUpperCase() || "?"}
+                            </span>
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium text-slate-900 truncate">{c.candidateName}</p>
+                            <div className="mt-2">
+                              <div className="relative h-2 w-full overflow-visible">
+                                <div
+                                  className="absolute left-0 top-0 h-full bg-[#FF98BD] rounded-full"
+                                  style={{ width: "calc(33.33% - 2px)" }}
+                                />
+                                <div
+                                  className="absolute left-0 top-0 h-full bg-[#FFB561] rounded-full"
+                                  style={{
+                                    left: "calc(33.33% + 2px)",
+                                    width: "calc(33.33% - 4px)",
+                                  }}
+                                />
+                                <div
+                                  className="absolute left-0 top-0 h-full bg-[#02A391] rounded-full"
+                                  style={{
+                                    left: "calc(66.66% + 2px)",
+                                    width: "calc(33.34% - 2px)",
+                                  }}
+                                />
+                                <div
+                                  className="absolute top-1/2 -translate-y-1/2 h-4 w-4 rounded-full bg-white border-2 shadow-md transition-all duration-300 z-10"
+                                  style={{
+                                    left: `calc(${matchPercent}% - 8px)`,
+                                    borderColor: circleBorderColor,
+                                  }}
+                                />
+                              </div>
+                              <div className="mt-1 flex justify-end">
+                                <span className="text-xs font-semibold text-slate-700">{matchPercent}% Match</span>
+                              </div>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => openCandidateProfileModal(c.candidateId)}
+                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+                            aria-label="View candidate profile"
+                            title="View candidate profile"
+                          >
+                            <ExternalLink className="h-4 w-4" />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
             </div>
           </div>
         </div>

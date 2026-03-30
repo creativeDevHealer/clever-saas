@@ -44,7 +44,7 @@ type CriteriaState = {
   geographicFocus: string[];
   languages: string[];
   employmentScope: string[];
-  leadOrigins: string[];
+  leadOrigins: string[]
   baseSalary: string;
   totalSalary: string;
 };

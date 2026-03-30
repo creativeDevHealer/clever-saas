@@ -12,13 +12,23 @@ import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
-function getPublicCandidateName(fullName: string, hideIdentity: boolean) {
-  if (!hideIdentity) {
-    return fullName;
-  }
-  const firstName = fullName.trim().split(/\s+/)[0];
-  return firstName || "Anonymous";
-}
+type CandidateRow = {
+  applicationId?: string;
+  candidateId: string;
+  candidateUserId?: string;
+  candidateName: string;
+  candidateEmail?: string;
+  agentType?: string | null;
+  profilePictureUrl?: string | null;
+  jobId?: string;
+  jobTitle?: string;
+  stage?: "NEW" | "CONTACTED" | "INTERVIEW" | "HIRED";
+  note?: string | null;
+  fitPercent: number;
+  updatedAt?: Date;
+  shortlisted?: boolean;
+  hasConversation?: boolean;
+};
 
 const stageMap: Record<string, "NEW" | "CONTACTED" | "INTERVIEW" | "HIRED" | undefined> = {
   all: undefined,
@@ -44,6 +54,7 @@ export async function GET(request: Request) {
 
   try {
     const { searchParams } = new URL(request.url);
+    const source = (searchParams.get("source") ?? "applied").trim().toLowerCase();
     const q = searchParams.get("q")?.toLowerCase().trim() ?? "";
     const stage = stageMap[searchParams.get("stage") ?? "all"];
     const agentType = searchParams.get("agentType")?.trim() ?? "";
@@ -51,6 +62,78 @@ export async function GET(request: Request) {
     const shortlistedOnly =
       searchParams.get("shortlisted") === "1" ||
       searchParams.get("shortlisted") === "true";
+
+    if (source === "matched") {
+      if (!jobId) {
+        return NextResponse.json({ error: "jobId is required" }, { status: 400 });
+      }
+
+      const job = await prisma.jobPosting.findFirst({
+        where: { id: jobId, employerId: auth.user.employer.id },
+        select: { id: true, title: true },
+      });
+
+      if (!job) {
+        return NextResponse.json({ error: "Job not found" }, { status: 404 });
+      }
+
+      const matches = await prisma.candidateJobMatch.findMany({
+        where: {
+          jobId: job.id,
+          scorePercent: { gte: 50 },
+          candidate: {
+            agentType: agentType
+              ? { contains: agentType, mode: "insensitive" as const }
+              : undefined,
+            favorites: shortlistedOnly
+              ? {
+                some: {
+                  employerId: auth.user.employer.id,
+                },
+              }
+              : undefined,
+          },
+        },
+        include: {
+          candidate: {
+            include: {
+              user: {
+                select: { fullName: true, firstName: true, lastName: true, email: true, id: true },
+              },
+            },
+          },
+        },
+        orderBy: [{ scorePercent: "desc" }, { updatedAt: "desc" }],
+      });
+
+      const rows: CandidateRow[] = matches.map((match) => {
+        const privacyRestricted = Boolean(
+          (match.candidate as { currentEmployerAnonymous?: boolean }).currentEmployerAnonymous,
+        );
+        const candidateName = privacyRestricted
+          ? buildEmployerMaskedIdentity({
+            fullName: match.candidate.user.fullName,
+            firstName: match.candidate.user.firstName,
+            lastName: match.candidate.user.lastName,
+          }).fullName
+          : match.candidate.user.fullName;
+
+        return {
+          candidateId: match.candidate.id,
+          candidateUserId: match.candidate.user.id,
+          candidateName,
+          candidateEmail: match.candidate.user.email,
+          agentType: match.candidate.agentType,
+          profilePictureUrl: match.candidate.profilePictureUrl,
+          jobId: job.id,
+          jobTitle: job.title,
+          fitPercent: match.scorePercent,
+          updatedAt: match.updatedAt,
+        };
+      });
+
+      return NextResponse.json({ candidates: rows });
+    }
 
     const applications = await prisma.application.findMany({
       where: {
@@ -150,7 +233,7 @@ export async function GET(request: Request) {
       }
     }
 
-    const rows = applications.map((application: ApplicationItem) => {
+    const rows: CandidateRow[] = applications.map((application: ApplicationItem) => {
       const matchKey = `${application.candidateId}:${application.jobId}`;
       const conversationKey = `${application.candidateId}:${application.jobId}`;
       const hasConversation = conversationKeysWithMessages.has(conversationKey);
@@ -183,6 +266,13 @@ export async function GET(request: Request) {
         shortlisted: shortlistedCandidateIds.has(application.candidate.id),
         hasConversation,
       };
+    });
+
+    rows.sort((a, b) => {
+      if (b.fitPercent !== a.fitPercent) return b.fitPercent - a.fitPercent;
+      const aTime = a.updatedAt ? a.updatedAt.getTime() : 0;
+      const bTime = b.updatedAt ? b.updatedAt.getTime() : 0;
+      return bTime - aTime;
     });
 
     return NextResponse.json({ candidates: rows });
