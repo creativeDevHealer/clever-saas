@@ -163,7 +163,10 @@ function renderPrimaryAction(
 
 function JobCardSkeleton() {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_18px_40px_rgba(15,23,42,0.05)]">
+    <div
+      dir="rtl"
+      className="rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_18px_40px_rgba(15,23,42,0.05)]"
+    >
       <div className="flex items-start justify-between">
         <div className="flex-1 space-y-3">
           <div className="h-4 w-3/4 rounded bg-slate-200 animate-pulse" />
@@ -236,6 +239,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
 
   return (
     <div
+      dir="rtl"
       className="relative flex h-full cursor-pointer flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_24px_48px_rgba(15,23,42,0.12)]"
       onClick={openPostingView}
       role="button"

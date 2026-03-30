@@ -13,6 +13,7 @@ import {
   LayoutGrid,
   MessageSquare,
   Search,
+  User,
   UserRound,
   Users,
   X,
@@ -42,6 +43,12 @@ const navItems = [
     label: "Messages",
     href: "/dashboard/employer/messages",
     Icon: MessageSquare,
+  },
+  {
+    id: "profile",
+    label: "Profile",
+    href: "/dashboard/employer/profile",
+    Icon: User,
   },
 ];
 

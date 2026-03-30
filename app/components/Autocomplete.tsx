@@ -163,7 +163,7 @@ export function Autocomplete({
   };
 
   const defaultShell =
-    "mt-2 flex h-11 w-full items-stretch rounded-xl border border-slate-200 bg-[#F6F8FC] focus-within:outline-none focus-within:ring-2 focus-within:ring-[#2146f5]/20";
+    "mt-2 flex h-10 w-full items-stretch rounded-lg border border-slate-200 bg-[#F6F8FC] focus-within:outline-none focus-within:ring-2 focus-within:ring-[#2146f5]/20";
   const defaultInput =
     "min-w-0 flex-1 bg-transparent px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60";
 
@@ -270,13 +270,12 @@ export function Autocomplete({
                   data-ac-index={idx}
                   role="option"
                   aria-selected={selected}
-                  className={`flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition-colors ${
-                    active
-                      ? "bg-slate-100 text-slate-900"
-                      : selected
-                        ? "bg-[#F4F7FF] text-slate-900 font-medium"
-                        : "bg-white text-slate-700 hover:bg-slate-50"
-                  }`}
+                  className={`flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition-colors ${active
+                    ? "bg-slate-100 text-slate-900"
+                    : selected
+                      ? "bg-[#F4F7FF] text-slate-900 font-medium"
+                      : "bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
                   onMouseEnter={() => setHighlightIndex(idx)}
                   onMouseDown={(e) => {
                     e.preventDefault();

@@ -928,7 +928,7 @@ export default function CandidateProfilePage() {
 
   return (
     <CandidateDashboardShell>
-      <div className="space-y-6 px-6 py-6 md:px-8 md:py-8" dir="rtl">
+      <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6 sm:px-6 md:py-8" dir="rtl">
         <div className="text-right">
           <h1 className="text-xl font-semibold text-slate-900">Profile</h1>
           <p className="text-sm text-slate-600">
@@ -942,7 +942,7 @@ export default function CandidateProfilePage() {
           </div>
         ) : null}
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Personal information</h2>
           <p className="mt-1 text-sm text-slate-600">
             Your photo and contact details. Email cannot be changed here.
@@ -1007,13 +1007,13 @@ export default function CandidateProfilePage() {
             </div>
             <p className="mt-3 text-xs text-slate-500">PNG, JPG, GIF or WEBP (max. 5MB)</p>
           </div>
-          <div className="mt-6 grid gap-4 md:grid-cols-2">
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">
               First name
               <input
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
-                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                 placeholder="First name"
               />
             </label>
@@ -1022,7 +1022,7 @@ export default function CandidateProfilePage() {
               <input
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
-                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                 placeholder="Last name"
               />
             </label>
@@ -1033,7 +1033,7 @@ export default function CandidateProfilePage() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 dir="rtl"
-                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 text-right focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 text-right focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                 placeholder="Phone"
               />
             </label>
@@ -1044,11 +1044,11 @@ export default function CandidateProfilePage() {
                 value={email}
                 readOnly
                 disabled
-                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-slate-100 px-3 text-sm text-slate-500 cursor-not-allowed"
+                className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-slate-100 px-3 text-sm text-slate-500 cursor-not-allowed"
                 placeholder="Email"
               />
             </label>
-            <label className="text-sm font-medium text-slate-700 md:col-span-2">
+            <label className="text-sm font-medium text-slate-700">
               City of residence
               <Autocomplete
                 value={residenceCity}
@@ -1062,12 +1062,12 @@ export default function CandidateProfilePage() {
           </div>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Where and how you want to work</h2>
           <p className="mt-1 text-sm text-slate-600">
             Job region, agent type, availability, employment scope and type, lead origin.
           </p>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <MultiSelect
               label="Job Region"
               value={criteria.geographicFocus}
@@ -1090,7 +1090,6 @@ export default function CandidateProfilePage() {
                 onChange={setAvailability}
                 placeholder="Select"
                 aria-label="Availability to start work"
-                buttonClassName="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
               />
             </div>
             <MultiSelect
@@ -1110,7 +1109,6 @@ export default function CandidateProfilePage() {
                 }
                 placeholder="Select"
                 aria-label="Employment type"
-                buttonClassName="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
               />
             </div>
             <MultiSelect
@@ -1123,12 +1121,12 @@ export default function CandidateProfilePage() {
           </div>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Compensation and benefits</h2>
           <p className="mt-1 text-sm text-slate-600">
             Salary expectations, languages, and preferred benefits or perks.
           </p>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">
               Base Salary Expectation (Min)
               <input
@@ -1136,7 +1134,7 @@ export default function CandidateProfilePage() {
                 onChange={(event) =>
                   setCriteria((prev) => ({ ...prev, baseSalary: event.target.value }))
                 }
-                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                 placeholder="e.g. 12000"
                 inputMode="numeric"
               />
@@ -1148,7 +1146,7 @@ export default function CandidateProfilePage() {
                 onChange={(event) =>
                   setCriteria((prev) => ({ ...prev, totalSalary: event.target.value }))
                 }
-                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                 placeholder="e.g. 18000"
                 inputMode="numeric"
               />
@@ -1170,7 +1168,7 @@ export default function CandidateProfilePage() {
           </div>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold text-slate-900">Employment history</h2>
@@ -1248,7 +1246,7 @@ export default function CandidateProfilePage() {
                     <X className="h-5 w-5" />
                   </button>
                 </div>
-                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <label className="text-sm font-medium text-slate-700">
                     Job Title
                     <input
@@ -1256,7 +1254,7 @@ export default function CandidateProfilePage() {
                       onChange={(event) =>
                         setHistoryForm((prev) => ({ ...prev, roleTitle: event.target.value }))
                       }
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                     />
                   </label>
                   <label className="text-sm font-medium text-slate-700">
@@ -1266,7 +1264,7 @@ export default function CandidateProfilePage() {
                       onChange={(event) =>
                         setHistoryForm((prev) => ({ ...prev, companyName: event.target.value }))
                       }
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                     />
                   </label>
                   <label className="text-sm font-medium text-slate-700 md:col-span-2">
@@ -1276,7 +1274,7 @@ export default function CandidateProfilePage() {
                       onChange={(event) =>
                         setHistoryForm((prev) => ({ ...prev, companySells: event.target.value }))
                       }
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                     />
                   </label>
                   <label className="text-sm font-medium text-slate-700">
@@ -1286,7 +1284,7 @@ export default function CandidateProfilePage() {
                       onChange={(event) =>
                         setHistoryForm((prev) => ({ ...prev, averageDealSize: event.target.value }))
                       }
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                     />
                   </label>
                   <div>
@@ -1338,7 +1336,7 @@ export default function CandidateProfilePage() {
                       onChange={(event) =>
                         setHistoryForm((prev) => ({ ...prev, startMonth: event.target.value }))
                       }
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                     />
                   </label>
                   <label className="text-sm font-medium text-slate-700">
@@ -1350,7 +1348,7 @@ export default function CandidateProfilePage() {
                       onChange={(event) =>
                         setHistoryForm((prev) => ({ ...prev, startYear: event.target.value }))
                       }
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                     />
                   </label>
                   <label className="text-sm font-medium text-slate-700">
@@ -1364,7 +1362,7 @@ export default function CandidateProfilePage() {
                         setHistoryForm((prev) => ({ ...prev, endMonth: event.target.value }))
                       }
                       disabled={historyForm.isCurrent}
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 disabled:bg-slate-100"
+                      className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 disabled:bg-slate-100"
                     />
                   </label>
                   <label className="text-sm font-medium text-slate-700">
@@ -1377,7 +1375,7 @@ export default function CandidateProfilePage() {
                         setHistoryForm((prev) => ({ ...prev, endYear: event.target.value }))
                       }
                       disabled={historyForm.isCurrent}
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 disabled:bg-slate-100"
+                      className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 disabled:bg-slate-100"
                     />
                   </label>
                   <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3 transition-colors hover:border-[#2146f5]/30 hover:bg-[#EEF2FF] focus-within:ring-2 focus-within:ring-[#2146f5]/20 md:col-span-2">
@@ -1563,7 +1561,7 @@ export default function CandidateProfilePage() {
           </div>
         </section>
 
-        <section className="mt-4 overflow-hidden rounded-2xl border border-[#2146f5]/30 bg-gradient-to-br from-[#eef2ff] via-[#f8f9ff] to-white p-5 shadow-[0_10px_30px_rgba(33,70,245,0.08)]">
+        <section className="mt-4 overflow-hidden rounded-2xl border border-[#2146f5]/30 bg-gradient-to-br from-[#eef2ff] via-[#f8f9ff] to-white p-5 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-3">
               <span className="inline-flex items-center rounded-full border border-[#2146f5]/20 bg-white px-3 py-1 text-xs font-semibold text-[#2146f5]">
@@ -1578,7 +1576,7 @@ export default function CandidateProfilePage() {
                     {assessmentStatusBadge.label}
                   </span>
                 </div>
-                <p className="mt-1 max-w-2xl text-sm text-slate-600">
+                <p className="mt-1 text-sm text-slate-600">
                   Take this assessment from your profile to verify your sales capability. <br />
                   Passing the assessment unlocks the Blue Badge on your candidate profile.
                 </p>

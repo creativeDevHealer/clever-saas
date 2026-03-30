@@ -7,7 +7,7 @@ function SkeletonBar({ className = "" }: { className?: string }) {
 }
 
 function SkeletonInput() {
-  return <div className={`${skeletonClass} mt-2 h-11 w-full`} />;
+  return <div className={`${skeletonClass} mt-2 h-10 w-full`} />;
 }
 
 function SkeletonSection({
@@ -20,7 +20,7 @@ function SkeletonSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5">
+    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       {title ? <SkeletonBar className="h-5 w-48" /> : null}
       {subtitle ? <SkeletonBar className="mt-2 h-4 w-72 max-w-full" /> : null}
       <div className="mt-4">{children}</div>
@@ -30,7 +30,7 @@ function SkeletonSection({
 
 export function CandidateProfileSkeleton() {
   return (
-    <div className="space-y-6 px-6 py-6 md:px-8 md:py-8" dir="rtl">
+    <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6 sm:px-6 md:py-8" dir="rtl">
       <div className="text-right">
         <SkeletonBar className="h-7 w-24" />
         <SkeletonBar className="mt-2 h-4 w-80 max-w-full" />
@@ -41,7 +41,7 @@ export function CandidateProfileSkeleton() {
           <div className="h-24 w-24 rounded-full bg-slate-200 animate-pulse" />
           <SkeletonBar className="mt-3 h-3 w-32" />
         </div>
-        <div className="mt-6 grid gap-4 md:grid-cols-2">
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
           {[1, 2, 3, 4, 5].map((i) => (
             <div key={i}>
               <SkeletonBar className="h-4 w-20" />
@@ -52,7 +52,7 @@ export function CandidateProfileSkeleton() {
       </SkeletonSection>
 
       <SkeletonSection title subtitle>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <div key={i}>
               <SkeletonBar className="h-4 w-24" />
@@ -63,7 +63,7 @@ export function CandidateProfileSkeleton() {
       </SkeletonSection>
 
       <SkeletonSection title subtitle>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           {[1, 2, 3, 4].map((i) => (
             <div key={i}>
               <SkeletonBar className="h-4 w-28" />

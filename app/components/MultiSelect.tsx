@@ -82,7 +82,7 @@ export function MultiSelect({
       <button
         type="button"
         onClick={handleToggle}
-        className="flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 transition-colors focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 focus:ring-offset-0"
+        className="flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 transition-colors focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 focus:ring-offset-0"
       >
         <span
           className={`min-w-0 flex-1 truncate text-right ${selectedOptions.length > 0 ? "text-slate-700" : "text-slate-400"}`}

@@ -734,15 +734,10 @@ export default function CandidateDashboardPage() {
             </div>
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white p-4">
-            <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search job title / city"
-                className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-              />
+          <section className="rounded-xl border border-slate-200 bg-white p-3">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
               <CandidateFilterSelect
+                size="compact"
                 value={sortValue}
                 options={[
                   { value: "newest", label: "Most Recent" },
@@ -752,7 +747,17 @@ export default function CandidateDashboardPage() {
                 placeholder="Sort By ..."
                 onChange={(value) => setSortValue(value as typeof sortValue)}
               />
+              <label className="inline-flex h-8 min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={favoritesOnly}
+                  onChange={(event) => setFavoritesOnly(event.target.checked)}
+                  className="h-3.5 w-3.5 shrink-0"
+                />
+                Starred only
+              </label>
               <CandidateFilterSelect
+                size="compact"
                 value={salesInteractionFormatFilter}
                 options={[
                   { value: "all", label: "All interaction formats" },
@@ -761,6 +766,7 @@ export default function CandidateDashboardPage() {
                 onChange={setSalesInteractionFormatFilter}
               />
               <CandidateFilterSelect
+                size="compact"
                 value={employmentTypeFilter}
                 options={[
                   { value: "all", label: "All employment types" },
@@ -769,6 +775,7 @@ export default function CandidateDashboardPage() {
                 onChange={setEmploymentTypeFilter}
               />
               <CandidateFilterSelect
+                size="compact"
                 value={jobRegionFilter}
                 options={[
                   { value: "all", label: "All regions" },
@@ -777,6 +784,7 @@ export default function CandidateDashboardPage() {
                 onChange={setJobRegionFilter}
               />
               <CandidateFilterSelect
+                size="compact"
                 value={languageFilter}
                 options={[
                   { value: "all", label: "All languages" },
@@ -785,6 +793,7 @@ export default function CandidateDashboardPage() {
                 onChange={setLanguageFilter}
               />
               <CandidateFilterSelect
+                size="compact"
                 value={employmentScopeFilter}
                 options={[
                   { value: "all", label: "All employment scopes" },
@@ -793,6 +802,7 @@ export default function CandidateDashboardPage() {
                 onChange={setEmploymentScopeFilter}
               />
               <CandidateFilterSelect
+                size="compact"
                 value={leadOriginFilter}
                 options={[
                   { value: "all", label: "All lead origins" },
@@ -801,6 +811,7 @@ export default function CandidateDashboardPage() {
                 onChange={setLeadOriginFilter}
               />
               <CandidateFilterSelect
+                size="compact"
                 value={requiredExperienceFilter}
                 options={[
                   { value: "all", label: "All experience" },
@@ -809,6 +820,7 @@ export default function CandidateDashboardPage() {
                 onChange={setRequiredExperienceFilter}
               />
               <CandidateFilterSelect
+                size="compact"
                 value={customerTypeFilter}
                 options={[
                   { value: "all", label: "All customer types" },
@@ -821,24 +833,15 @@ export default function CandidateDashboardPage() {
                 onChange={(event) => setMinSalaryFilter(event.target.value)}
                 placeholder="Min salary"
                 inputMode="numeric"
-                className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                className="h-8 min-w-0 rounded-lg border border-slate-200 px-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
               />
               <input
                 value={maxSalaryFilter}
                 onChange={(event) => setMaxSalaryFilter(event.target.value)}
                 placeholder="Max salary"
                 inputMode="numeric"
-                className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                className="h-8 min-w-0 rounded-lg border border-slate-200 px-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
               />
-              <label className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-600">
-                <input
-                  type="checkbox"
-                  checked={favoritesOnly}
-                  onChange={(event) => setFavoritesOnly(event.target.checked)}
-                  className="h-4 w-4"
-                />
-                Starred only
-              </label>
             </div>
           </section>
 

@@ -1,14 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import {
-  AlertTriangle,
   CheckCircle,
   Eye,
   FileEdit,
   FileUp,
   Loader2,
-  MoreVertical,
   Star,
   Wallet,
 } from "lucide-react";
@@ -157,7 +154,10 @@ function MatchProgressBar({ match }: { match: number }) {
 
 function JobCardSkeleton() {
   return (
-    <div className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)]">
+    <div
+      dir="rtl"
+      className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)]"
+    >
       <div className="flex items-start justify-between mb-3">
         <div className="space-y-2">
           <div className="h-3 w-36 rounded bg-slate-200 animate-pulse" />
@@ -165,7 +165,10 @@ function JobCardSkeleton() {
         </div>
         <div className="flex items-center gap-1">
           <div className="h-12 w-12 rounded-full bg-slate-200 animate-pulse" />
-          <div className="h-9 w-9 rounded-lg bg-slate-200 animate-pulse" />
+          <div className="flex items-center gap-0.5">
+            <div className="h-9 w-9 rounded-lg bg-slate-200 animate-pulse" />
+            <div className="h-9 w-9 rounded-lg bg-slate-200 animate-pulse" />
+          </div>
         </div>
       </div>
       <div className="h-3 w-24 rounded bg-slate-200 animate-pulse mb-2" />
@@ -209,40 +212,10 @@ function JobCard({
   reportingJobId: string | null;
   favoritingJobId: string | null;
 }) {
-  const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
-  const [actionsMenuShouldRender, setActionsMenuShouldRender] = useState(false);
-  const [actionsMenuVisible, setActionsMenuVisible] = useState(false);
-  const actionsMenuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (actionsMenuOpen) {
-      setActionsMenuShouldRender(true);
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => setActionsMenuVisible(true));
-      });
-    } else {
-      setActionsMenuVisible(false);
-      const timer = window.setTimeout(() => setActionsMenuShouldRender(false), 200);
-      return () => window.clearTimeout(timer);
-    }
-  }, [actionsMenuOpen]);
-
-  useEffect(() => {
-    if (!actionsMenuOpen) return;
-    const onPointerDown = (e: PointerEvent) => {
-      const el = actionsMenuRef.current;
-      if (el && !el.contains(e.target as Node)) {
-        setActionsMenuOpen(false);
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [actionsMenuOpen]);
-
   const languages = parseLanguages(job.languagesRequired);
-  const description = job.description
-    ? job.description.length > 120
-      ? `${job.description.substring(0, 120)}...`
+  const descriptionPreview = job.description
+    ? job.description.length > 100
+      ? `${job.description.substring(0, 100)}...`
       : job.description
     : null;
 
@@ -250,7 +223,10 @@ function JobCard({
   const hideEmployer = Boolean(job.anonymousEmployer);
 
   return (
-    <div className="relative flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-shadow hover:shadow-[0_18px_40px_rgba(15,23,42,0.1)]">
+    <div
+      dir="rtl"
+      className="relative flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-shadow hover:shadow-[0_18px_40px_rgba(15,23,42,0.1)]"
+    >
       <div className="flex items-start justify-between mb-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex flex-col gap-0.5 min-w-0">
@@ -277,95 +253,58 @@ function JobCard({
                 {job.company.charAt(0).toUpperCase()}
               </span>
             </div>
-          ) : null}
-          <div ref={actionsMenuRef} className="relative flex-shrink-0">
+          ) : (
+            <div
+              className="h-12 w-12 shrink-0 rounded-full border-2 border-dashed border-slate-200 bg-slate-50"
+              aria-hidden
+            />
+          )}
+          <div className="flex items-center gap-0.5 flex-shrink-0">
             <button
               type="button"
-              onClick={() => setActionsMenuOpen((open) => !open)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 cursor-pointer"
-              aria-expanded={actionsMenuOpen}
-              aria-haspopup="menu"
-              aria-label="More job actions"
+              onClick={() => onViewDetails(job.id)}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 cursor-pointer"
+              title="View full job details"
+              aria-label="View job details"
             >
-              <MoreVertical
-                className={`h-5 w-5 transition-transform duration-200 ${actionsMenuOpen ? "rotate-90" : ""}`}
-              />
+              <Eye className="h-4 w-4" />
             </button>
-            {actionsMenuShouldRender ? (
-              <div
-                className={`absolute right-0 top-full z-40 mt-1 w-44 origin-top-right overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-[0_10px_40px_rgba(15,23,42,0.15)] transition-all duration-200 ease-out ${actionsMenuVisible ? "translate-y-0 scale-100 opacity-100" : "-translate-y-1 scale-95 opacity-0"}`}
-                role="menu"
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    onViewDetails(job.id);
-                    setActionsMenuOpen(false);
-                  }}
-                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
-                >
-                  <Eye className="h-4 w-4 shrink-0 text-slate-500" />
-                  View details
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    onFavorite(job.id);
-                    setActionsMenuOpen(false);
-                  }}
-                  disabled={favoritingJobId === job.id}
-                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {favoritingJobId === job.id ? (
-                    <Loader2 className="h-4 w-4 shrink-0 animate-spin text-slate-500" />
-                  ) : (
-                    <Star
-                      className={`h-4 w-4 shrink-0 ${job.favorited ? "fill-[#F5B942] text-[#F5B942]" : "text-slate-500"}`}
-                    />
-                  )}
-                  {job.favorited ? "Remove favorite" : "Add to favorites"}
-                </button>
-                {/* <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    onReport(job.id);
-                    setActionsMenuOpen(false);
-                  }}
-                  disabled={reportingJobId === job.id}
-                  className="flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2.5 text-left text-sm font-semibold text-red-600 transition-colors hover:bg-red-50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {reportingJobId === job.id ? (
-                    <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-                  ) : (
-                    <AlertTriangle className="h-4 w-4 shrink-0" />
-                  )}
-                  Report job
-                </button> */}
-              </div>
-            ) : null}
+            <button
+              type="button"
+              onClick={() => onFavorite(job.id)}
+              disabled={favoritingJobId === job.id}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              title={
+                job.favorited
+                  ? "Remove this job from your saved favorites"
+                  : "Save this job to your favorites list"
+              }
+              aria-label={job.favorited ? "Remove from favorites" : "Add to favorites"}
+            >
+              {favoritingJobId === job.id ? (
+                <Loader2 className="h-5 w-5 animate-spin text-slate-500" />
+              ) : (
+                <Star
+                  className={`h-4 w-4 ${job.favorited ? "fill-[#F5B942] text-[#F5B942]" : "text-slate-500"}`}
+                />
+              )}
+            </button>
           </div>
         </div>
       </div>
 
-      {!hideEmployer && job.company ? (
-        <p className="text-xs text-slate-500 mb-2">{job.company}</p>
-      ) : null}
+      <p className="mb-2 text-xs text-slate-500">
+        {hideEmployer ? "Anonymous" : job.company || "—"}
+      </p>
 
-      {/* Job title */}
       <h3 className="text-base font-semibold text-slate-900 mb-3">{job.title}</h3>
 
-      {/* Job description */}
-      {description && (
-        <p className="text-sm text-slate-600 mb-4 line-clamp-3">{description}</p>
-      )}
+      {descriptionPreview ? (
+        <p className="mb-4 min-h-[3.75rem] text-sm text-slate-600 line-clamp-3">{descriptionPreview}</p>
+      ) : null}
 
-      {/* Divider */}
       <div className="border-t border-slate-200 my-4" />
 
-      {/* Salary information with icons */}
       <div className="flex items-center gap-4 mb-4">
         {job.averageTotalCompensation && (
           <div className="flex items-center gap-1.5">
