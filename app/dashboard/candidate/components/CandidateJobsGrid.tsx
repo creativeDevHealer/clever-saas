@@ -465,7 +465,7 @@ export default function CandidateJobsGrid({
         <div className="flex-shrink-0 border-b border-slate-200 px-5 py-4">
           {showProfileCompletionPrompt ? (
             <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
-              To receive more accurate match percentages, please complete your profile.
+              You have not completed the 10 mandatory criterias yet. To receive more accurate match percentages, please complete your profile.
             </p>
           ) : null}
           <div className="flex items-center justify-between">
@@ -492,7 +492,7 @@ export default function CandidateJobsGrid({
         <div className="flex-shrink-0 border-b border-slate-200 px-5 py-4">
           {showProfileCompletionPrompt ? (
             <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
-              To receive more accurate match percentages, please complete your profile.
+              You have not completed the 10 mandatory criterias yet. To receive more accurate match percentages, please complete your profile.
             </p>
           ) : null}
           <div className="flex items-center justify-between">
@@ -517,7 +517,7 @@ export default function CandidateJobsGrid({
       <div className="flex-shrink-0 border-b border-slate-200 px-5 py-4">
         {showProfileCompletionPrompt ? (
           <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
-            To receive more accurate match percentages, please complete your profile.
+            You have not completed the 10 mandatory criterias yet. To receive more accurate match percentages, please complete your profile.
           </p>
         ) : null}
         <div className="flex items-center justify-between">

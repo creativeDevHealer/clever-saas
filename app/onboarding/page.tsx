@@ -198,7 +198,7 @@ export default function OnboardingStepOnePage() {
             <div className="w-full space-y-2">
               <p className="text-[26px] font-semibold">Define account type</p>
               <p className="text-base text-white/80">
-                Candidate flow: 5 steps
+                Candidate flow: 4 steps
                 <br />
                 Employer flow: 2 steps
               </p>

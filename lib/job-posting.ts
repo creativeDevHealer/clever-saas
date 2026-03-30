@@ -45,6 +45,30 @@ function hasNumber(value: number | null | undefined) {
   return typeof value === "number" && Number.isFinite(value);
 }
 
+export type CandidateMandatoryCoreInput = {
+  jobRegion: string | null;
+  salesInteractionFormat: string | null;
+  employmentScope: string | null;
+  languagesRequired: string | null;
+  employmentType: string | null;
+  leadOrigin: string | null;
+  baseSalary: number | null;
+  averageTotalCompensation: number | null;
+};
+
+export function isCandidateMandatoryCoreComplete(input: CandidateMandatoryCoreInput) {
+  return (
+    isNonEmptyString(input.jobRegion) &&
+    isNonEmptyString(input.salesInteractionFormat) &&
+    isNonEmptyString(input.employmentScope) &&
+    isNonEmptyString(input.languagesRequired) &&
+    isNonEmptyString(input.employmentType) &&
+    isNonEmptyString(input.leadOrigin) &&
+    hasNumber(input.baseSalary) &&
+    hasNumber(input.averageTotalCompensation)
+  );
+}
+
 export function countMandatoryCriteria(input: JobMandatoryCriteriaInput) {
   let count = 0;
 

@@ -36,13 +36,14 @@ import {
   parseMultiSelect,
   serializeMultiSelect,
 } from "@/lib/matching-criteria";
+import { isCandidateMandatoryCoreComplete } from "@/lib/job-posting";
 
 type CriteriaState = {
   agentTypes: string[];
   employmentType: string;
   geographicFocus: string[];
   languages: string[];
-  employmentExtent: string;
+  employmentScope: string[];
   leadOrigins: string[];
   baseSalary: string;
   totalSalary: string;
@@ -69,7 +70,7 @@ const defaultCriteria: CriteriaState = {
   employmentType: "",
   geographicFocus: [],
   languages: [],
-  employmentExtent: "",
+  employmentScope: [],
   leadOrigins: [],
   baseSalary: "",
   totalSalary: "",
@@ -165,6 +166,20 @@ export default function CandidateProfilePage() {
   const initialSnapshotRef = useRef<string | null>(null);
   const hasSetInitialSnapshotRef = useRef(false);
 
+  const parseOptionalNumber = (value: string) => {
+    const normalized = value.replace(/,/g, "").trim();
+    if (!normalized) {
+      return null;
+    }
+
+    const parsed = Number(normalized);
+    if (!Number.isFinite(parsed)) {
+      return null;
+    }
+
+    return Math.max(0, Math.round(parsed));
+  };
+
   const hasCurrentEmployment = useMemo(
     () => historyEntries.some((e) => e.isCurrent),
     [historyEntries],
@@ -210,9 +225,23 @@ export default function CandidateProfilePage() {
         return { label: "Not started", className: "border-slate-200 bg-white text-slate-700" };
     }
   }, [assessmentStatus]);
+  const mandatoryEightCriteriaComplete = useMemo(
+    () =>
+      isCandidateMandatoryCoreComplete({
+        jobRegion: serializeMultiSelect(criteria.geographicFocus) || null,
+        salesInteractionFormat: serializeMultiSelect(criteria.agentTypes) || null,
+        employmentScope: serializeMultiSelect(criteria.employmentScope) || null,
+        languagesRequired: serializeMultiSelect(criteria.languages) || null,
+        employmentType: criteria.employmentType || null,
+        leadOrigin: serializeMultiSelect(criteria.leadOrigins) || null,
+        baseSalary: parseOptionalNumber(criteria.baseSalary),
+        averageTotalCompensation: parseOptionalNumber(criteria.totalSalary),
+      }),
+    [criteria],
+  );
   const candidateChecklistItems = useMemo(
     () => [
-      { label: "Mandatory 8 criterials", completed: onboardingCompleted },
+      { label: "Mandatory 8 criteria", completed: mandatoryEightCriteriaComplete },
       {
         label: "Experiences and customer types",
         completed:
@@ -221,7 +250,13 @@ export default function CandidateProfilePage() {
       },
       { label: "Take profile sales assessment", completed: assessmentStatus === "PASSED" },
     ],
-    [assessmentStatus, customerTypes, experienceBracket, historyEntries.length, onboardingCompleted],
+    [
+      assessmentStatus,
+      customerTypes,
+      experienceBracket,
+      historyEntries.length,
+      mandatoryEightCriteriaComplete,
+    ],
   );
   const candidateChecklistCompletedCount = candidateChecklistItems.filter((item) => item.completed).length;
 
@@ -374,7 +409,7 @@ export default function CandidateProfilePage() {
           employmentType: candidate.employmentType ?? "",
           geographicFocus: parseMultiSelect(candidate.jobRegion),
           languages: parseMultiSelect(candidate.languages),
-          employmentExtent: candidate.employmentScope ?? "",
+          employmentScope: parseMultiSelect(candidate.employmentScope),
           leadOrigins: parseMultiSelect(candidate.leadTypes),
           baseSalary:
             candidate.baseSalaryExpectation != null
@@ -502,20 +537,6 @@ export default function CandidateProfilePage() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [deleteHistoryConfirmId]);
-
-  const parseOptionalNumber = (value: string) => {
-    const normalized = value.replace(/,/g, "").trim();
-    if (!normalized) {
-      return null;
-    }
-
-    const parsed = Number(normalized);
-    if (!Number.isFinite(parsed)) {
-      return null;
-    }
-
-    return Math.max(0, Math.round(parsed));
-  };
 
   const optionLabel = (options: Array<{ value: string; label: string }>, value: string) =>
     options.find((option) => option.value === value)?.label ?? value;
@@ -836,7 +857,7 @@ export default function CandidateProfilePage() {
           employmentType: criteria.employmentType || null,
           jobRegion: serializeMultiSelect(criteria.geographicFocus) || null,
           languages: serializeMultiSelect(criteria.languages) || null,
-          employmentScope: criteria.employmentExtent || null,
+          employmentScope: serializeMultiSelect(criteria.employmentScope) || null,
           leadTypes: serializeMultiSelect(criteria.leadOrigins) || null,
           baseSalaryExpectation: parseOptionalNumber(criteria.baseSalary),
           totalSalaryExpectation: parseOptionalNumber(criteria.totalSalary),
@@ -1072,19 +1093,13 @@ export default function CandidateProfilePage() {
                 buttonClassName="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
               />
             </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">Employment Scope</label>
-              <ProfileSelect
-                value={criteria.employmentExtent}
-                options={EMPLOYMENT_SCOPE_OPTIONS}
-                onChange={(value) =>
-                  setCriteria((prev) => ({ ...prev, employmentExtent: value }))
-                }
-                placeholder="Select"
-                aria-label="Employment scope"
-                buttonClassName="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-              />
-            </div>
+            <MultiSelect
+              label="Employment Scope"
+              value={criteria.employmentScope}
+              options={EMPLOYMENT_SCOPE_OPTIONS}
+              onChange={(value) => setCriteria((prev) => ({ ...prev, employmentScope: value }))}
+              placeholder="Select employment scope"
+            />
             <div>
               <label className="mb-1.5 block text-sm font-medium text-slate-700">Employment Type</label>
               <ProfileSelect

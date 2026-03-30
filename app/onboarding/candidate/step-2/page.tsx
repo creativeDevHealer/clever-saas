@@ -333,7 +333,6 @@ export default function CandidateOnboardingStepTwoPage() {
                       className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                       placeholder="e.g. 0501234567"
                     />
-                    <p className="mt-1 text-xs text-slate-500">Prefilled from signup, editable</p>
                   </div>
 
                   <div>
@@ -345,7 +344,6 @@ export default function CandidateOnboardingStepTwoPage() {
                       className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                       placeholder="e.g. john@example.com"
                     />
-                    <p className="mt-1 text-xs text-slate-500">Prefilled from signup, editable</p>
                   </div>
                 </div>
               </div>

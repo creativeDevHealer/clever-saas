@@ -512,9 +512,15 @@ export default function CandidateDashboardPage() {
   );
 
   const openApplyModal = (id: string) => {
-    setJobToApply(id);
-    setApplyNote("");
-    setApplyModalOpen(true);
+    if (showProfileCompletionPrompt) {
+      toast.warning(
+        "You have not completed all 10 mandatory criteria yet. Please complete your profile.",
+      );
+    } else {
+      setJobToApply(id);
+      setApplyNote("");
+      setApplyModalOpen(true);
+    }
   };
 
   const applyToJob = async () => {
