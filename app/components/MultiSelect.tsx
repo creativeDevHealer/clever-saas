@@ -15,6 +15,7 @@ type MultiSelectProps = {
   placeholder?: string;
   label?: string;
   className?: string;
+  error?: boolean;
 };
 
 export function MultiSelect({
@@ -24,6 +25,7 @@ export function MultiSelect({
   placeholder = "Select",
   label,
   className = "",
+  error = false,
 }: MultiSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [openUp, setOpenUp] = useState(false);
@@ -82,7 +84,7 @@ export function MultiSelect({
       <button
         type="button"
         onClick={handleToggle}
-        className="flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 transition-colors focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 focus:ring-offset-0"
+        className={`flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg border px-3 text-sm text-slate-700 transition-colors focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 focus:ring-offset-0 cursor-pointer ${error ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"}`}
       >
         <span
           className={`min-w-0 flex-1 truncate text-right ${selectedOptions.length > 0 ? "text-slate-700" : "text-slate-400"}`}

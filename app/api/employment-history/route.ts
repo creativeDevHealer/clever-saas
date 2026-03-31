@@ -12,7 +12,11 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
-import { refreshCandidateExperience } from "@/lib/employment-history";
+import {
+  MAX_CANDIDATE_EMPLOYMENT_HISTORY,
+  refreshCandidateExperience,
+  sortEmploymentHistoryDescending,
+} from "@/lib/employment-history";
 import { serializeMultiSelect } from "@/lib/matching-criteria";
 import { prisma } from "@/lib/prisma";
 import { employmentHistoryCreateSchema } from "@/lib/validators";
@@ -47,25 +51,26 @@ export async function GET(request: Request) {
   try {
     const entries = await prisma.employmentHistory.findMany({
       where: { candidateId: auth.user.candidate.id },
-      orderBy: [{ startYear: "desc" }, { startMonth: "desc" }],
     });
 
+    const mapped = entries.map((entry) => ({
+      id: entry.id,
+      startMonth: entry.startMonth,
+      startYear: entry.startYear,
+      endMonth: entry.endMonth,
+      endYear: entry.endYear,
+      isCurrent: entry.isCurrent,
+      companyName: entry.companyName,
+      companySells: entry.companySells,
+      averageDealSize: entry.averageDealSize,
+      leadOrigin: entry.leadOrigin,
+      customerTypes: entry.customerTypes,
+      salesInteractionFormat: entry.salesInteractionFormat,
+      roleTitle: entry.roleTitle,
+    }));
+
     return NextResponse.json({
-      entries: entries.map((entry) => ({
-        id: entry.id,
-        startMonth: entry.startMonth,
-        startYear: entry.startYear,
-        endMonth: entry.endMonth,
-        endYear: entry.endYear,
-        isCurrent: entry.isCurrent,
-        companyName: entry.companyName,
-        companySells: entry.companySells,
-        averageDealSize: entry.averageDealSize,
-        leadOrigin: entry.leadOrigin,
-        customerTypes: entry.customerTypes,
-        salesInteractionFormat: entry.salesInteractionFormat,
-        roleTitle: entry.roleTitle,
-      })),
+      entries: sortEmploymentHistoryDescending(mapped),
     });
   } catch (error) {
     logApiError(context, error);
@@ -93,6 +98,17 @@ export async function POST(request: Request) {
   }
 
   try {
+    const existingCount = await prisma.employmentHistory.count({
+      where: { candidateId: auth.user.candidate.id },
+    });
+    if (existingCount >= MAX_CANDIDATE_EMPLOYMENT_HISTORY) {
+      return jsonError(
+        context,
+        400,
+        `You can add up to ${MAX_CANDIDATE_EMPLOYMENT_HISTORY} employment history entries.`,
+      );
+    }
+
     const body = parsed.data;
     const isCurrent = body.isCurrent ?? false;
     const endMonth = isCurrent ? null : body.endMonth ?? null;

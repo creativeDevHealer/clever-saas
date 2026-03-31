@@ -1,7 +1,9 @@
 "use client";
 
+import { useFormik } from "formik";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import * as Yup from "yup";
 import {
   Award,
   Camera,
@@ -17,6 +19,7 @@ import {
 import { toast } from "sonner";
 
 import { Autocomplete } from "@/app/components/Autocomplete";
+import { MonthYearPicker } from "@/app/components/MonthYearPicker";
 import { MultiSelect } from "@/app/components/MultiSelect";
 import { ProfileSelect } from "@/app/components/ProfileSelect";
 import { CandidateProfileSkeleton } from "@/app/components/ProfilePageSkeleton";
@@ -37,6 +40,10 @@ import {
   serializeMultiSelect,
 } from "@/lib/matching-criteria";
 import { isCandidateMandatoryCoreComplete } from "@/lib/job-posting";
+import {
+  MAX_CANDIDATE_EMPLOYMENT_HISTORY,
+  sortEmploymentHistoryDescending,
+} from "@/lib/employment-history";
 
 type CriteriaState = {
   agentTypes: string[];
@@ -76,7 +83,22 @@ const defaultCriteria: CriteriaState = {
   totalSalary: "",
 };
 
-const emptyHistoryForm = {
+type EmploymentHistoryFormValues = {
+  startMonth: string;
+  startYear: string;
+  endMonth: string;
+  endYear: string;
+  isCurrent: boolean;
+  companyName: string;
+  companySells: string;
+  averageDealSize: string;
+  leadOrigin: string;
+  customerTypes: string[];
+  salesInteractionFormat: string;
+  roleTitle: string;
+};
+
+const emptyHistoryForm: EmploymentHistoryFormValues = {
   startMonth: "",
   startYear: "",
   endMonth: "",
@@ -86,10 +108,108 @@ const emptyHistoryForm = {
   companySells: "",
   averageDealSize: "",
   leadOrigin: "",
-  customerTypes: [] as string[],
+  customerTypes: [],
   salesInteractionFormat: "",
   roleTitle: "",
 };
+
+const employmentHistoryValidationSchema = Yup.object({
+  roleTitle: Yup.string().trim().required("Job title is required"),
+  companyName: Yup.string().trim().required("Company name is required"),
+  companySells: Yup.string().trim().required("Company sells is required"),
+  averageDealSize: Yup.string().trim().required("Average deal size is required"),
+  salesInteractionFormat: Yup.string().test(
+    "salesInteractionFormat",
+    "Sales interaction format is required",
+    (v) => parseMultiSelect(v ?? "").length > 0,
+  ),
+  leadOrigin: Yup.string().test(
+    "leadOrigin",
+    "Lead origin is required",
+    (v) => parseMultiSelect(v ?? "").length > 0,
+  ),
+  customerTypes: Yup.array()
+    .of(Yup.string())
+    .min(1, "Select at least one customer type"),
+  startMonth: Yup.string().test(
+    "start-date",
+    "Employment start date is required",
+    function (value) {
+      const { startYear } = this.parent as EmploymentHistoryFormValues;
+      const m = Number.parseInt(value?.trim() ?? "", 10);
+      const y = Number.parseInt(startYear?.trim() ?? "", 10);
+      const monthOk = Number.isFinite(m) && m >= 1 && m <= 12;
+      const yearOk = Number.isFinite(y) && y >= 1900;
+      return monthOk && yearOk;
+    },
+  ),
+  startYear: Yup.string(),
+  endMonth: Yup.string().when("isCurrent", {
+    is: true,
+    then: (schema) => schema.notRequired(),
+    otherwise: (schema) =>
+      schema.test(
+        "end-date",
+        "Employment end date is required",
+        function (value) {
+          const { endYear } = this.parent as EmploymentHistoryFormValues;
+          const m = Number.parseInt(value?.trim() ?? "", 10);
+          const y = Number.parseInt(endYear?.trim() ?? "", 10);
+          const monthOk = Number.isFinite(m) && m >= 1 && m <= 12;
+          const yearOk = Number.isFinite(y) && y >= 1900;
+          return monthOk && yearOk;
+        },
+      ),
+  }),
+  endYear: Yup.string().when("isCurrent", {
+    is: true,
+    then: (schema) => schema.notRequired(),
+    otherwise: (schema) => schema.notRequired(),
+  }),
+  isCurrent: Yup.boolean().required(),
+});
+
+function entryToFormValues(entry: HistoryEntry): EmploymentHistoryFormValues {
+  return {
+    startMonth: String(entry.startMonth),
+    startYear: String(entry.startYear),
+    endMonth: entry.endMonth != null ? String(entry.endMonth) : "",
+    endYear: entry.endYear != null ? String(entry.endYear) : "",
+    isCurrent: entry.isCurrent,
+    companyName: entry.companyName,
+    companySells: entry.companySells,
+    averageDealSize: entry.averageDealSize,
+    leadOrigin: entry.leadOrigin,
+    customerTypes: parseMultiSelect(entry.customerTypes),
+    salesInteractionFormat: entry.salesInteractionFormat,
+    roleTitle: entry.roleTitle,
+  };
+}
+
+function buildHistoryPayloadFromValues(values: EmploymentHistoryFormValues) {
+  const startMonth = Number.parseInt(values.startMonth.trim(), 10);
+  const startYear = Number.parseInt(values.startYear.trim(), 10);
+  let endMonth: number | null = null;
+  let endYear: number | null = null;
+  if (!values.isCurrent) {
+    endMonth = Number.parseInt(values.endMonth.trim(), 10);
+    endYear = Number.parseInt(values.endYear.trim(), 10);
+  }
+  return {
+    startMonth,
+    startYear,
+    endMonth: values.isCurrent ? null : endMonth,
+    endYear: values.isCurrent ? null : endYear,
+    isCurrent: values.isCurrent,
+    companyName: values.companyName.trim(),
+    companySells: values.companySells.trim(),
+    averageDealSize: values.averageDealSize.trim(),
+    leadOrigin: values.leadOrigin.trim(),
+    customerTypes: values.customerTypes,
+    salesInteractionFormat: values.salesInteractionFormat.trim(),
+    roleTitle: values.roleTitle.trim(),
+  };
+}
 
 const addMonths = (date: Date, months: number) => {
   const result = new Date(date);
@@ -146,7 +266,6 @@ export default function CandidateProfilePage() {
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState("");
-  const [historyForm, setHistoryForm] = useState({ ...emptyHistoryForm });
   const [editingHistoryId, setEditingHistoryId] = useState<string | null>(null);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [historyModalVisible, setHistoryModalVisible] = useState(false);
@@ -165,6 +284,55 @@ export default function CandidateProfilePage() {
   const initialHistoryIdsRef = useRef<Set<string>>(new Set());
   const initialSnapshotRef = useRef<string | null>(null);
   const hasSetInitialSnapshotRef = useRef(false);
+
+  const historyFormik = useFormik<EmploymentHistoryFormValues>({
+    initialValues: emptyHistoryForm,
+    validationSchema: employmentHistoryValidationSchema,
+    onSubmit: (values, { resetForm }) => {
+      if (
+        !editingHistoryId &&
+        historyEntries.length >= MAX_CANDIDATE_EMPLOYMENT_HISTORY
+      ) {
+        toast.error(
+          `You can add up to ${MAX_CANDIDATE_EMPLOYMENT_HISTORY} employment history entries.`,
+        );
+        return;
+      }
+      const payload = buildHistoryPayloadFromValues(values);
+      const entry: HistoryEntry = {
+        id: editingHistoryId ?? `temp-${Date.now()}`,
+        startMonth: payload.startMonth,
+        startYear: payload.startYear,
+        endMonth: payload.endMonth,
+        endYear: payload.endYear,
+        isCurrent: payload.isCurrent,
+        companyName: payload.companyName,
+        companySells: payload.companySells,
+        averageDealSize: payload.averageDealSize,
+        leadOrigin: payload.leadOrigin,
+        customerTypes: serializeMultiSelect(payload.customerTypes),
+        salesInteractionFormat: payload.salesInteractionFormat,
+        roleTitle: payload.roleTitle,
+      };
+      if (editingHistoryId) {
+        setHistoryEntries((prev) =>
+          sortEmploymentHistoryDescending(
+            prev.map((e) => (e.id === editingHistoryId ? entry : e)),
+          ),
+        );
+      } else {
+        setHistoryEntries((prev) => sortEmploymentHistoryDescending([entry, ...prev]));
+      }
+      setHistoryModalVisible(false);
+      setEditingHistoryId(null);
+      resetForm({ values: { ...emptyHistoryForm } });
+    },
+  });
+
+  const sortedHistoryEntries = useMemo(
+    () => sortEmploymentHistoryDescending(historyEntries),
+    [historyEntries],
+  );
 
   const parseOptionalNumber = (value: string) => {
     const normalized = value.replace(/,/g, "").trim();
@@ -486,7 +654,7 @@ export default function CandidateProfilePage() {
           return;
         }
 
-        setHistoryEntries(payload.entries);
+        setHistoryEntries(sortEmploymentHistoryDescending(payload.entries));
         initialHistoryIdsRef.current = new Set(payload.entries.map((e) => e.id));
       } catch {
         if (!active) return;
@@ -559,162 +727,6 @@ export default function CandidateProfilePage() {
     return `${String(month).padStart(2, "0")}/${year}`;
   };
 
-  const resetHistoryForm = () => {
-    setHistoryForm({ ...emptyHistoryForm });
-    setEditingHistoryId(null);
-  };
-
-  const startEditHistory = (entry: HistoryEntry) => {
-    setEditingHistoryId(entry.id);
-    setHistoryForm({
-      startMonth: String(entry.startMonth),
-      startYear: String(entry.startYear),
-      endMonth: entry.endMonth != null ? String(entry.endMonth) : "",
-      endYear: entry.endYear != null ? String(entry.endYear) : "",
-      isCurrent: entry.isCurrent,
-      companyName: entry.companyName,
-      companySells: entry.companySells,
-      averageDealSize: entry.averageDealSize,
-      leadOrigin: entry.leadOrigin,
-      customerTypes: parseMultiSelect(entry.customerTypes),
-      salesInteractionFormat: entry.salesInteractionFormat,
-      roleTitle: entry.roleTitle,
-    });
-  };
-
-  const buildHistoryPayload = () => {
-    const parseOptionalInt = (value: string) => {
-      const normalized = value.trim();
-      if (!normalized) return null;
-      const parsed = Number(normalized);
-      if (!Number.isFinite(parsed)) return null;
-      return Math.trunc(parsed);
-    };
-
-    const parseRequiredInt = (value: string, label: string) => {
-      const parsed = parseOptionalInt(value);
-      if (parsed == null) {
-        setHistoryError(`${label} is required.`);
-        return null;
-      }
-      return parsed;
-    };
-
-    const requireText = (value: string, label: string) => {
-      const trimmed = value.trim();
-      if (!trimmed) {
-        setHistoryError(`${label} is required.`);
-        return null;
-      }
-      return trimmed;
-    };
-
-    const startMonth = parseRequiredInt(historyForm.startMonth, "Start month");
-    if (!startMonth || startMonth < 1 || startMonth > 12) {
-      setHistoryError("Start month must be between 1 and 12.");
-      return null;
-    }
-
-    const startYear = parseRequiredInt(historyForm.startYear, "Start year");
-    if (!startYear || startYear < 1900) {
-      setHistoryError("Start year must be 1900 or later.");
-      return null;
-    }
-
-    let endMonth: number | null = null;
-    let endYear: number | null = null;
-
-    if (!historyForm.isCurrent) {
-      endMonth = parseOptionalInt(historyForm.endMonth);
-      endYear = parseOptionalInt(historyForm.endYear);
-
-      if ((endMonth && !endYear) || (!endMonth && endYear)) {
-        setHistoryError("Provide both end month and end year.");
-        return null;
-      }
-
-      if (historyForm.endMonth.trim() && endMonth == null) {
-        setHistoryError("End month must be between 1 and 12.");
-        return null;
-      }
-
-      if (historyForm.endYear.trim() && endYear == null) {
-        setHistoryError("End year must be a valid number.");
-        return null;
-      }
-
-      if (endMonth != null && (endMonth < 1 || endMonth > 12)) {
-        setHistoryError("End month must be between 1 and 12.");
-        return null;
-      }
-
-      if (endYear != null && endYear < 1900) {
-        setHistoryError("End year must be 1900 or later.");
-        return null;
-      }
-    }
-
-    const companyName = requireText(historyForm.companyName, "Company name");
-    if (!companyName) return null;
-    const companySells = requireText(historyForm.companySells, "Company sells");
-    if (!companySells) return null;
-    const averageDealSize = requireText(historyForm.averageDealSize, "Average deal size");
-    if (!averageDealSize) return null;
-    const leadOrigin = requireText(historyForm.leadOrigin, "Lead origin");
-    if (!leadOrigin) return null;
-    const salesInteractionFormat = requireText(
-      historyForm.salesInteractionFormat,
-      "Sales interaction format",
-    );
-    if (!salesInteractionFormat) return null;
-    const roleTitle = requireText(historyForm.roleTitle, "Job Title");
-    if (!roleTitle) return null;
-
-    return {
-      startMonth,
-      startYear,
-      endMonth,
-      endYear,
-      isCurrent: historyForm.isCurrent,
-      companyName,
-      companySells,
-      averageDealSize,
-      leadOrigin,
-      customerTypes: historyForm.customerTypes,
-      salesInteractionFormat,
-      roleTitle,
-    };
-  };
-
-  const submitHistory = () => {
-    const payload = buildHistoryPayload();
-    if (!payload) return;
-    const entry: HistoryEntry = {
-      id: editingHistoryId ?? `temp-${Date.now()}`,
-      startMonth: payload.startMonth,
-      startYear: payload.startYear,
-      endMonth: payload.endMonth ?? null,
-      endYear: payload.endYear ?? null,
-      isCurrent: payload.isCurrent,
-      companyName: payload.companyName,
-      companySells: payload.companySells,
-      averageDealSize: payload.averageDealSize,
-      leadOrigin: payload.leadOrigin,
-      customerTypes: serializeMultiSelect(payload.customerTypes),
-      salesInteractionFormat: payload.salesInteractionFormat,
-      roleTitle: payload.roleTitle,
-    };
-    if (editingHistoryId) {
-      setHistoryEntries((prev) =>
-        prev.map((e) => (e.id === editingHistoryId ? entry : e)),
-      );
-    } else {
-      setHistoryEntries((prev) => [entry, ...prev]);
-    }
-    closeHistoryModal();
-    setHistoryError("");
-  };
-
   const deleteHistoryEntry = (id: string) => {
     setHistoryEntries((prev) => prev.filter((e) => e.id !== id));
     if (editingHistoryId === id) {
@@ -743,7 +755,8 @@ export default function CandidateProfilePage() {
 
   const closeHistoryModal = () => {
     setHistoryModalVisible(false);
-    resetHistoryForm();
+    setEditingHistoryId(null);
+    historyFormik.resetForm({ values: { ...emptyHistoryForm } });
   };
 
   const handleHistoryModalTransitionEnd = () => {
@@ -838,7 +851,7 @@ export default function CandidateProfilePage() {
         const histRes = await fetch("/api/employment-history", { cache: "no-store" });
         const histPayload = (await histRes.json()) as { entries?: HistoryEntry[] };
         if (histRes.ok && histPayload.entries) {
-          setHistoryEntries(histPayload.entries);
+          setHistoryEntries(sortEmploymentHistoryDescending(histPayload.entries));
           initialHistoryIdsRef.current = new Set(histPayload.entries.map((e) => e.id));
           stillHasCurrent = histPayload.entries.some((e) => e.isCurrent);
         }
@@ -1173,7 +1186,8 @@ export default function CandidateProfilePage() {
             <div>
               <h2 className="text-base font-semibold text-slate-900">Employment history</h2>
               <p className="mt-1 text-sm text-slate-600">
-                These entries calculate your experience bracket and customer types.
+                These entries calculate your experience bracket and customer types. Up to{" "}
+                {MAX_CANDIDATE_EMPLOYMENT_HISTORY} recent roles, listed most recent first.
               </p>
             </div>
             {historyLoading ? (
@@ -1181,11 +1195,24 @@ export default function CandidateProfilePage() {
             ) : (
               <button
                 type="button"
+                disabled={historyEntries.length >= MAX_CANDIDATE_EMPLOYMENT_HISTORY}
+                title={
+                  historyEntries.length >= MAX_CANDIDATE_EMPLOYMENT_HISTORY
+                    ? `Maximum ${MAX_CANDIDATE_EMPLOYMENT_HISTORY} entries`
+                    : undefined
+                }
                 onClick={() => {
-                  resetHistoryForm();
+                  if (historyEntries.length >= MAX_CANDIDATE_EMPLOYMENT_HISTORY) {
+                    toast.error(
+                      `You can add up to ${MAX_CANDIDATE_EMPLOYMENT_HISTORY} employment history entries.`,
+                    );
+                    return;
+                  }
+                  setEditingHistoryId(null);
+                  historyFormik.resetForm({ values: { ...emptyHistoryForm } });
                   setHistoryModalOpen(true);
                 }}
-                className="rounded-xl border border-[#2146f5] bg-white px-4 py-2 text-sm font-semibold text-[#2146f5] hover:bg-[#F6F8FC] cursor-pointer"
+                className="rounded-xl border border-[#2146f5] bg-white px-4 py-2 text-sm font-semibold text-[#2146f5] hover:bg-[#F6F8FC] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Add employment history
               </button>
@@ -1229,199 +1256,258 @@ export default function CandidateProfilePage() {
                 onKeyDown={(e) => e.key === "Escape" && closeHistoryModal()}
               />
               <div
-                className={`relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 shadow-xl transition-all duration-200 ease-out ${historyModalVisible ? "opacity-100 scale-100" : "opacity-0 scale-95"
+                className={`relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl transition-all duration-200 ease-out ${historyModalVisible ? "opacity-100 scale-100" : "opacity-0 scale-95"
                   }`}
                 onTransitionEnd={handleHistoryModalTransitionEnd}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 id="history-modal-title" className="text-base font-semibold text-slate-900">
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
+                  <h3 id="history-modal-title" className="text-lg font-semibold text-slate-900">
                     {editingHistoryId ? "Edit entry" : "Add employment history"}
                   </h3>
                   <button
                     type="button"
                     onClick={closeHistoryModal}
-                    className="rounded p-1 text-slate-500 hover:bg-slate-100 cursor-pointer"
+                    className="rounded-full p-1 text-slate-500 hover:bg-slate-100 cursor-pointer"
                     aria-label="Close"
                   >
                     <X className="h-5 w-5" />
                   </button>
                 </div>
-                <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <label className="text-sm font-medium text-slate-700">
-                    Job Title
-                    <input
-                      value={historyForm.roleTitle}
-                      onChange={(event) =>
-                        setHistoryForm((prev) => ({ ...prev, roleTitle: event.target.value }))
-                      }
-                      className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                    />
-                  </label>
-                  <label className="text-sm font-medium text-slate-700">
-                    Company name
-                    <input
-                      value={historyForm.companyName}
-                      onChange={(event) =>
-                        setHistoryForm((prev) => ({ ...prev, companyName: event.target.value }))
-                      }
-                      className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                    />
-                  </label>
-                  <label className="text-sm font-medium text-slate-700 md:col-span-2">
-                    Company sells
-                    <input
-                      value={historyForm.companySells}
-                      onChange={(event) =>
-                        setHistoryForm((prev) => ({ ...prev, companySells: event.target.value }))
-                      }
-                      className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                    />
-                  </label>
-                  <label className="text-sm font-medium text-slate-700">
-                    Average deal size
-                    <input
-                      value={historyForm.averageDealSize}
-                      onChange={(event) =>
-                        setHistoryForm((prev) => ({ ...prev, averageDealSize: event.target.value }))
-                      }
-                      className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                    />
-                  </label>
-                  <div>
-                    <MultiSelect
-                      label="Sales interaction format"
-                      value={parseMultiSelect(historyForm.salesInteractionFormat)}
-                      options={SALES_INTERACTION_FORMAT_OPTIONS}
-                      onChange={(value) =>
-                        setHistoryForm((prev) => ({
-                          ...prev,
-                          salesInteractionFormat: serializeMultiSelect(value),
-                        }))
-                      }
-                      placeholder="Select formats"
-                    />
+                <form
+                  className="flex min-h-0 flex-1 flex-col"
+                  onSubmit={historyFormik.handleSubmit}
+                  noValidate
+                >
+                  <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="text-sm font-medium text-slate-700">
+                        Job Title
+                        <input
+                          {...historyFormik.getFieldProps("roleTitle")}
+                          className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.roleTitle && historyFormik.errors.roleTitle
+                            ? "border-red-300 bg-red-50"
+                            : "border-slate-200 bg-[#F6F8FC]"
+                            }`}
+                        />
+                        {historyFormik.touched.roleTitle && historyFormik.errors.roleTitle ? (
+                          <p className="mt-1 text-xs text-red-600">{historyFormik.errors.roleTitle}</p>
+                        ) : null}
+                      </label>
+                      <label className="text-sm font-medium text-slate-700">
+                        Company name
+                        <input
+                          {...historyFormik.getFieldProps("companyName")}
+                          className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.companyName && historyFormik.errors.companyName
+                            ? "border-red-300 bg-red-50"
+                            : "border-slate-200 bg-[#F6F8FC]"
+                            }`}
+                        />
+                        {historyFormik.touched.companyName && historyFormik.errors.companyName ? (
+                          <p className="mt-1 text-xs text-red-600">{historyFormik.errors.companyName}</p>
+                        ) : null}
+                      </label>
+                      <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+                        Company sells
+                        <input
+                          {...historyFormik.getFieldProps("companySells")}
+                          className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.companySells && historyFormik.errors.companySells
+                            ? "border-red-300 bg-red-50"
+                            : "border-slate-200 bg-[#F6F8FC]"
+                            }`}
+                        />
+                        {historyFormik.touched.companySells && historyFormik.errors.companySells ? (
+                          <p className="mt-1 text-xs text-red-600">{historyFormik.errors.companySells}</p>
+                        ) : null}
+                      </label>
+                      <label className="text-sm font-medium text-slate-700">
+                        Average deal size
+                        <input
+                          {...historyFormik.getFieldProps("averageDealSize")}
+                          className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.averageDealSize && historyFormik.errors.averageDealSize
+                            ? "border-red-300 bg-red-50"
+                            : "border-slate-200 bg-[#F6F8FC]"
+                            }`}
+                        />
+                        {historyFormik.touched.averageDealSize && historyFormik.errors.averageDealSize ? (
+                          <p className="mt-1 text-xs text-red-600">{historyFormik.errors.averageDealSize}</p>
+                        ) : null}
+                      </label>
+                      <div>
+                        <MultiSelect
+                          label="Sales interaction format"
+                          value={parseMultiSelect(historyFormik.values.salesInteractionFormat)}
+                          options={SALES_INTERACTION_FORMAT_OPTIONS}
+                          onChange={(value) => {
+                            void historyFormik.setFieldValue(
+                              "salesInteractionFormat",
+                              serializeMultiSelect(value),
+                              true,
+                            );
+                            // Do not re-validate with stale state.values (Formik quirk); setFieldValue already validated with merged values
+                            void historyFormik.setFieldTouched("salesInteractionFormat", true, false);
+                          }}
+                          placeholder="Select formats"
+                          error={
+                            !!(historyFormik.touched.salesInteractionFormat &&
+                              historyFormik.errors.salesInteractionFormat)
+                          }
+                        />
+                        {historyFormik.touched.salesInteractionFormat &&
+                          historyFormik.errors.salesInteractionFormat ? (
+                          <p className="mt-1 text-xs text-red-600">
+                            {historyFormik.errors.salesInteractionFormat}
+                          </p>
+                        ) : null}
+                      </div>
+                      <div>
+                        <MultiSelect
+                          label="Lead origin"
+                          value={parseMultiSelect(historyFormik.values.leadOrigin)}
+                          options={LEAD_ORIGIN_OPTIONS}
+                          onChange={(value) => {
+                            void historyFormik.setFieldValue("leadOrigin", serializeMultiSelect(value), true);
+                            void historyFormik.setFieldTouched("leadOrigin", true, false);
+                          }}
+                          placeholder="Select lead origins"
+                          error={!!(historyFormik.touched.leadOrigin && historyFormik.errors.leadOrigin)}
+                        />
+                        {historyFormik.touched.leadOrigin && historyFormik.errors.leadOrigin ? (
+                          <p className="mt-1 text-xs text-red-600">{historyFormik.errors.leadOrigin}</p>
+                        ) : null}
+                      </div>
+                      <div>
+                        <MultiSelect
+                          label="Customer types"
+                          value={historyFormik.values.customerTypes}
+                          options={CUSTOMER_TYPE_OPTIONS}
+                          onChange={(value) => {
+                            void historyFormik.setFieldValue("customerTypes", value, true);
+                            void historyFormik.setFieldTouched("customerTypes", true, false);
+                          }}
+                          placeholder="Select customer types"
+                          error={
+                            !!(historyFormik.touched.customerTypes && historyFormik.errors.customerTypes)
+                          }
+                        />
+                        {historyFormik.touched.customerTypes && historyFormik.errors.customerTypes ? (
+                          <p className="mt-1 text-xs text-red-600">{historyFormik.errors.customerTypes}</p>
+                        ) : null}
+                      </div>
+                      <div className="grid gap-4 sm:grid-cols-2 sm:col-span-2">
+                        <div>
+                          <MonthYearPicker
+                            label="Employment start"
+                            monthValue={historyFormik.values.startMonth}
+                            yearValue={historyFormik.values.startYear}
+                            onChange={(month, year) => {
+                              void historyFormik.setValues(
+                                {
+                                  ...historyFormik.values,
+                                  startMonth: month,
+                                  startYear: year,
+                                },
+                                true,
+                              );
+                              void historyFormik.setFieldTouched("startMonth", true, false);
+                              void historyFormik.setFieldTouched("startYear", true, false);
+                            }}
+                            aria-label="Employment start month and year"
+                            error={
+                              !!(historyFormik.errors.startMonth &&
+                                (historyFormik.touched.startMonth || historyFormik.touched.startYear))
+                            }
+                          />
+                          {(historyFormik.touched.startMonth || historyFormik.touched.startYear) &&
+                            historyFormik.errors.startMonth ? (
+                            <p className="mt-1 text-xs text-red-600">{historyFormik.errors.startMonth}</p>
+                          ) : null}
+                        </div>
+                        <div>
+                          <MonthYearPicker
+                            label="Employment end"
+                            monthValue={historyFormik.values.endMonth}
+                            yearValue={historyFormik.values.endYear}
+                            onChange={(month, year) => {
+                              void historyFormik.setValues(
+                                {
+                                  ...historyFormik.values,
+                                  endMonth: month,
+                                  endYear: year,
+                                },
+                                true,
+                              );
+                              void historyFormik.setFieldTouched("endMonth", true, false);
+                              void historyFormik.setFieldTouched("endYear", true, false);
+                            }}
+                            disabled={historyFormik.values.isCurrent}
+                            placeholder={
+                              historyFormik.values.isCurrent ? "Present" : "Select month & year"
+                            }
+                            aria-label="Employment end month and year"
+                            error={
+                              !!(
+                                !historyFormik.values.isCurrent &&
+                                historyFormik.errors.endMonth &&
+                                (historyFormik.touched.endMonth || historyFormik.touched.endYear)
+                              )
+                            }
+                          />
+                          {!historyFormik.values.isCurrent &&
+                            (historyFormik.touched.endMonth || historyFormik.touched.endYear) &&
+                            historyFormik.errors.endMonth ? (
+                            <p className="mt-1 text-xs text-red-600">{historyFormik.errors.endMonth}</p>
+                          ) : null}
+                        </div>
+                      </div>
+                      <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3 transition-colors hover:border-[#2146f5]/30 hover:bg-[#EEF2FF] focus-within:ring-2 focus-within:ring-[#2146f5]/20 sm:col-span-2">
+                        <input
+                          type="checkbox"
+                          checked={historyFormik.values.isCurrent}
+                          onChange={(event) => {
+                            const checked = event.target.checked;
+                            void historyFormik.setValues(
+                              {
+                                ...historyFormik.values,
+                                isCurrent: checked,
+                                ...(checked ? { endMonth: "", endYear: "" } : {}),
+                              },
+                              true,
+                            );
+                            void historyFormik.setFieldTouched("isCurrent", true, false);
+                          }}
+                          className="sr-only"
+                        />
+                        <span
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-all ${historyFormik.values.isCurrent
+                            ? "border-[#2146f5] bg-[#2146f5] text-white"
+                            : "border-slate-300 bg-white text-transparent"
+                            }`}
+                          aria-hidden
+                        >
+                          <Check className="h-3 w-3 stroke-[2.5]" />
+                        </span>
+                        <span className="text-sm font-medium text-slate-700">
+                          Currently employed in this role
+                        </span>
+                      </label>
+                    </div>
                   </div>
-                  <div>
-                    <MultiSelect
-                      label="Lead origin"
-                      value={parseMultiSelect(historyForm.leadOrigin)}
-                      options={LEAD_ORIGIN_OPTIONS}
-                      onChange={(value) =>
-                        setHistoryForm((prev) => ({
-                          ...prev,
-                          leadOrigin: serializeMultiSelect(value),
-                        }))
-                      }
-                      placeholder="Select lead origins"
-                    />
-                  </div>
-                  <div>
-                    <MultiSelect
-                      label="Customer types"
-                      value={historyForm.customerTypes}
-                      options={CUSTOMER_TYPE_OPTIONS}
-                      onChange={(value) =>
-                        setHistoryForm((prev) => ({ ...prev, customerTypes: value }))
-                      }
-                      placeholder="Select customer types"
-                    />
-                  </div>
-                  <label className="text-sm font-medium text-slate-700">
-                    Start month
-                    <input
-                      type="number"
-                      min={1}
-                      max={12}
-                      value={historyForm.startMonth}
-                      onChange={(event) =>
-                        setHistoryForm((prev) => ({ ...prev, startMonth: event.target.value }))
-                      }
-                      className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                    />
-                  </label>
-                  <label className="text-sm font-medium text-slate-700">
-                    Start year
-                    <input
-                      type="number"
-                      min={1900}
-                      value={historyForm.startYear}
-                      onChange={(event) =>
-                        setHistoryForm((prev) => ({ ...prev, startYear: event.target.value }))
-                      }
-                      className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                    />
-                  </label>
-                  <label className="text-sm font-medium text-slate-700">
-                    End month
-                    <input
-                      type="number"
-                      min={1}
-                      max={12}
-                      value={historyForm.endMonth}
-                      onChange={(event) =>
-                        setHistoryForm((prev) => ({ ...prev, endMonth: event.target.value }))
-                      }
-                      disabled={historyForm.isCurrent}
-                      className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 disabled:bg-slate-100"
-                    />
-                  </label>
-                  <label className="text-sm font-medium text-slate-700">
-                    End year
-                    <input
-                      type="number"
-                      min={1900}
-                      value={historyForm.endYear}
-                      onChange={(event) =>
-                        setHistoryForm((prev) => ({ ...prev, endYear: event.target.value }))
-                      }
-                      disabled={historyForm.isCurrent}
-                      className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 disabled:bg-slate-100"
-                    />
-                  </label>
-                  <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3 transition-colors hover:border-[#2146f5]/30 hover:bg-[#EEF2FF] focus-within:ring-2 focus-within:ring-[#2146f5]/20 md:col-span-2">
-                    <input
-                      type="checkbox"
-                      checked={historyForm.isCurrent}
-                      onChange={(event) =>
-                        setHistoryForm((prev) => ({
-                          ...prev,
-                          isCurrent: event.target.checked,
-                          endMonth: event.target.checked ? "" : prev.endMonth,
-                          endYear: event.target.checked ? "" : prev.endYear,
-                        }))
-                      }
-                      className="sr-only"
-                    />
-                    <span
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-all ${historyForm.isCurrent
-                        ? "border-[#2146f5] bg-[#2146f5] text-white"
-                        : "border-slate-300 bg-white text-transparent"
-                        }`}
-                      aria-hidden
+                  <div className="flex shrink-0 flex-wrap items-center justify-start gap-3 border-t border-slate-200 px-5 py-4">
+                    <button
+                      type="button"
+                      onClick={closeHistoryModal}
+                      className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
                     >
-                      <Check className="h-3 w-3 stroke-[2.5]" />
-                    </span>
-                    <span className="text-sm font-medium text-slate-700">
-                      Currently employed in this role
-                    </span>
-                  </label>
-                </div>
-                <div className="mt-4 flex items-center justify-end gap-3">
-                  <button
-                    type="button"
-                    onClick={closeHistoryModal}
-                    className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={submitHistory}
-                    className="rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1a3bda] cursor-pointer"
-                  >
-                    {editingHistoryId ? "Update entry" : "Add entry"}
-                  </button>
-                </div>
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1a3bda] cursor-pointer"
+                    >
+                      {editingHistoryId ? "Update entry" : "Add entry"}
+                    </button>
+                  </div>
+                </form>
               </div>
             </div>
           ) : null}
@@ -1475,7 +1561,7 @@ export default function CandidateProfilePage() {
 
           <div className="mt-6">
             <div className="mt-3 space-y-3">
-              {historyEntries.map((entry) => {
+              {sortedHistoryEntries.map((entry) => {
                 const entryCustomerTypes = parseMultiSelect(entry.customerTypes);
                 const entryLabels = entryCustomerTypes.length
                   ? entryCustomerTypes.map((value) => optionLabel(CUSTOMER_TYPE_OPTIONS, value))
@@ -1500,7 +1586,8 @@ export default function CandidateProfilePage() {
                         <button
                           type="button"
                           onClick={() => {
-                            startEditHistory(entry);
+                            setEditingHistoryId(entry.id);
+                            historyFormik.resetForm({ values: entryToFormValues(entry) });
                             setHistoryModalOpen(true);
                           }}
                           className="flex h-7 w-7 items-center justify-center rounded-lg text-[#2146f5] transition-colors hover:bg-[#2146f5]/10 cursor-pointer"
