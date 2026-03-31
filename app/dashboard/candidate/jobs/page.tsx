@@ -5,11 +5,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import CandidateApplicationsGrid from "../components/CandidateApplicationsGrid";
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
 import CandidateFilterSelect from "../components/CandidateFilterSelect";
+import CandidateJobDetailsModal from "../components/CandidateJobDetailsModal";
 
 type ApplicationStatus = "new" | "contacted" | "interview" | "hired";
 
 type JobApplication = {
   id: string;
+  jobId: string;
   title: string;
   company: string;
   employerAnonymous?: boolean;
@@ -19,7 +21,6 @@ type JobApplication = {
   bookmarked: boolean;
   note: string | null;
 };
-
 
 export default function CandidateJobsPage() {
   const [applications, setApplications] = useState<JobApplication[]>([]);
@@ -32,6 +33,7 @@ export default function CandidateJobsPage() {
   const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
   const [noteModalOpen, setNoteModalOpen] = useState(false);
   const [selectedNote, setSelectedNote] = useState<string | null>(null);
+  const [jobDetailsJobId, setJobDetailsJobId] = useState<string | null>(null);
 
   const fetchApplications = useCallback(async () => {
     setLoading(true);
@@ -51,6 +53,7 @@ export default function CandidateJobsPage() {
           note: string | null;
           updatedAt: string;
           job: {
+            id: string;
             title: string;
           };
           employer: {
@@ -77,6 +80,7 @@ export default function CandidateJobsPage() {
       setApplications(
         payload.applications.map((application) => ({
           id: application.id,
+          jobId: application.job.id,
           title: application.job.title,
           company: application.employer.name,
           employerAnonymous: Boolean(application.employer.employerAnonymous),
@@ -247,8 +251,15 @@ export default function CandidateJobsPage() {
             setSelectedNote(note);
             setNoteModalOpen(true);
           }}
+          onViewJobDetails={(jobId) => setJobDetailsJobId(jobId)}
           withdrawingId={withdrawingId}
           bookmarkingId={bookmarkingId}
+        />
+
+        <CandidateJobDetailsModal
+          isOpen={jobDetailsJobId !== null}
+          jobId={jobDetailsJobId}
+          onClose={() => setJobDetailsJobId(null)}
         />
 
         {noteModalOpen ? (

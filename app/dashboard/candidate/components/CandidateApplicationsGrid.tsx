@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Loader2, Mail, Star, X } from "lucide-react";
+import { Eye, Loader2, Mail, Star, X } from "lucide-react";
 import { toast } from "sonner";
 
 type ApplicationStatus = "new" | "contacted" | "interview" | "hired";
 
 type JobApplication = {
   id: string;
+  jobId: string;
   title: string;
   company: string;
   employerAnonymous?: boolean;
@@ -22,6 +23,7 @@ type CandidateApplicationsGridProps = {
   onWithdraw: (id: string) => Promise<boolean>;
   onToggleBookmark: (id: string) => void;
   onViewNote: (note: string) => void;
+  onViewJobDetails: (jobId: string) => void;
   withdrawingId: string | null;
   bookmarkingId: string | null;
 };
@@ -115,6 +117,7 @@ function ApplicationCard({
   onWithdraw,
   onToggleBookmark,
   onViewNote,
+  onViewJobDetails,
   withdrawingId,
   bookmarkingId,
 }: {
@@ -122,6 +125,7 @@ function ApplicationCard({
   onWithdraw: (id: string) => void;
   onToggleBookmark: (id: string) => void;
   onViewNote: (note: string) => void;
+  onViewJobDetails: (jobId: string) => void;
   withdrawingId: string | null;
   bookmarkingId: string | null;
 }) {
@@ -134,6 +138,26 @@ function ApplicationCard({
     <div className="group relative rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-shadow hover:shadow-[0_18px_40px_rgba(15,23,42,0.1)] overflow-hidden">
       {/* Hover overlay with action buttons */}
       <div className="absolute inset-0 bg-slate-100/20 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity duration-200 rounded-2xl z-10 flex items-center justify-center gap-3">
+        <div className="relative group/btn">
+          <button
+            type="button"
+            onClick={() => onViewJobDetails(application.jobId)}
+            disabled={isProcessing}
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing
+              ? "opacity-50 cursor-not-allowed"
+              : "hover:bg-slate-50 cursor-pointer"
+              }`}
+            aria-label="View job details"
+          >
+            <Eye className="h-4 w-4" />
+          </button>
+          {!isProcessing ? (
+            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
+              View job details
+              <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
+            </div>
+          ) : null}
+        </div>
         {application.note ? (
           <div className="relative group/btn">
             <button
@@ -225,6 +249,7 @@ export default function CandidateApplicationsGrid({
   onWithdraw,
   onToggleBookmark,
   onViewNote,
+  onViewJobDetails,
   withdrawingId,
   bookmarkingId,
 }: CandidateApplicationsGridProps) {
@@ -268,6 +293,7 @@ export default function CandidateApplicationsGrid({
               onWithdraw={() => setConfirmWithdrawApplication(application)}
               onToggleBookmark={onToggleBookmark}
               onViewNote={onViewNote}
+              onViewJobDetails={onViewJobDetails}
               withdrawingId={withdrawingId}
               bookmarkingId={bookmarkingId}
             />

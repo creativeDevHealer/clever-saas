@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle, FileCheck, Loader2, X } from "lucide-react";
+import { CheckCircle, FileCheck, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
 import CandidateDashboardShell from "./components/CandidateDashboardShell";
+import CandidateJobDetailsModal from "./components/CandidateJobDetailsModal";
 import CandidateJobsGrid, { type RecommendedJob } from "./components/CandidateJobsGrid";
 import CandidateFilterSelect from "./components/CandidateFilterSelect";
 import {
@@ -88,12 +89,8 @@ export default function CandidateDashboardPage() {
   const [sortValue, setSortValue] = useState<"newest" | "match" | "az">("newest");
   const [jobDetailsModalOpen, setJobDetailsModalOpen] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
-  const [jobDetails, setJobDetails] = useState<any>(null);
-  const [loadingJobDetails, setLoadingJobDetails] = useState(false);
   const [applyModalVisible, setApplyModalVisible] = useState(false);
   const [applyModalShouldRender, setApplyModalShouldRender] = useState(false);
-  const [jobDetailsModalVisible, setJobDetailsModalVisible] = useState(false);
-  const [jobDetailsModalShouldRender, setJobDetailsModalShouldRender] = useState(false);
   const [candidateId, setCandidateId] = useState<string | null>(null);
   const [showProfileCompletionPrompt, setShowProfileCompletionPrompt] = useState(false);
   const jobChannelRef = useRef<RealtimeChannel | null>(null);
@@ -489,23 +486,6 @@ export default function CandidateDashboardPage() {
     }
   }, [applyModalOpen]);
 
-  useEffect(() => {
-    if (jobDetailsModalOpen) {
-      setJobDetailsModalShouldRender(true);
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          setJobDetailsModalVisible(true);
-        });
-      });
-    } else {
-      setJobDetailsModalVisible(false);
-      const timer = setTimeout(() => {
-        setJobDetailsModalShouldRender(false);
-      }, 300);
-      return () => clearTimeout(timer);
-    }
-  }, [jobDetailsModalOpen]);
-
   const appliedCount = useMemo(
     () => jobs.filter((job) => job.applied).length,
     [jobs],
@@ -567,38 +547,9 @@ export default function CandidateDashboardPage() {
     }
   };
 
-  const viewJobDetails = async (id: string) => {
+  const viewJobDetails = (id: string) => {
     setSelectedJobId(id);
     setJobDetailsModalOpen(true);
-    setLoadingJobDetails(true);
-    setError("");
-
-    try {
-      const response = await fetch(`/api/jobs/${id}`, {
-        cache: "no-store",
-      });
-
-      const payload = (await response.json()) as {
-        error?: string;
-        job?: any;
-      };
-
-      if (response.status === 401) {
-        window.location.href = "/";
-        return;
-      }
-
-      if (!response.ok || !payload.job) {
-        toast.error(payload.error ?? "Failed to load job details.");
-        return;
-      }
-
-      setJobDetails(payload.job);
-    } catch {
-      toast.error("Unexpected network error while loading job details.");
-    } finally {
-      setLoadingJobDetails(false);
-    }
   };
 
   const toggleFavorite = async (id: string) => {
@@ -934,304 +885,14 @@ export default function CandidateDashboardPage() {
           </div>
         ) : null}
 
-        {jobDetailsModalShouldRender ? (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <button
-              className={`absolute inset-0 cursor-default bg-[#0b102c]/55 transition-opacity duration-300 ${jobDetailsModalVisible ? "opacity-100" : "opacity-0"}`}
-              type="button"
-              onClick={() => {
-                setJobDetailsModalOpen(false);
-                setSelectedJobId(null);
-                setJobDetails(null);
-              }}
-              aria-label="Close modal"
-            />
-            <div
-              className={`relative z-10 flex h-full max-h-[90vh] w-full max-w-4xl flex-col rounded-[32px] bg-white text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)] overflow-hidden transition-all duration-300 ${jobDetailsModalVisible
-                ? "translate-y-0 scale-100 opacity-100"
-                : "translate-y-4 scale-95 opacity-0"
-                }`}
-              onClick={(event) => event.stopPropagation()}
-            >
-              <div className="flex items-start justify-between gap-4 border-b border-slate-200 p-6 flex-shrink-0" dir="rtl">
-                <div className="flex-1 flex items-start gap-4">
-                  <div className="text-right flex-1">
-                    <h2 className="text-xl font-semibold">Job Details</h2>
-                    {loadingJobDetails ? (
-                      <div className="mt-1 h-4 w-32 rounded bg-slate-200 animate-pulse" />
-                    ) : (
-                      <p className="mt-1 text-sm text-slate-600">
-                        {jobDetails?.title ?? ""}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setJobDetailsModalOpen(false);
-                    setSelectedJobId(null);
-                    setJobDetails(null);
-                  }}
-                  className="flex-shrink-0 rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer"
-                  aria-label="Close"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-6 min-h-0">
-                {loadingJobDetails ? (
-                  <div className="space-y-6" dir="rtl">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-6 animate-pulse">
-                      <div className="h-5 w-40 rounded bg-slate-200 mb-4" />
-                      <div className="space-y-2">
-                        <div className="h-4 w-full rounded bg-slate-200" />
-                        <div className="h-4 w-5/6 rounded bg-slate-200" />
-                      </div>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-6 animate-pulse">
-                      <div className="h-5 w-32 rounded bg-slate-200 mb-4" />
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="space-y-2">
-                          <div className="h-3 w-20 rounded bg-slate-200" />
-                          <div className="h-4 w-40 rounded bg-slate-200" />
-                        </div>
-                        <div className="space-y-2">
-                          <div className="h-3 w-16 rounded bg-slate-200" />
-                          <div className="h-4 w-48 rounded bg-slate-200" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ) : jobDetails ? (
-                  <div className="space-y-6" dir="rtl">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                      <h3 className="text-base font-semibold text-slate-900 mb-4">Job Information</h3>
-                      <div className="space-y-4">
-                        <div>
-                          <p className="text-xs font-medium text-slate-500">Title</p>
-                          <p className="mt-1 text-sm text-slate-900">{jobDetails.title}</p>
-                        </div>
-                        {jobDetails.description ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Description</p>
-                            <p className="mt-1 text-sm text-slate-700 whitespace-pre-wrap">{jobDetails.description}</p>
-                          </div>
-                        ) : null}
-                        {jobDetails.keyResponsibilities ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Key Responsibilities</p>
-                            <p className="mt-1 text-sm text-slate-700 whitespace-pre-wrap">{jobDetails.keyResponsibilities}</p>
-                          </div>
-                        ) : null}
-                        {jobDetails.minimumRequirements ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Minimum Requirements</p>
-                            <p className="mt-1 text-sm text-slate-700 whitespace-pre-wrap">{jobDetails.minimumRequirements}</p>
-                          </div>
-                        ) : null}
-                        {jobDetails.workLocation ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Location</p>
-                            <p className="mt-1 text-sm text-slate-900">
-                              {jobDetails.workLocation}
-                            </p>
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                      <h3 className="text-base font-semibold text-slate-900 mb-4">Company Information</h3>
-                      <div className="space-y-4">
-                        {!loadingJobDetails &&
-                          jobDetails &&
-                          jobDetails.adVisibility !== "Anonymous" &&
-                          !jobDetails.employer?.companyAnonymous &&
-                          jobDetails.employer?.logoUrl ? (
-                          <div className="h-16 w-16 rounded-xl overflow-hidden border-2 border-slate-200 flex-shrink-0">
-                            <img
-                              src={jobDetails.employer.logoUrl}
-                              alt={jobDetails.employer.companyName || "Company logo"}
-                              className="h-full w-full object-cover"
-                              onError={(e) => {
-                                (e.target as HTMLImageElement).style.display = "none";
-                              }}
-                            />
-                          </div>
-                        ) : null}
-                        {jobDetails.adVisibility !== "Anonymous" &&
-                          !jobDetails.employer?.companyAnonymous &&
-                          (jobDetails.employer?.companyName || jobDetails.employer?.user?.fullName) ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Company</p>
-                            <p className="mt-1 text-sm text-slate-900">
-                              {jobDetails.employer.companyName ?? jobDetails.employer.user.fullName}
-                            </p>
-                          </div>
-                        ) : null}
-                        {jobDetails.employer?.industry ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Industry/Sector</p>
-                            <p className="mt-1 text-sm text-slate-900">
-                              {jobDetails.employer.industry}
-                            </p>
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                      <h3 className="text-base font-semibold text-slate-900 mb-4">Job Requirements</h3>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        {jobDetails.salesInteractionFormat ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Sales Interaction Format</p>
-                            <p className="mt-1 text-sm text-slate-900">
-                              {formatSalesInteractionFormat(jobDetails.salesInteractionFormat)}
-                            </p>
-                          </div>
-                        ) : null}
-                        {jobDetails.employmentType ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Employment Type</p>
-                            <p className="mt-1 text-sm text-slate-900">
-                              {optionLabel(EMPLOYMENT_TYPE_OPTIONS, jobDetails.employmentType)}
-                            </p>
-                          </div>
-                        ) : null}
-                        {jobDetails.employmentScope ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Employment Scope</p>
-                            <p className="mt-1 text-sm text-slate-900">
-                              {optionLabel(EMPLOYMENT_SCOPE_OPTIONS, jobDetails.employmentScope)}
-                            </p>
-                          </div>
-                        ) : null}
-                        {jobDetails.jobRegion ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Job Region</p>
-                            <p className="mt-1 text-sm text-slate-900">
-                              {parseMultiSelect(jobDetails.jobRegion)
-                                .map((item) => optionLabel(JOB_REGION_OPTIONS, item))
-                                .join(", ")}
-                            </p>
-                          </div>
-                        ) : null}
-                        {jobDetails.languagesRequired ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Languages Required</p>
-                            <p className="mt-1 text-sm text-slate-900">
-                              {parseMultiSelect(jobDetails.languagesRequired)
-                                .map((item) => optionLabel(LANGUAGE_OPTIONS, item))
-                                .join(", ")}
-                            </p>
-                          </div>
-                        ) : null}
-                        {jobDetails.leadOrigin ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Lead Origin</p>
-                            <p className="mt-1 text-sm text-slate-900">
-                              {parseMultiSelect(jobDetails.leadOrigin)
-                                .map((item) => optionLabel(LEAD_ORIGIN_OPTIONS, item))
-                                .join(", ")}
-                            </p>
-                          </div>
-                        ) : null}
-                        {jobDetails.requiredExperience ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Required Experience</p>
-                            <p className="mt-1 text-sm text-slate-900">
-                              {optionLabel(REQUIRED_EXPERIENCE_OPTIONS, jobDetails.requiredExperience)}
-                            </p>
-                          </div>
-                        ) : null}
-                        {jobDetails.customerTypes ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Customer Types</p>
-                            <p className="mt-1 text-sm text-slate-900">
-                              {parseMultiSelect(jobDetails.customerTypes)
-                                .map((item) => optionLabel(CUSTOMER_TYPE_OPTIONS, item))
-                                .join(", ")}
-                            </p>
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                      <h3 className="text-base font-semibold text-slate-900 mb-4">Compensation</h3>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        {jobDetails.baseSalary != null ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Base Salary (Monthly)</p>
-                            <p className="mt-1 text-sm text-slate-900">
-                              {jobDetails.baseSalary.toLocaleString()} ILS
-                            </p>
-                          </div>
-                        ) : null}
-                        {jobDetails.averageTotalCompensation != null ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Average Total Compensation (Monthly)</p>
-                            <p className="mt-1 text-sm text-slate-900">
-                              {jobDetails.averageTotalCompensation.toLocaleString()} ILS
-                            </p>
-                          </div>
-                        ) : null}
-                        {jobDetails.maximumTotalCompensation != null ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Maximum Total Compensation (Monthly)</p>
-                            <p className="mt-1 text-sm text-slate-900">
-                              {jobDetails.maximumTotalCompensation.toLocaleString()} ILS
-                            </p>
-                          </div>
-                        ) : null}
-                        {jobDetails.totalSalary != null ? (
-                          <div>
-                            <p className="text-xs font-medium text-slate-500">Total Salary (Monthly)</p>
-                            <p className="mt-1 text-sm text-slate-900">
-                              {jobDetails.totalSalary.toLocaleString()} ILS
-                            </p>
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    {(jobDetails.productsServicesSold || jobDetails.trainingProgramAvailable || jobDetails.salesRepBenefitsPerks) ? (
-                      <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                        <h3 className="text-base font-semibold text-slate-900 mb-4">Additional Information</h3>
-                        <div className="space-y-4">
-                          {jobDetails.productsServicesSold ? (
-                            <div>
-                              <p className="text-xs font-medium text-slate-500">Products/Services Sold</p>
-                              <p className="mt-1 text-sm text-slate-700 whitespace-pre-wrap">{jobDetails.productsServicesSold}</p>
-                            </div>
-                          ) : null}
-                          {jobDetails.trainingProgramAvailable ? (
-                            <div>
-                              <p className="text-xs font-medium text-slate-500">Training Program</p>
-                              <p className="mt-1 text-sm text-slate-700">{jobDetails.trainingProgramAvailable}</p>
-                              {jobDetails.trainingProgramDuration ? (
-                                <p className="mt-1 text-xs text-slate-600">Duration: {jobDetails.trainingProgramDuration}</p>
-                              ) : null}
-                            </div>
-                          ) : null}
-                          {jobDetails.salesRepBenefitsPerks ? (
-                            <div>
-                              <p className="text-xs font-medium text-slate-500">Benefits & Perks</p>
-                              <p className="mt-1 text-sm text-slate-700 whitespace-pre-wrap">{jobDetails.salesRepBenefitsPerks}</p>
-                            </div>
-                          ) : null}
-                        </div>
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-            </div>
-          </div>
-        ) : null}
+        <CandidateJobDetailsModal
+          isOpen={jobDetailsModalOpen}
+          jobId={selectedJobId}
+          onClose={() => {
+            setJobDetailsModalOpen(false);
+            setSelectedJobId(null);
+          }}
+        />
 
         {/* <section className="rounded-xl border border-slate-200 bg-white p-5">
           <h2 className="text-base font-semibold">Professional Sales Assessment</h2>
