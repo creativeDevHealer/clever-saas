@@ -7,6 +7,7 @@ import { ArrowLeft, Briefcase, ChevronDown, ChevronRight, Search, Smile, X } fro
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
+import { formatJobPostingFieldDisplayValue } from "@/lib/job-posting-field-labels";
 import {
   CUSTOMER_TYPE_OPTIONS,
   EMPLOYMENT_SCOPE_OPTIONS,
@@ -185,10 +186,33 @@ function AppliedJobModalContent({
           {leadOrigin ? section("Lead origin", parseMultiSelect(leadOrigin).map((v) => optionLabel(LEAD_ORIGIN_OPTIONS, v)).join(", ")) : null}
           {requiredExperience ? section("Required experience", optionLabel(REQUIRED_EXPERIENCE_OPTIONS, requiredExperience)) : null}
           {customerTypes ? section("Customer types", parseMultiSelect(customerTypes).map((v) => optionLabel(CUSTOMER_TYPE_OPTIONS, v)).join(", ")) : null}
-          {daysWorkingHoursRange ? section("Days / working hours", daysWorkingHoursRange) : null}
-          {salesMethodology ? section("Sales methodology", salesMethodology) : null}
-          {kpisMeasurements ? section("KPIs / measurements", kpisMeasurements) : null}
-          {coachingRoutineCoachType ? section("Coaching routine & coach type", coachingRoutineCoachType) : null}
+          {daysWorkingHoursRange
+            ? section(
+              "Days / working hours",
+              formatJobPostingFieldDisplayValue("Days / working hours", daysWorkingHoursRange),
+            )
+            : null}
+          {salesMethodology
+            ? section(
+              "Sales methodology",
+              formatJobPostingFieldDisplayValue("Sales methodology", salesMethodology),
+            )
+            : null}
+          {kpisMeasurements
+            ? section(
+              "KPIs / measurements",
+              formatJobPostingFieldDisplayValue("KPIs / measurements", kpisMeasurements),
+            )
+            : null}
+          {coachingRoutineCoachType
+            ? section(
+              "Coaching routine & coach type",
+              formatJobPostingFieldDisplayValue(
+                "Coaching routine & coach type",
+                coachingRoutineCoachType,
+              ),
+            )
+            : null}
         </div>
       </div>
 
@@ -209,7 +233,10 @@ function AppliedJobModalContent({
             {productsServicesSold ? section("Products / services sold", productsServicesSold, { preWrap: true }) : null}
             {trainingProgramAvailable ? (
               <div>
-                {section("Training program", trainingProgramAvailable)}
+                {section(
+                  "Training program",
+                  formatJobPostingFieldDisplayValue("Training program available", trainingProgramAvailable),
+                )}
                 {trainingProgramDuration ? section("Duration", trainingProgramDuration) : null}
               </div>
             ) : null}
@@ -952,6 +979,7 @@ export default function CandidateMessagesPage() {
         >
           <div
             className="w-full max-w-3xl max-h-[85vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-xl"
+            dir="rtl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">

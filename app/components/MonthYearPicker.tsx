@@ -20,7 +20,6 @@ type MonthYearPickerProps = {
   placeholder?: string;
   "aria-label"?: string;
   className?: string;
-  /** When true, show invalid border (e.g. Formik validation error). */
   error?: boolean;
 };
 
