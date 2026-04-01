@@ -135,13 +135,12 @@ export default function CandidateOnboardingStepTwoPage() {
 
   const allRequiredComplete = useMemo(() => {
     return (
-      profilePictureUrl.trim().length > 0 &&
       firstName.trim().length > 0 &&
       lastName.trim().length > 0 &&
       phone.trim().length > 0 &&
       email.trim().length > 0
     );
-  }, [profilePictureUrl, firstName, lastName, phone, email]);
+  }, [firstName, lastName, phone, email]);
 
   const handleContinue = async () => {
     if (!allRequiredComplete || saving) {
@@ -232,7 +231,7 @@ export default function CandidateOnboardingStepTwoPage() {
               Your name and contact details
             </h1>
             <p className="mt-3 text-sm leading-7 text-slate-600">
-              Add a profile photo, name, phone, and email.
+              Add your name, phone, and email. Profile photo is optional.
             </p>
           </div>
 
@@ -246,7 +245,10 @@ export default function CandidateOnboardingStepTwoPage() {
             <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-[0_12px_35px_rgba(15,23,42,0.08)]">
               <div className="space-y-6">
                 <div>
-                  <RequiredFieldLabel>Add Profile Photo</RequiredFieldLabel>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium text-slate-700 mt-0.5">Add Profile Photo</span>
+                    <span className="text-xs font-semibold text-slate-400">(optional)</span>
+                  </div>
                   <div className="mt-4 flex flex-col items-center">
                     <div className="relative group h-24 w-24">
                       <input

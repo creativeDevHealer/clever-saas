@@ -9,6 +9,7 @@ import { getSupabaseClient } from "@/lib/supabase-client";
 import CandidateDashboardShell from "./components/CandidateDashboardShell";
 import CandidateJobDetailsModal from "./components/CandidateJobDetailsModal";
 import CandidateJobsGrid, { type RecommendedJob } from "./components/CandidateJobsGrid";
+import CandidateFreeJobsGrid, { type FreeJob } from "./components/CandidateFreeJobsGrid";
 import CandidateFilterSelect from "./components/CandidateFilterSelect";
 import {
   CUSTOMER_TYPE_OPTIONS,
@@ -61,6 +62,8 @@ function formatEmployment(
 
 export default function CandidateDashboardPage() {
   const [jobs, setJobs] = useState<RecommendedJob[]>([]);
+  const [freeJobs, setFreeJobs] = useState<FreeJob[]>([]);
+  const [tab, setTab] = useState<"recommended" | "free">("recommended");
   const [query, setQuery] = useState("");
   const [salesInteractionFormatFilter, setSalesInteractionFormatFilter] = useState("all");
   const [employmentTypeFilter, setEmploymentTypeFilter] = useState("all");
@@ -77,6 +80,7 @@ export default function CandidateDashboardPage() {
   >([]);
   const [assessmentCompleted, setAssessmentCompleted] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [freeLoading, setFreeLoading] = useState(false);
   const [error, setError] = useState("");
   const [applyingJobId, setApplyingJobId] = useState<string | null>(null);
   const [reportingJobId, setReportingJobId] = useState<string | null>(null);
@@ -123,6 +127,20 @@ export default function CandidateDashboardPage() {
       return bTs - aTs;
     });
   }, [jobs, favoritesOnly, sortValue]);
+
+  const visibleFreeJobs = useMemo(() => {
+    const list = favoritesOnly ? freeJobs.filter((job) => job.favorited) : freeJobs;
+    if (sortValue === "az") {
+      return [...list].sort((a, b) =>
+        (a.title ?? "").localeCompare(b.title ?? "", undefined, { sensitivity: "base" }),
+      );
+    }
+    return [...list].sort((a, b) => {
+      const aTs = a.postedAt ? new Date(a.postedAt).getTime() : 0;
+      const bTs = b.postedAt ? new Date(b.postedAt).getTime() : 0;
+      return bTs - aTs;
+    });
+  }, [freeJobs, favoritesOnly, sortValue]);
 
   const fetchJobs = useCallback(async () => {
     setLoading(true);
@@ -271,9 +289,105 @@ export default function CandidateDashboardPage() {
     query,
   ]);
 
+  const fetchFreeJobs = useCallback(async () => {
+    setFreeLoading(true);
+    setError("");
+
+    try {
+      const params = new URLSearchParams();
+      if (query.trim()) params.set("q", query.trim());
+      if (salesInteractionFormatFilter !== "all") params.set("salesInteractionFormat", salesInteractionFormatFilter);
+      if (employmentTypeFilter !== "all") params.set("employmentType", employmentTypeFilter);
+      if (jobRegionFilter !== "all") params.set("jobRegion", jobRegionFilter);
+      if (languageFilter !== "all") params.set("languagesRequired", languageFilter);
+      if (employmentScopeFilter !== "all") params.set("employmentScope", employmentScopeFilter);
+      if (leadOriginFilter !== "all") params.set("leadOrigin", leadOriginFilter);
+      if (requiredExperienceFilter !== "all") params.set("requiredExperience", requiredExperienceFilter);
+      if (customerTypeFilter !== "all") params.set("customerTypes", customerTypeFilter);
+      if (minSalaryFilter.trim()) params.set("minSalary", minSalaryFilter.trim());
+      if (maxSalaryFilter.trim()) params.set("maxSalary", maxSalaryFilter.trim());
+
+      const response = await fetch(`/api/jobs/free?${params.toString()}`, { cache: "no-store" });
+      const payload = (await response.json()) as {
+        error?: string;
+        jobs?: Array<{
+          id: string;
+          employerName: string;
+          title: string;
+          iconUrl?: string | null;
+          description?: string | null;
+          salesInteractionFormat?: string | null;
+          employmentType?: string | null;
+          employmentScope?: string | null;
+          baseSalary?: number | null;
+          averageTotalCompensation?: number | null;
+          languagesRequired?: string | null;
+          jobRegion?: string | null;
+          workLocation?: string | null;
+          publishedAt?: string | null;
+          expiresAt?: string | null;
+          adDuration?: number | null;
+          applied: boolean;
+          anonymousEmployer?: boolean;
+        }>;
+      };
+
+      if (response.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+
+      if (!response.ok || !payload.jobs) {
+        setError(payload.error ?? "Failed to load jobs.");
+        return;
+      }
+
+      const mapped = payload.jobs.map((job) => ({
+        id: job.id,
+        company: job.employerName,
+        title: job.title,
+        iconUrl: job.iconUrl ?? null,
+        anonymousEmployer: Boolean(job.anonymousEmployer),
+        description: job.description ?? null,
+        agentType: formatSalesInteractionFormat(job.salesInteractionFormat),
+        employment: formatEmployment(job.employmentType, job.employmentScope),
+        baseSalary: job.baseSalary ?? null,
+        averageTotalCompensation: job.averageTotalCompensation ?? null,
+        languagesRequired: job.languagesRequired ?? null,
+        location: [job.workLocation, job.jobRegion].filter(Boolean).join(", ") || "-",
+        postedAt: job.publishedAt ?? null,
+        expiresAt: job.expiresAt ?? null,
+        adDuration: job.adDuration ?? null,
+        applied: job.applied,
+      }));
+
+      setFreeJobs(mapped);
+    } catch {
+      setError("Unexpected network error while loading jobs.");
+    } finally {
+      setFreeLoading(false);
+    }
+  }, [
+    salesInteractionFormatFilter,
+    employmentTypeFilter,
+    jobRegionFilter,
+    languageFilter,
+    employmentScopeFilter,
+    leadOriginFilter,
+    requiredExperienceFilter,
+    customerTypeFilter,
+    maxSalaryFilter,
+    minSalaryFilter,
+    query,
+  ]);
+
   useEffect(() => {
-    void fetchJobs();
-  }, [fetchJobs]);
+    if (tab === "recommended") {
+      void fetchJobs();
+    } else {
+      void fetchFreeJobs();
+    }
+  }, [fetchJobs, fetchFreeJobs, tab]);
 
   useEffect(() => {
     void (async () => {
@@ -654,6 +768,41 @@ export default function CandidateDashboardPage() {
     <CandidateDashboardShell>
       <div className="flex flex-col gap-6 h-full px-6 py-6 text-slate-900 md:px-8 md:py-8" dir="rtl">
         <div className="flex-shrink-0 space-y-6">
+          <section className="flex flex-wrap items-center justify-between gap-3">
+            <div className="text-right">
+              <h1 className="text-xl font-semibold text-slate-900">Job Search</h1>
+              <p className="text-sm text-slate-600">
+                {tab === "recommended"
+                  ? "System recommendations ranked by match percentage."
+                  : "Free search: browse and search all live jobs."}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="inline-flex rounded-2xl border border-slate-200 bg-white p-1 shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => setTab("recommended")}
+                  className={`h-9 rounded-xl px-4 text-sm font-semibold transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 ${tab === "recommended"
+                    ? "bg-slate-700 text-white shadow"
+                    : "text-slate-700 hover:bg-slate-50"
+                    }`}
+                >
+                  Matched Jobs
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab("free")}
+                  className={`h-9 rounded-xl px-4 text-sm font-semibold transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 ${tab === "free"
+                    ? "bg-slate-700 text-white shadow"
+                    : "text-slate-700 hover:bg-slate-50"
+                    }`}
+                >
+                  Free Search
+                </button>
+              </div>
+            </div>
+          </section>
+
           <section className="grid gap-4 md:grid-cols-4">
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
@@ -687,12 +836,18 @@ export default function CandidateDashboardPage() {
 
           <section className="rounded-xl border border-slate-200 bg-white p-3">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search jobs"
+                className="h-8 min-w-0 rounded-lg border border-slate-200 px-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+              />
               <CandidateFilterSelect
                 size="compact"
                 value={sortValue}
                 options={[
                   { value: "newest", label: "Most Recent" },
-                  { value: "match", label: "Best Match" },
+                  ...(tab === "recommended" ? [{ value: "match", label: "Best Match" } as const] : []),
                   { value: "az", label: "A-Z" },
                 ]}
                 placeholder="Sort By ..."
@@ -804,18 +959,32 @@ export default function CandidateDashboardPage() {
         </div>
 
         <div className="flex-1 min-h-0 overflow-hidden">
-          <CandidateJobsGrid
-            jobs={visibleJobs}
-            loading={loading}
-            showProfileCompletionPrompt={showProfileCompletionPrompt}
-            onApply={openApplyModal}
-            onReport={reportJob}
-            onFavorite={toggleFavorite}
-            onViewDetails={viewJobDetails}
-            applyingJobId={applyingJobId}
-            reportingJobId={reportingJobId}
-            favoritingJobId={favoritingJobId}
-          />
+          {tab === "recommended" ? (
+            <CandidateJobsGrid
+              jobs={visibleJobs}
+              loading={loading}
+              showProfileCompletionPrompt={showProfileCompletionPrompt}
+              onApply={openApplyModal}
+              onReport={reportJob}
+              onFavorite={toggleFavorite}
+              onViewDetails={viewJobDetails}
+              applyingJobId={applyingJobId}
+              reportingJobId={reportingJobId}
+              favoritingJobId={favoritingJobId}
+            />
+          ) : (
+            <CandidateFreeJobsGrid
+              jobs={visibleFreeJobs}
+              loading={freeLoading}
+              onApply={openApplyModal}
+              onReport={reportJob}
+              onFavorite={toggleFavorite}
+              onViewDetails={viewJobDetails}
+              applyingJobId={applyingJobId}
+              reportingJobId={reportingJobId}
+              favoritingJobId={favoritingJobId}
+            />
+          )}
         </div>
 
         {applyModalShouldRender ? (

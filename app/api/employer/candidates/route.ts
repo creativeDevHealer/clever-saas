@@ -20,6 +20,8 @@ type CandidateRow = {
   candidateEmail?: string;
   agentType?: string | null;
   profilePictureUrl?: string | null;
+  experienceMonths?: number | null;
+  totalSalaryExpectation?: number | null;
   jobId?: string;
   jobTitle?: string;
   stage?: "NEW" | "CONTACTED" | "INTERVIEW" | "HIRED";
@@ -37,6 +39,59 @@ const stageMap: Record<string, "NEW" | "CONTACTED" | "INTERVIEW" | "HIRED" | und
   interview: "INTERVIEW",
   hired: "HIRED",
 };
+
+function toMonthIndex(year: number, month: number) {
+  const safeMonth = Math.max(1, Math.min(12, month));
+  return year * 12 + (safeMonth - 1);
+}
+
+function computeExperienceMonths(
+  entries: Array<{
+    startYear: number;
+    startMonth: number;
+    endYear: number | null;
+    endMonth: number | null;
+    isCurrent: boolean;
+  }>,
+) {
+  if (!entries.length) return null;
+  const now = new Date();
+  const nowIdx = toMonthIndex(now.getFullYear(), now.getMonth() + 1);
+  const ranges: Array<{ start: number; end: number }> = [];
+
+  for (const entry of entries) {
+    const startIdx = toMonthIndex(entry.startYear, entry.startMonth);
+    const endIdx =
+      entry.isCurrent || !entry.endYear || !entry.endMonth
+        ? nowIdx
+        : toMonthIndex(entry.endYear, entry.endMonth);
+    const start = Math.min(startIdx, endIdx);
+    const end = Math.max(startIdx, endIdx);
+    if (end >= start) {
+      ranges.push({ start, end });
+    }
+  }
+
+  if (!ranges.length) return null;
+  ranges.sort((a, b) => a.start - b.start);
+
+  const merged: Array<{ start: number; end: number }> = [];
+  for (const range of ranges) {
+    const last = merged[merged.length - 1];
+    if (!last) {
+      merged.push(range);
+      continue;
+    }
+    if (range.start <= last.end + 1) {
+      last.end = Math.max(last.end, range.end);
+    } else {
+      merged.push(range);
+    }
+  }
+
+  const total = merged.reduce((sum, range) => sum + (range.end - range.start + 1), 0);
+  return Math.max(0, total);
+}
 
 export async function GET(request: Request) {
   const context = createApiRequestContext(request, "/api/employer/candidates");
@@ -100,6 +155,15 @@ export async function GET(request: Request) {
               user: {
                 select: { fullName: true, firstName: true, lastName: true, email: true, id: true },
               },
+              employmentHistory: {
+                select: {
+                  startMonth: true,
+                  startYear: true,
+                  endMonth: true,
+                  endYear: true,
+                  isCurrent: true,
+                },
+              },
             },
           },
         },
@@ -118,6 +182,18 @@ export async function GET(request: Request) {
           }).fullName
           : match.candidate.user.fullName;
 
+        const experienceMonths = computeExperienceMonths(
+          (match.candidate as {
+            employmentHistory?: Array<{
+              startMonth: number;
+              startYear: number;
+              endMonth: number | null;
+              endYear: number | null;
+              isCurrent: boolean;
+            }>;
+          }).employmentHistory ?? [],
+        );
+
         return {
           candidateId: match.candidate.id,
           candidateUserId: match.candidate.user.id,
@@ -125,6 +201,8 @@ export async function GET(request: Request) {
           candidateEmail: match.candidate.user.email,
           agentType: match.candidate.agentType,
           profilePictureUrl: match.candidate.profilePictureUrl,
+          experienceMonths,
+          totalSalaryExpectation: match.candidate.totalSalaryExpectation ?? null,
           jobId: job.id,
           jobTitle: job.title,
           fitPercent: match.scorePercent,
@@ -175,7 +253,7 @@ export async function GET(request: Request) {
     const candidateIds = Array.from(new Set(applications.map((application: ApplicationItem) => application.candidateId)));
     const jobIds = Array.from(new Set(applications.map((application: ApplicationItem) => application.jobId)));
 
-    const [matches, favorites, conversations] = await Promise.all([
+    const [matches, favorites, conversations, histories] = await Promise.all([
       prisma.candidateJobMatch.findMany({
         where: {
           candidateId: { in: candidateIds },
@@ -198,6 +276,19 @@ export async function GET(request: Request) {
           id: true,
           candidateId: true,
           jobId: true,
+        },
+      }),
+      prisma.employmentHistory.findMany({
+        where: {
+          candidateId: { in: candidateIds },
+        },
+        select: {
+          candidateId: true,
+          startMonth: true,
+          startYear: true,
+          endMonth: true,
+          endYear: true,
+          isCurrent: true,
         },
       }),
     ]);
@@ -233,6 +324,25 @@ export async function GET(request: Request) {
       }
     }
 
+    const historyByCandidate = new Map<string, Array<{
+      startMonth: number;
+      startYear: number;
+      endMonth: number | null;
+      endYear: number | null;
+      isCurrent: boolean;
+    }>>();
+    for (const entry of histories) {
+      const list = historyByCandidate.get(entry.candidateId) ?? [];
+      list.push({
+        startMonth: entry.startMonth,
+        startYear: entry.startYear,
+        endMonth: entry.endMonth,
+        endYear: entry.endYear,
+        isCurrent: entry.isCurrent,
+      });
+      historyByCandidate.set(entry.candidateId, list);
+    }
+
     const rows: CandidateRow[] = applications.map((application: ApplicationItem) => {
       const matchKey = `${application.candidateId}:${application.jobId}`;
       const conversationKey = `${application.candidateId}:${application.jobId}`;
@@ -243,11 +353,13 @@ export async function GET(request: Request) {
       );
       const candidateName = privacyRestricted
         ? buildEmployerMaskedIdentity({
-            fullName: application.candidateUser.fullName,
-            firstName: application.candidateUser.firstName,
-            lastName: application.candidateUser.lastName,
-          }).fullName
+          fullName: application.candidateUser.fullName,
+          firstName: application.candidateUser.firstName,
+          lastName: application.candidateUser.lastName,
+        }).fullName
         : application.candidateUser.fullName;
+
+      const experienceMonths = computeExperienceMonths(historyByCandidate.get(application.candidateId) ?? []);
 
       return {
         applicationId: application.id,
@@ -257,6 +369,8 @@ export async function GET(request: Request) {
         candidateEmail: application.candidateUser.email,
         agentType: application.candidate.agentType,
         profilePictureUrl: application.candidate.profilePictureUrl,
+        experienceMonths,
+        totalSalaryExpectation: application.candidate.totalSalaryExpectation ?? null,
         jobId: application.job.id,
         jobTitle: application.job.title,
         stage: application.stage,

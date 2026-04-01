@@ -416,7 +416,7 @@ export default function CandidateProfilePage() {
           historyEntries.length > 0 ||
           (experienceBracket !== "no_experience" && customerTypes !== "none_unknown"),
       },
-      { label: "Take profile sales assessment", completed: assessmentStatus === "PASSED" },
+      { label: "Take professional sales assessment", completed: assessmentStatus === "PASSED" },
     ],
     [
       assessmentStatus,
@@ -1085,8 +1085,14 @@ export default function CandidateProfilePage() {
               label="Job Region"
               value={criteria.geographicFocus}
               options={JOB_REGION_OPTIONS}
-              onChange={(value) => setCriteria((prev) => ({ ...prev, geographicFocus: value }))}
-              placeholder="Select regions"
+              onChange={(value) => {
+                if (value.length <= 2) {
+                  setCriteria((prev) => ({ ...prev, geographicFocus: value }));
+                } else {
+                  toast.error("You can select up to 2 job regions.");
+                }
+              }}
+              placeholder="Select up to 2 regions"
             />
             <MultiSelect
               label="Sales Agent Type"

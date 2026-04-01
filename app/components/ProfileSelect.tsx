@@ -67,7 +67,7 @@ export function ProfileSelect({
     setIsOpen(!isOpen);
   };
 
-  const defaultButtonClass = "mt-2 flex h-10 w-full items-center justify-between rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20";
+  const defaultButtonClass = "mt-2 flex h-10 w-full items-center justify-between rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 cursor-pointer";
   const defaultContainerClass = "relative";
 
   return (

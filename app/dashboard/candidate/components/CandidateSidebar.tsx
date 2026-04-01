@@ -25,7 +25,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
 const navItems = [
-  { id: "search", label: "Matched Jobs", href: "/dashboard/candidate", Icon: Search },
+  { id: "search", label: "Job Search", href: "/dashboard/candidate", Icon: Search },
   { id: "jobs", label: "My Applications", href: "/dashboard/candidate/jobs", Icon: Briefcase },
   { id: "messages", label: "Messages", href: "/dashboard/candidate/messages", Icon: Mail },
   { id: "profile", label: "Profile", href: "/dashboard/candidate/profile", Icon: User },

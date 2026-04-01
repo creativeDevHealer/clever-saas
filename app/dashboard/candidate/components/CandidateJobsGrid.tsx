@@ -143,7 +143,7 @@ function MatchProgressBar({ match }: { match: number }) {
           }}
         />
       </div>
-      <div className="mt-2 flex justify-end">
+      <div className="mt-2 flex justify-start">
         <span className="text-sm font-semibold text-slate-900">
           {matchPercent}% Match
         </span>

@@ -1,7 +1,8 @@
 "use client";
 
-import { ExternalLink, Loader2, Rocket, Trash2, X } from "lucide-react";
+import { ExternalLink, Loader2, MessageSquare, Rocket, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
@@ -176,6 +177,7 @@ function mapPostingFromApi(job: JobApiItem): EmployerPosting {
 }
 
 export default function EmployerDashboard() {
+  const router = useRouter();
   const [postings, setPostings] = useState<EmployerPosting[]>([]);
   const [subscription, setSubscription] = useState<EmployerSubscription>(fallbackSubscription);
   const [loading, setLoading] = useState(true);
@@ -203,9 +205,17 @@ export default function EmployerDashboard() {
   const [candidatesModalJobTitle, setCandidatesModalJobTitle] = useState("");
   const [candidatesModalSource, setCandidatesModalSource] = useState<"matched" | "applied">("matched");
   const [candidatesModalList, setCandidatesModalList] = useState<
-    Array<{ candidateId: string; candidateName: string; fitPercent: number; profilePictureUrl?: string | null }>
+    Array<{
+      candidateId: string;
+      candidateName: string;
+      fitPercent: number;
+      profilePictureUrl?: string | null;
+      experienceMonths?: number | null;
+      totalSalaryExpectation?: number | null;
+    }>
   >([]);
   const [candidatesModalLoading, setCandidatesModalLoading] = useState(false);
+  const [messagingCandidateId, setMessagingCandidateId] = useState<string | null>(null);
   const [candidateProfileModalOpen, setCandidateProfileModalOpen] = useState(false);
   const [candidateProfileModalCandidateId, setCandidateProfileModalCandidateId] = useState<string | null>(null);
   const [viewPostingId, setViewPostingId] = useState<string | null>(null);
@@ -234,6 +244,66 @@ export default function EmployerDashboard() {
     setCandidatesModalSource("matched");
     setCandidatesModalList([]);
   }, []);
+
+  const formatExperience = (months: number | null | undefined) => {
+    if (!months || months <= 0) return "No experience data";
+    const years = Math.floor(months / 12);
+    const roundedYears = Math.max(1, Math.round(months / 12));
+    const labelYears = years <= 0 ? roundedYears : years;
+    return `${labelYears} ${labelYears === 1 ? "year" : "years"} experience`;
+  };
+
+  const formatCurrency = (amount: number | null | undefined) => {
+    if (amount == null || !Number.isFinite(amount) || amount <= 0) return "—";
+    return new Intl.NumberFormat("en-GB", {
+      style: "currency",
+      currency: "ILS",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(amount);
+  };
+
+  const messageCandidateFromModal = useCallback(
+    async (candidateId: string, candidateName: string) => {
+      if (messagingCandidateId) {
+        return;
+      }
+
+      setMessagingCandidateId(candidateId);
+      try {
+        const response = await fetch("/api/conversations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            candidateId,
+            jobId: candidatesModalJobId ?? null,
+            initialMessage: `Hi ${candidateName}, we'd like to discuss a role opportunity.`,
+          }),
+        });
+        const payload = (await response.json()) as {
+          error?: string;
+          conversation?: { id: string };
+        };
+
+        if (response.status === 401) {
+          window.location.href = "/";
+          return;
+        }
+
+        if (!response.ok || !payload.conversation?.id) {
+          toast.error(payload.error ?? "Failed to open conversation.");
+          return;
+        }
+
+        router.push(`/dashboard/employer/messages?conversation=${payload.conversation.id}`);
+      } catch {
+        toast.error("Unexpected network error while opening conversation.");
+      } finally {
+        setMessagingCandidateId(null);
+      }
+    },
+    [candidatesModalJobId, messagingCandidateId, router],
+  );
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -369,7 +439,17 @@ export default function EmployerDashboard() {
     const url = `/api/employer/candidates?jobId=${encodeURIComponent(candidatesModalJobId)}&source=${encodeURIComponent(candidatesModalSource)}`;
     fetch(url, { cache: "no-store" })
       .then((res) => res.json())
-      .then((payload: { error?: string; candidates?: Array<{ candidateId: string; candidateName: string; fitPercent: number; profilePictureUrl?: string | null }> }) => {
+      .then((payload: {
+        error?: string;
+        candidates?: Array<{
+          candidateId: string;
+          candidateName: string;
+          fitPercent: number;
+          profilePictureUrl?: string | null;
+          experienceMonths?: number | null;
+          totalSalaryExpectation?: number | null;
+        }>;
+      }) => {
         if (!active) return;
         setCandidatesModalLoading(false);
         if (payload.candidates) setCandidatesModalList(payload.candidates);
@@ -898,7 +978,7 @@ export default function EmployerDashboard() {
                       : "text-slate-600 hover:text-slate-900"
                       }`}
                   >
-                    Suggested
+                    System Recommendations
                   </button>
                   <button
                     type="button"
@@ -909,7 +989,7 @@ export default function EmployerDashboard() {
                       : "text-slate-600 hover:text-slate-900"
                       }`}
                   >
-                    Applied
+                    Applications
                   </button>
                 </div>
               </div>
@@ -941,7 +1021,7 @@ export default function EmployerDashboard() {
                       : "No candidates have applied to this job yet."}
                   </p>
                 ) : (
-                  <ul className="space-y-3">
+                  <ul className="space-y-2">
                     {candidatesModalList.map((c) => {
                       const matchPercent = Math.max(0, Math.min(100, c.fitPercent));
                       let circleBorderColor = "#02A391";
@@ -953,70 +1033,109 @@ export default function EmployerDashboard() {
                       return (
                         <li
                           key={c.candidateId}
-                          className="flex items-center gap-8 rounded-xl border border-slate-100 bg-slate-50/50 px-4 py-3"
+                          dir="rtl"
+                          className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.08)] transition"
                         >
-                          <div className="h-11 w-11 shrink-0 rounded-full overflow-hidden border-2 border-slate-200 bg-slate-100">
-                            {c.profilePictureUrl ? (
-                              <img
-                                src={c.profilePictureUrl}
-                                alt={c.candidateName}
-                                className="h-full w-full object-cover"
-                                onError={(e) => {
-                                  (e.target as HTMLImageElement).style.display = "none";
-                                  (e.target as HTMLImageElement).nextElementSibling?.classList.remove("hidden");
-                                }}
-                              />
-                            ) : null}
-                            <span
-                              className={`flex h-full w-full items-center justify-center text-sm font-semibold text-slate-500 ${c.profilePictureUrl ? "hidden" : ""}`}
-                            >
-                              {c.candidateName.charAt(0).toUpperCase() || "?"}
-                            </span>
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium text-slate-900 truncate">{c.candidateName}</p>
-                            <div className="mt-2">
-                              <div className="relative h-2 w-full overflow-visible">
-                                <div
-                                  className="absolute left-0 top-0 h-full bg-[#FF98BD] rounded-full"
-                                  style={{ width: "calc(33.33% - 2px)" }}
-                                />
-                                <div
-                                  className="absolute left-0 top-0 h-full bg-[#FFB561] rounded-full"
-                                  style={{
-                                    left: "calc(33.33% + 2px)",
-                                    width: "calc(33.33% - 4px)",
+                          <div className="absolute inset-0 bg-gradient-to-l from-slate-50/70 via-white to-white" aria-hidden />
+                          <div className="relative flex items-start gap-3 px-4 pt-4 pb-3">
+                            <div className="h-11 w-11 shrink-0 rounded-full overflow-hidden border border-slate-200 bg-slate-100 shadow-sm">
+                              {c.profilePictureUrl ? (
+                                <img
+                                  src={c.profilePictureUrl}
+                                  alt={c.candidateName}
+                                  className="h-full w-full object-cover"
+                                  onError={(e) => {
+                                    (e.target as HTMLImageElement).style.display = "none";
+                                    (e.target as HTMLImageElement).nextElementSibling?.classList.remove("hidden");
                                   }}
                                 />
-                                <div
-                                  className="absolute left-0 top-0 h-full bg-[#02A391] rounded-full"
-                                  style={{
-                                    left: "calc(66.66% + 2px)",
-                                    width: "calc(33.34% - 2px)",
-                                  }}
-                                />
-                                <div
-                                  className="absolute top-1/2 -translate-y-1/2 h-4 w-4 rounded-full bg-white border-2 shadow-md transition-all duration-300 z-10"
-                                  style={{
-                                    left: `calc(${matchPercent}% - 8px)`,
-                                    borderColor: circleBorderColor,
-                                  }}
-                                />
-                              </div>
-                              <div className="mt-1 flex justify-end">
-                                <span className="text-xs font-semibold text-slate-700">{matchPercent}% Match</span>
+                              ) : null}
+                              <span
+                                className={`flex h-full w-full items-center justify-center text-sm font-semibold text-slate-500 ${c.profilePictureUrl ? "hidden" : ""}`}
+                              >
+                                {c.candidateName.charAt(0).toUpperCase() || "?"}
+                              </span>
+                            </div>
+
+                            <div className="min-w-0 flex-1 text-right">
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-semibold text-slate-900">{c.candidateName}</p>
+                                  <div className="mt-1 flex flex-wrap justify-end gap-1.5">
+                                    <span className="inline-flex items-center rounded-full border border-slate-200 bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                                      {formatExperience(c.experienceMonths ?? null)}
+                                    </span>
+                                    <span className="inline-flex items-center rounded-full border border-slate-200 bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                                      Expected: {formatCurrency(c.totalSalaryExpectation ?? null)}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <div className="flex shrink-0 flex-col items-end gap-2">
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => void messageCandidateFromModal(c.candidateId, c.candidateName)}
+                                      disabled={messagingCandidateId === c.candidateId}
+                                      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                                      aria-label="Message candidate"
+                                      title="Message candidate"
+                                    >
+                                      {messagingCandidateId === c.candidateId ? (
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                      ) : (
+                                        <MessageSquare className="h-4 w-4" />
+                                      )}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => openCandidateProfileModal(c.candidateId)}
+                                      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+                                      aria-label="View candidate profile"
+                                      title="View candidate profile"
+                                    >
+                                      <ExternalLink className="h-4 w-4" />
+                                    </button>
+                                  </div>
+                                </div>
                               </div>
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => openCandidateProfileModal(c.candidateId)}
-                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
-                            aria-label="View candidate profile"
-                            title="View candidate profile"
-                          >
-                            <ExternalLink className="h-4 w-4" />
-                          </button>
+
+                          <div className="relative px-4 pb-4">
+                            <div className="relative h-2 w-full overflow-visible">
+                              <div
+                                className="absolute left-0 top-0 h-full bg-[#FF98BD] rounded-full"
+                                style={{ width: "calc(33.33% - 2px)" }}
+                              />
+                              <div
+                                className="absolute left-0 top-0 h-full bg-[#FFB561] rounded-full"
+                                style={{
+                                  left: "calc(33.33% + 2px)",
+                                  width: "calc(33.33% - 4px)",
+                                }}
+                              />
+                              <div
+                                className="absolute left-0 top-0 h-full bg-[#02A391] rounded-full"
+                                style={{
+                                  left: "calc(66.66% + 2px)",
+                                  width: "calc(33.34% - 2px)",
+                                }}
+                              />
+                              <div
+                                className="absolute top-1/2 -translate-y-1/2 h-4 w-4 rounded-full bg-white border-2 shadow-md transition-all duration-300 z-10"
+                                style={{
+                                  left: `calc(${matchPercent}% - 8px)`,
+                                  borderColor: circleBorderColor,
+                                }}
+                              />
+                            </div>
+                            <div className="mt-2 flex justify-start">
+                              <span className="text-xs font-semibold text-slate-700">
+                                {matchPercent}% Match
+                              </span>
+                            </div>
+                          </div>
                         </li>
                       );
                     })}

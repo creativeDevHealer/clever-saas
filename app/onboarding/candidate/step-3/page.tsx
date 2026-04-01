@@ -26,72 +26,6 @@ function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
 
 const DROPDOWN_OPEN_UP_THRESHOLD = 250;
 
-type SelectProps = {
-  value: string;
-  options: Array<{ value: string; label: string }>;
-  onChange: (value: string) => void;
-  placeholder?: string;
-};
-
-function Select({ value, options, onChange, placeholder = "Select" }: SelectProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [openUp, setOpenUp] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const selectedOption = options.find((opt) => opt.value === value);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    if (isOpen) document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isOpen]);
-
-  const handleToggle = () => {
-    if (!isOpen && containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect();
-      const spaceBelow = typeof window !== "undefined" ? window.innerHeight - rect.bottom : 0;
-      setOpenUp(spaceBelow < DROPDOWN_OPEN_UP_THRESHOLD);
-    }
-    setIsOpen(!isOpen);
-  };
-
-  return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={handleToggle}
-        className="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-      >
-        <span className={selectedOption ? "text-slate-700" : "text-slate-400"}>
-          {selectedOption?.label || placeholder}
-        </span>
-        <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`} />
-      </button>
-      {isOpen && (
-        <div className={`absolute z-40 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg ${openUp ? "bottom-full mb-1" : "top-full mt-1"}`}>
-          {options.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => {
-                onChange(option.value);
-                setIsOpen(false);
-              }}
-              className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-sm ${option.value === value ? "bg-[#F4F7FF] text-slate-900" : "bg-white text-slate-700 hover:bg-slate-50"}`}
-            >
-              <span>{option.label}</span>
-              {option.value === value ? <Check className="h-4 w-4 text-slate-500" /> : null}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 type MultiSelectProps = {
   value: string[];
   options: Array<{ value: string; label: string }>;
@@ -138,7 +72,7 @@ function MultiSelect({ value, options, onChange, placeholder = "Select" }: Multi
       <button
         type="button"
         onClick={handleToggle}
-        className="mt-2 flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+        className="mt-2 flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 cursor-pointer"
       >
         <span className={`min-w-0 flex-1 truncate text-left ${selectedOptions.length > 0 ? "text-slate-700" : "text-slate-400"}`} title={displayValue}>{displayValue}</span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`} />
@@ -170,7 +104,7 @@ export default function CandidateOnboardingStepThreePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [jobRegion, setJobRegion] = useState("");
+  const [jobRegion, setJobRegion] = useState<string[]>([]);
   const [agentTypes, setAgentTypes] = useState<string[]>([]);
   const [employmentScope, setEmploymentScope] = useState<string[]>([]);
   const [baseSalary, setBaseSalary] = useState("");
@@ -203,7 +137,7 @@ export default function CandidateOnboardingStepThreePage() {
           return;
         }
         const c = payload.candidate;
-        setJobRegion(c.jobRegion ?? "");
+        setJobRegion(parseMultiSelect(c.jobRegion));
         setAgentTypes(parseMultiSelect(c.agentType));
         setEmploymentScope(parseMultiSelect(c.employmentScope));
         setBaseSalary(c.baseSalaryExpectation != null ? String(c.baseSalaryExpectation) : "");
@@ -228,7 +162,7 @@ export default function CandidateOnboardingStepThreePage() {
 
   const allRequiredComplete = useMemo(
     () =>
-      jobRegion.trim().length > 0 &&
+      jobRegion.length > 0 &&
       agentTypes.length > 0 &&
       employmentScope.length > 0 &&
       baseSalary.trim().length > 0 &&
@@ -247,7 +181,7 @@ export default function CandidateOnboardingStepThreePage() {
         body: JSON.stringify({
           onboardingStep: 3,
           onboardingCompleted: false,
-          jobRegion: jobRegion || null,
+          jobRegion: serializeMultiSelect(jobRegion) || null,
           agentType: serializeMultiSelect(agentTypes) || null,
           employmentScope: serializeMultiSelect(employmentScope) || null,
           baseSalaryExpectation: parseOptionalNumber(baseSalary),
@@ -322,21 +256,28 @@ export default function CandidateOnboardingStepThreePage() {
           <div className="mx-auto mt-8 w-full max-w-[760px]">
             <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-[0_12px_35px_rgba(15,23,42,0.08)]">
               <div className="space-y-6">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <RequiredFieldLabel>Job Region</RequiredFieldLabel>
-                    <Select value={jobRegion} options={JOB_REGION_OPTIONS} onChange={setJobRegion} placeholder="Select region" />
+                    <MultiSelect
+                      value={jobRegion}
+                      options={JOB_REGION_OPTIONS}
+                      onChange={(next) => {
+                        if (next.length <= 2) {
+                          setJobRegion(next);
+                        }
+                      }}
+                      placeholder="Select up to 2 regions"
+                    />
                   </div>
                   <div>
                     <RequiredFieldLabel>Sales Agent Type</RequiredFieldLabel>
                     <MultiSelect value={agentTypes} options={SALES_INTERACTION_FORMAT_OPTIONS} onChange={setAgentTypes} placeholder="Select agent types" />
                   </div>
-                </div>
-                <div>
-                  <RequiredFieldLabel>Employment Scope</RequiredFieldLabel>
-                  <MultiSelect value={employmentScope} options={EMPLOYMENT_SCOPE_OPTIONS} onChange={setEmploymentScope} placeholder="Select employment scope" />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <RequiredFieldLabel>Employment Scope</RequiredFieldLabel>
+                    <MultiSelect value={employmentScope} options={EMPLOYMENT_SCOPE_OPTIONS} onChange={setEmploymentScope} placeholder="Select employment scope" />
+                  </div>
                   <div>
                     <RequiredFieldLabel>Base Salary Expectation (Min)</RequiredFieldLabel>
                     <input
