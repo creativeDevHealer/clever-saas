@@ -221,8 +221,10 @@ export default function EmployerDashboard() {
       experienceMonths?: number | null;
       totalSalaryExpectation?: number | null;
       hasConversation?: boolean;
+      rejected?: boolean;
     }>
   >([]);
+  const [candidatesModalRefresh, setCandidatesModalRefresh] = useState(0);
   const [candidatesModalLoading, setCandidatesModalLoading] = useState(false);
   const [messagingCandidateId, setMessagingCandidateId] = useState<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -463,6 +465,8 @@ export default function EmployerDashboard() {
           profilePictureUrl?: string | null;
           experienceMonths?: number | null;
           totalSalaryExpectation?: number | null;
+          hasConversation?: boolean;
+          rejected?: boolean;
         }>;
       }) => {
         if (!active) return;
@@ -477,7 +481,7 @@ export default function EmployerDashboard() {
     return () => {
       active = false;
     };
-  }, [candidatesModalOpen, candidatesModalJobId, candidatesModalSource]);
+  }, [candidatesModalOpen, candidatesModalJobId, candidatesModalSource, candidatesModalRefresh]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -1075,7 +1079,14 @@ export default function EmployerDashboard() {
                             <div className="min-w-0 flex-1 text-right">
                               <div className="flex items-start justify-between gap-3">
                                 <div className="min-w-0">
-                                  <p className="truncate text-sm font-semibold text-slate-900">{c.candidateName}</p>
+                                  <div className="flex flex-wrap items-center justify-end gap-2">
+                                    <p className="truncate text-sm font-semibold text-slate-900">{c.candidateName}</p>
+                                    {c.rejected ? (
+                                      <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-800">
+                                        Rejected
+                                      </span>
+                                    ) : null}
+                                  </div>
                                   <div className="mt-1 flex flex-wrap justify-end gap-1.5">
                                     <span className="inline-flex items-center rounded-full border border-slate-200 bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
                                       {formatExperience(c.experienceMonths ?? null)}
@@ -1167,6 +1178,9 @@ export default function EmployerDashboard() {
         onClose={closeCandidateProfileModal}
         candidateId={candidateProfileModalCandidateId}
         overlayZClass="z-[60]"
+        jobId={candidatesModalJobId}
+        jobTitle={candidatesModalJobTitle}
+        onRejectionRecorded={() => setCandidatesModalRefresh((n) => n + 1)}
       />
 
       <EmployerJobPostingViewModal

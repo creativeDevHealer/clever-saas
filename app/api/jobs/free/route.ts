@@ -124,35 +124,45 @@ export async function GET(request: Request) {
       take: 200,
     });
 
-    type CandidateFreeJobItem = (typeof jobs)[number];
-    const mapped = jobs.map((job: CandidateFreeJobItem) => {
-      const anonymousEmployer =
-        job.adVisibility === "Anonymous" || job.employer.companyAnonymous === true;
-      return {
-        id: job.id,
-        title: job.title,
-        iconUrl: anonymousEmployer ? null : (job.employer?.logoUrl ?? null),
-        description: job.description,
-        adVisibility: job.adVisibility,
-        jobRegion: job.jobRegion,
-        workLocation: job.workLocation,
-        salesInteractionFormat: job.salesInteractionFormat,
-        employmentType: job.employmentType,
-        employmentScope: job.employmentScope,
-        baseSalary: job.baseSalary,
-        averageTotalCompensation: job.averageTotalCompensation,
-        languagesRequired: job.languagesRequired,
-        employerId: job.employerId,
-        employerName: anonymousEmployer
-          ? ""
-          : job.employer.companyName ?? job.employer.user.fullName,
-        anonymousEmployer,
-        publishedAt: job.publishedAt,
-        expiresAt: job.expiresAt,
-        adDuration: (job as { adDuration?: number | null }).adDuration ?? null,
-        applied: Boolean(job.applications[0]),
-      };
+    const rejectedForCandidate = await prisma.employerCandidateJobRejection.findMany({
+      where: { candidateId: auth.user.candidate.id },
+      select: { jobId: true },
     });
+    const rejectedJobIdSet = new Set(
+      rejectedForCandidate.map((r: { jobId: string }) => r.jobId),
+    );
+
+    type CandidateFreeJobItem = (typeof jobs)[number];
+    const mapped = jobs
+      .filter((job: CandidateFreeJobItem) => !rejectedJobIdSet.has(job.id))
+      .map((job: CandidateFreeJobItem) => {
+        const anonymousEmployer =
+          job.adVisibility === "Anonymous" || job.employer.companyAnonymous === true;
+        return {
+          id: job.id,
+          title: job.title,
+          iconUrl: anonymousEmployer ? null : (job.employer?.logoUrl ?? null),
+          description: job.description,
+          adVisibility: job.adVisibility,
+          jobRegion: job.jobRegion,
+          workLocation: job.workLocation,
+          salesInteractionFormat: job.salesInteractionFormat,
+          employmentType: job.employmentType,
+          employmentScope: job.employmentScope,
+          baseSalary: job.baseSalary,
+          averageTotalCompensation: job.averageTotalCompensation,
+          languagesRequired: job.languagesRequired,
+          employerId: job.employerId,
+          employerName: anonymousEmployer
+            ? ""
+            : job.employer.companyName ?? job.employer.user.fullName,
+          anonymousEmployer,
+          publishedAt: job.publishedAt,
+          expiresAt: job.expiresAt,
+          adDuration: (job as { adDuration?: number | null }).adDuration ?? null,
+          applied: Boolean(job.applications[0]),
+        };
+      });
 
     return NextResponse.json({ jobs: mapped });
   } catch (error) {

@@ -30,6 +30,7 @@ type CandidateRow = {
   updatedAt?: Date;
   shortlisted?: boolean;
   hasConversation?: boolean;
+  rejected?: boolean;
 };
 
 const stageMap: Record<string, "NEW" | "CONTACTED" | "INTERVIEW" | "HIRED" | undefined> = {
@@ -170,7 +171,8 @@ export async function GET(request: Request) {
         orderBy: [{ scorePercent: "desc" }, { updatedAt: "desc" }],
       });
 
-      const rows: CandidateRow[] = matches.map((match) => {
+      type MatchRow = (typeof matches)[number];
+      const rows: CandidateRow[] = matches.map((match: MatchRow) => {
         const privacyRestricted = Boolean(
           (match.candidate as { currentEmployerAnonymous?: boolean }).currentEmployerAnonymous,
         );
@@ -212,6 +214,21 @@ export async function GET(request: Request) {
       });
 
       const candidateIds = rows.map((row) => row.candidateId);
+      const rejectionRowsMatched = await prisma.employerCandidateJobRejection.findMany({
+        where: {
+          employerId: auth.user.employer.id,
+          jobId: job.id,
+          candidateId: { in: candidateIds },
+        },
+        select: { candidateId: true },
+      });
+      const rejectedMatchedIds = new Set(
+        rejectionRowsMatched.map((r: { candidateId: string }) => r.candidateId),
+      );
+      for (const row of rows) {
+        row.rejected = rejectedMatchedIds.has(row.candidateId);
+      }
+
       const conversations = await prisma.conversation.findMany({
         where: {
           employerId: auth.user.employer.id,
@@ -386,6 +403,18 @@ export async function GET(request: Request) {
       historyByCandidate.set(entry.candidateId, list);
     }
 
+    const rejectionList = await prisma.employerCandidateJobRejection.findMany({
+      where: {
+        employerId: auth.user.employer.id,
+        candidateId: { in: candidateIds },
+        jobId: { in: jobIds },
+      },
+      select: { candidateId: true, jobId: true },
+    });
+    const rejectedPairKeys = new Set(
+      rejectionList.map((r: { candidateId: string; jobId: string }) => `${r.candidateId}:${r.jobId}`),
+    );
+
     const rows: CandidateRow[] = applications.map((application: ApplicationItem) => {
       const matchKey = `${application.candidateId}:${application.jobId}`;
       const conversationKey = `${application.candidateId}:${application.jobId}`;
@@ -422,6 +451,7 @@ export async function GET(request: Request) {
         updatedAt: application.updatedAt,
         shortlisted: shortlistedCandidateIds.has(application.candidate.id),
         hasConversation,
+        rejected: rejectedPairKeys.has(`${application.candidateId}:${application.jobId}`),
       };
     });
 

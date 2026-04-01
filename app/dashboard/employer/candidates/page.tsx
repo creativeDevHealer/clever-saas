@@ -25,6 +25,7 @@ type CandidateRowWithMeta = EmployerCandidateRow & {
   updatedAtTs: number;
   profilePictureUrl: string | null;
   hasConversation?: boolean;
+  rejected?: boolean;
 };
 
 function mapAgentType(value: string | null | undefined): EmployerAgentType {
@@ -235,6 +236,7 @@ export default function EmployerCandidatesPage() {
           fitPercent: number;
           updatedAt: string;
           hasConversation?: boolean;
+          rejected?: boolean;
         }>;
       };
 
@@ -268,6 +270,7 @@ export default function EmployerCandidatesPage() {
           jobId: candidate.jobId,
           updatedAtTs: new Date(candidate.updatedAt).getTime(),
           hasConversation: candidate.hasConversation ?? false,
+          rejected: candidate.rejected ?? false,
         })),
       );
     } catch {
@@ -623,6 +626,9 @@ export default function EmployerCandidatesPage() {
         onClose={closePublicProfileModal}
         candidateId={publicProfileModalCandidateId}
         overlayZClass="z-[60]"
+        jobId={rows.find((r) => r.candidateId === publicProfileModalCandidateId)?.jobId ?? null}
+        jobTitle={rows.find((r) => r.candidateId === publicProfileModalCandidateId)?.postedFor ?? null}
+        onRejectionRecorded={fetchRows}
       />
     </EmployerDashboardShell>
   );

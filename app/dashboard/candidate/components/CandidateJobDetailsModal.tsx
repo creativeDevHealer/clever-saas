@@ -90,6 +90,7 @@ export default function CandidateJobDetailsModal({
 
         const payload = (await response.json()) as {
           error?: string;
+          code?: string;
           job?: Record<string, unknown>;
         };
 
@@ -101,7 +102,11 @@ export default function CandidateJobDetailsModal({
         if (!response.ok || !payload.job) {
           if (!cancelled) {
             setFetchFailed(true);
-            toast.error(payload.error ?? "Failed to load job details.");
+            if (response.status === 403 && payload.code === "JOB_ACCESS_REVOKED") {
+              toast.error("You no longer have access to this job.");
+            } else {
+              toast.error(payload.error ?? "Failed to load job details.");
+            }
           }
           return;
         }

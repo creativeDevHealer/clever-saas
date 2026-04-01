@@ -22,6 +22,8 @@ export type EmployerThread = {
   candidateId: string;
   candidateName: string;
   candidateProfilePictureUrl?: string | null;
+  jobId?: string | null;
+  jobTitle?: string | null;
   role: string;
   preview: string;
   updatedAt: string;
@@ -74,7 +76,7 @@ type EmployerMessagesPanelProps = {
   draftMessage: string;
   onDraftMessageChange: (value: string) => void;
   onSendMessage: () => void;
-  onViewCandidateProfile?: (candidateId: string) => void;
+  onViewCandidateProfile?: (candidateId: string, jobId?: string | null, jobTitle?: string | null) => void;
   userInitials?: string;
   threadsLoading?: boolean;
   messagesLoading?: boolean;
@@ -251,7 +253,13 @@ export default function EmployerMessagesPanel({
                 {onViewCandidateProfile && activeThread.candidateId ? (
                   <button
                     type="button"
-                    onClick={() => onViewCandidateProfile(activeThread.candidateId)}
+                    onClick={() =>
+                      onViewCandidateProfile(
+                        activeThread.candidateId,
+                        activeThread.jobId ?? null,
+                        activeThread.jobTitle ?? null,
+                      )
+                    }
                     className="flex items-center gap-2 rounded-xl border border-[#E2E8FF] bg-[#F7F9FF] px-3 py-2 text-xs font-medium text-slate-700 hover:bg-[#EEF2FF] cursor-pointer"
                     aria-label="View candidate profile"
                   >

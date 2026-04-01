@@ -8,6 +8,7 @@ import { EmploymentHistoryTableHead, EmploymentHistoryTableRow } from "@/app/com
 import { isPrivacyMaskString } from "@/lib/employer-candidate-privacy";
 import type { EmploymentHistoryDisplayEntry } from "@/lib/employment-history-display";
 import EmployerMessageComposerModal from "./EmployerMessageComposerModal";
+import EmployerRejectCandidateModal from "./EmployerRejectCandidateModal";
 
 function getInitials(name: string) {
   const chunks = name.trim().split(/\s+/).filter(Boolean);
@@ -216,6 +217,9 @@ export type EmployerCandidateProfileModalProps = {
   candidateId: string | null;
   title?: string;
   overlayZClass?: string;
+  jobId?: string | null;
+  jobTitle?: string | null;
+  onRejectionRecorded?: () => void;
 };
 
 export function EmployerCandidateProfileModal({
@@ -224,12 +228,18 @@ export function EmployerCandidateProfileModal({
   candidateId,
   title = "Candidate profile",
   overlayZClass = "z-50",
+  jobId = null,
+  jobTitle = null,
+  onRejectionRecorded,
 }: EmployerCandidateProfileModalProps) {
   const router = useRouter();
   const [profileModalData, setProfileModalData] = useState<Record<string, unknown> | null>(null);
   const [profileModalLoading, setProfileModalLoading] = useState(false);
   const [messaging, setMessaging] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectSubmitting, setRejectSubmitting] = useState(false);
+  const [profileRefreshToken, setProfileRefreshToken] = useState(0);
 
   useEffect(() => {
     if (!open || !candidateId) {
@@ -252,13 +262,15 @@ export function EmployerCandidateProfileModal({
     return () => {
       active = false;
     };
-  }, [open, candidateId]);
+  }, [open, candidateId, profileRefreshToken]);
 
   const candidateName =
     (profileModalData?.fullName as string | undefined) ??
     (profileModalData?.lastName as string | undefined) ??
     "Candidate";
   const hasConversation = Boolean(profileModalData?.hasConversation);
+  const rejectedJobIds = (profileModalData?.rejectedJobIds as string[] | undefined) ?? [];
+  const rejectedForContextJob = Boolean(jobId && rejectedJobIds.includes(jobId));
 
   const sendMessage = useCallback(
     async (message: string) => {
@@ -294,6 +306,38 @@ export function EmployerCandidateProfileModal({
     [candidateId, messaging, onClose, router],
   );
 
+  const submitRejection = useCallback(
+    async ({ jobId: rejectJobId, reason }: { jobId: string; reason: string }) => {
+      if (!candidateId || rejectSubmitting) return;
+      setRejectSubmitting(true);
+      try {
+        const response = await fetch(`/api/employer/candidates/${candidateId}/reject`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jobId: rejectJobId, reason }),
+        });
+        const payload = (await response.json()) as { error?: string };
+        if (response.status === 401) {
+          window.location.href = "/";
+          return;
+        }
+        if (!response.ok) {
+          toast.error(payload.error ?? "Could not record rejection.");
+          return;
+        }
+        toast.success("Candidate rejected.");
+        setRejectOpen(false);
+        setProfileRefreshToken((t) => t + 1);
+        onRejectionRecorded?.();
+      } catch {
+        toast.error("Unexpected error while rejecting.");
+      } finally {
+        setRejectSubmitting(false);
+      }
+    },
+    [candidateId, rejectSubmitting, onRejectionRecorded],
+  );
+
   if (!open) return null;
 
   return (
@@ -309,10 +353,17 @@ export function EmployerCandidateProfileModal({
         dir="rtl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 flex-shrink-0">
-          <h2 id="employer-candidate-profile-modal-title" className="text-lg font-semibold text-slate-900 truncate">
-            {title}
-          </h2>
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 flex-shrink-0 gap-2">
+          <div className="flex items-center gap-2">
+            <h2 id="employer-candidate-profile-modal-title" className="text-lg font-semibold text-slate-900 truncate">
+              {title}
+            </h2>
+            {jobId && rejectedForContextJob ? (
+              <span className="shrink-0 rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-800">
+                Rejected
+              </span>
+            ) : null}
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -360,9 +411,15 @@ export function EmployerCandidateProfileModal({
                   </button>
                   <button
                     type="button"
-                    className="inline-flex items-center rounded-full bg-rose-600 px-4 py-2 gap-2 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-700 cursor-pointer"
+                    disabled={rejectSubmitting || (Boolean(jobId) && rejectedForContextJob)}
+                    onClick={() => {
+                      if (rejectSubmitting) return;
+                      if (jobId && rejectedForContextJob) return;
+                      setRejectOpen(true);
+                    }}
+                    className="inline-flex items-center rounded-full bg-rose-600 px-4 py-2 gap-2 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                     aria-label="Reject candidate"
-                    title="Reject candidate"
+                    title={jobId && rejectedForContextJob ? "Already rejected for this job" : "Reject candidate"}
                   >
                     <UserX className="h-4 w-4" />
                     Reject candidate
@@ -381,6 +438,16 @@ export function EmployerCandidateProfileModal({
         onClose={() => setComposerOpen(false)}
         candidateName={candidateName}
         onSend={sendMessage}
+      />
+
+      <EmployerRejectCandidateModal
+        open={rejectOpen}
+        onClose={() => setRejectOpen(false)}
+        candidateName={candidateName}
+        jobIdProp={jobId}
+        jobTitleHint={jobTitle}
+        onSubmit={submitRejection}
+        submitting={rejectSubmitting}
       />
     </div>
   );

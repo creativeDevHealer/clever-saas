@@ -141,6 +141,11 @@ export const applyJobSchema = z.object({
   note: z.string().max(1000).optional().nullable(),
 });
 
+export const rejectCandidateForJobSchema = z.object({
+  jobId: z.string().min(1),
+  reason: z.string().min(1).max(8000),
+});
+
 const customerTypesInputSchema = z
   .union([z.string().min(1), z.array(z.string().min(1))])
   .optional()

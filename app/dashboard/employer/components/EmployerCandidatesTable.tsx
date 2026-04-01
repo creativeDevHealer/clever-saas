@@ -13,6 +13,7 @@ export type EmployerCandidateRow = {
   stage: EmployerCandidateStage;
   lastActivity: string;
   agentType: EmployerAgentType;
+  rejected?: boolean;
 };
 
 type EmployerCandidatesTableProps = {

@@ -18,6 +18,7 @@ import {
   Check,
   CheckCircle,
   MessageSquare,
+  UserX,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -42,14 +43,18 @@ type SidebarNotification = {
   body: string;
   createdAt: string;
   readAt: string | null;
-  type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY";
+  type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY" | "REJECTION";
 };
 
-const iconMap = {
+const iconMap: Record<
+  SidebarNotification["type"],
+  { bg: string; Icon: typeof UserRound }
+> = {
   MATCH_UPDATE: { bg: "#14B8A6", Icon: UserRound },
   APPLICATION: { bg: "#3B82F6", Icon: ClipboardCheck },
   MESSAGE: { bg: "#3B82F6", Icon: ClipboardCheck },
   EXPIRY: { bg: "#F97373", Icon: FileText },
+  REJECTION: { bg: "#E11D48", Icon: UserX },
 };
 
 function getInitials(name: string) {
@@ -106,7 +111,7 @@ export default function CandidateSidebar() {
             body: string;
             createdAt: string;
             readAt: string | null;
-            type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY";
+            type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY" | "REJECTION";
           }>;
         };
         const notificationsList = payload.notifications ?? [];
@@ -479,7 +484,10 @@ export default function CandidateSidebar() {
 
                 {!notificationsLoading &&
                   notifications.map((item) => {
-                    const { Icon, bg } = iconMap[item.type];
+                    const { Icon, bg } = iconMap[item.type] ?? {
+                      bg: "#64748B",
+                      Icon: Bell,
+                    };
                     const formattedAt = new Intl.DateTimeFormat("en-GB", {
                       dateStyle: "short",
                       timeStyle: "short",

@@ -47,6 +47,8 @@ export default function EmployerMessagesPage() {
   const channelRef = useRef<RealtimeChannel | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileModalCandidateId, setProfileModalCandidateId] = useState<string | null>(null);
+  const [profileModalJobId, setProfileModalJobId] = useState<string | null>(null);
+  const [profileModalJobTitle, setProfileModalJobTitle] = useState<string | null>(null);
   const [scrollToBottomTrigger, setScrollToBottomTrigger] = useState(0);
 
   const fetchThreads = useCallback(async () => {
@@ -60,7 +62,7 @@ export default function EmployerMessagesPage() {
         conversations?: Array<{
           id: string;
           candidate: { id: string; fullName: string; profilePictureUrl?: string | null };
-          job?: { title: string } | null;
+          job?: { id: string; title: string } | null;
           lastMessage?: {
             body: string;
             sender?: { role?: "CANDIDATE" | "EMPLOYER" };
@@ -89,6 +91,8 @@ export default function EmployerMessagesPage() {
         candidateId: conversation.candidate.id,
         candidateName: conversation.candidate.fullName,
         candidateProfilePictureUrl: conversation.candidate.profilePictureUrl ?? null,
+        jobId: conversation.job?.id ?? null,
+        jobTitle: conversation.job?.title ?? null,
         role: conversation.job?.title ?? "General conversation",
         preview: conversation.lastMessage?.body ?? "No messages yet",
         updatedAt: formatter.format(new Date(conversation.updatedAt)),
@@ -260,14 +264,21 @@ export default function EmployerMessagesPage() {
     }
   }, [searchParams, activeThreadId, threads]);
 
-  const openCandidateProfile = useCallback((candidateId: string) => {
-    setProfileModalCandidateId(candidateId);
-    setProfileModalOpen(true);
-  }, []);
+  const openCandidateProfile = useCallback(
+    (candidateId: string, jobId?: string | null, jobTitle?: string | null) => {
+      setProfileModalCandidateId(candidateId);
+      setProfileModalJobId(jobId ?? null);
+      setProfileModalJobTitle(jobTitle ?? null);
+      setProfileModalOpen(true);
+    },
+    [],
+  );
 
   const closeProfileModal = useCallback(() => {
     setProfileModalOpen(false);
     setProfileModalCandidateId(null);
+    setProfileModalJobId(null);
+    setProfileModalJobTitle(null);
   }, []);
 
   const filteredThreads = useMemo(() => {
@@ -445,6 +456,8 @@ export default function EmployerMessagesPage() {
         open={profileModalOpen}
         onClose={closeProfileModal}
         candidateId={profileModalCandidateId}
+        jobId={profileModalJobId}
+        jobTitle={profileModalJobTitle}
       />
     </EmployerDashboardShell>
   );

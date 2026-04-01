@@ -1,4 +1,3 @@
-import { UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { serverErrorResponse } from "@/lib/api";
@@ -19,6 +18,25 @@ type Params = {
   params: Promise<{ id: string }>;
 };
 
+type EmploymentHistoryRow = {
+  id: string;
+  candidateId: string;
+  startMonth: number;
+  startYear: number;
+  endMonth: number | null;
+  endYear: number | null;
+  isCurrent: boolean;
+  companyName: string;
+  companySells: string;
+  averageDealSize: string;
+  leadOrigin: string;
+  customerTypes: string;
+  salesInteractionFormat: string;
+  roleTitle: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 export const runtime = "nodejs";
 
 function getPublicCandidateName(fullName: string, hideIdentity: boolean) {
@@ -31,7 +49,7 @@ function getPublicCandidateName(fullName: string, hideIdentity: boolean) {
 
 export async function GET(request: Request, { params }: Params) {
   const context = createApiRequestContext(request, "/api/employer/candidates/[id]");
-  const auth = await requireSession([UserRole.EMPLOYER]);
+  const auth = await requireSession(["EMPLOYER"]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") {
       return unauthorizedResponse();
@@ -117,24 +135,26 @@ export async function GET(request: Request, { params }: Params) {
       })
       : null;
 
-    const conversation = await prisma.conversation.findFirst({
+    const employerMessage = await prisma.message.findFirst({
       where: {
-        employerId: auth.user.employer.id,
-        candidateId: candidate.id,
-        jobId: null,
+        senderId: auth.user.id,
+        conversation: {
+          employerId: auth.user.employer.id,
+          candidateId: candidate.id,
+        },
       },
       select: { id: true },
     });
+    const hasConversation = employerMessage != null;
 
-    const hasConversation = conversation
-      ? (await prisma.message.findFirst({
-          where: {
-            conversationId: conversation.id,
-            senderId: auth.user.id,
-          },
-          select: { id: true },
-        })) != null
-      : false;
+    const rejectionRows = await prisma.employerCandidateJobRejection.findMany({
+      where: {
+        employerId: auth.user.employer.id,
+        candidateId: candidate.id,
+      },
+      select: { jobId: true },
+    });
+    const rejectedJobIds = rejectionRows.map((r: { jobId: string }) => r.jobId);
 
     return NextResponse.json({
       candidate: {
@@ -168,7 +188,7 @@ export async function GET(request: Request, { params }: Params) {
         certificationName: candidate.certificationName,
         certificationStartYear: candidate.certificationStartYear,
         certificationEndYear: candidate.certificationEndYear,
-        employmentHistory: candidate.employmentHistory.map((entry) => ({
+        employmentHistory: candidate.employmentHistory.map((entry: EmploymentHistoryRow) => ({
           ...entry,
           companyName: redactCurrentEmployerCompanyName(
             entry.companyName,
@@ -182,6 +202,7 @@ export async function GET(request: Request, { params }: Params) {
         appliedFor: application?.job.title ?? null,
         professionalSalesBlueBadge: candidate.assessmentStatus === "PASSED",
         hasConversation,
+        rejectedJobIds,
       },
     });
   } catch (error) {

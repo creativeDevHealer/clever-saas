@@ -40,6 +40,7 @@ enum NotificationType {
   APPLICATION
   MESSAGE
   EXPIRY
+  REJECTION
 }
 
 enum ReportTargetType {
@@ -76,6 +77,7 @@ model User {
   employer       EmployerProfile?
   applications   Application[]
   sentMessages   Message[]        @relation("SentMessages")
+  employerCandidateRejectionsCreated EmployerCandidateJobRejection[] @relation("EmployerCandidateRejectionCreatedBy")
   notifications  Notification[]
   reports        Report[]
   checkoutSessions StripeCheckoutSession[]
@@ -123,6 +125,7 @@ model CandidateProfile {
   conversations                 Conversation[]
   candidateJobMatches           CandidateJobMatch[]
   favorites                     EmployerCandidateFavorite[]
+  employerJobRejections         EmployerCandidateJobRejection[]
   jobFavorites                  CandidateJobFavorite[]
   reports                       Report[]
   updatedAt                     DateTime           @updatedAt
@@ -180,6 +183,7 @@ model EmployerProfile {
   conversations               Conversation[]
   checkoutSessions            StripeCheckoutSession[]
   favorites                   EmployerCandidateFavorite[]
+  employerCandidateRejections EmployerCandidateJobRejection[]
   reports                     Report[]
   updatedAt                   DateTime               @updatedAt
   createdAt                   DateTime               @default(now())
@@ -261,6 +265,25 @@ model JobPosting {
   conversations             Conversation[]
   reports                   Report[]
   favorites                 CandidateJobFavorite[]
+  employerCandidateRejections EmployerCandidateJobRejection[]
+}
+
+model EmployerCandidateJobRejection {
+  id          String   @id @default(cuid())
+  employerId  String
+  candidateId String
+  jobId       String
+  reason      String
+  createdById String
+  createdAt   DateTime @default(now())
+  employer    EmployerProfile  @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job         JobPosting       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  createdBy   User             @relation("EmployerCandidateRejectionCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@unique([employerId, candidateId, jobId])
+  @@index([candidateId])
+  @@index([jobId])
 }
 
 model CandidateJobMatch {

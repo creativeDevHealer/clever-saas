@@ -72,6 +72,25 @@ export async function GET(_request: Request, { params }: Params) {
       return forbiddenResponse("Not allowed to access this job");
     }
 
+    if (auth.user.role === "CANDIDATE" && auth.user.candidate) {
+      const blocked = await prisma.employerCandidateJobRejection.findUnique({
+        where: {
+          employerId_candidateId_jobId: {
+            employerId: job.employerId,
+            candidateId: auth.user.candidate.id,
+            jobId: job.id,
+          },
+        },
+        select: { id: true },
+      });
+      if (blocked) {
+        return NextResponse.json(
+          { error: "You no longer have access to this job.", code: "JOB_ACCESS_REVOKED" },
+          { status: 403 },
+        );
+      }
+    }
+
     const isAnonymous =
       auth.user.role === "CANDIDATE" &&
       (job.adVisibility === "Anonymous" || job.employer.companyAnonymous === true);

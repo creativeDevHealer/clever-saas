@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { jwtVerify, SignJWT } from "jose";
-import { UserRole } from "@prisma/client";
+import type { UserRole } from "./user-role";
 
 import { prisma } from "./prisma";
 

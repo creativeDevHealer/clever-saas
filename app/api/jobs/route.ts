@@ -134,9 +134,18 @@ export async function GET(request: Request) {
         },
       });
 
+      const rejectedForCandidate = await prisma.employerCandidateJobRejection.findMany({
+        where: { candidateId: auth.user.candidate.id },
+        select: { jobId: true },
+      });
+      const rejectedJobIdSet = new Set(
+        rejectedForCandidate.map((r: { jobId: string }) => r.jobId),
+      );
+
       type CandidateJobItem = (typeof jobs)[number];
       const threshold = getMatchThreshold();
       const mapped = jobs
+        .filter((job: CandidateJobItem) => !rejectedJobIdSet.has(job.id))
         .map((job: CandidateJobItem) => {
           const anonymousEmployer =
             job.adVisibility === "Anonymous" || job.employer.companyAnonymous === true;

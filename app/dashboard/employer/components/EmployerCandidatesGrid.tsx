@@ -130,6 +130,7 @@ function CandidateCard({
     profilePictureUrl?: string | null;
     hasConversation?: boolean;
     jobId?: string;
+    rejected?: boolean;
   };
   onAdvanceStage: (id: string) => void;
   onMessage: (id: string) => void;
@@ -233,7 +234,12 @@ function CandidateCard({
       </div>
 
       {/* Stage badge at top right */}
-      <div className="flex items-center justify-end mb-3">
+      <div className="flex items-center justify-end mb-3 gap-2">
+        {candidate.rejected ? (
+          <span className="rounded-full bg-rose-100 px-3 py-1.5 text-xs font-semibold text-rose-800 flex-shrink-0">
+            Rejected
+          </span>
+        ) : null}
         <span className={`rounded-full px-3 py-1.5 text-xs font-semibold flex-shrink-0 ${stage.className}`}>
           {stage.label}
         </span>

@@ -1,4 +1,3 @@
-import { CandidatePipelineStage, JobStatus, NotificationType, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
@@ -19,7 +18,7 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request, { params }: Params) {
   const context = createApiRequestContext(request, "/api/jobs/[id]/apply");
-  const auth = await requireSession([UserRole.CANDIDATE]);
+  const auth = await requireSession(["CANDIDATE"]);
   if ("error" in auth) {
     if (auth.error === "UNAUTHORIZED") {
       return unauthorizedResponse();
@@ -49,8 +48,25 @@ export async function POST(request: Request, { params }: Params) {
     if (!job) {
       return NextResponse.json({ error: "Job not found" }, { status: 404 });
     }
-    if (job.status !== JobStatus.LIVE) {
+    if (job.status !== "LIVE") {
       return NextResponse.json({ error: "Job is not live" }, { status: 400 });
+    }
+
+    const rejected = await prisma.employerCandidateJobRejection.findUnique({
+      where: {
+        employerId_candidateId_jobId: {
+          employerId: job.employerId,
+          candidateId: auth.user.candidate.id,
+          jobId: job.id,
+        },
+      },
+      select: { id: true },
+    });
+    if (rejected) {
+      return NextResponse.json(
+        { error: "You cannot apply to this job.", code: "JOB_ACCESS_REVOKED" },
+        { status: 403 },
+      );
     }
 
     const existing = await prisma.application.findFirst({
@@ -71,14 +87,14 @@ export async function POST(request: Request, { params }: Params) {
         employerId: job.employer.id,
         jobId: job.id,
         note: parsed.data.note ?? null,
-        stage: CandidatePipelineStage.NEW,
+        stage: "NEW",
       },
     });
 
     await prisma.notification.create({
       data: {
         userId: job.employer.userId,
-        type: NotificationType.APPLICATION,
+        type: "APPLICATION",
         title: "New application received",
         body: `${auth.user.fullName} applied to "${job.title}"`,
       },
