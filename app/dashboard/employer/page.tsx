@@ -11,6 +11,7 @@ import EmployerAdsGrid from "./components/EmployerAdsGrid";
 import EmployerAdsToolbar from "./components/EmployerAdsToolbar";
 import EmployerDashboardShell from "./components/EmployerDashboardShell";
 import { EmployerCandidateProfileModal } from "./components/EmployerCandidateProfileModal";
+import EmployerMessageComposerModal from "./components/EmployerMessageComposerModal";
 import EmployerJobPostingEditor, {
   type EmployerJobPostingPayload,
 } from "./components/EmployerJobPostingEditor";
@@ -48,6 +49,13 @@ function mapStatus(value: string): EmployerPosting["status"] {
   if (value === "EXPIRED") return "expired";
   if (value === "PENDING_PAYMENT") return "pending_payment";
   return "draft";
+}
+
+function getInitials(name: string) {
+  const chunks = name.trim().split(/\s+/).filter(Boolean);
+  if (chunks.length === 0) return "?";
+  if (chunks.length === 1) return chunks[0].slice(0, 1).toUpperCase();
+  return `${chunks[0].slice(0, 1)}${chunks[chunks.length - 1].slice(0, 1)}`.toUpperCase();
 }
 
 type JobApiItem = {
@@ -212,10 +220,13 @@ export default function EmployerDashboard() {
       profilePictureUrl?: string | null;
       experienceMonths?: number | null;
       totalSalaryExpectation?: number | null;
+      hasConversation?: boolean;
     }>
   >([]);
   const [candidatesModalLoading, setCandidatesModalLoading] = useState(false);
   const [messagingCandidateId, setMessagingCandidateId] = useState<string | null>(null);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [composerCandidate, setComposerCandidate] = useState<{ id: string; name: string } | null>(null);
   const [candidateProfileModalOpen, setCandidateProfileModalOpen] = useState(false);
   const [candidateProfileModalCandidateId, setCandidateProfileModalCandidateId] = useState<string | null>(null);
   const [viewPostingId, setViewPostingId] = useState<string | null>(null);
@@ -263,27 +274,31 @@ export default function EmployerDashboard() {
     }).format(amount);
   };
 
-  const messageCandidateFromModal = useCallback(
-    async (candidateId: string, candidateName: string) => {
-      if (messagingCandidateId) {
-        return;
-      }
+  const openMessageComposer = useCallback(
+    (candidateId: string, candidateName: string) => {
+      if (messagingCandidateId) return;
+      setComposerCandidate({ id: candidateId, name: candidateName });
+      setComposerOpen(true);
+    },
+    [messagingCandidateId],
+  );
 
-      setMessagingCandidateId(candidateId);
+  const sendComposerMessage = useCallback(
+    async (message: string) => {
+      if (!composerCandidate?.id || messagingCandidateId) return;
+
+      setMessagingCandidateId(composerCandidate.id);
       try {
         const response = await fetch("/api/conversations", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            candidateId,
+            candidateId: composerCandidate.id,
             jobId: candidatesModalJobId ?? null,
-            initialMessage: `Hi ${candidateName}, we'd like to discuss a role opportunity.`,
+            initialMessage: message,
           }),
         });
-        const payload = (await response.json()) as {
-          error?: string;
-          conversation?: { id: string };
-        };
+        const payload = (await response.json()) as { error?: string; conversation?: { id: string } };
 
         if (response.status === 401) {
           window.location.href = "/";
@@ -291,18 +306,18 @@ export default function EmployerDashboard() {
         }
 
         if (!response.ok || !payload.conversation?.id) {
-          toast.error(payload.error ?? "Failed to open conversation.");
+          toast.error(payload.error ?? "Failed to send message.");
           return;
         }
 
         router.push(`/dashboard/employer/messages?conversation=${payload.conversation.id}`);
       } catch {
-        toast.error("Unexpected network error while opening conversation.");
+        toast.error("Unexpected network error while sending message.");
       } finally {
         setMessagingCandidateId(null);
       }
     },
-    [candidatesModalJobId, messagingCandidateId, router],
+    [candidatesModalJobId, composerCandidate, messagingCandidateId, router],
   );
 
   const fetchData = useCallback(async () => {
@@ -1050,11 +1065,11 @@ export default function EmployerDashboard() {
                                   }}
                                 />
                               ) : null}
-                              <span
-                                className={`flex h-full w-full items-center justify-center text-sm font-semibold text-slate-500 ${c.profilePictureUrl ? "hidden" : ""}`}
+                              <div
+                                className={`h-full w-full rounded-full bg-gradient-to-br from-[#f7b6d2] to-[#a9d7ff] flex items-center justify-center text-sm font-semibold text-slate-700 ${c.profilePictureUrl ? "hidden" : ""}`}
                               >
-                                {c.candidateName.charAt(0).toUpperCase() || "?"}
-                              </span>
+                                {getInitials(c.candidateName)}
+                              </div>
                             </div>
 
                             <div className="min-w-0 flex-1 text-right">
@@ -1075,11 +1090,11 @@ export default function EmployerDashboard() {
                                   <div className="flex items-center gap-2">
                                     <button
                                       type="button"
-                                      onClick={() => void messageCandidateFromModal(c.candidateId, c.candidateName)}
-                                      disabled={messagingCandidateId === c.candidateId}
+                                      onClick={() => openMessageComposer(c.candidateId, c.candidateName)}
+                                      disabled={messagingCandidateId === c.candidateId || Boolean(c.hasConversation)}
                                       className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                                       aria-label="Message candidate"
-                                      title="Message candidate"
+                                      title={c.hasConversation ? "Already messaged" : "Message candidate"}
                                     >
                                       {messagingCandidateId === c.candidateId ? (
                                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -1297,6 +1312,16 @@ export default function EmployerDashboard() {
           </div>
         </div>
       ) : null}
+
+      <EmployerMessageComposerModal
+        open={composerOpen}
+        onClose={() => {
+          setComposerOpen(false);
+          setComposerCandidate(null);
+        }}
+        candidateName={composerCandidate?.name ?? "Candidate"}
+        onSend={sendComposerMessage}
+      />
     </>
   );
 }

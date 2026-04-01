@@ -19,6 +19,7 @@ type EmployerJobPostingViewModalProps = {
   open: boolean;
   posting: EmployerPosting | null;
   onClose: () => void;
+  loading?: boolean;
 };
 
 const statusLabelMap: Record<EmployerPosting["status"], string> = {
@@ -250,6 +251,7 @@ export default function EmployerJobPostingViewModal({
   open,
   posting,
   onClose,
+  loading = false,
 }: EmployerJobPostingViewModalProps) {
   useEffect(() => {
     if (!open) return;
@@ -272,7 +274,7 @@ export default function EmployerJobPostingViewModal({
     }
   }, [posting?.optionalFieldsJson]);
 
-  if (!open || !posting) return null;
+  if (!open) return null;
 
   return (
     <div
@@ -283,28 +285,38 @@ export default function EmployerJobPostingViewModal({
       aria-labelledby="job-view-modal-title"
     >
       <div
-        className="w-full max-w-6xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_28px_80px_rgba(15,23,42,0.35)]"
+        className="w-full max-w-3xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_28px_80px_rgba(15,23,42,0.35)]"
         onClick={(event) => event.stopPropagation()}
         dir="rtl"
       >
         <div className="flex items-start justify-between border-b border-slate-200 px-6 py-5">
           <div className="min-w-0">
             <h2 id="job-view-modal-title" className="text-2xl font-semibold text-slate-900">
-              {posting.title}
+              {loading ? <span className="inline-block h-7 w-72 max-w-full rounded bg-slate-200 animate-pulse" /> : posting?.title}
             </h2>
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 font-semibold text-slate-700">
-                <Circle className="h-2.5 w-2.5 fill-current text-[#12B29C]" />
-                {statusLabelMap[posting.status]}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF3FF] px-3 py-1 font-semibold text-[#4B62D6]">
-                <Users className="h-3.5 w-3.5" />
-                {posting.applicants} applicants
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 font-semibold text-slate-600">
-                <CalendarDays className="h-3.5 w-3.5" />
-                Published: {formatDate(posting.publishedAt)}
-              </span>
+              {loading ? (
+                <>
+                  <span className="inline-flex h-6 w-28 rounded-full bg-slate-200 animate-pulse" />
+                  <span className="inline-flex h-6 w-32 rounded-full bg-slate-200 animate-pulse" />
+                  <span className="inline-flex h-6 w-40 rounded-full bg-slate-200 animate-pulse" />
+                </>
+              ) : posting ? (
+                <>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 font-semibold text-slate-700">
+                    <Circle className="h-2.5 w-2.5 fill-current text-[#12B29C]" />
+                    {statusLabelMap[posting.status]}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF3FF] px-3 py-1 font-semibold text-[#4B62D6]">
+                    <Users className="h-3.5 w-3.5" />
+                    {posting.applicants} applicants
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 font-semibold text-slate-600">
+                    <CalendarDays className="h-3.5 w-3.5" />
+                    Published: {formatDate(posting.publishedAt)}
+                  </span>
+                </>
+              ) : null}
             </div>
           </div>
           <button
@@ -318,92 +330,125 @@ export default function EmployerJobPostingViewModal({
         </div>
 
         <div className="max-h-[78vh] overflow-y-auto px-6 py-5">
-          <FieldSection
-            title="Overview"
-            fields={[
-              { label: "Description", value: posting.description, kind: "long" },
-              { label: "Ad visibility", value: posting.adVisibility, kind: "short" },
-              { label: "Ad duration (weeks)", value: posting.adDuration, kind: "short" },
-              { label: "Created at", value: formatDate(posting.createdAt), kind: "short" },
-              { label: "Expires at", value: formatDate(posting.expiresAt), kind: "short" },
-              { label: "Missing criteria", value: posting.missingMandatoryCriteria.join(", "), kind: "short" },
-            ]}
-          />
+          {loading ? (
+            <div className="space-y-5 animate-pulse">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="h-5 w-32 rounded bg-slate-200" />
+                <div className="mt-4 space-y-2">
+                  <div className="h-4 w-full rounded bg-slate-200" />
+                  <div className="h-4 w-11/12 rounded bg-slate-200" />
+                  <div className="h-4 w-10/12 rounded bg-slate-200" />
+                </div>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="h-5 w-40 rounded bg-slate-200" />
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <div className="h-14 rounded-xl bg-slate-200" />
+                  <div className="h-14 rounded-xl bg-slate-200" />
+                  <div className="h-14 rounded-xl bg-slate-200" />
+                  <div className="h-14 rounded-xl bg-slate-200" />
+                </div>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="h-5 w-44 rounded bg-slate-200" />
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <div className="h-14 rounded-xl bg-slate-200" />
+                  <div className="h-14 rounded-xl bg-slate-200" />
+                  <div className="h-14 rounded-xl bg-slate-200" />
+                  <div className="h-14 rounded-xl bg-slate-200" />
+                </div>
+              </div>
+            </div>
+          ) : !posting ? (
+            <p className="py-10 text-center text-sm text-slate-600">Could not load job posting.</p>
+          ) : (
+            <>
+              <FieldSection
+                title="Overview"
+                fields={[
+                  { label: "Description", value: posting.description, kind: "long" },
+                  { label: "Ad visibility", value: posting.adVisibility, kind: "short" },
+                  { label: "Created at", value: formatDate(posting.createdAt), kind: "short" },
+                  { label: "Missing criteria", value: posting.missingMandatoryCriteria.join(", "), kind: "short" },
+                ]}
+              />
 
-          <FieldSection
-            title="Role & Requirements"
-            fields={[
-              { label: "Key responsibilities", value: posting.keyResponsibilities, kind: "long" },
-              { label: "Minimum requirements", value: posting.minimumRequirements, kind: "long" },
-              { label: "Required experience", value: posting.requiredExperience, kind: "short" },
-              { label: "Agent type", value: posting.rawAgentType ?? posting.agentType, kind: "short" },
-              { label: "Sales interaction format", value: posting.salesInteractionFormat, kind: "short" },
-              { label: "Employment type", value: posting.employmentType, kind: "short" },
-              { label: "Employment scope", value: posting.employmentScope, kind: "short" },
-              { label: "Days / working hours", value: posting.daysWorkingHoursRange, kind: "short" },
-              { label: "Availability", value: posting.availability, kind: "short" },
-            ]}
-          />
+              <FieldSection
+                title="Role & Requirements"
+                fields={[
+                  { label: "Key responsibilities", value: posting.keyResponsibilities, kind: "long" },
+                  { label: "Minimum requirements", value: posting.minimumRequirements, kind: "long" },
+                  { label: "Required experience", value: posting.requiredExperience, kind: "short" },
+                  { label: "Agent type", value: posting.rawAgentType ?? posting.agentType, kind: "short" },
+                  { label: "Sales interaction format", value: posting.salesInteractionFormat, kind: "short" },
+                  { label: "Employment type", value: posting.employmentType, kind: "short" },
+                  { label: "Employment scope", value: posting.employmentScope, kind: "short" },
+                  { label: "Days / working hours", value: posting.daysWorkingHoursRange, kind: "short" },
+                  { label: "Availability", value: posting.availability, kind: "short" },
+                ]}
+              />
 
-          <FieldSection
-            title="Target Market & Region"
-            fields={[
-              { label: "Job region", value: posting.jobRegion, kind: "short" },
-              { label: "Work location / city", value: posting.workLocation ?? posting.city, kind: "short" },
-              { label: "Geographic focus", value: posting.geographicFocus, kind: "short" },
-              { label: "Languages (required)", value: posting.languagesRequired, kind: "short" },
-              { label: "Languages", value: posting.languages, kind: "short" },
-              { label: "Customer types", value: posting.customerTypes, kind: "short" },
-              { label: "Lead origin", value: posting.leadOrigin, kind: "short" },
-              { label: "Lead types", value: posting.leadTypes, kind: "short" },
-              { label: "Products / services sold", value: posting.productsServicesSold, kind: "short" },
-            ]}
-          />
+              <FieldSection
+                title="Target Market & Region"
+                fields={[
+                  { label: "Job region", value: posting.jobRegion, kind: "short" },
+                  { label: "Work location / city", value: posting.workLocation ?? posting.city, kind: "short" },
+                  { label: "Geographic focus", value: posting.geographicFocus, kind: "short" },
+                  { label: "Languages (required)", value: posting.languagesRequired, kind: "short" },
+                  { label: "Languages", value: posting.languages, kind: "short" },
+                  { label: "Customer types", value: posting.customerTypes, kind: "short" },
+                  { label: "Lead origin", value: posting.leadOrigin, kind: "short" },
+                  { label: "Lead types", value: posting.leadTypes, kind: "short" },
+                  { label: "Products / services sold", value: posting.productsServicesSold, kind: "short" },
+                ]}
+              />
 
-          <FieldSection
-            title="Compensation & Team Context"
-            fields={[
-              { label: "Base salary", value: formatSalary(posting.baseSalary), kind: "short" },
-              {
-                label: "Average total compensation",
-                value: formatSalary(posting.averageTotalCompensation),
-                kind: "short",
-              },
-              {
-                label: "Maximum total compensation",
-                value: formatSalary(posting.maximumTotalCompensation),
-                kind: "short",
-              },
-              { label: "Total salary", value: formatSalary(posting.totalSalary), kind: "short" },
-              { label: "Average deal size", value: posting.averageDealSize, kind: "short" },
-              { label: "Average tenure (sales reps)", value: posting.averageTenureSalesReps, kind: "short" },
-              { label: "Sales department size", value: posting.salesDepartmentSize, kind: "short" },
-              { label: "Sales department tenure", value: posting.salesDepartmentTenure, kind: "short" },
-              { label: "Sales manager tenure", value: posting.salesManagerTenure, kind: "short" },
-              { label: "Company tenure", value: posting.companyTenure, kind: "short" },
-              { label: "Training program available", value: posting.trainingProgramAvailable, kind: "short" },
-              { label: "Training duration", value: posting.trainingProgramDuration, kind: "short" },
-            ]}
-          />
+              <FieldSection
+                title="Compensation & Team Context"
+                fields={[
+                  { label: "Base salary", value: formatSalary(posting.baseSalary), kind: "short" },
+                  {
+                    label: "Average total compensation",
+                    value: formatSalary(posting.averageTotalCompensation),
+                    kind: "short",
+                  },
+                  {
+                    label: "Maximum total compensation",
+                    value: formatSalary(posting.maximumTotalCompensation),
+                    kind: "short",
+                  },
+                  { label: "Total salary", value: formatSalary(posting.totalSalary), kind: "short" },
+                  { label: "Average deal size", value: posting.averageDealSize, kind: "short" },
+                  { label: "Average tenure (sales reps)", value: posting.averageTenureSalesReps, kind: "short" },
+                  { label: "Sales department size", value: posting.salesDepartmentSize, kind: "short" },
+                  { label: "Sales department tenure", value: posting.salesDepartmentTenure, kind: "short" },
+                  { label: "Sales manager tenure", value: posting.salesManagerTenure, kind: "short" },
+                  { label: "Company tenure", value: posting.companyTenure, kind: "short" },
+                  { label: "Training program available", value: posting.trainingProgramAvailable, kind: "short" },
+                  { label: "Training duration", value: posting.trainingProgramDuration, kind: "short" },
+                ]}
+              />
 
-          <FieldSection
-            title="Methodology & Extra Details"
-            fields={[
-              { label: "Sales methodology", value: posting.salesMethodology, kind: "short" },
-              { label: "KPIs / measurements", value: posting.kpisMeasurements, kind: "short" },
-              { label: "Sales rep benefits / perks", value: posting.salesRepBenefitsPerks, kind: "long" },
-              { label: "Coaching routine / coach type", value: posting.coachingRoutineCoachType, kind: "short" },
-              { label: "Position scope", value: posting.positionScope, kind: "short" },
-              { label: "Interaction type", value: posting.interactionType, kind: "short" },
-            ]}
-          />
+              <FieldSection
+                title="Methodology & Extra Details"
+                fields={[
+                  { label: "Sales methodology", value: posting.salesMethodology, kind: "short" },
+                  { label: "KPIs / measurements", value: posting.kpisMeasurements, kind: "short" },
+                  { label: "Sales rep benefits / perks", value: posting.salesRepBenefitsPerks, kind: "long" },
+                  { label: "Coaching routine / coach type", value: posting.coachingRoutineCoachType, kind: "short" },
+                  { label: "Position scope", value: posting.positionScope, kind: "short" },
+                  { label: "Interaction type", value: posting.interactionType, kind: "short" },
+                ]}
+              />
 
-          {optionalEntries.length > 0 ? (
-            <FieldSection
-              title="Optional JSON Fields"
-              fields={optionalEntries.map(([key, value]) => ({ label: key, value, kind: "short" as const }))}
-            />
-          ) : null}
+              {optionalEntries.length > 0 ? (
+                <FieldSection
+                  title="Optional JSON Fields"
+                  fields={optionalEntries.map(([key, value]) => ({ label: key, value, kind: "short" as const }))}
+                />
+              ) : null}
+            </>
+          )}
         </div>
       </div>
     </div>

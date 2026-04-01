@@ -9,7 +9,6 @@ import { getSupabaseClient } from "@/lib/supabase-client";
 import CandidateDashboardShell from "./components/CandidateDashboardShell";
 import CandidateJobDetailsModal from "./components/CandidateJobDetailsModal";
 import CandidateJobsGrid, { type RecommendedJob } from "./components/CandidateJobsGrid";
-import CandidateFreeJobsGrid, { type FreeJob } from "./components/CandidateFreeJobsGrid";
 import CandidateFilterSelect from "./components/CandidateFilterSelect";
 import {
   CUSTOMER_TYPE_OPTIONS,
@@ -62,7 +61,7 @@ function formatEmployment(
 
 export default function CandidateDashboardPage() {
   const [jobs, setJobs] = useState<RecommendedJob[]>([]);
-  const [freeJobs, setFreeJobs] = useState<FreeJob[]>([]);
+  const [freeJobs, setFreeJobs] = useState<RecommendedJob[]>([]);
   const [tab, setTab] = useState<"recommended" | "free">("recommended");
   const [query, setQuery] = useState("");
   const [salesInteractionFormatFilter, setSalesInteractionFormatFilter] = useState("all");
@@ -98,17 +97,6 @@ export default function CandidateDashboardPage() {
   const [candidateId, setCandidateId] = useState<string | null>(null);
   const [showProfileCompletionPrompt, setShowProfileCompletionPrompt] = useState(false);
   const jobChannelRef = useRef<RealtimeChannel | null>(null);
-
-  function getJobExpirationDate(job: RecommendedJob): string | null {
-    if (job.expiresAt) return job.expiresAt;
-    const publishedAt = job.postedAt;
-    const adDurationWeeks = job.adDuration;
-    if (publishedAt && adDurationWeeks != null && adDurationWeeks > 0) {
-      const base = new Date(publishedAt);
-      return new Date(base.getTime() + adDurationWeeks * 7 * 24 * 60 * 60 * 1000).toISOString();
-    }
-    return null;
-  }
 
   const visibleJobs = useMemo(() => {
     const list = favoritesOnly ? jobs.filter((job) => job.favorited) : jobs;
@@ -355,6 +343,7 @@ export default function CandidateDashboardPage() {
         averageTotalCompensation: job.averageTotalCompensation ?? null,
         languagesRequired: job.languagesRequired ?? null,
         location: [job.workLocation, job.jobRegion].filter(Boolean).join(", ") || "-",
+        match: 0,
         postedAt: job.publishedAt ?? null,
         expiresAt: job.expiresAt ?? null,
         adDuration: job.adDuration ?? null,
@@ -959,32 +948,19 @@ export default function CandidateDashboardPage() {
         </div>
 
         <div className="flex-1 min-h-0 overflow-hidden">
-          {tab === "recommended" ? (
-            <CandidateJobsGrid
-              jobs={visibleJobs}
-              loading={loading}
-              showProfileCompletionPrompt={showProfileCompletionPrompt}
-              onApply={openApplyModal}
-              onReport={reportJob}
-              onFavorite={toggleFavorite}
-              onViewDetails={viewJobDetails}
-              applyingJobId={applyingJobId}
-              reportingJobId={reportingJobId}
-              favoritingJobId={favoritingJobId}
-            />
-          ) : (
-            <CandidateFreeJobsGrid
-              jobs={visibleFreeJobs}
-              loading={freeLoading}
-              onApply={openApplyModal}
-              onReport={reportJob}
-              onFavorite={toggleFavorite}
-              onViewDetails={viewJobDetails}
-              applyingJobId={applyingJobId}
-              reportingJobId={reportingJobId}
-              favoritingJobId={favoritingJobId}
-            />
-          )}
+          <CandidateJobsGrid
+            jobs={tab === "recommended" ? visibleJobs : visibleFreeJobs}
+            loading={tab === "recommended" ? loading : freeLoading}
+            showProfileCompletionPrompt={tab === "recommended" ? showProfileCompletionPrompt : false}
+            variant={tab}
+            onApply={openApplyModal}
+            onReport={reportJob}
+            onFavorite={toggleFavorite}
+            onViewDetails={viewJobDetails}
+            applyingJobId={applyingJobId}
+            reportingJobId={reportingJobId}
+            favoritingJobId={favoritingJobId}
+          />
         </div>
 
         {applyModalShouldRender ? (

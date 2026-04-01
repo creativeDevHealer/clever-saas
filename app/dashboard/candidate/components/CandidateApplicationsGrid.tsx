@@ -22,7 +22,7 @@ type CandidateApplicationsGridProps = {
   loading?: boolean;
   onWithdraw: (id: string) => Promise<boolean>;
   onToggleBookmark: (id: string) => void;
-  onViewNote: (note: string) => void;
+  onViewNote: (applicationId: string) => void;
   onViewJobDetails: (jobId: string) => void;
   withdrawingId: string | null;
   bookmarkingId: string | null;
@@ -124,7 +124,7 @@ function ApplicationCard({
   application: JobApplication;
   onWithdraw: (id: string) => void;
   onToggleBookmark: (id: string) => void;
-  onViewNote: (note: string) => void;
+  onViewNote: (applicationId: string) => void;
   onViewJobDetails: (jobId: string) => void;
   withdrawingId: string | null;
   bookmarkingId: string | null;
@@ -162,7 +162,7 @@ function ApplicationCard({
           <div className="relative group/btn">
             <button
               type="button"
-              onClick={() => onViewNote(application.note!)}
+              onClick={() => onViewNote(application.id)}
               disabled={isProcessing}
               className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing
                 ? "opacity-50 cursor-not-allowed"

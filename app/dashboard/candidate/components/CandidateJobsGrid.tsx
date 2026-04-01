@@ -32,24 +32,11 @@ export type RecommendedJob = {
   favorited?: boolean;
 };
 
-function getExpirationDate(job: RecommendedJob): string | null {
-  if (job.expiresAt) {
-    return job.expiresAt;
-  }
-  const publishedAt = job.postedAt;
-  const adDurationWeeks = job.adDuration;
-  if (publishedAt && adDurationWeeks != null && adDurationWeeks > 0) {
-    const base = new Date(publishedAt);
-    const expires = new Date(base.getTime() + adDurationWeeks * 7 * 24 * 60 * 60 * 1000);
-    return expires.toISOString();
-  }
-  return null;
-}
-
 type CandidateJobsGridProps = {
   jobs: RecommendedJob[];
   loading?: boolean;
   showProfileCompletionPrompt?: boolean;
+  variant?: "recommended" | "free";
   onApply: (id: string) => void;
   onReport: (id: string) => void;
   onFavorite: (id: string) => void;
@@ -161,7 +148,6 @@ function JobCardSkeleton() {
       <div className="flex items-start justify-between mb-3">
         <div className="space-y-2">
           <div className="h-3 w-36 rounded bg-slate-200 animate-pulse" />
-          <div className="h-3 w-32 rounded bg-slate-200 animate-pulse" />
         </div>
         <div className="flex items-center gap-1">
           <div className="h-12 w-12 rounded-full bg-slate-200 animate-pulse" />
@@ -195,6 +181,7 @@ function JobCardSkeleton() {
 
 function JobCard({
   job,
+  showMatch,
   onApply,
   onReport,
   onFavorite,
@@ -204,6 +191,7 @@ function JobCard({
   favoritingJobId,
 }: {
   job: RecommendedJob;
+  showMatch: boolean;
   onApply: (id: string) => void;
   onReport: (id: string) => void;
   onFavorite: (id: string) => void;
@@ -231,7 +219,6 @@ function JobCard({
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex flex-col gap-0.5 min-w-0">
             <span className="text-xs text-slate-600">Publication date {formatPostedAt(job.postedAt)}</span>
-            <span className="text-xs text-slate-500">Expiration date {formatPostedAt(getExpirationDate(job))}</span>
           </div>
           <div className="h-2 w-2 rounded-full bg-teal-500 flex-shrink-0" />
         </div>
@@ -349,7 +336,7 @@ function JobCard({
         </div>
       )}
 
-      <MatchProgressBar match={job.match} />
+      {showMatch ? <MatchProgressBar match={job.match} /> : null}
 
       <div className="mt-auto w-full pt-4">
         <button
@@ -390,6 +377,7 @@ export default function CandidateJobsGrid({
   jobs,
   loading = false,
   showProfileCompletionPrompt = false,
+  variant = "recommended",
   onApply,
   onReport,
   onFavorite,
@@ -398,6 +386,14 @@ export default function CandidateJobsGrid({
   reportingJobId,
   favoritingJobId,
 }: CandidateJobsGridProps) {
+  const isFree = variant === "free";
+  const title = isFree ? "Free Search" : "Recommended Jobs";
+  const subtitle = isFree ? "Browse all live jobs" : "Ranked by profile compatibility";
+  const emptyTitle = isFree ? "No jobs found" : "No matched jobs yet";
+  const emptySubtitle = isFree
+    ? "Try adjusting filters or clearing your search."
+    : "Check back later for new job opportunities that match your profile.";
+
   if (loading) {
     return (
       <section className="flex flex-col h-full rounded-xl border border-slate-200 bg-white overflow-hidden">
@@ -408,10 +404,8 @@ export default function CandidateJobsGrid({
             </p>
           ) : null}
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold">Recommended Jobs</h2>
-            <p className="text-xs text-slate-500">
-              Ranked by profile compatibility
-            </p>
+            <h2 className="text-base font-semibold">{title}</h2>
+            <p className="text-xs text-slate-500">{subtitle}</p>
           </div>
         </div>
         <div className="flex-1 overflow-y-auto p-6">
@@ -435,17 +429,13 @@ export default function CandidateJobsGrid({
             </p>
           ) : null}
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold">Recommended Jobs</h2>
-            <p className="text-xs text-slate-500">
-              Ranked by profile compatibility
-            </p>
+            <h2 className="text-base font-semibold">{title}</h2>
+            <p className="text-xs text-slate-500">{subtitle}</p>
           </div>
         </div>
         <div className="flex-1 overflow-y-auto p-12 text-center">
-          <p className="text-lg font-semibold text-slate-900">No matched jobs yet</p>
-          <p className="mt-2 text-sm text-slate-600">
-            Check back later for new job opportunities that match your profile.
-          </p>
+          <p className="text-lg font-semibold text-slate-900">{emptyTitle}</p>
+          <p className="mt-2 text-sm text-slate-600">{emptySubtitle}</p>
         </div>
       </section>
     );
@@ -460,10 +450,8 @@ export default function CandidateJobsGrid({
           </p>
         ) : null}
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold">Recommended Jobs</h2>
-          <p className="text-xs text-slate-500">
-            Ranked by profile compatibility
-          </p>
+          <h2 className="text-base font-semibold">{title}</h2>
+          <p className="text-xs text-slate-500">{subtitle}</p>
         </div>
       </div>
       <div className="flex-1 overflow-y-auto p-6">
@@ -472,6 +460,7 @@ export default function CandidateJobsGrid({
             <JobCard
               key={job.id}
               job={job}
+              showMatch={!isFree}
               onApply={onApply}
               onReport={onReport}
               onFavorite={onFavorite}

@@ -22,6 +22,7 @@ import { Autocomplete } from "@/app/components/Autocomplete";
 import { MonthYearPicker } from "@/app/components/MonthYearPicker";
 import { MultiSelect } from "@/app/components/MultiSelect";
 import { ProfileSelect } from "@/app/components/ProfileSelect";
+import { EmploymentHistoryTableHead, EmploymentHistoryTableRow } from "@/app/components/EmploymentHistoryTable";
 import { CandidateProfileSkeleton } from "@/app/components/ProfilePageSkeleton";
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
 import { ISRAELI_CITIES } from "@/lib/israeli-cities";
@@ -34,7 +35,6 @@ import {
   JOB_REGION_OPTIONS,
   LANGUAGE_OPTIONS,
   LEAD_ORIGIN_OPTIONS,
-  REQUIRED_EXPERIENCE_OPTIONS,
   SALES_INTERACTION_FORMAT_OPTIONS,
   parseMultiSelect,
   serializeMultiSelect,
@@ -705,27 +705,6 @@ export default function CandidateProfilePage() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [deleteHistoryConfirmId]);
-
-  const optionLabel = (options: Array<{ value: string; label: string }>, value: string) =>
-    options.find((option) => option.value === value)?.label ?? value;
-
-  const experienceLabel = useMemo(
-    () => optionLabel(REQUIRED_EXPERIENCE_OPTIONS, experienceBracket),
-    [experienceBracket],
-  );
-
-  const customerTypeLabels = useMemo(() => {
-    const values = parseMultiSelect(customerTypes);
-    if (!values.length) {
-      return ["None/Unknown"];
-    }
-    return values.map((value) => optionLabel(CUSTOMER_TYPE_OPTIONS, value));
-  }, [customerTypes]);
-
-  const formatHistoryDate = (month: number | null | undefined, year: number | null | undefined) => {
-    if (!month || !year) return "";
-    return `${String(month).padStart(2, "0")}/${year}`;
-  };
 
   const deleteHistoryEntry = (id: string) => {
     setHistoryEntries((prev) => prev.filter((e) => e.id !== id));
@@ -1571,138 +1550,45 @@ export default function CandidateProfilePage() {
                 No employment history entries yet.
               </div>
             ) : (
-              <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+              <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white" dir="rtl">
                 <table
-                  className="w-full border-separate border-spacing-0 text-right text-sm"
                   dir="rtl"
+                  className="w-max min-w-full border-separate border-spacing-0 text-sm"
                 >
-                  <thead className="sticky top-0 bg-white">
-                    <tr>
-                      <th className="whitespace-nowrap border-b border-slate-200 px-4 py-4 text-md text-center font-semibold tracking-wide text-slate-900">
-                        Role
-                      </th>
-                      <th className="whitespace-nowrap border-b border-slate-200 border-r border-slate-200 px-4 py-4 text-md text-center font-semibold tracking-wide text-slate-900">
-                        Sells
-                      </th>
-                      <th className="whitespace-nowrap border-b border-slate-200 border-r border-slate-200 px-4 py-4 text-md text-center font-semibold tracking-wide text-slate-900">
-                        Company
-                      </th>
-                      <th className="whitespace-nowrap border-b border-slate-200 border-r border-slate-200 px-4 py-4 text-md text-center font-semibold tracking-wide text-slate-900">
-                        Dates
-                      </th>
-                      <th className="whitespace-nowrap border-b border-slate-200 border-r border-slate-200 px-4 py-4 text-md text-center font-semibold tracking-wide text-slate-900">
-                        Deal size
-                      </th>
-                      <th className="whitespace-nowrap border-b border-slate-200 border-r border-slate-200 px-4 py-4 text-md text-center font-semibold tracking-wide text-slate-900">
-                        Sales format
-                      </th>
-                      <th className="whitespace-nowrap border-b border-slate-200 border-r border-slate-200 px-4 py-4 text-md text-center font-semibold tracking-wide text-slate-900">
-                        Lead origin
-                      </th>
-                      <th className="whitespace-nowrap border-b border-slate-200 border-r border-slate-200 px-4 py-4 text-md text-center font-semibold tracking-wide text-slate-900">
-                        Customer types
-                      </th>
-                      <th className="whitespace-nowrap border-b border-slate-200 border-r border-slate-200 px-4 py-4 text-md text-center font-semibold tracking-wide text-slate-900">
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
+                  <EmploymentHistoryTableHead showActions />
                   <tbody>
-                    {sortedHistoryEntries.map((entry) => {
-                      const rangeEnd = entry.isCurrent
-                        ? "Present"
-                        : formatHistoryDate(entry.endMonth, entry.endYear) || "Present";
-                      const formats = parseMultiSelect(entry.salesInteractionFormat);
-                      const leads = parseMultiSelect(entry.leadOrigin);
-                      const cust = parseMultiSelect(entry.customerTypes);
-                      const customerLabels = cust.length
-                        ? cust.map((value) => optionLabel(CUSTOMER_TYPE_OPTIONS, value))
-                        : ["None/Unknown"];
-                      const formatText = formats.length
-                        ? formats.map((value) => optionLabel(SALES_INTERACTION_FORMAT_OPTIONS, value)).join(", ")
-                        : "—";
-                      const leadText = leads.length
-                        ? leads.map((value) => optionLabel(LEAD_ORIGIN_OPTIONS, value)).join(", ")
-                        : "—";
-                      const customerText = customerLabels.join(", ");
-
-                      return (
-                        <tr key={entry.id} className="hover:bg-slate-50/60">
-                          <td className="border-b border-slate-100 px-4 py-3 text-center align-middle">
-                            <div
-                              className="truncate whitespace-nowrap text-slate-600"
-                              title={entry.roleTitle}
+                    {sortedHistoryEntries.map((entry) => (
+                      <EmploymentHistoryTableRow
+                        key={entry.id}
+                        entry={entry}
+                        actions={
+                          <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingHistoryId(entry.id);
+                                historyFormik.resetForm({ values: entryToFormValues(entry) });
+                                setHistoryModalOpen(true);
+                              }}
+                              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#2146f5] transition-colors hover:bg-[#2146f5]/10"
+                              aria-label="Edit entry"
+                              title="Edit entry"
                             >
-                              {entry.roleTitle}
-                            </div>
-                          </td>
-                          <td className="border-b border-slate-100 border-r border-slate-100 px-4 py-3 text-center align-middle">
-                            <div
-                              className="truncate whitespace-nowrap text-slate-600"
-                              title={entry.companySells}
+                              <FileEdit className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openDeleteHistoryConfirm(entry.id)}
+                              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-red-500 transition-colors hover:bg-red-50"
+                              aria-label="Delete entry"
+                              title="Delete entry"
                             >
-                              {entry.companySells}
-                            </div>
-                          </td>
-                          <td className="border-b border-slate-100 border-r border-slate-100 px-4 py-3 text-center align-middle">
-                            <div className="truncate text-slate-700" title={entry.companyName}>
-                              {entry.companyName}
-                            </div>
-                          </td>
-                          <td className="border-b border-slate-100 border-r border-slate-100 px-4 py-3 text-center align-middle">
-                            <div className="whitespace-nowrap text-slate-700">
-                              {formatHistoryDate(entry.startMonth, entry.startYear)} — {rangeEnd}
-                            </div>
-                          </td>
-                          <td className="border-b border-slate-100 border-r border-slate-100 px-4 py-3 text-center align-middle">
-                            <span className="whitespace-nowrap text-sm text-slate-700">
-                              {entry.averageDealSize}
-                            </span>
-                          </td>
-                          <td className="border-b border-slate-100 border-r border-slate-100 px-4 py-3 text-center align-middle">
-                            <div className="truncate whitespace-nowrap text-slate-700" title={formatText}>
-                              {formatText}
-                            </div>
-                          </td>
-                          <td className="border-b border-slate-100 border-r border-slate-100 px-4 py-3 text-center align-middle">
-                            <div className="truncate whitespace-nowrap text-slate-700" title={leadText}>
-                              {leadText}
-                            </div>
-                          </td>
-                          <td className="border-b border-slate-100 border-r border-slate-100 px-4 py-3 text-center align-middle">
-                            <div className="truncate whitespace-nowrap text-slate-700" title={customerText}>
-                              {customerText}
-                            </div>
-                          </td>
-                          <td className="border-b border-slate-100 border-r border-slate-100 px-4 py-3 text-center align-middle">
-                            <div className="flex items-center justify-start gap-1">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingHistoryId(entry.id);
-                                  historyFormik.resetForm({ values: entryToFormValues(entry) });
-                                  setHistoryModalOpen(true);
-                                }}
-                                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#2146f5] transition-colors hover:bg-[#2146f5]/10"
-                                aria-label="Edit entry"
-                                title="Edit entry"
-                              >
-                                <FileEdit className="h-4 w-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => openDeleteHistoryConfirm(entry.id)}
-                                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-red-500 transition-colors hover:bg-red-50"
-                                aria-label="Delete entry"
-                                title="Delete entry"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        }
+                      />
+                    ))}
                   </tbody>
                 </table>
               </div>

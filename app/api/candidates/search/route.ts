@@ -222,6 +222,45 @@ export async function GET(request: Request) {
       orderBy: { updatedAt: "desc" },
     });
 
+    type CandidateItem = (typeof candidates)[number];
+    const candidateIds = candidates.map((c: CandidateItem) => c.id);
+    const conversations = await prisma.conversation.findMany({
+      where: {
+        employerId: employer.id,
+        candidateId: { in: candidateIds },
+        jobId: null,
+      },
+      select: {
+        id: true,
+        candidateId: true,
+        jobId: true,
+      },
+    });
+
+    type ConversationItem = (typeof conversations)[number];
+    const conversationIds = conversations.map((c: ConversationItem) => c.id);
+    const messagesWithEmployer = conversationIds.length
+      ? await prisma.message.findMany({
+        where: {
+          conversationId: { in: conversationIds },
+          senderId: auth.user.id,
+        },
+        select: {
+          conversationId: true,
+        },
+        distinct: ["conversationId"],
+      })
+      : [];
+
+    type MessageItem = (typeof messagesWithEmployer)[number];
+    const conversationIdsWithMessages = new Set(messagesWithEmployer.map((m: MessageItem) => m.conversationId));
+    const conversationKeysWithMessages = new Set<string>();
+    for (const conversation of conversations) {
+      if (conversationIdsWithMessages.has(conversation.id)) {
+        conversationKeysWithMessages.add(`${conversation.candidateId}:${conversation.jobId ?? "null"}`);
+      }
+    }
+
     return NextResponse.json({
       candidates: candidates.map((candidate) => {
         const history = candidate.employmentHistory.map((e) => ({
@@ -239,10 +278,10 @@ export async function GET(request: Request) {
         );
         const fullName = privacyRestricted
           ? buildEmployerMaskedIdentity({
-              fullName: candidate.user.fullName,
-              firstName: candidate.user.firstName,
-              lastName: candidate.user.lastName,
-            }).fullName
+            fullName: candidate.user.fullName,
+            firstName: candidate.user.firstName,
+            lastName: candidate.user.lastName,
+          }).fullName
           : getPublicCandidateName(candidate.user.fullName, false);
         return {
           id: candidate.id,
@@ -259,6 +298,7 @@ export async function GET(request: Request) {
           shortlisted: candidate.favorites.length > 0,
           experienceBracket,
           customerTypes,
+          hasConversation: conversationKeysWithMessages.has(`${candidate.id}:null`),
         };
       }),
     });

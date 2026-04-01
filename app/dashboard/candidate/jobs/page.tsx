@@ -33,6 +33,8 @@ export default function CandidateJobsPage() {
   const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
   const [noteModalOpen, setNoteModalOpen] = useState(false);
   const [selectedNote, setSelectedNote] = useState<string | null>(null);
+  const [selectedNoteLoading, setSelectedNoteLoading] = useState(false);
+  const [selectedNoteApplicationId, setSelectedNoteApplicationId] = useState<string | null>(null);
   const [jobDetailsJobId, setJobDetailsJobId] = useState<string | null>(null);
 
   const fetchApplications = useCallback(async () => {
@@ -247,9 +249,39 @@ export default function CandidateJobsPage() {
           loading={loading}
           onWithdraw={withdraw}
           onToggleBookmark={toggleBookmark}
-          onViewNote={(note) => {
-            setSelectedNote(note);
+          onViewNote={(applicationId) => {
+            setSelectedNoteApplicationId(applicationId);
+            setSelectedNote(null);
+            setSelectedNoteLoading(true);
             setNoteModalOpen(true);
+
+            void (async () => {
+              try {
+                const response = await fetch(`/api/candidate/applications/${applicationId}`, {
+                  cache: "no-store",
+                });
+                const payload = (await response.json()) as {
+                  error?: string;
+                  application?: { id: string; note: string | null };
+                };
+
+                if (response.status === 401) {
+                  window.location.href = "/";
+                  return;
+                }
+
+                if (!response.ok || !payload.application) {
+                  setSelectedNote(null);
+                  return;
+                }
+
+                setSelectedNote(payload.application.note ?? null);
+              } catch {
+                setSelectedNote(null);
+              } finally {
+                setSelectedNoteLoading(false);
+              }
+            })();
           }}
           onViewJobDetails={(jobId) => setJobDetailsJobId(jobId)}
           withdrawingId={withdrawingId}
@@ -267,10 +299,19 @@ export default function CandidateJobsPage() {
             <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]">
               <h2 className="text-lg font-semibold">Application Note</h2>
               <p className="mt-2 text-sm text-slate-600">
-                Note sent to the employer with your application:
+                Note sent to the employer with your application
               </p>
               <div className="mt-4 rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3 text-sm text-slate-700 min-h-[120px]">
-                {selectedNote || "No note provided."}
+                {selectedNoteLoading ? (
+                  <div className="space-y-2 animate-pulse">
+                    <div className="h-4 w-full rounded bg-slate-200" />
+                    <div className="h-4 w-11/12 rounded bg-slate-200" />
+                    <div className="h-4 w-10/12 rounded bg-slate-200" />
+                    <div className="h-4 w-9/12 rounded bg-slate-200" />
+                  </div>
+                ) : (
+                  selectedNote || "No note provided."
+                )}
               </div>
               <div className="mt-6 flex items-center justify-end">
                 <button
@@ -278,8 +319,10 @@ export default function CandidateJobsPage() {
                   onClick={() => {
                     setNoteModalOpen(false);
                     setSelectedNote(null);
+                    setSelectedNoteLoading(false);
+                    setSelectedNoteApplicationId(null);
                   }}
-                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600"
+                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 cursor-pointer hover:bg-slate-50"
                 >
                   Close
                 </button>

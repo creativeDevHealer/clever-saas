@@ -7,6 +7,7 @@ import EmployerDashboardShell from "../components/EmployerDashboardShell";
 import EmployerSearchResults, {
   type SearchCandidateCard,
 } from "../components/EmployerSearchResults";
+import EmployerMessageComposerModal from "../components/EmployerMessageComposerModal";
 import EmployerSearchToolbar from "../components/EmployerSearchToolbar";
 import { parseMultiSelect } from "@/lib/matching-criteria";
 import { type EmployerAgentFilter, type EmployerAgentType } from "../components/ads-types";
@@ -66,6 +67,8 @@ export default function EmployerSearchPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [shortlistUpdatingId, setShortlistUpdatingId] = useState<string | null>(null);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [composerCandidateId, setComposerCandidateId] = useState<string | null>(null);
 
   const fetchCandidates = useCallback(async () => {
     setLoading(true);
@@ -160,6 +163,7 @@ export default function EmployerSearchPage() {
           agentType: mapAgentType(candidate.agentType),
           fitPercent: deriveFitPercent(candidate.assessment),
           shortlisted: Boolean(candidate.shortlisted),
+          hasConversation: Boolean((candidate as any).hasConversation),
         })),
       );
     } catch {
@@ -242,42 +246,8 @@ export default function EmployerSearchPage() {
       return;
     }
 
-    setSubmitting(true);
-    setError("");
-
-    void (async () => {
-      try {
-        const response = await fetch("/api/conversations", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            candidateId: candidate.id,
-            initialMessage: `Hi ${candidate.fullName}, we'd like to discuss a role opportunity.`,
-          }),
-        });
-
-        const payload = (await response.json()) as {
-          error?: string;
-          conversation?: { id: string };
-        };
-
-        if (response.status === 401) {
-          window.location.href = "/";
-          return;
-        }
-
-        if (!response.ok) {
-          setError(payload.error ?? "Failed to open conversation.");
-          return;
-        }
-
-        router.push(`/dashboard/employer/messages?conversation=${payload.conversation?.id ?? ""}`);
-      } catch {
-        setError("Unexpected network error while opening conversation.");
-      } finally {
-        setSubmitting(false);
-      }
-    })();
+    setComposerCandidateId(candidate.id);
+    setComposerOpen(true);
   };
 
   const reportCandidate = (id: string) => {
@@ -382,6 +352,51 @@ export default function EmployerSearchPage() {
           onReport={reportCandidate}
         />
       )}
+
+      <EmployerMessageComposerModal
+        open={composerOpen}
+        onClose={() => {
+          setComposerOpen(false);
+          setComposerCandidateId(null);
+        }}
+        candidateName={candidates.find((c) => c.id === composerCandidateId)?.fullName ?? "Candidate"}
+        onSend={async (message) => {
+          const candidate = candidates.find((c) => c.id === composerCandidateId);
+          if (!candidate || submitting) return;
+
+          setSubmitting(true);
+          setError("");
+          try {
+            const response = await fetch("/api/conversations", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                candidateId: candidate.id,
+                jobId: null,
+                initialMessage: message,
+              }),
+            });
+
+            const payload = (await response.json()) as { error?: string; conversation?: { id: string } };
+
+            if (response.status === 401) {
+              window.location.href = "/";
+              return;
+            }
+
+            if (!response.ok || !payload.conversation?.id) {
+              setError(payload.error ?? "Failed to send message.");
+              return;
+            }
+
+            router.push(`/dashboard/employer/messages?conversation=${payload.conversation.id}`);
+          } catch {
+            setError("Unexpected network error while sending message.");
+          } finally {
+            setSubmitting(false);
+          }
+        }}
+      />
     </EmployerDashboardShell>
   );
 }

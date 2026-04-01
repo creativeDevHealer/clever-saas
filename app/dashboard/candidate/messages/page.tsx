@@ -151,7 +151,6 @@ function AppliedJobModalContent({
   const salesMethodology = job.salesMethodology as string | null | undefined;
   const kpisMeasurements = job.kpisMeasurements as string | null | undefined;
   const coachingRoutineCoachType = job.coachingRoutineCoachType as string | null | undefined;
-  const adDuration = job.adDuration as number | null | undefined;
 
   return (
     <div className="space-y-6">
@@ -164,7 +163,6 @@ function AppliedJobModalContent({
           {minimumRequirements ? section("Minimum requirements", minimumRequirements, { preWrap: true }) : null}
           {workLocation ? section("Work location", workLocation) : null}
           {jobRegion ? section("Job region", parseMultiSelect(jobRegion).map((v) => optionLabel(JOB_REGION_OPTIONS, v)).join(", ")) : null}
-          {adDuration != null ? section("Ad duration (weeks)", String(adDuration)) : null}
         </div>
       </div>
 

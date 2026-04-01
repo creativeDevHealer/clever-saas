@@ -1,8 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Award, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Award, MessageSquare, UserX, X } from "lucide-react";
+import { toast } from "sonner";
+import { EmploymentHistoryTableHead, EmploymentHistoryTableRow } from "@/app/components/EmploymentHistoryTable";
 import { isPrivacyMaskString } from "@/lib/employer-candidate-privacy";
+import type { EmploymentHistoryDisplayEntry } from "@/lib/employment-history-display";
+import EmployerMessageComposerModal from "./EmployerMessageComposerModal";
 
 function getInitials(name: string) {
   const chunks = name.trim().split(/\s+/).filter(Boolean);
@@ -21,7 +26,13 @@ function field(label: string, value: string | number | null | undefined, opts?: 
   );
 }
 
-export function CandidateProfileModalContent({ candidate }: { candidate: Record<string, unknown> }) {
+export function CandidateProfileModalContent({
+  candidate,
+  actions,
+}: {
+  candidate: Record<string, unknown>;
+  actions?: React.ReactNode;
+}) {
   const fullName = candidate.fullName as string | undefined;
   const lastName = candidate.lastName as string | null | undefined;
   const email = candidate.email as string | null | undefined;
@@ -41,7 +52,7 @@ export function CandidateProfileModalContent({ candidate }: { candidate: Record<
   const educationProgram = candidate.educationProgram as string | null | undefined;
   const educationStartYear = candidate.educationStartYear as number | null | undefined;
   const educationEndYear = candidate.educationEndYear as number | null | undefined;
-  const employmentHistory = candidate.employmentHistory as Array<{ roleTitle?: string; companyName?: string; startYear?: number; endYear?: number | null }> | undefined;
+  const employmentHistory = candidate.employmentHistory as EmploymentHistoryDisplayEntry[] | undefined;
   const assessment = candidate.assessment as { confidenceScore?: number | null; objectionHandlingScore?: number | null; proactivityScore?: number | null; resilienceScore?: number | null } | null | undefined;
   const professionalSalesBlueBadge = Boolean(candidate.professionalSalesBlueBadge);
   const resumeUrl = candidate.resumeUrl as string | null | undefined;
@@ -49,7 +60,7 @@ export function CandidateProfileModalContent({ candidate }: { candidate: Record<
 
   return (
     <div className="space-y-5" dir="rtl">
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         {profilePictureUrl ? (
           <div className="relative h-16 w-16 shrink-0">
             <img
@@ -82,6 +93,7 @@ export function CandidateProfileModalContent({ candidate }: { candidate: Record<
           </div>
         )}
         <div className="flex-1 min-w-0">{field("Name", fullName)}</div>
+        {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
@@ -146,30 +158,22 @@ export function CandidateProfileModalContent({ candidate }: { candidate: Record<
       {employmentHistory && employmentHistory.length > 0 && (
         <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
           <h3 className="text-sm font-semibold text-slate-900 mb-3">Employment history</h3>
-          <ul className="space-y-3">
-            {employmentHistory.map((entry, i) => (
-              <li key={i} className="text-sm text-slate-700">
-                <span className="font-medium">{entry.roleTitle ?? "—"}</span>
-                {entry.companyName ? (
-                  <>
-                    {" at "}
-                    <span
-                      className={
-                        isPrivacyMaskString(entry.companyName)
-                          ? "text-slate-600"
-                          : ""
-                      }
-                    >
-                      {entry.companyName}
-                    </span>
-                  </>
-                ) : null}
-                {entry.startYear != null || entry.endYear != null
-                  ? ` (${entry.startYear ?? "?"} – ${entry.endYear ?? "Present"})`
-                  : ""}
-              </li>
-            ))}
-          </ul>
+          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white" dir="rtl">
+            <table
+              dir="rtl"
+              className="w-max min-w-full border-separate border-spacing-0 text-sm"
+            >
+              <EmploymentHistoryTableHead />
+              <tbody>
+                {employmentHistory.map((entry, i) => (
+                  <EmploymentHistoryTableRow
+                    key={entry.id ?? `entry-${i}`}
+                    entry={entry}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -221,8 +225,11 @@ export function EmployerCandidateProfileModal({
   title = "Candidate profile",
   overlayZClass = "z-50",
 }: EmployerCandidateProfileModalProps) {
+  const router = useRouter();
   const [profileModalData, setProfileModalData] = useState<Record<string, unknown> | null>(null);
   const [profileModalLoading, setProfileModalLoading] = useState(false);
+  const [messaging, setMessaging] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(false);
 
   useEffect(() => {
     if (!open || !candidateId) {
@@ -247,6 +254,46 @@ export function EmployerCandidateProfileModal({
     };
   }, [open, candidateId]);
 
+  const candidateName =
+    (profileModalData?.fullName as string | undefined) ??
+    (profileModalData?.lastName as string | undefined) ??
+    "Candidate";
+  const hasConversation = Boolean(profileModalData?.hasConversation);
+
+  const sendMessage = useCallback(
+    async (message: string) => {
+      if (!candidateId || messaging) return;
+      setMessaging(true);
+      try {
+        const response = await fetch("/api/conversations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            candidateId,
+            jobId: null,
+            initialMessage: message,
+          }),
+        });
+        const payload = (await response.json()) as { error?: string; conversation?: { id: string } };
+        if (response.status === 401) {
+          window.location.href = "/";
+          return;
+        }
+        if (!response.ok || !payload.conversation?.id) {
+          toast.error(payload.error ?? "Failed to send message.");
+          return;
+        }
+        onClose();
+        router.push(`/dashboard/employer/messages?conversation=${payload.conversation.id}`);
+      } catch {
+        toast.error("Unexpected network error while sending message.");
+      } finally {
+        setMessaging(false);
+      }
+    },
+    [candidateId, messaging, onClose, router],
+  );
+
   if (!open) return null;
 
   return (
@@ -263,7 +310,7 @@ export function EmployerCandidateProfileModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 flex-shrink-0">
-          <h2 id="employer-candidate-profile-modal-title" className="text-lg font-semibold text-slate-900">
+          <h2 id="employer-candidate-profile-modal-title" className="text-lg font-semibold text-slate-900 truncate">
             {title}
           </h2>
           <button
@@ -278,7 +325,13 @@ export function EmployerCandidateProfileModal({
         <div className="flex-1 overflow-y-auto px-5 py-4">
           {profileModalLoading ? (
             <div className="space-y-4 animate-pulse">
-              <div className="h-5 w-40 rounded bg-slate-200" />
+              <div className="flex items-center justify-between gap-3">
+                <div className="h-5 w-40 rounded bg-slate-200" />
+                <div className="flex items-center gap-2">
+                  <div className="h-9 w-36 rounded-full bg-slate-200" />
+                  <div className="h-9 w-32 rounded-full bg-slate-200" />
+                </div>
+              </div>
               <div className="h-4 w-full rounded bg-slate-200" />
               <div className="h-4 w-4/5 rounded bg-slate-200" />
               <div className="grid gap-3 sm:grid-cols-2">
@@ -287,12 +340,48 @@ export function EmployerCandidateProfileModal({
               </div>
             </div>
           ) : profileModalData ? (
-            <CandidateProfileModalContent candidate={profileModalData} />
+            <CandidateProfileModalContent
+              candidate={profileModalData}
+              actions={
+                <>
+                  <button
+                    type="button"
+                    disabled={messaging || !candidateId || hasConversation}
+                    onClick={() => {
+                      if (!candidateId || messaging || hasConversation) return;
+                      setComposerOpen(true);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
+                    aria-label="Message candidate"
+                    title={hasConversation ? "Already messaged" : "Message candidate"}
+                  >
+                    <MessageSquare className="h-4 w-4" />
+                    Message candidate
+                  </button>
+                  <button
+                    type="button"
+                    className="inline-flex items-center rounded-full bg-rose-600 px-4 py-2 gap-2 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-700 cursor-pointer"
+                    aria-label="Reject candidate"
+                    title="Reject candidate"
+                  >
+                    <UserX className="h-4 w-4" />
+                    Reject candidate
+                  </button>
+                </>
+              }
+            />
           ) : (
             <p className="text-sm text-slate-500 py-6">Could not load candidate profile.</p>
           )}
         </div>
       </div>
+
+      <EmployerMessageComposerModal
+        open={composerOpen}
+        onClose={() => setComposerOpen(false)}
+        candidateName={candidateName}
+        onSend={sendMessage}
+      />
     </div>
   );
 }

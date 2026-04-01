@@ -17,6 +17,47 @@ type Params = {
 
 export const runtime = "nodejs";
 
+export async function GET(request: Request, { params }: Params) {
+  const context = createApiRequestContext(request, "/api/candidate/applications/[id]");
+  const auth = await requireSession([UserRole.CANDIDATE]);
+  if ("error" in auth) {
+    if (auth.error === "UNAUTHORIZED") {
+      return unauthorizedResponse();
+    }
+    return forbiddenResponse();
+  }
+
+  if (!auth.user.candidate) {
+    return NextResponse.json({ error: "Candidate profile missing" }, { status: 404 });
+  }
+
+  const { id } = await params;
+
+  try {
+    const application = await prisma.application.findFirst({
+      where: {
+        id,
+        candidateId: auth.user.candidate.id,
+      },
+      select: {
+        id: true,
+        note: true,
+        updatedAt: true,
+        createdAt: true,
+      },
+    });
+
+    if (!application) {
+      return NextResponse.json({ error: "Application not found" }, { status: 404 });
+    }
+
+    return NextResponse.json({ application });
+  } catch (error) {
+    logApiError(context, error);
+    return serverErrorResponse();
+  }
+}
+
 export async function PATCH(request: Request, { params }: Params) {
   const context = createApiRequestContext(request, "/api/candidate/applications/[id]");
   const auth = await requireSession([UserRole.CANDIDATE]);

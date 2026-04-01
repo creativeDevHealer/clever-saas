@@ -207,8 +207,51 @@ export async function GET(request: Request) {
           jobTitle: job.title,
           fitPercent: match.scorePercent,
           updatedAt: match.updatedAt,
+          hasConversation: false,
         };
       });
+
+      const candidateIds = rows.map((row) => row.candidateId);
+      const conversations = await prisma.conversation.findMany({
+        where: {
+          employerId: auth.user.employer.id,
+          jobId: job.id,
+          candidateId: { in: candidateIds },
+        },
+        select: {
+          id: true,
+          candidateId: true,
+          jobId: true,
+        },
+      });
+
+      if (conversations.length > 0) {
+        type ConversationItem = (typeof conversations)[number];
+        const conversationIds = conversations.map((c: ConversationItem) => c.id);
+        const messagesWithEmployer = await prisma.message.findMany({
+          where: {
+            conversationId: { in: conversationIds },
+            senderId: auth.user.id,
+          },
+          select: {
+            conversationId: true,
+          },
+          distinct: ["conversationId"],
+        });
+
+        type MessageItem = (typeof messagesWithEmployer)[number];
+        const conversationIdsWithMessages = new Set(messagesWithEmployer.map((m: MessageItem) => m.conversationId));
+        const keysWithMessages = new Set<string>();
+        for (const conversation of conversations) {
+          if (conversationIdsWithMessages.has(conversation.id)) {
+            keysWithMessages.add(`${conversation.candidateId}:${conversation.jobId ?? "null"}`);
+          }
+        }
+
+        for (const row of rows) {
+          row.hasConversation = keysWithMessages.has(`${row.candidateId}:${row.jobId ?? "null"}`);
+        }
+      }
 
       return NextResponse.json({ candidates: rows });
     }

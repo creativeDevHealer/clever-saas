@@ -258,6 +258,9 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
             <span className="text-xs text-slate-600">
               Publication date {formatDate(posting.publishedAt || posting.createdAt)}
             </span>
+            {posting.adDuration != null ? (
+              <span className="text-xs text-slate-500">Ad duration (weeks) {posting.adDuration}</span>
+            ) : null}
             <span className="text-xs text-slate-500">
               Expiration date {formatDate(getExpirationDate(posting))}
             </span>

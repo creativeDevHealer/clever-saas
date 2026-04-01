@@ -11,6 +11,8 @@ import EmployerCandidatesGrid from "../components/EmployerCandidatesGrid";
 import EmployerCandidatesToolbar from "../components/EmployerCandidatesToolbar";
 import EmployerDashboardShell from "../components/EmployerDashboardShell";
 import { EmployerCandidateProfileModal } from "../components/EmployerCandidateProfileModal";
+import EmployerMessageComposerModal from "../components/EmployerMessageComposerModal";
+import EmployerJobPostingViewModal from "../components/EmployerJobPostingViewModal";
 import { type EmployerAgentFilter, type EmployerAgentType } from "../components/ads-types";
 
 type CandidateSort = "match" | "recent" | "name";
@@ -67,8 +69,13 @@ export default function EmployerCandidatesPage() {
   const [candidateDetails, setCandidateDetails] = useState<any>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [processingMessageId, setProcessingMessageId] = useState<string | null>(null);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [composerRowId, setComposerRowId] = useState<string | null>(null);
   const [publicProfileModalOpen, setPublicProfileModalOpen] = useState(false);
   const [publicProfileModalCandidateId, setPublicProfileModalCandidateId] = useState<string | null>(null);
+  const [viewPostingId, setViewPostingId] = useState<string | null>(null);
+  const [viewPostingLoading, setViewPostingLoading] = useState(false);
+  const [viewPostingData, setViewPostingData] = useState<any>(null);
 
   const openPublicProfileModal = useCallback((candidateId: string) => {
     setPublicProfileModalCandidateId(candidateId);
@@ -79,6 +86,121 @@ export default function EmployerCandidatesPage() {
     setPublicProfileModalOpen(false);
     setPublicProfileModalCandidateId(null);
   }, []);
+
+  const mapStatus = (value: string) => {
+    if (value === "LIVE") return "live";
+    if (value === "CLOSED") return "closed";
+    if (value === "EXPIRED") return "expired";
+    if (value === "PENDING_PAYMENT") return "pending_payment";
+    return "draft";
+  };
+
+  const mapJobAgentType = useCallback((value: string | null | undefined) => {
+    const normalized = value?.toLowerCase().trim() ?? "";
+    if (normalized.includes("frontline")) return "frontline";
+    if (normalized.includes("retail")) return "retail_floor";
+    if (normalized.includes("hybrid")) return "hybrid";
+    if (normalized.includes("field")) return "field";
+    if (normalized.includes("manager")) return "manager";
+    return "phone";
+  }, []);
+
+  const openViewPosting = useCallback((jobId: string) => {
+    setViewPostingId(jobId);
+  }, []);
+
+  const closeViewPosting = useCallback(() => {
+    setViewPostingId(null);
+    setViewPostingData(null);
+    setViewPostingLoading(false);
+  }, []);
+
+  useEffect(() => {
+    if (!viewPostingId) return;
+    let active = true;
+    setViewPostingLoading(true);
+    setViewPostingData(null);
+
+    fetch(`/api/jobs/${viewPostingId}`, { cache: "no-store" })
+      .then((res) => res.json())
+      .then((payload: { error?: string; job?: any }) => {
+        if (!active) return;
+        setViewPostingLoading(false);
+        if (!payload.job) {
+          setViewPostingData(null);
+          return;
+        }
+        const job = payload.job;
+        setViewPostingData({
+          id: job.id,
+          title: job.title,
+          iconUrl: job.employer?.logoUrl ?? null,
+          description: job.description ?? null,
+          requiredExperience: job.requiredExperience ?? job.experienceBracket ?? null,
+          adVisibility: job.adVisibility ?? (job.anonymous ? "Anonymous" : "Public"),
+          adDuration: job.adDuration ?? null,
+          keyResponsibilities: job.keyResponsibilities ?? null,
+          minimumRequirements: job.minimumRequirements ?? null,
+          jobRegion: job.jobRegion ?? null,
+          workLocation: job.workLocation ?? null,
+          salesInteractionFormat: job.salesInteractionFormat ?? null,
+          employmentScope: job.employmentScope ?? null,
+          daysWorkingHoursRange: job.daysWorkingHoursRange ?? null,
+          languagesRequired: job.languagesRequired ?? null,
+          employmentType: job.employmentType ?? null,
+          productsServicesSold: job.productsServicesSold ?? null,
+          customerTypes: job.customerTypes ?? null,
+          leadOrigin: job.leadOrigin ?? null,
+          averageTenureSalesReps: job.averageTenureSalesReps ?? null,
+          averageDealSize: job.averageDealSize ?? null,
+          baseSalary: job.baseSalary ?? null,
+          averageTotalCompensation: job.averageTotalCompensation ?? null,
+          maximumTotalCompensation: job.maximumTotalCompensation ?? null,
+          trainingProgramAvailable: job.trainingProgramAvailable ?? null,
+          trainingProgramDuration: job.trainingProgramDuration ?? null,
+          salesDepartmentTenure: job.salesDepartmentTenure ?? null,
+          salesDepartmentSize: job.salesDepartmentSize ?? null,
+          salesManagerTenure: job.salesManagerTenure ?? null,
+          companyTenure: job.companyTenure ?? null,
+          salesMethodology: job.salesMethodology ?? null,
+          salesRepBenefitsPerks: job.salesRepBenefitsPerks ?? null,
+          kpisMeasurements: job.kpisMeasurements ?? null,
+          coachingRoutineCoachType: job.coachingRoutineCoachType ?? null,
+          anonymous: Boolean(job.anonymous),
+          region: job.region ?? "-",
+          agentType: mapJobAgentType(job.agentType),
+          rawAgentType: job.agentType ?? null,
+          availability: job.availability ?? null,
+          leadTypes: job.leadTypes ?? null,
+          employmentExtent: job.employmentExtent ?? null,
+          geographicFocus: job.geographicFocus ?? null,
+          languages: job.languages ?? null,
+          experienceBracket: job.experienceBracket ?? null,
+          totalSalary: job.totalSalary ?? null,
+          city: job.city ?? null,
+          positionScope: job.positionScope ?? null,
+          interactionType: job.interactionType ?? null,
+          optionalFieldsJson: job.optionalFieldsJson ?? null,
+          mandatoryCount: job.mandatoryCriteriaCount ?? job.mandatoryCount ?? 0,
+          missingMandatoryCriteria: job.missingMandatoryCriteria ?? [],
+          applicants: Array.isArray(job.applications) ? job.applications.length : (job.applicantsCount ?? 0),
+          createdAt: job.createdAt,
+          publishedAt: job.publishedAt ?? null,
+          expiresAt: job.expiresAt ?? null,
+          status: mapStatus(job.status),
+          editorMode: (job.editorMode ?? null) as any,
+        });
+      })
+      .catch(() => {
+        if (!active) return;
+        setViewPostingLoading(false);
+        setViewPostingData(null);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [mapJobAgentType, viewPostingId]);
 
   const fetchRows = useCallback(async () => {
     setLoading(true);
@@ -268,54 +390,11 @@ export default function EmployerCandidatesPage() {
   };
 
   const messageCandidate = (id: string) => {
-    if (updating || processingMessageId) {
-      return;
-    }
-
+    if (updating || processingMessageId) return;
     const row = rows.find((item) => item.id === id);
-    if (!row) {
-      return;
-    }
-
-    setProcessingMessageId(id);
-    setUpdating(true);
-    setError("");
-
-    void (async () => {
-      try {
-        const response = await fetch("/api/conversations", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            candidateId: row.candidateId,
-            jobId: row.jobId,
-            initialMessage: `Hi ${row.fullName}, we'd like to continue your process for "${row.postedFor}".`,
-          }),
-        });
-
-        const payload = (await response.json()) as {
-          error?: string;
-          conversation?: { id: string };
-        };
-
-        if (response.status === 401) {
-          window.location.href = "/";
-          return;
-        }
-
-        if (!response.ok) {
-          setError(payload.error ?? "Failed to open conversation.");
-          return;
-        }
-
-        router.push(`/dashboard/employer/messages?conversation=${payload.conversation?.id ?? ""}`);
-      } catch {
-        setError("Unexpected network error while opening conversation.");
-      } finally {
-        setUpdating(false);
-        setProcessingMessageId(null);
-      }
-    })();
+    if (!row) return;
+    setComposerRowId(id);
+    setComposerOpen(true);
   };
 
   return (
@@ -348,7 +427,64 @@ export default function EmployerCandidatesPage() {
         onAdvanceStage={advanceStage}
         onMessage={messageCandidate}
         onViewDetails={viewCandidateDetails}
+        onViewJob={openViewPosting}
         processingMessageId={processingMessageId}
+      />
+
+      <EmployerMessageComposerModal
+        open={composerOpen}
+        onClose={() => {
+          setComposerOpen(false);
+          setComposerRowId(null);
+        }}
+        candidateName={rows.find((r) => r.id === composerRowId)?.fullName ?? "Candidate"}
+        onSend={async (message) => {
+          if (updating || processingMessageId) return;
+          const row = rows.find((r) => r.id === composerRowId);
+          if (!row) return;
+
+          setProcessingMessageId(row.id);
+          setUpdating(true);
+          setError("");
+
+          try {
+            const response = await fetch("/api/conversations", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                candidateId: row.candidateId,
+                jobId: row.jobId,
+                initialMessage: message,
+              }),
+            });
+
+            const payload = (await response.json()) as { error?: string; conversation?: { id: string } };
+
+            if (response.status === 401) {
+              window.location.href = "/";
+              return;
+            }
+
+            if (!response.ok || !payload.conversation?.id) {
+              setError(payload.error ?? "Failed to send message.");
+              return;
+            }
+
+            router.push(`/dashboard/employer/messages?conversation=${payload.conversation.id}`);
+          } catch {
+            setError("Unexpected network error while sending message.");
+          } finally {
+            setUpdating(false);
+            setProcessingMessageId(null);
+          }
+        }}
+      />
+
+      <EmployerJobPostingViewModal
+        open={Boolean(viewPostingId)}
+        posting={viewPostingData}
+        loading={viewPostingLoading}
+        onClose={closeViewPosting}
       />
 
       {detailsModalOpen ? (
@@ -462,7 +598,14 @@ export default function EmployerCandidatesPage() {
                   <div className="flex justify-start">
                     <button
                       type="button"
-                      onClick={() => openPublicProfileModal(candidateDetails.id)}
+                      onClick={() => {
+                        const id = (candidateDetails?.id as string | undefined) ?? selectedCandidateId ?? null;
+                        if (!id) {
+                          setError("Missing candidate id for public profile.");
+                          return;
+                        }
+                        openPublicProfileModal(id);
+                      }}
                       className="inline-flex items-center justify-center rounded-full bg-[#2146f5] px-6 py-3 text-sm font-semibold text-white hover:bg-[#1a3bda] transition-colors cursor-pointer"
                     >
                       View Public Profile

@@ -18,6 +18,7 @@ export type SearchCandidateCard = {
   agentType: EmployerAgentType;
   fitPercent: number;
   shortlisted: boolean;
+  hasConversation?: boolean;
 };
 
 type EmployerSearchResultsProps = {
@@ -110,10 +111,12 @@ export default function EmployerSearchResults({
               <button
                 type="button"
                 onClick={() => onMessage(candidate.id)}
-                className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700"
+                disabled={Boolean(candidate.hasConversation)}
+                title={candidate.hasConversation ? "Already messaged" : "Message candidate"}
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <MessageSquare className="h-3.5 w-3.5" />
-                Message
+                {candidate.hasConversation ? "Messaged" : "Message"}
               </button>
               <button
                 type="button"

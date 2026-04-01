@@ -117,6 +117,25 @@ export async function GET(request: Request, { params }: Params) {
       })
       : null;
 
+    const conversation = await prisma.conversation.findFirst({
+      where: {
+        employerId: auth.user.employer.id,
+        candidateId: candidate.id,
+        jobId: null,
+      },
+      select: { id: true },
+    });
+
+    const hasConversation = conversation
+      ? (await prisma.message.findFirst({
+          where: {
+            conversationId: conversation.id,
+            senderId: auth.user.id,
+          },
+          select: { id: true },
+        })) != null
+      : false;
+
     return NextResponse.json({
       candidate: {
         id: candidate.id,
@@ -162,6 +181,7 @@ export async function GET(request: Request, { params }: Params) {
         applicationNote: application?.note ?? null,
         appliedFor: application?.job.title ?? null,
         professionalSalesBlueBadge: candidate.assessmentStatus === "PASSED",
+        hasConversation,
       },
     });
   } catch (error) {

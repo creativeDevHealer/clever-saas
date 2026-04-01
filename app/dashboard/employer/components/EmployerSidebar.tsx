@@ -44,12 +44,12 @@ const navItems = [
     href: "/dashboard/employer/messages",
     Icon: MessageSquare,
   },
-  {
-    id: "profile",
-    label: "Profile",
-    href: "/dashboard/employer/profile",
-    Icon: User,
-  },
+  // {
+  //   id: "profile",
+  //   label: "Profile",
+  //   href: "/dashboard/employer/profile",
+  //   Icon: User,
+  // },
 ];
 
 type SidebarNotification = {

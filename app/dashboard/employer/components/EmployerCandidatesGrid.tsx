@@ -1,4 +1,4 @@
-import { ArrowRight, Eye, MessageSquare, Phone, User } from "lucide-react";
+import { ArrowRight, Eye, FileText, MessageSquare, Phone, User } from "lucide-react";
 
 function MatchProgressBar({ match }: { match: number }) {
   const matchPercent = Math.max(0, Math.min(100, match));
@@ -61,6 +61,7 @@ type EmployerCandidatesGridProps = {
   onAdvanceStage: (id: string) => void;
   onMessage: (id: string) => void;
   onViewDetails: (candidateId: string) => void;
+  onViewJob: (jobId: string) => void;
   processingMessageId?: string | null;
 };
 
@@ -121,12 +122,19 @@ function CandidateCard({
   onAdvanceStage,
   onMessage,
   onViewDetails,
+  onViewJob,
   processingMessageId,
 }: {
-  candidate: EmployerCandidateRow & { candidateId?: string; profilePictureUrl?: string | null; hasConversation?: boolean };
+  candidate: EmployerCandidateRow & {
+    candidateId?: string;
+    profilePictureUrl?: string | null;
+    hasConversation?: boolean;
+    jobId?: string;
+  };
   onAdvanceStage: (id: string) => void;
   onMessage: (id: string) => void;
   onViewDetails: (candidateId: string) => void;
+  onViewJob: (jobId: string) => void;
   processingMessageId?: string | null;
 }) {
   const isProcessing = processingMessageId === candidate.id;
@@ -194,7 +202,29 @@ function CandidateCard({
             </button>
             {!isProcessing ? (
               <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
-                View Details
+                View Candidate Details
+                <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        {candidate.jobId ? (
+          <div className="relative group/btn">
+            <button
+              type="button"
+              onClick={() => onViewJob(candidate.jobId!)}
+              disabled={isProcessing}
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing
+                ? "opacity-50 cursor-not-allowed"
+                : "hover:bg-slate-50 cursor-pointer"
+                }`}
+              aria-label="View job posting"
+            >
+              <FileText className="h-4 w-4" />
+            </button>
+            {!isProcessing ? (
+              <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
+                View Job Details
                 <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
               </div>
             ) : null}
@@ -276,6 +306,7 @@ export default function EmployerCandidatesGrid({
   onAdvanceStage,
   onMessage,
   onViewDetails,
+  onViewJob,
   processingMessageId,
 }: EmployerCandidatesGridProps) {
   if (loading) {
@@ -313,6 +344,7 @@ export default function EmployerCandidatesGrid({
             onAdvanceStage={onAdvanceStage}
             onMessage={onMessage}
             onViewDetails={onViewDetails}
+            onViewJob={onViewJob}
             processingMessageId={processingMessageId}
           />
         ))}
