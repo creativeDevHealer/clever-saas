@@ -9,6 +9,7 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  ChevronDown,
   Circle,
   ListChecks,
   Loader2,
@@ -24,7 +25,9 @@ import { MultiSelect } from "@/app/components/MultiSelect";
 import { ProfileSelect } from "@/app/components/ProfileSelect";
 import { EmploymentHistoryTableHead, EmploymentHistoryTableRow } from "@/app/components/EmploymentHistoryTable";
 import { CandidateProfileSkeleton } from "@/app/components/ProfilePageSkeleton";
+import SalesAssessmentScoresBreakdown from "@/app/components/SalesAssessmentScoresBreakdown";
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
+import { PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT } from "@/lib/static-professional-sales-assessment";
 import { ISRAELI_CITIES } from "@/lib/israeli-cities";
 import {
   AVAILABILITY_OPTIONS,
@@ -277,6 +280,12 @@ export default function CandidateProfilePage() {
   );
   const [assessmentFailedAt, setAssessmentFailedAt] = useState<string | null>(null);
   const [assessmentRetakeAvailableAt, setAssessmentRetakeAvailableAt] = useState<string | null>(null);
+  const [assessmentScores, setAssessmentScores] = useState<Record<string, number> | null>(null);
+  const [assessmentAverageScore, setAssessmentAverageScore] = useState<number | null>(null);
+  const [passingAveragePercent, setPassingAveragePercent] = useState(
+    PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
+  );
+  const [assessmentBreakdownOpen, setAssessmentBreakdownOpen] = useState(false);
   const [onboardingCompleted, setOnboardingCompleted] = useState(false);
   const [profilePictureUrl, setProfilePictureUrl] = useState("");
   const [profileChecklistExpanded, setProfileChecklistExpanded] = useState(true);
@@ -548,6 +557,9 @@ export default function CandidateProfilePage() {
             assessmentStatus?: "NOT_STARTED" | "PASSED" | "FAILED" | null;
             assessmentFailedAt?: string | null;
             assessmentRetakeAvailableAt?: string | null;
+            assessmentScores?: Record<string, number> | null;
+            assessmentAverageScore?: number | null;
+            passingAveragePercent?: number;
           };
           user?: {
             firstName?: string | null;
@@ -600,6 +612,13 @@ export default function CandidateProfilePage() {
         setAssessmentStatus(candidate.assessmentStatus ?? "NOT_STARTED");
         setAssessmentFailedAt(candidate.assessmentFailedAt ?? null);
         setAssessmentRetakeAvailableAt(candidate.assessmentRetakeAvailableAt ?? null);
+        setAssessmentScores(candidate.assessmentScores ?? null);
+        setAssessmentAverageScore(
+          typeof candidate.assessmentAverageScore === "number" ? candidate.assessmentAverageScore : null,
+        );
+        if (typeof candidate.passingAveragePercent === "number") {
+          setPassingAveragePercent(candidate.passingAveragePercent);
+        }
         const u = payload.user;
         if (u) {
           setFirstName(u.firstName ?? "");
@@ -1617,20 +1636,22 @@ export default function CandidateProfilePage() {
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              disabled={assessmentCooldownActive}
-              onClick={() => {
-                if (assessmentCooldownActive) return;
-                router.push("/dashboard/candidate/assessment");
-              }}
-              className={`rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition ${assessmentCooldownActive
-                ? "cursor-not-allowed bg-slate-400"
-                : "cursor-pointer bg-[#2146f5] hover:bg-[#1b39c7]"
-                }`}
-            >
-              {assessmentStatus === "PASSED" ? "View assessment" : "Start assessment"}
-            </button>
+            {assessmentStatus !== "PASSED" ? (
+              <button
+                type="button"
+                disabled={assessmentCooldownActive}
+                onClick={() => {
+                  if (assessmentCooldownActive) return;
+                  router.push("/dashboard/candidate/assessment");
+                }}
+                className={`rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition ${assessmentCooldownActive
+                  ? "cursor-not-allowed bg-slate-400"
+                  : "cursor-pointer bg-[#2146f5] hover:bg-[#1b39c7]"
+                  }`}
+              >
+                Start assessment
+              </button>
+            ) : null}
           </div>
           <div className="mt-4">
             <div className="rounded-xl border border-[#2146f5]/20 bg-white/90 px-3 py-2 text-xs font-medium text-slate-700">
@@ -1639,6 +1660,56 @@ export default function CandidateProfilePage() {
                 : "Availability: Once every 3 months"}
             </div>
           </div>
+          {assessmentScores != null &&
+            assessmentAverageScore != null &&
+            (assessmentStatus === "PASSED" || assessmentStatus === "FAILED") ? (
+            <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <button
+                type="button"
+                onClick={() => setAssessmentBreakdownOpen((open) => !open)}
+                aria-expanded={assessmentBreakdownOpen}
+                aria-controls="profile-assessment-skill-breakdown"
+                id="profile-assessment-skill-breakdown-trigger"
+                className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-right transition-colors duration-300 ease-out hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2146f5]/30 motion-reduce:transition-none ${assessmentBreakdownOpen ? "border-b border-slate-100 bg-slate-50/50" : ""
+                  }`}
+              >
+                <span className="text-sm font-semibold text-slate-900">
+                  {assessmentBreakdownOpen ? "Hide skill breakdown" : "View skill breakdown"}
+                </span>
+                <ChevronDown
+                  className={`h-5 w-5 shrink-0 text-slate-600 transition-transform duration-300 ease-out motion-reduce:transition-none ${assessmentBreakdownOpen ? "rotate-180" : ""}`}
+                  aria-hidden
+                />
+              </button>
+              <div
+                className={`grid overflow-hidden transition-[grid-template-rows] duration-300 ease-in-out motion-reduce:transition-none ${assessmentBreakdownOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+                  }`}
+              >
+                <div className="min-h-0 overflow-hidden">
+                  <div
+                    id="profile-assessment-skill-breakdown"
+                    role="region"
+                    aria-labelledby="profile-assessment-skill-breakdown-trigger"
+                    aria-hidden={!assessmentBreakdownOpen}
+                    inert={!assessmentBreakdownOpen ? true : undefined}
+                    className="bg-slate-50/30 px-5 pb-5 pt-4 text-right"
+                  >
+                    <p className="text-xs text-slate-600">
+                      Same nine dimensions as on the assessment page. Passing requires at least {passingAveragePercent}%
+                      average across these scores.
+                    </p>
+                    <SalesAssessmentScoresBreakdown
+                      variant={assessmentStatus === "PASSED" ? "passed" : "failed"}
+                      scores={assessmentScores}
+                      averageScore={assessmentAverageScore}
+                      passingAveragePercent={passingAveragePercent}
+                      className="mt-3"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : null}
         </section>
 
         <div className="flex items-center justify-start gap-3">

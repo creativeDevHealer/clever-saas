@@ -9,15 +9,40 @@ import {
   unauthorizedResponse,
 } from "@/lib/auth";
 import {
+  averageProfessionalSalesModelScores,
   getStaticProfessionalSalesQuestionsPayload,
+  PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
   scoreStaticProfessionalSalesAssessment,
 } from "@/lib/static-professional-sales-assessment";
 import { prisma } from "@/lib/prisma";
 import { assessmentSubmissionSchema } from "@/lib/validators";
 
 export const runtime = "nodejs";
-const PASSING_AVERAGE_PERCENT = 70;
 type AssessmentStatus = "NOT_STARTED" | "PASSED" | "FAILED";
+
+function assessmentScoresPayload(row: {
+  confidenceScore: number;
+  objectionHandlingScore: number;
+  proactivityScore: number;
+  resilienceScore: number;
+  communicationScore: number;
+  processDisciplineScore: number;
+  learningAgilityScore: number;
+  empathyScore: number;
+  assertivenessScore: number;
+}) {
+  return {
+    confidenceScore: row.confidenceScore,
+    objectionHandlingScore: row.objectionHandlingScore,
+    proactivityScore: row.proactivityScore,
+    resilienceScore: row.resilienceScore,
+    communicationScore: row.communicationScore,
+    processDisciplineScore: row.processDisciplineScore,
+    learningAgilityScore: row.learningAgilityScore,
+    empathyScore: row.empathyScore,
+    assertivenessScore: row.assertivenessScore,
+  };
+}
 
 const addMonths = (date: Date, months: number) => {
   const result = new Date(date);
@@ -57,44 +82,37 @@ export async function GET(request: Request) {
         status: true,
         failedAt: true,
         retakeAvailableAt: true,
-      } as any,
+      },
     });
     const candidateWithAssessment = auth.user.candidate as typeof auth.user.candidate & {
       assessmentStatus?: AssessmentStatus | null;
       assessmentFailedAt?: Date | null;
       assessmentRetakeAvailableAt?: Date | null;
     };
-    const existingAssessmentWithStatus = existingAssessment as
-      | (typeof existingAssessment & {
-        status?: AssessmentStatus;
-        failedAt?: Date | null;
-        retakeAvailableAt?: Date | null;
-      })
-      | null;
+    const existingAssessmentWithStatus = existingAssessment;
+
+    const status =
+      existingAssessmentWithStatus?.status ?? candidateWithAssessment.assessmentStatus ?? "NOT_STARTED";
+    const scoresRow = existingAssessmentWithStatus
+      ? assessmentScoresPayload(existingAssessmentWithStatus)
+      : null;
+    const scoresForResult =
+      status === "PASSED" || status === "FAILED" ? scoresRow : null;
+    const averageScore =
+      scoresForResult != null ? averageProfessionalSalesModelScores(scoresForResult) : null;
 
     return NextResponse.json({
-      completed: existingAssessmentWithStatus?.status === "PASSED",
-      status: existingAssessmentWithStatus?.status ?? candidateWithAssessment.assessmentStatus ?? "NOT_STARTED",
+      completed: status === "PASSED",
+      status,
       failedAt: existingAssessmentWithStatus?.failedAt ?? candidateWithAssessment.assessmentFailedAt ?? null,
       retakeAvailableAt:
         existingAssessmentWithStatus?.retakeAvailableAt ??
         candidateWithAssessment.assessmentRetakeAvailableAt ??
         null,
       questions: getStaticProfessionalSalesQuestionsPayload(),
-      scores:
-        existingAssessmentWithStatus?.status === "PASSED"
-          ? {
-            confidenceScore: existingAssessmentWithStatus.confidenceScore,
-            objectionHandlingScore: existingAssessmentWithStatus.objectionHandlingScore,
-            proactivityScore: existingAssessmentWithStatus.proactivityScore,
-            resilienceScore: existingAssessmentWithStatus.resilienceScore,
-            communicationScore: existingAssessmentWithStatus.communicationScore,
-            processDisciplineScore: existingAssessmentWithStatus.processDisciplineScore,
-            learningAgilityScore: existingAssessmentWithStatus.learningAgilityScore,
-            empathyScore: existingAssessmentWithStatus.empathyScore,
-            assertivenessScore: existingAssessmentWithStatus.assertivenessScore,
-          }
-          : null,
+      scores: scoresForResult,
+      averageScore,
+      passingAveragePercent: PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
     });
   } catch (error) {
     logApiError(context, error);
@@ -153,12 +171,8 @@ export async function POST(request: Request) {
 
     const scoring = scoreStaticProfessionalSalesAssessment(parsed.data.answers);
     const now = new Date();
-    const scoreValues = Object.values(scoring.modelScores);
-    const averageScore =
-      scoreValues.length > 0
-        ? scoreValues.reduce((sum, value) => sum + value, 0) / scoreValues.length
-        : 0;
-    const passed = averageScore >= PASSING_AVERAGE_PERCENT;
+    const averageScore = averageProfessionalSalesModelScores(scoring.modelScores);
+    const passed = averageScore >= PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT;
     const nextRetakeAt = passed ? null : addMonths(now, 3);
     const status = passed ? "PASSED" : "FAILED";
 
@@ -203,26 +217,18 @@ export async function POST(request: Request) {
       retakeAvailableAt?: Date | null;
     };
 
+    const postScores = assessmentScoresPayload(createdWithStatus);
+    const postAverage = averageProfessionalSalesModelScores(postScores);
+
     return NextResponse.json(
       {
         completed: createdWithStatus.status === "PASSED",
         status: createdWithStatus.status ?? "NOT_STARTED",
         failedAt: createdWithStatus.failedAt ?? null,
         retakeAvailableAt: createdWithStatus.retakeAvailableAt ?? null,
-        scores:
-          createdWithStatus.status === "PASSED"
-            ? {
-              confidenceScore: createdWithStatus.confidenceScore,
-              objectionHandlingScore: createdWithStatus.objectionHandlingScore,
-              proactivityScore: createdWithStatus.proactivityScore,
-              resilienceScore: createdWithStatus.resilienceScore,
-              communicationScore: createdWithStatus.communicationScore,
-              processDisciplineScore: createdWithStatus.processDisciplineScore,
-              learningAgilityScore: createdWithStatus.learningAgilityScore,
-              empathyScore: createdWithStatus.empathyScore,
-              assertivenessScore: createdWithStatus.assertivenessScore,
-            }
-            : null,
+        scores: postScores,
+        averageScore: postAverage,
+        passingAveragePercent: PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
       },
       { status: 201 },
     );

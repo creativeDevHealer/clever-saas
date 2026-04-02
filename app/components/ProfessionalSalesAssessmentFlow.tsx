@@ -2,7 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Award, CheckCircle2, Lock } from "lucide-react";
+import { AlertCircle, Award, CheckCircle2, Lock } from "lucide-react";
+
+import SalesAssessmentScoresBreakdown from "@/app/components/SalesAssessmentScoresBreakdown";
+import {
+  averageProfessionalSalesModelScores,
+  PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
+  type ProfessionalSalesModelScores,
+} from "@/lib/static-professional-sales-assessment";
 
 type Question = {
   questionId: number;
@@ -11,18 +18,6 @@ type Question = {
 };
 
 type Scores = Record<string, number>;
-
-const SCORE_LABELS: Record<string, string> = {
-  confidenceScore: "Confidence",
-  objectionHandlingScore: "Objection handling",
-  proactivityScore: "Proactivity",
-  resilienceScore: "Resilience",
-  communicationScore: "Communication",
-  processDisciplineScore: "Process & discipline",
-  learningAgilityScore: "Learning agility",
-  empathyScore: "Empathy",
-  assertivenessScore: "Assertiveness",
-};
 
 type ProfessionalSalesAssessmentFlowProps = {
   backHref: string;
@@ -88,6 +83,10 @@ export default function ProfessionalSalesAssessmentFlow({
   const [questions, setQuestions] = useState<Question[]>([]);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [scores, setScores] = useState<Scores | null>(null);
+  const [averageScore, setAverageScore] = useState<number | null>(null);
+  const [passingAveragePercent, setPassingAveragePercent] = useState(
+    PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
+  );
   const [passed, setPassed] = useState(false);
   const [failedCooldownUntil, setFailedCooldownUntil] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -106,6 +105,8 @@ export default function ProfessionalSalesAssessmentFlow({
         status?: string;
         questions?: Question[];
         scores?: Scores | null;
+        averageScore?: number | null;
+        passingAveragePercent?: number;
         retakeAvailableAt?: string | null;
       };
       if (response.status === 401) {
@@ -117,9 +118,30 @@ export default function ProfessionalSalesAssessmentFlow({
         return;
       }
       setQuestions(payload.questions);
+      if (typeof payload.passingAveragePercent === "number") {
+        setPassingAveragePercent(payload.passingAveragePercent);
+      }
       if (payload.completed && payload.scores) {
         setPassed(true);
         setScores(payload.scores);
+        setAverageScore(
+          typeof payload.averageScore === "number" ? payload.averageScore : null,
+        );
+      } else if (payload.status === "FAILED" && payload.scores) {
+        const until = payload.retakeAvailableAt ? new Date(payload.retakeAvailableAt) : null;
+        const inCooldown = until != null && until.getTime() > Date.now();
+        setPassed(false);
+        if (inCooldown) {
+          setScores(payload.scores);
+          setAverageScore(
+            typeof payload.averageScore === "number" ? payload.averageScore : null,
+          );
+          setFailedCooldownUntil(payload.retakeAvailableAt ?? null);
+        } else {
+          setScores(null);
+          setAverageScore(null);
+          setFailedCooldownUntil(null);
+        }
       } else if (payload.status === "FAILED" && payload.retakeAvailableAt) {
         const until = new Date(payload.retakeAvailableAt);
         if (until.getTime() > Date.now()) {
@@ -152,6 +174,14 @@ export default function ProfessionalSalesAssessmentFlow({
     failedCooldownUntil && new Date(failedCooldownUntil).getTime() > Date.now(),
   );
 
+  const effectiveAverage = useMemo(() => {
+    if (averageScore != null) return averageScore;
+    if (!scores) return null;
+    return averageProfessionalSalesModelScores(scores as ProfessionalSalesModelScores);
+  }, [averageScore, scores]);
+
+  const showFailedResults = Boolean(!passed && scores && cooldownActive);
+
   const submitAssessment = async () => {
     if (submitting || passed || cooldownActive) return;
     if (questions.length === 0) {
@@ -180,6 +210,8 @@ export default function ProfessionalSalesAssessmentFlow({
         completed?: boolean;
         status?: string;
         scores?: Scores | null;
+        averageScore?: number | null;
+        passingAveragePercent?: number;
         retakeAvailableAt?: string | null;
       };
       if (response.status === 401) {
@@ -197,15 +229,24 @@ export default function ProfessionalSalesAssessmentFlow({
         setError(payload.error ?? "Failed to submit assessment.");
         return;
       }
+      if (typeof payload.passingAveragePercent === "number") {
+        setPassingAveragePercent(payload.passingAveragePercent);
+      }
       if (payload.status === "PASSED" && payload.scores) {
         setPassed(true);
         setScores(payload.scores);
+        setAverageScore(
+          typeof payload.averageScore === "number" ? payload.averageScore : null,
+        );
         setFailedCooldownUntil(null);
         return;
       }
-      if (payload.status === "FAILED") {
+      if (payload.status === "FAILED" && payload.scores) {
         setPassed(false);
-        setScores(null);
+        setScores(payload.scores);
+        setAverageScore(
+          typeof payload.averageScore === "number" ? payload.averageScore : null,
+        );
         if (payload.retakeAvailableAt) {
           setFailedCooldownUntil(payload.retakeAvailableAt);
         }
@@ -246,23 +287,7 @@ export default function ProfessionalSalesAssessmentFlow({
 
         {loading ? (
           <AssessmentLoadingSkeleton />
-        ) : cooldownActive && !passed ? (
-          <div className="mt-8 flex flex-col items-center gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center">
-            <Lock className="h-10 w-10 text-amber-700" aria-hidden />
-            <p className="text-sm font-semibold text-amber-900">Assessment temporarily locked</p>
-            <p className="max-w-md text-sm text-amber-800">
-              After a failed attempt you can retake the assessment from{" "}
-              {failedCooldownUntil ? new Date(failedCooldownUntil).toLocaleString() : "the date shown on your profile"}.
-            </p>
-            <button
-              type="button"
-              onClick={() => router.push(backHref)}
-              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer"
-            >
-              {backLabel}
-            </button>
-          </div>
-        ) : passed ? (
+        ) : passed && scores && effectiveAverage != null ? (
           <>
             <div className="mt-8 rounded-2xl border border-emerald-200 bg-white p-6">
               <div className="flex flex-wrap items-center justify-end gap-3 text-emerald-700">
@@ -278,17 +303,60 @@ export default function ProfessionalSalesAssessmentFlow({
                   </p>
                 </div>
               </div>
-              {scores ? (
-                <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {Object.entries(scores).map(([key, value]) => (
-                    <div
-                      key={key}
-                      className="rounded-xl border border-slate-200 bg-[#F7F9FF] px-4 py-3 text-right"
-                    >
-                      <p className="text-xs text-slate-500">{SCORE_LABELS[key] ?? key}</p>
-                      <p className="mt-1 text-lg font-semibold text-slate-900">{value}%</p>
-                    </div>
-                  ))}
+              <SalesAssessmentScoresBreakdown
+                variant="passed"
+                scores={scores}
+                averageScore={effectiveAverage}
+                passingAveragePercent={passingAveragePercent}
+              />
+            </div>
+            <div className="mt-8 flex flex-wrap items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => router.push(backHref)}
+                className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer"
+              >
+                {backLabel}
+              </button>
+              {secondaryAction ? (
+                <button
+                  type="button"
+                  onClick={() => router.push(secondaryAction.href)}
+                  className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5]"
+                >
+                  {secondaryAction.label}
+                </button>
+              ) : null}
+            </div>
+          </>
+        ) : showFailedResults && scores && effectiveAverage != null ? (
+          <>
+            <div className="mt-8 rounded-2xl border border-amber-200 bg-white p-6">
+              <div className="flex flex-wrap items-center justify-end gap-3 text-amber-800">
+                <AlertCircle className="h-5 w-5 shrink-0" aria-hidden />
+                <span className="text-sm font-semibold">Assessment not passed</span>
+              </div>
+              <p className="mt-3 text-right text-sm leading-relaxed text-slate-600">
+                Your result is based on the average of nine sales-skill dimensions. Review each area below to see
+                strengths and gaps. When you are eligible to retake, aim to raise the overall average to at least{" "}
+                {passingAveragePercent}%.
+              </p>
+              <SalesAssessmentScoresBreakdown
+                variant="failed"
+                scores={scores}
+                averageScore={effectiveAverage}
+                passingAveragePercent={passingAveragePercent}
+              />
+              {cooldownActive ? (
+                <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-right text-sm text-amber-900">
+                  <p className="font-semibold">Retake availability</p>
+                  <p className="mt-1 text-amber-800">
+                    You can take the assessment again from{" "}
+                    {failedCooldownUntil
+                      ? new Date(failedCooldownUntil).toLocaleString()
+                      : "the date shown on your profile"}
+                    .
+                  </p>
                 </div>
               ) : null}
             </div>
@@ -311,6 +379,22 @@ export default function ProfessionalSalesAssessmentFlow({
               ) : null}
             </div>
           </>
+        ) : cooldownActive && !passed && !scores ? (
+          <div className="mt-8 flex flex-col items-center gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center">
+            <Lock className="h-10 w-10 text-amber-700" aria-hidden />
+            <p className="text-sm font-semibold text-amber-900">Assessment temporarily locked</p>
+            <p className="max-w-md text-sm text-amber-800">
+              After a failed attempt you can retake the assessment from{" "}
+              {failedCooldownUntil ? new Date(failedCooldownUntil).toLocaleString() : "the date shown on your profile"}.
+            </p>
+            <button
+              type="button"
+              onClick={() => router.push(backHref)}
+              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer"
+            >
+              {backLabel}
+            </button>
+          </div>
         ) : (
           <>
             <div className="mt-8 space-y-4">

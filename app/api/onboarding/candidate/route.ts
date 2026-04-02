@@ -11,6 +11,11 @@ import {
 import { computeCustomerTypes, computeExperienceBracket } from "@/lib/experience";
 import { recalculateCandidateMatches } from "@/lib/match-service";
 import { prisma } from "@/lib/prisma";
+import {
+  averageProfessionalSalesModelScores,
+  PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
+  type ProfessionalSalesModelScores,
+} from "@/lib/static-professional-sales-assessment";
 import { candidateOnboardingSchema } from "@/lib/validators";
 
 export const runtime = "nodejs";
@@ -75,12 +80,48 @@ export async function GET(request: Request) {
     const experienceBracket = computeExperienceBracket(history);
     const customerTypes = computeCustomerTypes(history);
 
+    const assessmentRow = await prisma.candidateAssessment.findUnique({
+      where: { candidateId: candidate.id },
+      select: {
+        confidenceScore: true,
+        objectionHandlingScore: true,
+        proactivityScore: true,
+        resilienceScore: true,
+        communicationScore: true,
+        processDisciplineScore: true,
+        learningAgilityScore: true,
+        empathyScore: true,
+        assertivenessScore: true,
+        status: true,
+      },
+    });
+
+    const assessmentScores: ProfessionalSalesModelScores | null =
+      assessmentRow && (assessmentRow.status === "PASSED" || assessmentRow.status === "FAILED")
+        ? {
+          confidenceScore: assessmentRow.confidenceScore,
+          objectionHandlingScore: assessmentRow.objectionHandlingScore,
+          proactivityScore: assessmentRow.proactivityScore,
+          resilienceScore: assessmentRow.resilienceScore,
+          communicationScore: assessmentRow.communicationScore,
+          processDisciplineScore: assessmentRow.processDisciplineScore,
+          learningAgilityScore: assessmentRow.learningAgilityScore,
+          empathyScore: assessmentRow.empathyScore,
+          assertivenessScore: assessmentRow.assertivenessScore,
+        }
+        : null;
+    const assessmentAverageScore =
+      assessmentScores != null ? averageProfessionalSalesModelScores(assessmentScores) : null;
+
     return NextResponse.json({
       candidate: {
         ...candidate,
         candidateBenefitsPerks: candidate.candidateBenefitsPerks ?? null,
         experienceBracket,
         customerTypes,
+        assessmentScores,
+        assessmentAverageScore,
+        passingAveragePercent: PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
       },
       user: {
         firstName: parsedFirstName || null,
