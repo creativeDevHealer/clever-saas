@@ -10,6 +10,7 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
+import { recalculateCandidateMatches } from "@/lib/match-service";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -34,6 +35,8 @@ export async function GET(request: Request) {
     if (!auth.user.candidate) {
       return NextResponse.json({ error: "Candidate profile missing" }, { status: 404 });
     }
+
+    await recalculateCandidateMatches(prisma, auth.user.candidate.id);
 
     const q = searchParams.get("q")?.toLowerCase().trim() ?? "";
     const salesInteractionFormat = searchParams.get("salesInteractionFormat")?.trim() ?? "";
@@ -108,6 +111,10 @@ export async function GET(request: Request) {
         ],
       },
       include: {
+        matches: {
+          where: { candidateId: auth.user.candidate.id },
+          take: 1,
+        },
         applications: {
           where: { candidateId: auth.user.candidate.id },
           take: 1,
@@ -157,6 +164,7 @@ export async function GET(request: Request) {
             ? ""
             : job.employer.companyName ?? job.employer.user.fullName,
           anonymousEmployer,
+          scorePercent: job.matches[0]?.scorePercent ?? 0,
           publishedAt: job.publishedAt,
           expiresAt: job.expiresAt,
           adDuration: (job as { adDuration?: number | null }).adDuration ?? null,

@@ -317,6 +317,7 @@ export default function CandidateDashboardPage() {
           adDuration?: number | null;
           applied: boolean;
           anonymousEmployer?: boolean;
+          scorePercent?: number;
         }>;
       };
 
@@ -343,7 +344,7 @@ export default function CandidateDashboardPage() {
         averageTotalCompensation: job.averageTotalCompensation ?? null,
         languagesRequired: job.languagesRequired ?? null,
         location: [job.workLocation, job.jobRegion].filter(Boolean).join(", ") || "-",
-        match: 0,
+        match: job.scorePercent ?? 0,
         postedAt: job.publishedAt ?? null,
         expiresAt: job.expiresAt ?? null,
         adDuration: job.adDuration ?? null,

@@ -388,7 +388,9 @@ export default function CandidateJobsGrid({
 }: CandidateJobsGridProps) {
   const isFree = variant === "free";
   const title = isFree ? "Free Search" : "Recommended Jobs";
-  const subtitle = isFree ? "Browse all live jobs" : "Ranked by profile compatibility";
+  const subtitle = isFree
+    ? "Browse all live jobs — match % reflects your profile vs each posting"
+    : "Ranked by profile compatibility";
   const emptyTitle = isFree ? "No jobs found" : "No matched jobs yet";
   const emptySubtitle = isFree
     ? "Try adjusting filters or clearing your search."
@@ -460,7 +462,7 @@ export default function CandidateJobsGrid({
             <JobCard
               key={job.id}
               job={job}
-              showMatch={!isFree}
+              showMatch
               onApply={onApply}
               onReport={onReport}
               onFavorite={onFavorite}
