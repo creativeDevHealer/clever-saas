@@ -591,3 +591,16 @@ a[data-social-icon="tiktok"]::after {
 .why-table-scroll::-webkit-scrollbar-thumb:active {
   background: linear-gradient(90deg, #2848dd 0%, #4f6cea 100%);
 }
+
+.sales-assessment-apex .apexcharts-tooltip.apexcharts-theme-light {
+  color: #0f172a;
+}
+
+.sales-assessment-apex .apexcharts-tooltip.apexcharts-theme-light .apexcharts-tooltip-title {
+  color: #0f172a;
+}
+
+.sales-assessment-apex .apexcharts-tooltip.apexcharts-theme-light .apexcharts-tooltip-text-y-label,
+.sales-assessment-apex .apexcharts-tooltip.apexcharts-theme-light .apexcharts-tooltip-text-y-value {
+  color: #0f172a;
+}

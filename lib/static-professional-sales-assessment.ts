@@ -2,7 +2,7 @@ export type AssessmentAnswerInput = { questionId: number; optionId: number };
 
 export const STATIC_PROFESSIONAL_SALES_QUESTION_COUNT = 15;
 
-const MODEL_KEYS = [
+export const PROFESSIONAL_SALES_MODEL_KEYS = [
   "confidenceScore",
   "objectionHandlingScore",
   "proactivityScore",
@@ -15,7 +15,7 @@ const MODEL_KEYS = [
 ] as const;
 
 export type ProfessionalSalesModelScores = {
-  [K in (typeof MODEL_KEYS)[number]]: number;
+  [K in (typeof PROFESSIONAL_SALES_MODEL_KEYS)[number]]: number;
 };
 
 export const PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT = 65;
@@ -28,7 +28,7 @@ export function averageProfessionalSalesModelScores(
   return values.reduce((sum, v) => sum + v, 0) / values.length;
 }
 
-type Weights = Partial<Record<(typeof MODEL_KEYS)[number], number>>;
+type Weights = Partial<Record<(typeof PROFESSIONAL_SALES_MODEL_KEYS)[number], number>>;
 
 type StaticOption = { optionId: number; text: string; w: Weights };
 
@@ -750,7 +750,7 @@ function emptyModelTotals(): ProfessionalSalesModelScores {
 const MAX_RAW_BY_MODEL: ProfessionalSalesModelScores = (() => {
   const max = emptyModelTotals();
   for (const q of STATIC_PROFESSIONAL_SALES_QUESTIONS) {
-    for (const key of MODEL_KEYS) {
+    for (const key of PROFESSIONAL_SALES_MODEL_KEYS) {
       const best = Math.max(0, ...q.options.map((o) => o.w[key] ?? 0));
       max[key] += best;
     }
@@ -817,7 +817,7 @@ export function scoreStaticProfessionalSalesAssessment(answers: AssessmentAnswer
   for (const a of answers) {
     const q = questionById.get(a.questionId)!;
     const opt = q.options.find((o) => o.optionId === a.optionId)!;
-    for (const key of MODEL_KEYS) {
+    for (const key of PROFESSIONAL_SALES_MODEL_KEYS) {
       raw[key] += opt.w[key] ?? 0;
     }
     resolved.push({ questionId: a.questionId, optionId: a.optionId, text: opt.text });

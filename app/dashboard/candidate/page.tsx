@@ -98,6 +98,21 @@ export default function CandidateDashboardPage() {
   const [showProfileCompletionPrompt, setShowProfileCompletionPrompt] = useState(false);
   const jobChannelRef = useRef<RealtimeChannel | null>(null);
 
+  const fetchAssessmentStatus = useCallback(async () => {
+    try {
+      const response = await fetch("/api/assessment", { cache: "no-store" });
+      if (response.status === 401) {
+        return;
+      }
+      if (!response.ok) {
+        return;
+      }
+      const payload = (await response.json()) as { completed?: boolean };
+      setAssessmentCompleted(Boolean(payload.completed));
+    } catch {
+    }
+  }, []);
+
   const visibleJobs = useMemo(() => {
     const list = favoritesOnly ? jobs.filter((job) => job.favorited) : jobs;
     if (sortValue === "az") {
@@ -108,7 +123,6 @@ export default function CandidateDashboardPage() {
     if (sortValue === "match") {
       return [...list].sort((a, b) => (b.match ?? 0) - (a.match ?? 0));
     }
-    // newest (most recent first)
     return [...list].sort((a, b) => {
       const aTs = a.postedAt ? new Date(a.postedAt).getTime() : 0;
       const bTs = b.postedAt ? new Date(b.postedAt).getTime() : 0;
@@ -150,7 +164,6 @@ export default function CandidateDashboardPage() {
 
       const [jobsResponse] = await Promise.all([
         fetch(`/api/jobs?${params.toString()}`, { cache: "no-store" }),
-        // fetch("/api/assessment", { cache: "no-store" }),
       ]);
       const payload = (await jobsResponse.json()) as {
         error?: string;
@@ -176,15 +189,6 @@ export default function CandidateDashboardPage() {
           anonymousEmployer?: boolean;
         }>;
       };
-      // const assessmentPayload = (await assessmentResponse.json()) as {
-      //   completed?: boolean;
-      //   scores?: {
-      //     confidenceScore: number;
-      //     objectionHandlingScore: number;
-      //     proactivityScore: number;
-      //     resilienceScore: number;
-      //   } | null;
-      // };
 
       if (jobsResponse.status === 401) {
         window.location.href = "/";
@@ -229,35 +233,6 @@ export default function CandidateDashboardPage() {
         .sort((a, b) => b.match - a.match);
 
       setJobs(mappedJobs);
-      // setFavoritedJobIds(favoriteIds);
-
-      // setAssessmentCompleted(Boolean(assessmentPayload.completed));
-      // if (assessmentPayload.scores) {
-      //   setAssessmentScores([
-      //     {
-      //       name: "Confidence",
-      //       score: assessmentPayload.scores.confidenceScore,
-      //       average: 66,
-      //     },
-      //     {
-      //       name: "Objection Handling",
-      //       score: assessmentPayload.scores.objectionHandlingScore,
-      //       average: 63,
-      //     },
-      //     {
-      //       name: "Proactivity",
-      //       score: assessmentPayload.scores.proactivityScore,
-      //       average: 68,
-      //     },
-      //     {
-      //       name: "Resilience",
-      //       score: assessmentPayload.scores.resilienceScore,
-      //       average: 69,
-      //     },
-      //   ]);
-      // } else {
-      //   setAssessmentScores([]);
-      // }
     } catch {
       setError("Unexpected network error while loading jobs.");
     } finally {
@@ -370,6 +345,10 @@ export default function CandidateDashboardPage() {
     minSalaryFilter,
     query,
   ]);
+
+  useEffect(() => {
+    void fetchAssessmentStatus();
+  }, [fetchAssessmentStatus]);
 
   useEffect(() => {
     if (tab === "recommended") {
@@ -819,7 +798,7 @@ export default function CandidateDashboardPage() {
                 Assessment
               </p>
               <p className="mt-2 text-sm font-semibold text-[#1c3ed6]">
-                {assessmentCompleted ? "Completed (one-time)" : "Not completed yet"}
+                {assessmentCompleted ? "Completed" : "Not completed yet"}
               </p>
             </div>
           </section>
