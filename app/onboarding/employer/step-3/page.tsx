@@ -1,11 +1,13 @@
 "use client";
 
 import Image from "next/image";
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BriefcaseBusiness, CreditCard, FileText, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 export default function EmployerOnboardingStepThreePage() {
+  const t = useTranslations("onboarding");
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -48,7 +50,7 @@ export default function EmployerOnboardingStepThreePage() {
         }
 
         if (!response.ok || !payload.employer) {
-          setError(payload.error ?? "Failed to load onboarding data.");
+          setError(payload.error ?? t("common.errorLoad"));
           return;
         }
 
@@ -60,7 +62,7 @@ export default function EmployerOnboardingStepThreePage() {
         setBillingAddress(employer.billingAddress ?? "");
         setContactName(employer.contactName ?? "");
       } catch {
-        if (active) setError("Unexpected network error while loading onboarding data.");
+        if (active) setError(t("common.errorNetworkLoad"));
       } finally {
         if (active) setLoading(false);
       }
@@ -68,7 +70,7 @@ export default function EmployerOnboardingStepThreePage() {
 
     void loadProfile();
     return () => { active = false; };
-  }, [router]);
+  }, [router, t]);
 
   const handleComplete = async () => {
     if (saving) return;
@@ -98,13 +100,13 @@ export default function EmployerOnboardingStepThreePage() {
       }
 
       if (!response.ok) {
-        setError(payload.error ?? "Failed to complete onboarding.");
+        setError(payload.error ?? t("common.errorCompleteOnboarding"));
         return;
       }
 
       router.push("/dashboard/employer");
     } catch {
-      setError("Unexpected network error while saving.");
+      setError(t("common.errorNetworkSave"));
     } finally {
       setSaving(false);
     }
@@ -126,7 +128,7 @@ export default function EmployerOnboardingStepThreePage() {
             <Image
               loading="eager"
               src="/images/logo-black.svg"
-              alt="clever."
+              alt={t("common.logoAlt")}
               width={120}
               height={40}
               className="h-6 w-auto"
@@ -135,13 +137,13 @@ export default function EmployerOnboardingStepThreePage() {
 
           <div className="mx-auto mt-12 w-full max-w-[760px] text-left">
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">
-              Step 3 - Business & billing details
+              {t("employerStep3.kicker")}
             </p>
             <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">
-              Billing and contact information
+              {t("employerStep3.title")}
             </h1>
             <p className="mt-3 text-sm leading-7 text-slate-600">
-              These details appear on invoices and billing communication. You can open jobs after this step.
+              {t("employerStep3.subtitle")}
             </p>
           </div>
 
@@ -154,14 +156,14 @@ export default function EmployerOnboardingStepThreePage() {
           <div className="mx-auto mt-8 grid w-full max-w-[760px] gap-6">
             <div className="rounded-2xl border border-slate-200 bg-white p-6">
               <h2 className="text-base font-semibold text-slate-900">
-                Business & billing details
+                {t("employerStep3.sectionTitle")}
               </h2>
               <p className="mt-2 text-sm text-slate-600">
-                Used for invoices and billing communication.
+                {t("employerStep3.sectionHint")}
               </p>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <label className="text-sm font-medium text-slate-700">
-                  Primary contact name
+                  {t("employerStep3.contactName")}
                   <input
                     value={contactName}
                     onChange={(e) => setContactName(e.target.value)}
@@ -169,7 +171,7 @@ export default function EmployerOnboardingStepThreePage() {
                   />
                 </label>
                 <label className="text-sm font-medium text-slate-700">
-                  Billing email
+                  {t("employerStep3.billingEmail")}
                   <input
                     type="email"
                     value={billingEmail}
@@ -178,16 +180,16 @@ export default function EmployerOnboardingStepThreePage() {
                   />
                 </label>
                 <label className="text-sm font-medium text-slate-700">
-                  Business ID type
+                  {t("employerStep3.businessIdType")}
                   <input
                     value={businessIdType}
                     onChange={(e) => setBusinessIdType(e.target.value)}
                     className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                    placeholder="e.g. VAT / Company ID"
+                    placeholder={t("employerStep3.placeholderBusinessId")}
                   />
                 </label>
                 <label className="text-sm font-medium text-slate-700">
-                  Business ID value
+                  {t("employerStep3.businessIdValue")}
                   <input
                     value={businessIdValue}
                     onChange={(e) => setBusinessIdValue(e.target.value)}
@@ -195,7 +197,7 @@ export default function EmployerOnboardingStepThreePage() {
                   />
                 </label>
                 <label className="text-sm font-medium text-slate-700 sm:col-span-2">
-                  Billing address
+                  {t("employerStep3.billingAddress")}
                   <textarea
                     value={billingAddress}
                     onChange={(e) => setBillingAddress(e.target.value)}
@@ -248,14 +250,14 @@ export default function EmployerOnboardingStepThreePage() {
               disabled={saving}
               className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {saving ? "Saving..." : "Continue to employer dashboard"}
+              {saving ? t("common.saving") : t("employerStep3.continueDashboard")}
             </button>
             <button
               type="button"
               onClick={() => router.push("/onboarding/employer/step-2")}
               className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer"
             >
-              Back
+              {t("common.back")}
             </button>
           </div>
         </section>
@@ -269,11 +271,11 @@ export default function EmployerOnboardingStepThreePage() {
                 <div className="ml-auto h-[6px] w-full rounded-full bg-[#12C7B1]" />
               </div>
             </div>
-            <p className="text-sm font-medium text-white/80">Step 3 of 3</p>
+            <p className="text-sm font-medium text-white/80">{t("employerStep3.asideProgress")}</p>
             <div className="w-full space-y-2">
-              <p className="text-[26px] font-semibold">Business & billing</p>
+              <p className="text-[26px] font-semibold">{t("employerStep3.asideTitle")}</p>
               <p className="text-sm text-white/80">
-                Final step. Then you can open jobs and proceed to payment before publishing.
+                {t("employerStep3.asideBody")}
               </p>
             </div>
           </div>

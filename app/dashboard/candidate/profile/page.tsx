@@ -2,6 +2,7 @@
 
 import { useFormik } from "formik";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import * as Yup from "yup";
 import {
@@ -116,61 +117,63 @@ const emptyHistoryForm: EmploymentHistoryFormValues = {
   roleTitle: "",
 };
 
-const employmentHistoryValidationSchema = Yup.object({
-  roleTitle: Yup.string().trim().required("Job title is required"),
-  companyName: Yup.string().trim().required("Company name is required"),
-  companySells: Yup.string().trim().required("Company sells is required"),
-  averageDealSize: Yup.string().trim().required("Average deal size is required"),
-  salesInteractionFormat: Yup.string().test(
-    "salesInteractionFormat",
-    "Sales interaction format is required",
-    (v) => parseMultiSelect(v ?? "").length > 0,
-  ),
-  leadOrigin: Yup.string().test(
-    "leadOrigin",
-    "Lead origin is required",
-    (v) => parseMultiSelect(v ?? "").length > 0,
-  ),
-  customerTypes: Yup.array()
-    .of(Yup.string())
-    .min(1, "Select at least one customer type"),
-  startMonth: Yup.string().test(
-    "start-date",
-    "Employment start date is required",
-    function (value) {
-      const { startYear } = this.parent as EmploymentHistoryFormValues;
-      const m = Number.parseInt(value?.trim() ?? "", 10);
-      const y = Number.parseInt(startYear?.trim() ?? "", 10);
-      const monthOk = Number.isFinite(m) && m >= 1 && m <= 12;
-      const yearOk = Number.isFinite(y) && y >= 1900;
-      return monthOk && yearOk;
-    },
-  ),
-  startYear: Yup.string(),
-  endMonth: Yup.string().when("isCurrent", {
-    is: true,
-    then: (schema) => schema.notRequired(),
-    otherwise: (schema) =>
-      schema.test(
-        "end-date",
-        "Employment end date is required",
-        function (value) {
-          const { endYear } = this.parent as EmploymentHistoryFormValues;
-          const m = Number.parseInt(value?.trim() ?? "", 10);
-          const y = Number.parseInt(endYear?.trim() ?? "", 10);
-          const monthOk = Number.isFinite(m) && m >= 1 && m <= 12;
-          const yearOk = Number.isFinite(y) && y >= 1900;
-          return monthOk && yearOk;
-        },
-      ),
-  }),
-  endYear: Yup.string().when("isCurrent", {
-    is: true,
-    then: (schema) => schema.notRequired(),
-    otherwise: (schema) => schema.notRequired(),
-  }),
-  isCurrent: Yup.boolean().required(),
-});
+function buildEmploymentHistoryValidationSchema(t: (key: string) => string) {
+  return Yup.object({
+    roleTitle: Yup.string().trim().required(t("validationJobTitle")),
+    companyName: Yup.string().trim().required(t("validationCompanyName")),
+    companySells: Yup.string().trim().required(t("validationCompanySells")),
+    averageDealSize: Yup.string().trim().required(t("validationAvgDeal")),
+    salesInteractionFormat: Yup.string().test(
+      "salesInteractionFormat",
+      t("validationSalesFormat"),
+      (v) => parseMultiSelect(v ?? "").length > 0,
+    ),
+    leadOrigin: Yup.string().test(
+      "leadOrigin",
+      t("validationLeadOrigin"),
+      (v) => parseMultiSelect(v ?? "").length > 0,
+    ),
+    customerTypes: Yup.array()
+      .of(Yup.string())
+      .min(1, t("validationCustomerTypes")),
+    startMonth: Yup.string().test(
+      "start-date",
+      t("validationStartDate"),
+      function (value) {
+        const { startYear } = this.parent as EmploymentHistoryFormValues;
+        const m = Number.parseInt(value?.trim() ?? "", 10);
+        const y = Number.parseInt(startYear?.trim() ?? "", 10);
+        const monthOk = Number.isFinite(m) && m >= 1 && m <= 12;
+        const yearOk = Number.isFinite(y) && y >= 1900;
+        return monthOk && yearOk;
+      },
+    ),
+    startYear: Yup.string(),
+    endMonth: Yup.string().when("isCurrent", {
+      is: true,
+      then: (schema) => schema.notRequired(),
+      otherwise: (schema) =>
+        schema.test(
+          "end-date",
+          t("validationEndDate"),
+          function (value) {
+            const { endYear } = this.parent as EmploymentHistoryFormValues;
+            const m = Number.parseInt(value?.trim() ?? "", 10);
+            const y = Number.parseInt(endYear?.trim() ?? "", 10);
+            const monthOk = Number.isFinite(m) && m >= 1 && m <= 12;
+            const yearOk = Number.isFinite(y) && y >= 1900;
+            return monthOk && yearOk;
+          },
+        ),
+    }),
+    endYear: Yup.string().when("isCurrent", {
+      is: true,
+      then: (schema) => schema.notRequired(),
+      otherwise: (schema) => schema.notRequired(),
+    }),
+    isCurrent: Yup.boolean().required(),
+  });
+}
 
 function entryToFormValues(entry: HistoryEntry): EmploymentHistoryFormValues {
   return {
@@ -251,6 +254,8 @@ const PROFILE_CHECKLIST_EXPANDED_KEY = "clever-candidate-profile-checklist-expan
 
 export default function CandidateProfilePage() {
   const router = useRouter();
+  const t = useTranslations("candidateProfile");
+  const employmentHistoryValidationSchema = useMemo(() => buildEmploymentHistoryValidationSchema(t), [t]);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
@@ -302,9 +307,7 @@ export default function CandidateProfilePage() {
         !editingHistoryId &&
         historyEntries.length >= MAX_CANDIDATE_EMPLOYMENT_HISTORY
       ) {
-        toast.error(
-          `You can add up to ${MAX_CANDIDATE_EMPLOYMENT_HISTORY} employment history entries.`,
-        );
+        toast.error(t("maxEntriesToast", { max: MAX_CANDIDATE_EMPLOYMENT_HISTORY }));
         return;
       }
       const payload = buildHistoryPayloadFromValues(values);
@@ -390,18 +393,18 @@ export default function CandidateProfilePage() {
       return "";
     }
     const remaining = getRemainingMonthsDays(new Date(), assessmentNextAvailableAt);
-    return `${remaining.months} months ${remaining.days} days`;
-  }, [assessmentCooldownActive, assessmentNextAvailableAt]);
+    return t("cooldownRemaining", { months: remaining.months, days: remaining.days });
+  }, [assessmentCooldownActive, assessmentNextAvailableAt, t]);
   const assessmentStatusBadge = useMemo(() => {
     switch (assessmentStatus) {
       case "PASSED":
-        return { label: "Passed", className: "border-emerald-200 bg-emerald-50 text-emerald-800" };
+        return { label: t("passed"), className: "border-emerald-200 bg-emerald-50 text-emerald-800" };
       case "FAILED":
-        return { label: "Failed", className: "border-rose-200 bg-rose-50 text-rose-800" };
+        return { label: t("failed"), className: "border-rose-200 bg-rose-50 text-rose-800" };
       default:
-        return { label: "Not started", className: "border-slate-200 bg-white text-slate-700" };
+        return { label: t("notStarted"), className: "border-slate-200 bg-white text-slate-700" };
     }
-  }, [assessmentStatus]);
+  }, [assessmentStatus, t]);
   const mandatoryEightCriteriaComplete = useMemo(
     () =>
       isCandidateMandatoryCoreComplete({
@@ -418,14 +421,14 @@ export default function CandidateProfilePage() {
   );
   const candidateChecklistItems = useMemo(
     () => [
-      { label: "Mandatory 8 criteria", completed: mandatoryEightCriteriaComplete },
+      { label: t("checklistMandatory"), completed: mandatoryEightCriteriaComplete },
       {
-        label: "Experiences and customer types",
+        label: t("checklistExperience"),
         completed:
           historyEntries.length > 0 ||
           (experienceBracket !== "no_experience" && customerTypes !== "none_unknown"),
       },
-      { label: "Take professional sales assessment", completed: assessmentStatus === "PASSED" },
+      { label: t("checklistAssessment"), completed: assessmentStatus === "PASSED" },
     ],
     [
       assessmentStatus,
@@ -433,6 +436,7 @@ export default function CandidateProfilePage() {
       experienceBracket,
       historyEntries.length,
       mandatoryEightCriteriaComplete,
+      t,
     ],
   );
   const candidateChecklistCompletedCount = candidateChecklistItems.filter((item) => item.completed).length;
@@ -579,7 +583,7 @@ export default function CandidateProfilePage() {
         }
 
         if (!response.ok || !payload.candidate) {
-          setError(payload.error ?? "Failed to load candidate profile.");
+          setError(payload.error ?? t("errorLoad"));
           return;
         }
 
@@ -630,7 +634,7 @@ export default function CandidateProfilePage() {
         if (!active) {
           return;
         }
-        setError("Unexpected network error while loading profile.");
+        setError(t("errorNetworkLoad"));
       } finally {
         if (active) {
           setLoading(false);
@@ -643,7 +647,7 @@ export default function CandidateProfilePage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     let active = true;
@@ -669,7 +673,7 @@ export default function CandidateProfilePage() {
         }
 
         if (!response.ok || !payload.entries) {
-          setHistoryError(payload.error ?? "Failed to load employment history.");
+          setHistoryError(payload.error ?? t("errorHistoryLoad"));
           return;
         }
 
@@ -677,7 +681,7 @@ export default function CandidateProfilePage() {
         initialHistoryIdsRef.current = new Set(payload.entries.map((e) => e.id));
       } catch {
         if (!active) return;
-        setHistoryError("Unexpected network error while loading employment history.");
+        setHistoryError(t("errorHistoryNetwork"));
       } finally {
         if (active) setHistoryLoading(false);
       }
@@ -688,7 +692,7 @@ export default function CandidateProfilePage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (historyModalOpen) {
@@ -784,7 +788,7 @@ export default function CandidateProfilePage() {
           method: "DELETE",
         });
         if (!delRes.ok) {
-          setError("Failed to remove an employment history entry.");
+          setError(t("errorRemoveHistory"));
           return;
         }
       }
@@ -811,7 +815,7 @@ export default function CandidateProfilePage() {
         });
         if (!createRes.ok) {
           const createPayload = (await createRes.json()) as { error?: string };
-          setError(createPayload.error ?? "Failed to add employment history entry.");
+          setError(createPayload.error ?? t("errorAddHistory"));
           return;
         }
       }
@@ -838,7 +842,7 @@ export default function CandidateProfilePage() {
         });
         if (!patchRes.ok) {
           const patchPayload = (await patchRes.json()) as { error?: string };
-          setError(patchPayload.error ?? "Failed to update employment history entry.");
+          setError(patchPayload.error ?? t("errorUpdateHistory"));
           return;
         }
       }
@@ -886,15 +890,15 @@ export default function CandidateProfilePage() {
       }
 
       if (!response.ok) {
-        setError(payload.error ?? "Failed to save profile.");
+        setError(payload.error ?? t("errorSave"));
         return;
       }
 
       setSaved(true);
       setTimeout(() => setSaved(false), 2200);
-      toast.success("Profile updated successfully");
+      toast.success(t("toastSaved"));
     } catch {
-      setError("Unexpected network error while saving profile.");
+      setError(t("errorNetworkSave"));
     } finally {
       setSaving(false);
     }
@@ -904,7 +908,7 @@ export default function CandidateProfilePage() {
     const file = event.target.files?.[0];
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
-      toast.error("File size must be less than 5MB");
+      toast.error(t("toastFileSize"));
       return;
     }
     setUploadingPhoto(true);
@@ -921,9 +925,9 @@ export default function CandidateProfilePage() {
       }
       const data = (await response.json()) as { url: string };
       setProfilePictureUrl(data.url);
-      toast.success("Profile photo uploaded successfully");
+      toast.success(t("toastPhotoOk"));
     } catch {
-      toast.error("Failed to upload profile photo");
+      toast.error(t("toastUploadFail"));
     } finally {
       setUploadingPhoto(false);
     }
@@ -941,10 +945,8 @@ export default function CandidateProfilePage() {
     <CandidateDashboardShell>
       <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6 sm:px-6 md:py-8" dir="rtl">
         <div className="text-right">
-          <h1 className="text-xl font-semibold text-slate-900">Profile</h1>
-          <p className="text-sm text-slate-600">
-            Update your photo and profile settings.
-          </p>
+          <h1 className="text-xl font-semibold text-slate-900">{t("pageTitle")}</h1>
+          <p className="text-sm text-slate-600">{t("pageSubtitle")}</p>
         </div>
 
         {error ? (
@@ -954,10 +956,8 @@ export default function CandidateProfilePage() {
         ) : null}
 
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-slate-900">Personal information</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Your photo and contact details. Email cannot be changed here.
-          </p>
+          <h2 className="text-base font-semibold text-slate-900">{t("personalInfo")}</h2>
+          <p className="mt-1 text-sm text-slate-600">{t("personalInfoHint")}</p>
           <div className="mt-4 flex flex-col items-center">
             <div className="relative group h-24 w-24">
               <input
@@ -975,7 +975,7 @@ export default function CandidateProfilePage() {
                 ) : profilePictureUrl ? (
                   <img
                     src={profilePictureUrl}
-                    alt="Profile"
+                    alt={t("photoAlt")}
                     className="h-full w-full object-cover"
                     onError={(e) => {
                       (e.target as HTMLImageElement).src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Crect fill='%23e2e8f0' width='96' height='96'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2394a3b8' font-size='12'%3EPhoto%3C/text%3E%3C/svg%3E";
@@ -983,13 +983,13 @@ export default function CandidateProfilePage() {
                   />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center">
-                    <span className="text-lg font-medium text-slate-400">Photo</span>
+                    <span className="text-lg font-medium text-slate-400">{t("photoPlaceholder")}</span>
                   </div>
                 )}
                 {assessmentStatus === "PASSED" ? (
                   <span
                     className="absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-[#2146f5] to-[#4f7cff] shadow-md"
-                    title="Blue Badge — Professional Sales Assessment passed (display only)"
+                    title={t("badgeTitle")}
                   >
                     <Award className="h-4 w-4 text-white" aria-hidden />
                   </span>
@@ -1016,57 +1016,57 @@ export default function CandidateProfilePage() {
                 </button>
               )}
             </div>
-            <p className="mt-3 text-xs text-slate-500">PNG, JPG, GIF or WEBP (max. 5MB)</p>
+            <p className="mt-3 text-xs text-slate-500">{t("photoFormats")}</p>
           </div>
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">
-              First name
+              {t("firstName")}
               <input
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                placeholder="First name"
+                placeholder={t("firstName")}
               />
             </label>
             <label className="text-sm font-medium text-slate-700">
-              Last name
+              {t("lastName")}
               <input
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
                 className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                placeholder="Last name"
+                placeholder={t("lastName")}
               />
             </label>
             <label className="text-sm font-medium text-slate-700">
-              Phone number
+              {t("phone")}
               <input
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 dir="rtl"
                 className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 text-right focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                placeholder="Phone"
+                placeholder={t("phone")}
               />
             </label>
             <label className="text-sm font-medium text-slate-700">
-              Email address
+              {t("email")}
               <input
                 type="email"
                 value={email}
                 readOnly
                 disabled
                 className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-slate-100 px-3 text-sm text-slate-500 cursor-not-allowed"
-                placeholder="Email"
+                placeholder={t("email")}
               />
             </label>
             <label className="text-sm font-medium text-slate-700">
-              City of residence
+              {t("city")}
               <Autocomplete
                 value={residenceCity}
                 options={ISRAELI_CITIES}
                 onChange={setResidenceCity}
-                placeholder="Type to search city"
-                aria-label="City of residence"
+                placeholder={t("citySearchPlaceholder")}
+                aria-label={t("city")}
                 dir="rtl"
               />
             </label>
@@ -1074,113 +1074,109 @@ export default function CandidateProfilePage() {
         </section>
 
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-slate-900">Where and how you want to work</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Job region, agent type, availability, employment scope and type, lead origin.
-          </p>
+          <h2 className="text-base font-semibold text-slate-900">{t("workSectionTitle")}</h2>
+          <p className="mt-1 text-sm text-slate-600">{t("workSectionHint")}</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <MultiSelect
-              label="Job Region"
+              label={t("jobRegion")}
               value={criteria.geographicFocus}
               options={JOB_REGION_OPTIONS}
               onChange={(value) => {
                 if (value.length <= 2) {
                   setCriteria((prev) => ({ ...prev, geographicFocus: value }));
                 } else {
-                  toast.error("You can select up to 2 job regions.");
+                  toast.error(t("jobRegionMaxToast"));
                 }
               }}
-              placeholder="Select up to 2 regions"
+              placeholder={t("jobRegionPlaceholder")}
             />
             <MultiSelect
-              label="Sales Agent Type"
+              label={t("salesAgentType")}
               value={criteria.agentTypes}
               options={SALES_INTERACTION_FORMAT_OPTIONS}
               onChange={(value) => setCriteria((prev) => ({ ...prev, agentTypes: value }))}
-              placeholder="Select agent types"
+              placeholder={t("salesAgentPlaceholder")}
             />
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">Availability to Start Work</label>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("availability")}</label>
               <ProfileSelect
                 value={availability}
                 options={AVAILABILITY_OPTIONS}
                 onChange={setAvailability}
-                placeholder="Select"
-                aria-label="Availability to start work"
+                placeholder={t("select")}
+                aria-label={t("availability")}
               />
             </div>
             <MultiSelect
-              label="Employment Scope"
+              label={t("employmentScope")}
               value={criteria.employmentScope}
               options={EMPLOYMENT_SCOPE_OPTIONS}
               onChange={(value) => setCriteria((prev) => ({ ...prev, employmentScope: value }))}
-              placeholder="Select employment scope"
+              placeholder={t("employmentScopePh")}
             />
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">Employment Type</label>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("employmentType")}</label>
               <ProfileSelect
                 value={criteria.employmentType}
                 options={EMPLOYMENT_TYPE_OPTIONS}
                 onChange={(value) =>
                   setCriteria((prev) => ({ ...prev, employmentType: value }))
                 }
-                placeholder="Select"
-                aria-label="Employment type"
+                placeholder={t("select")}
+                aria-label={t("employmentType")}
               />
             </div>
             <MultiSelect
-              label="Lead Origin / Lead Type(s)"
+              label={t("leadOrigin")}
               value={criteria.leadOrigins}
               options={LEAD_ORIGIN_OPTIONS}
               onChange={(value) => setCriteria((prev) => ({ ...prev, leadOrigins: value }))}
-              placeholder="Select lead types"
+              placeholder={t("leadOriginPh")}
             />
           </div>
         </section>
 
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-slate-900">Compensation and benefits</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Salary expectations, languages, and preferred benefits or perks.
-          </p>
+          <h2 className="text-base font-semibold text-slate-900">{t("compensationSection")}</h2>
+          <p className="mt-1 text-sm text-slate-600">{t("compensationHint")}</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">
-              Base Salary Expectation (Min)
+              {t("baseSalaryMin")}
               <input
                 value={criteria.baseSalary}
                 onChange={(event) =>
                   setCriteria((prev) => ({ ...prev, baseSalary: event.target.value }))
                 }
                 className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                placeholder="e.g. 12000"
+                placeholder={t("placeholderSalaryExample")}
                 inputMode="numeric"
               />
             </label>
             <label className="text-sm font-medium text-slate-700">
-              Total Compensation Expectation (Min)
+              {t("totalCompMin")}
               <input
                 value={criteria.totalSalary}
                 onChange={(event) =>
                   setCriteria((prev) => ({ ...prev, totalSalary: event.target.value }))
                 }
                 className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                placeholder="e.g. 18000"
+                placeholder={t("placeholderSalaryExample")}
                 inputMode="numeric"
               />
             </label>
             <MultiSelect
-              label="Languages"
+              label={t("languages")}
               value={criteria.languages}
               options={LANGUAGE_OPTIONS}
               onChange={(value) => setCriteria((prev) => ({ ...prev, languages: value }))}
-              placeholder="Select languages"
+              placeholder={t("languagesPh")}
             />
             <MultiSelect
-              label="Benefits / Perks (Candidate Preferences)"
+              label={t("benefitsPerks")}
               value={candidateBenefitsPerks}
               options={CANDIDATE_BENEFITS_PERKS_OPTIONS}
               onChange={setCandidateBenefitsPerks}
-              placeholder="Select benefits/perks"
+              placeholder={t("benefitsPerksPh")}
             />
           </div>
         </section>
@@ -1188,28 +1184,25 @@ export default function CandidateProfilePage() {
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Employment history</h2>
+              <h2 className="text-base font-semibold text-slate-900">{t("employmentHistoryTitle")}</h2>
               <p className="mt-1 text-sm text-slate-600">
-                These entries calculate your experience bracket and customer types. Up to{" "}
-                {MAX_CANDIDATE_EMPLOYMENT_HISTORY} recent roles, listed most recent first.
+                {t("employmentHistoryHint", { max: MAX_CANDIDATE_EMPLOYMENT_HISTORY })}
               </p>
             </div>
             {historyLoading ? (
-              <span className="text-xs font-medium text-slate-500">Loading history...</span>
+              <span className="text-xs font-medium text-slate-500">{t("loadingHistory")}</span>
             ) : (
               <button
                 type="button"
                 disabled={historyEntries.length >= MAX_CANDIDATE_EMPLOYMENT_HISTORY}
                 title={
                   historyEntries.length >= MAX_CANDIDATE_EMPLOYMENT_HISTORY
-                    ? `Maximum ${MAX_CANDIDATE_EMPLOYMENT_HISTORY} entries`
+                    ? t("maxEntriesTitle", { max: MAX_CANDIDATE_EMPLOYMENT_HISTORY })
                     : undefined
                 }
                 onClick={() => {
                   if (historyEntries.length >= MAX_CANDIDATE_EMPLOYMENT_HISTORY) {
-                    toast.error(
-                      `You can add up to ${MAX_CANDIDATE_EMPLOYMENT_HISTORY} employment history entries.`,
-                    );
+                    toast.error(t("maxEntriesToast", { max: MAX_CANDIDATE_EMPLOYMENT_HISTORY }));
                     return;
                   }
                   setEditingHistoryId(null);
@@ -1218,7 +1211,7 @@ export default function CandidateProfilePage() {
                 }}
                 className="rounded-xl border border-[#2146f5] bg-white px-4 py-2 text-sm font-semibold text-[#2146f5] hover:bg-[#F6F8FC] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Add employment history
+                {t("addHistory")}
               </button>
             )}
           </div>
@@ -1237,10 +1230,9 @@ export default function CandidateProfilePage() {
                 aria-describedby="current-employer-anonymous-help"
               />
               <span className="text-sm text-slate-700">
-                <span className="font-medium text-slate-900">Hide my current employer from recruiters</span>
+                <span className="font-medium text-slate-900">{t("hideEmployer")}</span>
                 <span id="current-employer-anonymous-help" className="mt-1 block text-slate-600">
-                  Recruiters still see your first name, but your last name, phone, and current employer
-                  company are shown as asterisks matching the length of each value.
+                  {t("hideEmployerHelp")}
                 </span>
               </span>
             </label>
@@ -1266,13 +1258,13 @@ export default function CandidateProfilePage() {
               >
                 <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
                   <h3 id="history-modal-title" className="text-lg font-semibold text-slate-900">
-                    {editingHistoryId ? "Edit entry" : "Add employment history"}
+                    {editingHistoryId ? t("historyModalEdit") : t("historyModalAdd")}
                   </h3>
                   <button
                     type="button"
                     onClick={closeHistoryModal}
                     className="rounded-full p-1 text-slate-500 hover:bg-slate-100 cursor-pointer"
-                    aria-label="Close"
+                    aria-label={t("close")}
                   >
                     <X className="h-5 w-5" />
                   </button>
@@ -1285,7 +1277,7 @@ export default function CandidateProfilePage() {
                   <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
                     <div className="grid gap-4 sm:grid-cols-2">
                       <label className="text-sm font-medium text-slate-700">
-                        Job Title
+                        {t("jobTitle")}
                         <input
                           {...historyFormik.getFieldProps("roleTitle")}
                           className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.roleTitle && historyFormik.errors.roleTitle
@@ -1298,7 +1290,7 @@ export default function CandidateProfilePage() {
                         ) : null}
                       </label>
                       <label className="text-sm font-medium text-slate-700">
-                        Company name
+                        {t("companyName")}
                         <input
                           {...historyFormik.getFieldProps("companyName")}
                           className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.companyName && historyFormik.errors.companyName
@@ -1311,7 +1303,7 @@ export default function CandidateProfilePage() {
                         ) : null}
                       </label>
                       <label className="text-sm font-medium text-slate-700 sm:col-span-2">
-                        Company sells
+                        {t("companySells")}
                         <input
                           {...historyFormik.getFieldProps("companySells")}
                           className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.companySells && historyFormik.errors.companySells
@@ -1324,7 +1316,7 @@ export default function CandidateProfilePage() {
                         ) : null}
                       </label>
                       <label className="text-sm font-medium text-slate-700">
-                        Average deal size
+                        {t("averageDealSize")}
                         <input
                           {...historyFormik.getFieldProps("averageDealSize")}
                           className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.averageDealSize && historyFormik.errors.averageDealSize
@@ -1338,7 +1330,7 @@ export default function CandidateProfilePage() {
                       </label>
                       <div>
                         <MultiSelect
-                          label="Sales interaction format"
+                          label={t("salesInteractionFormat")}
                           value={parseMultiSelect(historyFormik.values.salesInteractionFormat)}
                           options={SALES_INTERACTION_FORMAT_OPTIONS}
                           onChange={(value) => {
@@ -1350,7 +1342,7 @@ export default function CandidateProfilePage() {
                             // Do not re-validate with stale state.values (Formik quirk); setFieldValue already validated with merged values
                             void historyFormik.setFieldTouched("salesInteractionFormat", true, false);
                           }}
-                          placeholder="Select formats"
+                          placeholder={t("selectFormats")}
                           error={
                             !!(historyFormik.touched.salesInteractionFormat &&
                               historyFormik.errors.salesInteractionFormat)
@@ -1365,14 +1357,14 @@ export default function CandidateProfilePage() {
                       </div>
                       <div>
                         <MultiSelect
-                          label="Lead origin"
+                          label={t("leadOriginField")}
                           value={parseMultiSelect(historyFormik.values.leadOrigin)}
                           options={LEAD_ORIGIN_OPTIONS}
                           onChange={(value) => {
                             void historyFormik.setFieldValue("leadOrigin", serializeMultiSelect(value), true);
                             void historyFormik.setFieldTouched("leadOrigin", true, false);
                           }}
-                          placeholder="Select lead origins"
+                          placeholder={t("selectLeadOrigins")}
                           error={!!(historyFormik.touched.leadOrigin && historyFormik.errors.leadOrigin)}
                         />
                         {historyFormik.touched.leadOrigin && historyFormik.errors.leadOrigin ? (
@@ -1381,14 +1373,14 @@ export default function CandidateProfilePage() {
                       </div>
                       <div>
                         <MultiSelect
-                          label="Customer types"
+                          label={t("customerTypes")}
                           value={historyFormik.values.customerTypes}
                           options={CUSTOMER_TYPE_OPTIONS}
                           onChange={(value) => {
                             void historyFormik.setFieldValue("customerTypes", value, true);
                             void historyFormik.setFieldTouched("customerTypes", true, false);
                           }}
-                          placeholder="Select customer types"
+                          placeholder={t("selectCustomerTypes")}
                           error={
                             !!(historyFormik.touched.customerTypes && historyFormik.errors.customerTypes)
                           }
@@ -1400,7 +1392,7 @@ export default function CandidateProfilePage() {
                       <div className="grid gap-4 sm:grid-cols-2 sm:col-span-2">
                         <div>
                           <MonthYearPicker
-                            label="Employment start"
+                            label={t("employmentStart")}
                             monthValue={historyFormik.values.startMonth}
                             yearValue={historyFormik.values.startYear}
                             onChange={(month, year) => {
@@ -1415,7 +1407,7 @@ export default function CandidateProfilePage() {
                               void historyFormik.setFieldTouched("startMonth", true, false);
                               void historyFormik.setFieldTouched("startYear", true, false);
                             }}
-                            aria-label="Employment start month and year"
+                            aria-label={t("employmentStart")}
                             error={
                               !!(historyFormik.errors.startMonth &&
                                 (historyFormik.touched.startMonth || historyFormik.touched.startYear))
@@ -1428,7 +1420,7 @@ export default function CandidateProfilePage() {
                         </div>
                         <div>
                           <MonthYearPicker
-                            label="Employment end"
+                            label={t("employmentEnd")}
                             monthValue={historyFormik.values.endMonth}
                             yearValue={historyFormik.values.endYear}
                             onChange={(month, year) => {
@@ -1445,9 +1437,9 @@ export default function CandidateProfilePage() {
                             }}
                             disabled={historyFormik.values.isCurrent}
                             placeholder={
-                              historyFormik.values.isCurrent ? "Present" : "Select month & year"
+                              historyFormik.values.isCurrent ? t("present") : t("selectMonthYear")
                             }
-                            aria-label="Employment end month and year"
+                            aria-label={t("employmentEnd")}
                             error={
                               !!(
                                 !historyFormik.values.isCurrent &&
@@ -1491,7 +1483,7 @@ export default function CandidateProfilePage() {
                           <Check className="h-3 w-3 stroke-[2.5]" />
                         </span>
                         <span className="text-sm font-medium text-slate-700">
-                          Currently employed in this role
+                          {t("currentlyEmployed")}
                         </span>
                       </label>
                     </div>
@@ -1502,13 +1494,13 @@ export default function CandidateProfilePage() {
                       onClick={closeHistoryModal}
                       className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
                     >
-                      Cancel
+                      {t("cancel")}
                     </button>
                     <button
                       type="submit"
                       className="rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1a3bda] cursor-pointer"
                     >
-                      {editingHistoryId ? "Update entry" : "Add entry"}
+                      {editingHistoryId ? t("updateEntry") : t("addEntry")}
                     </button>
                   </div>
                 </form>
@@ -1537,10 +1529,10 @@ export default function CandidateProfilePage() {
                     <Trash2 className="h-8 w-8 text-white" />
                   </div>
                   <h2 id="delete-history-confirm-title" className="mt-4 text-center text-lg font-semibold">
-                    Are You Sure You Want To Delete This Employment History Entry?
+                    {t("deleteConfirmTitle")}
                   </h2>
                   <p className="mt-2 text-center text-sm text-slate-600">
-                    This action cannot be undone.
+                    {t("deleteConfirmBody")}
                   </p>
                 </div>
                 <div className="mt-6 flex items-center justify-center gap-3">
@@ -1549,14 +1541,14 @@ export default function CandidateProfilePage() {
                     onClick={closeDeleteHistoryConfirm}
                     className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-600 cursor-pointer"
                   >
-                    Cancel
+                    {t("cancel")}
                   </button>
                   <button
                     type="button"
                     onClick={confirmDeleteHistoryEntry}
                     className="inline-flex min-w-[90px] min-h-[40px] items-center justify-center rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white cursor-pointer"
                   >
-                    Delete
+                    {t("delete")}
                   </button>
                 </div>
               </div>
@@ -1566,7 +1558,7 @@ export default function CandidateProfilePage() {
           <div className="mt-6">
             {sortedHistoryEntries.length === 0 ? (
               <div className="mt-3 rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3 text-sm text-slate-600">
-                No employment history entries yet.
+                {t("noHistoryYet")}
               </div>
             ) : (
               <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white" dir="rtl">
@@ -1590,8 +1582,8 @@ export default function CandidateProfilePage() {
                                 setHistoryModalOpen(true);
                               }}
                               className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#2146f5] transition-colors hover:bg-[#2146f5]/10"
-                              aria-label="Edit entry"
-                              title="Edit entry"
+                              aria-label={t("editEntry")}
+                              title={t("editEntry")}
                             >
                               <FileEdit className="h-4 w-4" />
                             </button>
@@ -1599,8 +1591,8 @@ export default function CandidateProfilePage() {
                               type="button"
                               onClick={() => openDeleteHistoryConfirm(entry.id)}
                               className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-red-500 transition-colors hover:bg-red-50"
-                              aria-label="Delete entry"
-                              title="Delete entry"
+                              aria-label={t("deleteEntry")}
+                              title={t("deleteEntry")}
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -1619,11 +1611,11 @@ export default function CandidateProfilePage() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-3">
               <span className="inline-flex items-center rounded-full border border-[#2146f5]/20 bg-white px-3 py-1 text-xs font-semibold text-[#2146f5]">
-                Candidate exclusive
+                {t("exclusiveBadge")}
               </span>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-base font-semibold text-slate-900">Professional Sales Assessment</p>
+                  <p className="text-base font-semibold text-slate-900">{t("assessmentTitle")}</p>
                   <span
                     className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${assessmentStatusBadge.className}`}
                   >
@@ -1631,8 +1623,8 @@ export default function CandidateProfilePage() {
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-slate-600">
-                  Take this assessment from your profile to verify your sales capability. <br />
-                  Passing the assessment unlocks the Blue Badge on your candidate profile.
+                  {t("assessmentIntro")} <br />
+                  {t("assessmentBadgeBlue")}
                 </p>
               </div>
             </div>
@@ -1649,15 +1641,15 @@ export default function CandidateProfilePage() {
                   : "cursor-pointer bg-[#2146f5] hover:bg-[#1b39c7]"
                   }`}
               >
-                Start assessment
+                {t("startAssessment")}
               </button>
             ) : null}
           </div>
           <div className="mt-4">
             <div className="rounded-xl border border-[#2146f5]/20 bg-white/90 px-3 py-2 text-xs font-medium text-slate-700">
               {assessmentCooldownActive
-                ? `Available again in: ${assessmentRemainingLabel}`
-                : "Availability: Once every 3 months"}
+                ? t("cooldownLine", { label: assessmentRemainingLabel })
+                : t("availabilityEvery3")}
             </div>
           </div>
           {assessmentScores != null &&
@@ -1674,7 +1666,7 @@ export default function CandidateProfilePage() {
                   }`}
               >
                 <span className="text-sm font-semibold text-slate-900">
-                  {assessmentBreakdownOpen ? "Hide skill breakdown" : "View skill breakdown"}
+                  {assessmentBreakdownOpen ? t("hideBreakdown") : t("viewBreakdown")}
                 </span>
                 <ChevronDown
                   className={`h-5 w-5 shrink-0 text-slate-600 transition-transform duration-300 ease-out motion-reduce:transition-none ${assessmentBreakdownOpen ? "rotate-180" : ""}`}
@@ -1695,8 +1687,7 @@ export default function CandidateProfilePage() {
                     className="bg-slate-50/30 px-5 pb-5 pt-4 text-right"
                   >
                     <p className="text-xs text-slate-600">
-                      Same nine dimensions as on the assessment page. Passing requires at least {passingAveragePercent}%
-                      average across these scores.
+                      {t("breakdownHint", { percent: passingAveragePercent })}
                     </p>
                     <SalesAssessmentScoresBreakdown
                       variant={assessmentStatus === "PASSED" ? "passed" : "failed"}
@@ -1722,7 +1713,7 @@ export default function CandidateProfilePage() {
             {saving ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
             ) : (
-              "Save updates"
+              t("saveUpdates")
             )}
           </button>
         </div>
@@ -1741,9 +1732,12 @@ export default function CandidateProfilePage() {
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-xl font-semibold leading-tight text-slate-900">Complete your profile checklist</p>
+                <p className="text-xl font-semibold leading-tight text-slate-900">{t("checklistTitle")}</p>
                 <p className="mt-1 text-xs font-medium text-slate-500">
-                  {candidateChecklistCompletedCount}/{candidateChecklistItems.length} completed
+                  {t("checklistProgress", {
+                    done: candidateChecklistCompletedCount,
+                    total: candidateChecklistItems.length,
+                  })}
                 </p>
               </div>
               <button

@@ -1,6 +1,25 @@
-import { ArrowRight, Eye, FileText, MessageSquare, Phone, User } from "lucide-react";
+"use client";
 
-function MatchProgressBar({ match }: { match: number }) {
+import { useMemo } from "react";
+import { useTranslations } from "next-intl";
+import { ArrowRight, Eye, FileText, MessageSquare, Phone } from "lucide-react";
+
+import { type EmployerAgentType } from "./ads-types";
+import {
+  type EmployerCandidateRow,
+  type EmployerCandidateStage,
+} from "./EmployerCandidatesTable";
+
+const AGENT_MSG_KEY: Record<EmployerAgentType, `agents.${EmployerAgentType}`> = {
+  phone: "agents.phone",
+  frontline: "agents.frontline",
+  hybrid: "agents.hybrid",
+  field: "agents.field",
+  retail_floor: "agents.retail_floor",
+  manager: "agents.manager",
+};
+
+function MatchProgressBar({ match, label }: { match: number; label: string }) {
   const matchPercent = Math.max(0, Math.min(100, match));
   const circlePosition = matchPercent;
 
@@ -22,38 +41,30 @@ function MatchProgressBar({ match }: { match: number }) {
           className="absolute left-0 top-0 h-full bg-[#FFB561] rounded-full"
           style={{
             left: "calc(33.33% + 2px)",
-            width: "calc(33.33% - 4px)"
+            width: "calc(33.33% - 4px)",
           }}
         />
         <div
           className="absolute left-0 top-0 h-full bg-[#02A391] rounded-full"
           style={{
             left: "calc(66.66% + 2px)",
-            width: "calc(33.34% - 2px)"
+            width: "calc(33.34% - 2px)",
           }}
         />
         <div
           className="absolute top-1/2 -translate-y-1/2 h-4 w-4 rounded-full bg-white border-2 shadow-md transition-all duration-300 z-10"
           style={{
             left: `calc(${circlePosition}% - 10px)`,
-            borderColor: borderColor
+            borderColor: borderColor,
           }}
         />
       </div>
-      <div className="mt-2 flex justify-end">
-        <span className="text-sm font-semibold text-slate-900">
-          {matchPercent}% Match
-        </span>
+      <div className="mt-2 w-full text-right">
+        <span className="text-sm font-semibold text-slate-900">{label}</span>
       </div>
     </div>
   );
 }
-
-import { type EmployerAgentType, AGENT_LABELS } from "./ads-types";
-import {
-  type EmployerCandidateRow,
-  type EmployerCandidateStage,
-} from "./EmployerCandidatesTable";
 
 type EmployerCandidatesGridProps = {
   candidates: EmployerCandidateRow[];
@@ -65,19 +76,12 @@ type EmployerCandidatesGridProps = {
   processingMessageId?: string | null;
 };
 
-const stageUi: Record<EmployerCandidateStage, { label: string; className: string }> = {
-  new: { label: "New", className: "bg-[#EEF1FF] text-[#5C6CF6]" },
-  contacted: { label: "Contacted", className: "bg-[#E8F7F5] text-[#12B29C]" },
-  interview: { label: "Interview", className: "bg-[#FFF4DE] text-[#A26A0A]" },
-  hired: { label: "Hired", className: "bg-[#E7F8EA] text-[#3B8A4B]" },
+const stageClassName: Record<EmployerCandidateStage, string> = {
+  new: "bg-[#EEF1FF] text-[#5C6CF6]",
+  contacted: "bg-[#E8F7F5] text-[#12B29C]",
+  interview: "bg-[#FFF4DE] text-[#A26A0A]",
+  hired: "bg-[#E7F8EA] text-[#3B8A4B]",
 };
-
-function nextLabel(stage: EmployerCandidateStage): string {
-  if (stage === "new") return "Move to Contacted";
-  if (stage === "contacted") return "Move to Interview";
-  if (stage === "interview") return "Mark as Hired";
-  return "Completed";
-}
 
 function CandidateCardSkeleton() {
   return (
@@ -138,14 +142,37 @@ function CandidateCard({
   onViewJob: (jobId: string) => void;
   processingMessageId?: string | null;
 }) {
+  const t = useTranslations("employerCandidates");
+  const tAds = useTranslations("employerAds");
+
+  const stageLabels = useMemo(
+    () =>
+      ({
+        new: t("cardStageNew"),
+        contacted: t("cardStageContacted"),
+        interview: t("cardStageInterview"),
+        hired: t("cardStageHired"),
+      }) satisfies Record<EmployerCandidateStage, string>,
+    [t],
+  );
+
   const isProcessing = processingMessageId === candidate.id;
   const hasConversation = candidate.hasConversation ?? false;
-  const stage = stageUi[candidate.stage];
+  const stageLabel = stageLabels[candidate.stage];
+  const stageClass = stageClassName[candidate.stage];
   const initials = getInitials(candidate.fullName);
+  const advanceLabel =
+    candidate.stage === "new"
+      ? t("moveToContacted")
+      : candidate.stage === "contacted"
+        ? t("moveToInterview")
+        : candidate.stage === "interview"
+          ? t("markAsHired")
+          : t("completed");
+  const matchLabel = t("matchPercent", { percent: candidate.fitPercent });
 
   return (
     <div className="group relative rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-shadow hover:shadow-[0_18px_40px_rgba(15,23,42,0.1)] overflow-hidden">
-      {/* Hover overlay with action buttons */}
       <div className="absolute inset-0 bg-slate-100/20 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity duration-200 rounded-2xl z-10 flex items-center justify-center gap-3">
         <div className="relative group/btn">
           <button
@@ -153,16 +180,16 @@ function CandidateCard({
             onClick={() => onMessage(candidate.id)}
             disabled={isProcessing || hasConversation}
             className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing || hasConversation
-              ? "opacity-50 cursor-not-allowed"
-              : "hover:bg-slate-50 cursor-pointer"
+                ? "opacity-50 cursor-not-allowed"
+                : "hover:bg-slate-50 cursor-pointer"
               }`}
-            aria-label="Message candidate"
+            aria-label={t("messageCandidate")}
           >
             <MessageSquare className="h-4 w-4" />
           </button>
           {!isProcessing && !hasConversation ? (
             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
-              Message
+              {t("messageTooltip")}
               <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
             </div>
           ) : null}
@@ -173,16 +200,16 @@ function CandidateCard({
             onClick={() => onAdvanceStage(candidate.id)}
             disabled={candidate.stage === "hired" || isProcessing}
             className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-[#2146f5] shadow-md transition-colors ${candidate.stage === "hired" || isProcessing
-              ? "opacity-50 cursor-not-allowed"
-              : "hover:bg-blue-50 cursor-pointer"
+                ? "opacity-50 cursor-not-allowed"
+                : "hover:bg-blue-50 cursor-pointer"
               }`}
-            aria-label={nextLabel(candidate.stage)}
+            aria-label={advanceLabel}
           >
             <ArrowRight className="h-4 w-4" />
           </button>
           {!isProcessing && candidate.stage !== "hired" ? (
             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
-              {nextLabel(candidate.stage)}
+              {advanceLabel}
               <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
             </div>
           ) : null}
@@ -193,17 +220,15 @@ function CandidateCard({
               type="button"
               onClick={() => onViewDetails(candidate.candidateId!)}
               disabled={isProcessing}
-              className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing
-                ? "opacity-50 cursor-not-allowed"
-                : "hover:bg-slate-50 cursor-pointer"
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing ? "opacity-50 cursor-not-allowed" : "hover:bg-slate-50 cursor-pointer"
                 }`}
-              aria-label="View details"
+              aria-label={t("viewDetails")}
             >
               <Eye className="h-4 w-4" />
             </button>
             {!isProcessing ? (
               <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
-                View Candidate Details
+                {t("viewCandidateDetailsTooltip")}
                 <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
               </div>
             ) : null}
@@ -215,17 +240,15 @@ function CandidateCard({
               type="button"
               onClick={() => onViewJob(candidate.jobId!)}
               disabled={isProcessing}
-              className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing
-                ? "opacity-50 cursor-not-allowed"
-                : "hover:bg-slate-50 cursor-pointer"
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing ? "opacity-50 cursor-not-allowed" : "hover:bg-slate-50 cursor-pointer"
                 }`}
-              aria-label="View job posting"
+              aria-label={t("viewJobPosting")}
             >
               <FileText className="h-4 w-4" />
             </button>
             {!isProcessing ? (
               <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
-                View Job Details
+                {t("viewJobDetailsTooltip")}
                 <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
               </div>
             ) : null}
@@ -233,19 +256,17 @@ function CandidateCard({
         ) : null}
       </div>
 
-      {/* Stage badge at top right */}
       <div className="flex items-center justify-end mb-3 gap-2">
         {candidate.rejected ? (
           <span className="rounded-full bg-rose-100 px-3 py-1.5 text-xs font-semibold text-rose-800 flex-shrink-0">
-            Rejected
+            {t("rejected")}
           </span>
         ) : null}
-        <span className={`rounded-full px-3 py-1.5 text-xs font-semibold flex-shrink-0 ${stage.className}`}>
-          {stage.label}
+        <span className={`rounded-full px-3 py-1.5 text-xs font-semibold flex-shrink-0 ${stageClass}`}>
+          {stageLabel}
         </span>
       </div>
 
-      {/* Candidate info */}
       <div className="flex items-start justify-between mb-3">
         <div className="flex-1 min-w-0">
           <p className="text-base font-semibold text-slate-900 truncate">{candidate.fullName}</p>
@@ -277,31 +298,26 @@ function CandidateCard({
         )}
       </div>
 
-      {/* Job posting info */}
       <div className="text-sm text-slate-700 mb-3">
         <p className="font-medium truncate">{candidate.postedFor}</p>
       </div>
 
-      {/* Agent type */}
       <div className="flex items-center gap-2 flex-wrap mb-4">
         <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-700">
           <Phone className="h-3.5 w-3.5 text-slate-500" />
-          {AGENT_LABELS[candidate.agentType]}
+          {tAds(AGENT_MSG_KEY[candidate.agentType])}
         </span>
       </div>
 
-      {/* Divider */}
       <div className="border-t border-slate-200 my-4" />
 
-      {/* Last activity */}
       <div className="text-xs text-slate-500 mb-4">
         <p>
-          <span className="font-medium">Last activity:</span> {candidate.lastActivity}
+          <span className="font-medium">{t("lastActivity")}</span> {candidate.lastActivity}
         </p>
       </div>
 
-      {/* Match progress bar */}
-      <MatchProgressBar match={candidate.fitPercent} />
+      <MatchProgressBar match={candidate.fitPercent} label={matchLabel} />
     </div>
   );
 }
@@ -315,9 +331,11 @@ export default function EmployerCandidatesGrid({
   onViewJob,
   processingMessageId,
 }: EmployerCandidatesGridProps) {
+  const t = useTranslations("employerCandidates");
+
   if (loading) {
     return (
-      <section className="px-6 py-6" dir="ltr">
+      <section className="px-6 py-6" dir="rtl">
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 8 }).map((_, index) => (
             <CandidateCardSkeleton key={index} />
@@ -329,19 +347,17 @@ export default function EmployerCandidatesGrid({
 
   if (candidates.length === 0) {
     return (
-      <section className="px-6 py-6" dir="ltr">
+      <section className="px-6 py-6" dir="rtl">
         <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-[0_18px_40px_rgba(15,23,42,0.05)]">
-          <p className="text-lg font-semibold text-slate-900">No candidates found</p>
-          <p className="mt-2 text-sm text-slate-600">
-            Candidates who apply to your job postings will appear here.
-          </p>
+          <p className="text-lg font-semibold text-slate-900">{t("emptyTitle")}</p>
+          <p className="mt-2 text-sm text-slate-600">{t("emptySubtitle")}</p>
         </div>
       </section>
     );
   }
 
   return (
-    <section className="px-6 py-6" dir="ltr">
+    <section className="px-6 py-6" dir="rtl">
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {candidates.map((candidate) => (
           <CandidateCard

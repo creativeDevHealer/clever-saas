@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { ArrowLeft, ChevronDown, ChevronRight, Search, Smile, User } from "lucide-react";
@@ -42,17 +43,10 @@ function getDateKey(iso: string): string {
   return iso.slice(0, 10);
 }
 
-function formatDateLabel(iso: string): string {
-  const d = new Date(iso);
-  const key = getDateKey(iso);
-  const today = getDateKey(new Date().toISOString());
-  const yesterday = getDateKey(new Date(Date.now() - 864e5).toISOString());
-  if (key === today) return "Today";
-  if (key === yesterday) return "Yesterday";
-  return new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" }).format(d);
-}
-
-function groupMessagesByDate(messages: ThreadMessage[]): { dateKey: string; label: string; messages: ThreadMessage[] }[] {
+function groupMessagesByDate(
+  messages: ThreadMessage[],
+  formatDateLabel: (iso: string) => string,
+): { dateKey: string; label: string; messages: ThreadMessage[] }[] {
   const byDate = new Map<string, ThreadMessage[]>();
   for (const m of messages) {
     const key = getDateKey(m.createdAt);
@@ -98,6 +92,8 @@ export default function EmployerMessagesPanel({
   messagesLoading = false,
   scrollToBottomTrigger = 0,
 }: EmployerMessagesPanelProps) {
+  const t = useTranslations("employerMessages");
+  const locale = useLocale();
   const activeThread = threads.find((thread) => thread.id === activeThreadId) ?? threads[0];
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
@@ -116,9 +112,26 @@ export default function EmployerMessagesPanel({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [showEmojiPicker]);
 
+  const formatDateLabel = useCallback(
+    (iso: string) => {
+      const d = new Date(iso);
+      const key = getDateKey(iso);
+      const today = getDateKey(new Date().toISOString());
+      const yesterday = getDateKey(new Date(Date.now() - 864e5).toISOString());
+      if (key === today) return t("today");
+      if (key === yesterday) return t("yesterday");
+      const intlLocale = locale === "he" ? "he-IL" : "en-US";
+      return new Intl.DateTimeFormat(intlLocale, { month: "long", day: "numeric" }).format(d);
+    },
+    [locale, t],
+  );
+
   const dateGroups = useMemo(
-    () => (activeThread?.messages.length ? groupMessagesByDate(activeThread.messages) : []),
-    [activeThread?.messages],
+    () =>
+      activeThread?.messages?.length
+        ? groupMessagesByDate(activeThread.messages, formatDateLabel)
+        : [],
+    [activeThread, formatDateLabel],
   );
 
   const toggleDateGroup = useCallback((dateKey: string) => {
@@ -139,7 +152,10 @@ export default function EmployerMessagesPanel({
   }, []);
 
   useEffect(() => {
-    if (scrollToBottomTrigger > 0) scrollToBottom("smooth");
+    if (scrollToBottomTrigger > 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- scrollToBottom updates scroll + visibility after send
+      scrollToBottom("smooth");
+    }
   }, [scrollToBottomTrigger, scrollToBottom]);
 
   const checkAtBottom = useCallback(() => {
@@ -168,14 +184,16 @@ export default function EmployerMessagesPanel({
       <div className="grid flex-1 min-h-0 gap-6 lg:grid-cols-[320px_1fr]">
         <aside className="flex min-h-0 flex-col rounded-2xl border border-[#E6ECFF] bg-white shadow-[0_20px_50px_rgba(15,23,42,0.05)]" dir="rtl">
           <div className="border-b border-[#EEF2FF] px-5 py-4">
-            <p className="text-sm font-semibold text-slate-800">Threads {threads.length}</p>
+            <p className="text-sm font-semibold text-slate-800">
+              {t("threadsSidebar", { count: threads.length })}
+            </p>
             <div className="relative mt-4">
               <Search className="absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 value={threadSearch}
                 onChange={(event) => onSearchThread(event.target.value)}
                 className="w-full rounded-full border border-[#E2E8FF] bg-[#F7F9FF] py-2 pl-4 pr-10 text-sm text-slate-600 placeholder:text-slate-400 focus:outline-none"
-                placeholder="...Search messages"
+                placeholder={t("searchPlaceholder")}
                 dir="rtl"
               />
             </div>
@@ -267,10 +285,10 @@ export default function EmployerMessagesPanel({
                       )
                     }
                     className="flex items-center gap-2 rounded-xl border border-[#E2E8FF] bg-[#F7F9FF] px-3 py-2 text-xs font-medium text-slate-700 hover:bg-[#EEF2FF] cursor-pointer"
-                    aria-label="View candidate profile"
+                    aria-label={t("viewCandidateProfileAria")}
                   >
                     <User className="h-4 w-4 text-[#2146f5]" />
-                    View Candidate Profile
+                    {t("viewCandidateProfile")}
                   </button>
                 ) : null}
               </div>
@@ -362,7 +380,7 @@ export default function EmployerMessagesPanel({
                     type="button"
                     onClick={() => scrollToBottom("smooth")}
                     className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full bg-white/95 text-slate-600 shadow-md border border-slate-200 hover:bg-slate-50 cursor-pointer h-9 w-9"
-                    aria-label="Scroll to bottom"
+                    aria-label={t("scrollToBottom")}
                   >
                     <ChevronDown className="h-5 w-5" />
                   </button>
@@ -415,14 +433,14 @@ export default function EmployerMessagesPanel({
                   }
                 }}
                 className="w-full rounded-full border border-[#E2E8FF] bg-[#F7F9FF] py-3 pl-12 pr-11 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
-                placeholder="...Type message"
+                placeholder={t("inputPlaceholder")}
               />
               <div ref={emojiPickerContainerRef} className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setShowEmojiPicker((prev) => !prev)}
                   className={`flex h-8 w-8 items-center justify-center rounded-full cursor-pointer ${showEmojiPicker ? "bg-[#E2E8FF] text-[#2146f5]" : "text-slate-500 hover:bg-slate-100"}`}
-                  aria-label="Pick an emoji"
+                  aria-label={t("pickEmoji")}
                   aria-expanded={showEmojiPicker}
                 >
                   <Smile className="h-5 w-5" />
@@ -442,7 +460,7 @@ export default function EmployerMessagesPanel({
                 <button
                   className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2146f5] text-white cursor-pointer"
                   type="submit"
-                  aria-label="Send message"
+                  aria-label={t("sendMessage")}
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </button>

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { AlertCircle, Check, ChevronDown, Loader2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -100,6 +101,7 @@ function MultiSelect({ value, options, onChange, placeholder = "Select" }: Multi
 }
 
 export default function CandidateOnboardingStepThreePage() {
+  const t = useTranslations("onboarding");
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -109,6 +111,31 @@ export default function CandidateOnboardingStepThreePage() {
   const [employmentScope, setEmploymentScope] = useState<string[]>([]);
   const [baseSalary, setBaseSalary] = useState("");
   const [totalSalary, setTotalSalary] = useState("");
+
+  const jobRegionOptions = useMemo(
+    () =>
+      JOB_REGION_OPTIONS.map((o) => ({
+        value: o.value,
+        label: t(`matching.jobRegion.${o.value}` as Parameters<typeof t>[0]),
+      })),
+    [t],
+  );
+  const salesFormatOptions = useMemo(
+    () =>
+      SALES_INTERACTION_FORMAT_OPTIONS.map((o) => ({
+        value: o.value,
+        label: t(`matching.salesFormat.${o.value}` as Parameters<typeof t>[0]),
+      })),
+    [t],
+  );
+  const employmentScopeOptions = useMemo(
+    () =>
+      EMPLOYMENT_SCOPE_OPTIONS.map((o) => ({
+        value: o.value,
+        label: t(`matching.employmentScope.${o.value}` as Parameters<typeof t>[0]),
+      })),
+    [t],
+  );
 
   useEffect(() => {
     let active = true;
@@ -133,7 +160,7 @@ export default function CandidateOnboardingStepThreePage() {
           return;
         }
         if (!response.ok || !payload.candidate) {
-          setError(payload.error ?? "Failed to load onboarding data.");
+          setError(payload.error ?? t("common.errorLoad"));
           return;
         }
         const c = payload.candidate;
@@ -143,14 +170,14 @@ export default function CandidateOnboardingStepThreePage() {
         setBaseSalary(c.baseSalaryExpectation != null ? String(c.baseSalaryExpectation) : "");
         setTotalSalary(c.totalSalaryExpectation != null ? String(c.totalSalaryExpectation) : "");
       } catch {
-        if (active) setError("Unexpected network error while loading onboarding data.");
+        if (active) setError(t("common.errorNetworkLoad"));
       } finally {
         if (active) setLoading(false);
       }
     };
     void loadProfile();
     return () => { active = false; };
-  }, [router]);
+  }, [router, t]);
 
   const parseOptionalNumber = (value: string) => {
     const normalized = value.replace(/,/g, "").trim();
@@ -194,12 +221,12 @@ export default function CandidateOnboardingStepThreePage() {
         return;
       }
       if (!response.ok) {
-        setError(payload.error ?? "Failed to save step 3.");
+        setError(payload.error ?? t("common.errorSaveStep3"));
         return;
       }
       router.push("/onboarding/candidate/step-4");
     } catch {
-      setError("Unexpected network error while saving step 3.");
+      setError(t("common.errorNetworkSave"));
     } finally {
       setSaving(false);
     }
@@ -226,7 +253,7 @@ export default function CandidateOnboardingStepThreePage() {
             <Image
               loading="eager"
               src="/images/logo-black.svg"
-              alt="clever."
+              alt={t("common.logoAlt")}
               width={120}
               height={40}
               className="h-6 w-auto"
@@ -234,18 +261,22 @@ export default function CandidateOnboardingStepThreePage() {
           </div>
           <div className="mx-auto mt-8 w-full max-w-[760px]">
             <div className="flex items-center justify-between gap-4">
-              <p className="text-sm font-medium text-slate-600">Step 3 of 4</p>
-              <p className="text-sm font-medium text-slate-500">{stepsRemaining} steps remaining</p>
+              <p className="text-sm font-medium text-slate-600">
+                {t("common.stepProgress", { current: currentStep, total: totalSteps })}
+              </p>
+              <p className="text-sm font-medium text-slate-500">
+                {t("common.stepsRemaining", { count: stepsRemaining })}
+              </p>
             </div>
             <div className="mt-2 h-[6px] w-full rounded-full bg-slate-200">
               <div className="h-[6px] rounded-full bg-[#12C7B1] transition-[width]" style={{ width: progressPercent }} />
             </div>
           </div>
           <div className="mx-auto mt-8 w-full max-w-[760px] text-left">
-            <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">Step 3 - Work & compensation</p>
-            <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">How you want to work and earn</h1>
+            <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">{t("candidateStep3.kicker")}</p>
+            <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">{t("candidateStep3.title")}</h1>
             <p className="mt-3 text-sm leading-7 text-slate-600">
-              Job region, sales agent type, employment scope, and compensation expectations.
+              {t("candidateStep3.subtitle")}
             </p>
           </div>
           {error ? (
@@ -258,44 +289,54 @@ export default function CandidateOnboardingStepThreePage() {
               <div className="space-y-6">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <RequiredFieldLabel>Job Region</RequiredFieldLabel>
+                    <RequiredFieldLabel>{t("candidateStep3.jobRegion")}</RequiredFieldLabel>
                     <MultiSelect
                       value={jobRegion}
-                      options={JOB_REGION_OPTIONS}
+                      options={jobRegionOptions}
                       onChange={(next) => {
                         if (next.length <= 2) {
                           setJobRegion(next);
                         }
                       }}
-                      placeholder="Select up to 2 regions"
+                      placeholder={t("candidateStep3.placeholderRegions")}
                     />
                   </div>
                   <div>
-                    <RequiredFieldLabel>Sales Agent Type</RequiredFieldLabel>
-                    <MultiSelect value={agentTypes} options={SALES_INTERACTION_FORMAT_OPTIONS} onChange={setAgentTypes} placeholder="Select agent types" />
+                    <RequiredFieldLabel>{t("candidateStep3.salesAgentType")}</RequiredFieldLabel>
+                    <MultiSelect
+                      value={agentTypes}
+                      options={salesFormatOptions}
+                      onChange={setAgentTypes}
+                      placeholder={t("candidateStep3.placeholderAgent")}
+                    />
                   </div>
                   <div>
-                    <RequiredFieldLabel>Employment Scope</RequiredFieldLabel>
-                    <MultiSelect value={employmentScope} options={EMPLOYMENT_SCOPE_OPTIONS} onChange={setEmploymentScope} placeholder="Select employment scope" />
+                    <RequiredFieldLabel>{t("candidateStep3.employmentScope")}</RequiredFieldLabel>
+                    <MultiSelect
+                      value={employmentScope}
+                      options={employmentScopeOptions}
+                      onChange={setEmploymentScope}
+                      placeholder={t("candidateStep3.placeholderScope")}
+                    />
                   </div>
                   <div>
-                    <RequiredFieldLabel>Base Salary Expectation (Min)</RequiredFieldLabel>
+                    <RequiredFieldLabel>{t("candidateStep3.baseSalaryMin")}</RequiredFieldLabel>
                     <input
                       type="number"
                       value={baseSalary}
                       onChange={(e) => setBaseSalary(e.target.value)}
                       className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      placeholder="e.g. 12000"
+                      placeholder={t("candidateStep3.placeholderSalary")}
                     />
                   </div>
                   <div>
-                    <RequiredFieldLabel>Total Compensation Expectation (Min)</RequiredFieldLabel>
+                    <RequiredFieldLabel>{t("candidateStep3.totalCompMin")}</RequiredFieldLabel>
                     <input
                       type="number"
                       value={totalSalary}
                       onChange={(e) => setTotalSalary(e.target.value)}
                       className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      placeholder="e.g. 18000"
+                      placeholder={t("candidateStep3.placeholderTotal")}
                     />
                   </div>
                 </div>
@@ -307,7 +348,7 @@ export default function CandidateOnboardingStepThreePage() {
                     onClick={() => router.push("/onboarding/candidate/step-2")}
                     className="inline-flex items-center justify-center rounded-full border border-[#2146f5] px-10 py-3 text-sm font-semibold text-[#2146f5] cursor-pointer"
                   >
-                    Back
+                    {t("common.back")}
                   </button>
                   <button
                     type="button"
@@ -315,7 +356,7 @@ export default function CandidateOnboardingStepThreePage() {
                     onClick={handleContinue}
                     className={`inline-flex items-center justify-center rounded-full px-10 py-3 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 ${allRequiredComplete ? "bg-[#2146f5]" : "bg-slate-300 text-slate-600"}`}
                   >
-                    {saving ? "Saving..." : "Continue"}
+                    {saving ? t("common.saving") : t("common.continue")}
                   </button>
                 </div>
               </div>
@@ -327,8 +368,8 @@ export default function CandidateOnboardingStepThreePage() {
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
             <div className="w-full space-y-2">
-              <p className="text-[26px] font-semibold">Work & compensation</p>
-              <p className="text-base text-white/80">Region, agent type, scope, and salary expectations.</p>
+              <p className="text-[26px] font-semibold">{t("candidateStep3.asideTitle")}</p>
+              <p className="text-base text-white/80">{t("candidateStep3.asideBody")}</p>
             </div>
           </div>
         </aside>

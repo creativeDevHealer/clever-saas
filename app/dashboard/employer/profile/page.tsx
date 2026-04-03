@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Camera,
@@ -17,35 +18,37 @@ import { ProfileSelect } from "@/app/components/ProfileSelect";
 import { EmployerProfileSkeleton } from "@/app/components/ProfilePageSkeleton";
 import EmployerDashboardShell from "../components/EmployerDashboardShell";
 
-const INDUSTRY_OPTIONS = [
-  { value: "Software Engineering", label: "Software Engineering" },
-  { value: "Healthcare", label: "Healthcare" },
-  { value: "Finance & Banking", label: "Finance & Banking" },
-  { value: "Retail", label: "Retail" },
-  { value: "Manufacturing", label: "Manufacturing" },
-  { value: "Professional Services", label: "Professional Services" },
-  { value: "Media & Communications", label: "Media & Communications" },
-  { value: "Education", label: "Education" },
-  { value: "Real Estate", label: "Real Estate" },
-  { value: "Energy & Utilities", label: "Energy & Utilities" },
-  { value: "Transportation & Logistics", label: "Transportation & Logistics" },
-  { value: "Hospitality", label: "Hospitality" },
-  { value: "Construction", label: "Construction" },
-  { value: "Other", label: "Other" },
-];
+const INDUSTRY_META = [
+  { value: "Software Engineering", key: "softwareEngineering" },
+  { value: "Healthcare", key: "healthcare" },
+  { value: "Finance & Banking", key: "financeBanking" },
+  { value: "Retail", key: "retail" },
+  { value: "Manufacturing", key: "manufacturing" },
+  { value: "Professional Services", key: "professionalServices" },
+  { value: "Media & Communications", key: "mediaCommunications" },
+  { value: "Education", key: "education" },
+  { value: "Real Estate", key: "realEstate" },
+  { value: "Energy & Utilities", key: "energyUtilities" },
+  { value: "Transportation & Logistics", key: "transportationLogistics" },
+  { value: "Hospitality", key: "hospitality" },
+  { value: "Construction", key: "construction" },
+  { value: "Other", key: "other" },
+] as const;
 
-const COMPANY_SIZE_OPTIONS = [
-  { value: "1-10", label: "1-10 employees" },
-  { value: "11-50", label: "11-50 employees" },
-  { value: "51-200", label: "51-200 employees" },
-  { value: "201-500", label: "201-500 employees" },
-  { value: "501-1000", label: "501-1000 employees" },
-  { value: "1001+", label: "1001+ employees" },
-];
+const COMPANY_SIZE_META = [
+  { value: "1-10", key: "1to10" },
+  { value: "11-50", key: "11to50" },
+  { value: "51-200", key: "51to200" },
+  { value: "201-500", key: "201to500" },
+  { value: "501-1000", key: "501to1000" },
+  { value: "1001+", key: "1001plus" },
+] as const;
 
 const EMPLOYER_PROFILE_CHECKLIST_EXPANDED_KEY = "clever-employer-profile-checklist-expanded";
 
 export default function EmployerProfilePage() {
+  const t = useTranslations("employerProfile");
+  const locale = useLocale();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -89,6 +92,15 @@ export default function EmployerProfilePage() {
     billingAddress: string;
     contactName: string;
   } | null>(null);
+
+  const industryOptions = useMemo(
+    () => INDUSTRY_META.map(({ value, key }) => ({ value, label: t(`industry.${key}`) })),
+    [t],
+  );
+  const companySizeOptions = useMemo(
+    () => COMPANY_SIZE_META.map(({ value, key }) => ({ value, label: t(`companySize.${key}`) })),
+    [t],
+  );
 
   useEffect(() => {
     try {
@@ -146,7 +158,7 @@ export default function EmployerProfilePage() {
         }
 
         if (!response.ok || !payload.employer) {
-          setError(payload.error ?? "Failed to load profile.");
+          setError(payload.error ?? t("errorLoad"));
           return;
         }
 
@@ -183,7 +195,7 @@ export default function EmployerProfilePage() {
           contactName: employer.contactName ?? "",
         };
       } catch {
-        if (active) setError("Unexpected network error while loading profile.");
+        if (active) setError(t("errorNetworkLoad"));
       } finally {
         if (active) setLoading(false);
       }
@@ -191,14 +203,14 @@ export default function EmployerProfilePage() {
 
     void loadProfile();
     return () => { active = false; };
-  }, []);
+  }, [t]);
 
   const handleLogoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
     if (file.size > 5 * 1024 * 1024) {
-      toast.error("File size must be less than 5MB");
+      toast.error(t("toastLogoFileSize"));
       return;
     }
 
@@ -214,14 +226,14 @@ export default function EmployerProfilePage() {
 
       if (!response.ok) {
         const data = (await response.json()) as { error?: string };
-        throw new Error(data.error ?? "Upload failed");
+        throw new Error(data.error ?? t("toastUploadFailed"));
       }
 
       const data = (await response.json()) as { url: string };
       setLogoUrl(data.url);
-      toast.success("Company logo uploaded successfully");
+      toast.success(t("toastLogoUploadOk"));
     } catch {
-      toast.error("Failed to upload company logo");
+      toast.error(t("toastLogoUploadFail"));
     } finally {
       setUploadingLogo(false);
     }
@@ -237,11 +249,11 @@ export default function EmployerProfilePage() {
       const fileName = file.name.toLowerCase();
       const hasAllowedExtension = allowedExtensions.some((ext) => fileName.endsWith(ext));
       if (!hasAllowedExtension) {
-        toast.error(`Unsupported file type: ${file.name}`);
+        toast.error(t("toastUnsupportedFile", { name: file.name }));
         continue;
       }
       if (file.size > 10 * 1024 * 1024) {
-        toast.error(`File is too large: ${file.name}`);
+        toast.error(t("toastFileTooLarge", { name: file.name }));
         continue;
       }
       validFiles.push(file);
@@ -291,7 +303,7 @@ export default function EmployerProfilePage() {
       };
 
       if (!response.ok) {
-        throw new Error(data.error ?? "Upload failed");
+        throw new Error(data.error ?? t("toastUploadFailed"));
       }
 
       setCompanyRegistrationDocumentUrl(data.companyRegistrationDocumentUrl ?? companyRegistrationDocumentUrl);
@@ -302,11 +314,11 @@ export default function EmployerProfilePage() {
       setSelectedCompanyRegistrationFiles([]);
       toast.success(
         data.urls && data.urls.length > 1
-          ? `${data.urls.length} company documents uploaded`
-          : "Company document uploaded",
+          ? t("toastDocsUploadedPlural", { count: data.urls.length })
+          : t("toastDocUploaded"),
       );
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to upload document";
+      const message = err instanceof Error ? err.message : t("toastDocUploadFail");
       toast.error(message);
     } finally {
       setUploadingCompanyRegistrationDocument(false);
@@ -347,13 +359,13 @@ export default function EmployerProfilePage() {
       }
 
       if (!response.ok) {
-        setError(payload.error ?? "Failed to save profile.");
+        setError(payload.error ?? t("errorSave"));
         return;
       }
 
       setSaved(true);
       setTimeout(() => setSaved(false), 2200);
-      toast.success("Profile updated successfully");
+      toast.success(t("toastSaveOk"));
       initialSnapshotRef.current = {
         companyName: companyName.trim(),
         website: website.trim(),
@@ -368,7 +380,7 @@ export default function EmployerProfilePage() {
         contactName: contactName.trim(),
       };
     } catch {
-      setError("Unexpected network error while saving profile.");
+      setError(t("errorNetworkSave"));
     } finally {
       setSaving(false);
     }
@@ -405,20 +417,25 @@ export default function EmployerProfilePage() {
   ]);
 
   const allRequiredComplete = companyName.trim().length > 0 && logoUrl.trim().length > 0;
-  const companyRegistrationStatusUi: Record<
-    "NOT_SUBMITTED" | "PENDING" | "VERIFIED" | "REJECTED",
-    { label: string; className: string }
-  > = {
-    NOT_SUBMITTED: { label: "Not submitted", className: "bg-slate-100 text-slate-600" },
-    PENDING: { label: "Pending verification", className: "bg-amber-100 text-amber-700" },
-    VERIFIED: { label: "Verified", className: "bg-emerald-100 text-emerald-700" },
-    REJECTED: { label: "Rejected", className: "bg-red-100 text-red-700" },
-  };
+  const companyRegistrationStatusUi = useMemo<
+    Record<
+      "NOT_SUBMITTED" | "PENDING" | "VERIFIED" | "REJECTED",
+      { label: string; className: string }
+    >
+  >(
+    () => ({
+      NOT_SUBMITTED: { label: t("statusNotSubmitted"), className: "bg-slate-100 text-slate-600" },
+      PENDING: { label: t("statusPending"), className: "bg-amber-100 text-amber-700" },
+      VERIFIED: { label: t("statusVerified"), className: "bg-emerald-100 text-emerald-700" },
+      REJECTED: { label: t("statusRejected"), className: "bg-red-100 text-red-700" },
+    }),
+    [t],
+  );
   const submittedAtLabel = companyRegistrationSubmittedAt
-    ? new Date(companyRegistrationSubmittedAt).toLocaleDateString()
+    ? new Date(companyRegistrationSubmittedAt).toLocaleDateString(locale)
     : "-";
   const reviewedAtLabel = companyRegistrationReviewedAt
-    ? new Date(companyRegistrationReviewedAt).toLocaleDateString()
+    ? new Date(companyRegistrationReviewedAt).toLocaleDateString(locale)
     : "-";
   const uploadedCompanyRegistrationUrls = companyRegistrationDocumentUrl
     .split("\n")
@@ -432,10 +449,26 @@ export default function EmployerProfilePage() {
     businessIdValue.trim().length > 0;
   const employerChecklistItems = useMemo(
     () => [
-      { label: "Company profile", completed: employerOnboardingCompleted || allRequiredComplete },
-      { label: "Business & billing details", completed: employerBusinessBillingCompleted },
-      { label: "Company registration", completed: companyRegistrationStatus === "VERIFIED" },
-      { label: "Payment & Subscription", completed: subscriptionActive },
+      {
+        id: "companyProfile",
+        label: t("checklistCompanyProfile"),
+        completed: employerOnboardingCompleted || allRequiredComplete,
+      },
+      {
+        id: "businessBilling",
+        label: t("checklistBusinessBilling"),
+        completed: employerBusinessBillingCompleted,
+      },
+      {
+        id: "companyRegistration",
+        label: t("checklistCompanyRegistration"),
+        completed: companyRegistrationStatus === "VERIFIED",
+      },
+      {
+        id: "paymentSubscription",
+        label: t("checklistPaymentSubscription"),
+        completed: subscriptionActive,
+      },
     ],
     [
       allRequiredComplete,
@@ -443,6 +476,7 @@ export default function EmployerProfilePage() {
       employerBusinessBillingCompleted,
       employerOnboardingCompleted,
       subscriptionActive,
+      t,
     ],
   );
   const employerChecklistCompletedCount = employerChecklistItems.filter((item) => item.completed).length;
@@ -459,10 +493,8 @@ export default function EmployerProfilePage() {
     <EmployerDashboardShell>
       <div className="space-y-6 px-6 py-6 md:px-8 md:py-8" dir="rtl">
         <div className="text-right">
-          <h1 className="text-xl font-semibold text-slate-900">Profile</h1>
-          <p className="text-sm text-slate-600">
-            Update your company details, logo, and business & billing information.
-          </p>
+          <h1 className="text-xl font-semibold text-slate-900">{t("pageTitle")}</h1>
+          <p className="text-sm text-slate-600">{t("pageSubtitle")}</p>
         </div>
 
         {error ? (
@@ -472,10 +504,8 @@ export default function EmployerProfilePage() {
         ) : null}
 
         <section className="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="text-base font-semibold text-slate-900">Company profile</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            This information is shown to candidates on your job postings.
-          </p>
+          <h2 className="text-base font-semibold text-slate-900">{t("companySectionTitle")}</h2>
+          <p className="mt-1 text-sm text-slate-600">{t("companySectionHint")}</p>
 
           <div className="mt-4 flex flex-col items-center">
             <div className="relative group h-24 w-24">
@@ -494,7 +524,7 @@ export default function EmployerProfilePage() {
                 ) : logoUrl ? (
                   <img
                     src={logoUrl}
-                    alt="Company logo"
+                    alt={t("logoAlt")}
                     className="h-full w-full object-cover"
                     onError={(e) => {
                       (e.target as HTMLImageElement).src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Crect fill='%23e2e8f0' width='96' height='96'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2394a3b8' font-size='12'%3ELogo%3C/text%3E%3C/svg%3E";
@@ -502,7 +532,7 @@ export default function EmployerProfilePage() {
                   />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center">
-                    <span className="text-lg font-medium text-slate-400">Logo</span>
+                    <span className="text-lg font-medium text-slate-400">{t("logoPlaceholder")}</span>
                   </div>
                 )}
               </div>
@@ -527,116 +557,112 @@ export default function EmployerProfilePage() {
                 </button>
               )}
             </div>
-            <p className="mt-3 text-xs text-slate-500">PNG, JPG, GIF or WEBP (max. 5MB)</p>
+            <p className="mt-3 text-xs text-slate-500">{t("logoFormatsHint")}</p>
           </div>
 
           <div className="mt-6 grid gap-4 md:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">
-              Company name
+              {t("labelCompanyName")}
               <input
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
                 className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                placeholder="Company name"
+                placeholder={t("placeholderCompanyName")}
               />
             </label>
 
             <label className="text-sm font-medium text-slate-700">
-              Website
+              {t("labelWebsite")}
               <input
                 value={website}
                 onChange={(e) => setWebsite(e.target.value)}
                 className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                placeholder="https://..."
+                placeholder={t("placeholderWebsite")}
               />
             </label>
 
             <label className="text-sm font-medium text-slate-700">
-              Industry
+              {t("labelIndustry")}
               <ProfileSelect
                 value={industry}
-                options={INDUSTRY_OPTIONS}
+                options={industryOptions}
                 onChange={setIndustry}
-                placeholder="Select"
-                aria-label="Industry"
+                placeholder={t("placeholderSelect")}
+                aria-label={t("ariaIndustry")}
               />
             </label>
 
             <label className="text-sm font-medium text-slate-700">
-              Company size
+              {t("labelCompanySize")}
               <ProfileSelect
                 value={companySize}
-                options={COMPANY_SIZE_OPTIONS}
+                options={companySizeOptions}
                 onChange={setCompanySize}
-                placeholder="Select"
-                aria-label="Company size"
+                placeholder={t("placeholderSelect")}
+                aria-label={t("ariaCompanySize")}
               />
             </label>
           </div>
 
           <label className="mt-4 block text-sm font-medium text-slate-700 md:col-span-2">
-            Company description
+            {t("labelCompanyDescription")}
             <textarea
               value={companyDescription}
               onChange={(e) => setCompanyDescription(e.target.value)}
               className="mt-2 min-h-[110px] w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-              placeholder="Brief description of your company"
+              placeholder={t("placeholderCompanyDescription")}
             />
           </label>
         </section>
 
         <section className="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="text-base font-semibold text-slate-900">
-            Business & billing details
-          </h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Used for invoices and billing communication. You can add or update these at any time.
-          </p>
+          <h2 className="text-base font-semibold text-slate-900">{t("billingSectionTitle")}</h2>
+          <p className="mt-1 text-sm text-slate-600">{t("billingSectionHint")}</p>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">
-              Primary contact name
+              {t("labelContactName")}
               <input
                 value={contactName}
                 onChange={(e) => setContactName(e.target.value)}
                 className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                placeholder="Contact name"
+                placeholder={t("placeholderContactName")}
               />
             </label>
             <label className="text-sm font-medium text-slate-700">
-              Billing email
+              {t("labelBillingEmail")}
               <input
                 type="email"
                 value={billingEmail}
                 onChange={(e) => setBillingEmail(e.target.value)}
                 className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                placeholder="billing@company.com"
+                placeholder={t("placeholderBillingEmail")}
               />
             </label>
             <label className="text-sm font-medium text-slate-700">
-              Business ID type
+              {t("labelBusinessIdType")}
               <input
                 value={businessIdType}
                 onChange={(e) => setBusinessIdType(e.target.value)}
                 className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                placeholder="e.g. VAT / Company ID"
+                placeholder={t("placeholderBusinessIdType")}
               />
             </label>
             <label className="text-sm font-medium text-slate-700">
-              Business ID value
+              {t("labelBusinessIdValue")}
               <input
                 value={businessIdValue}
                 onChange={(e) => setBusinessIdValue(e.target.value)}
                 className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                placeholder="ID value"
+                placeholder={t("placeholderBusinessIdValue")}
               />
             </label>
             <label className="text-sm font-medium text-slate-700 md:col-span-2">
-              Billing address
+              {t("labelBillingAddress")}
               <textarea
                 value={billingAddress}
                 onChange={(e) => setBillingAddress(e.target.value)}
                 className="mt-2 min-h-[90px] w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                placeholder="Full billing address"
+                placeholder={t("placeholderBillingAddress")}
               />
             </label>
           </div>
@@ -644,10 +670,8 @@ export default function EmployerProfilePage() {
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.04)]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Company registration</h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Upload a company registration document for verification.
-              </p>
+              <h2 className="text-base font-semibold text-slate-900">{t("registrationSectionTitle")}</h2>
+              <p className="mt-1 text-sm text-slate-600">{t("registrationSectionHint")}</p>
             </div>
             <span
               className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${companyRegistrationStatusUi[companyRegistrationStatus].className}`}
@@ -657,10 +681,8 @@ export default function EmployerProfilePage() {
           </div>
           <div className="mt-4 grid gap-4 lg:grid-cols-[1.25fr_1fr]">
             <div className="rounded-xl border border-[#2146f5]/25 bg-gradient-to-br from-[#eef2ff] to-white p-5">
-              <p className="text-sm font-semibold text-slate-900">Upload registration document</p>
-              <p className="mt-1 text-sm text-slate-600">
-                Supported formats: PDF, DOC, DOCX. Maximum size: 10MB.
-              </p>
+              <p className="text-sm font-semibold text-slate-900">{t("registrationUploadTitle")}</p>
+              <p className="mt-1 text-sm text-slate-600">{t("registrationFormatsHint")}</p>
               {selectedCompanyRegistrationFiles.length === 0 ? (
                 <button
                   type="button"
@@ -669,7 +691,7 @@ export default function EmployerProfilePage() {
                   className="mt-4 inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
                 >
                   <UploadCloud className="h-4 w-4" />
-                  Select company documents
+                  {t("registrationSelectFiles")}
                 </button>
               ) : null}
               <input
@@ -682,7 +704,7 @@ export default function EmployerProfilePage() {
               />
               {selectedCompanyRegistrationFiles.length > 0 ? (
                 <div className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-3">
-                  <p className="text-xs font-medium text-slate-500">Selected files</p>
+                  <p className="text-xs font-medium text-slate-500">{t("registrationSelectedFiles")}</p>
                   <div className="mt-2 space-y-2">
                     {selectedCompanyRegistrationFiles.map((file, index) => (
                       <div
@@ -695,7 +717,7 @@ export default function EmployerProfilePage() {
                           onClick={() => removeSelectedCompanyRegistrationFile(index)}
                           disabled={uploadingCompanyRegistrationDocument}
                           className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-200 disabled:opacity-50 cursor-pointer"
-                          aria-label={`Remove ${file.name}`}
+                          aria-label={t("removeFileAria", { name: file.name })}
                         >
                           <X className="h-4 w-4" />
                         </button>
@@ -713,15 +735,15 @@ export default function EmployerProfilePage() {
                         <Loader2 className="h-4 w-4 animate-spin" />
                       </>
                     ) : (
-                      "Upload selected files"
+                      t("registrationUploadSelected")
                     )}
                   </button>
                 </div>
               ) : null}
               <div className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-3">
-                <p className="text-xs font-medium text-slate-500">Uploaded files</p>
+                <p className="text-xs font-medium text-slate-500">{t("registrationUploadedFiles")}</p>
                 {uploadedCompanyRegistrationUrls.length === 0 ? (
-                  <p className="mt-1 text-sm text-slate-700">No document uploaded yet</p>
+                  <p className="mt-1 text-sm text-slate-700">{t("registrationNoDocument")}</p>
                 ) : (
                   <div className="mt-2 space-y-2">
                     {uploadedCompanyRegistrationUrls.map((url, index) => (
@@ -729,14 +751,14 @@ export default function EmployerProfilePage() {
                         key={`${url}-${index}`}
                         className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 py-2 text-sm text-slate-700"
                       >
-                        <span className="truncate">Document {index + 1}</span>
+                        <span className="truncate">{t("registrationDocumentN", { n: index + 1 })}</span>
                         <a
                           href={url}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-[#2146f5] hover:underline"
                         >
-                          <span className="mt-1">View file</span>
+                          <span className="mt-1">{t("registrationViewFile")}</span>
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
                       </div>
@@ -747,11 +769,11 @@ export default function EmployerProfilePage() {
             </div>
             <div className="space-y-3">
               <div className="rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3">
-                <p className="text-xs font-medium text-slate-500">Submitted at</p>
+                <p className="text-xs font-medium text-slate-500">{t("labelSubmittedAt")}</p>
                 <p className="mt-1 text-sm font-medium text-slate-700">{submittedAtLabel}</p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3">
-                <p className="text-xs font-medium text-slate-500">Reviewed at</p>
+                <p className="text-xs font-medium text-slate-500">{t("labelReviewedAt")}</p>
                 <p className="mt-1 text-sm font-medium text-slate-700">{reviewedAtLabel}</p>
               </div>
             </div>
@@ -773,7 +795,7 @@ export default function EmployerProfilePage() {
             {saving ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
             ) : (
-              "Save updates"
+              t("saveUpdates")
             )}
           </button>
         </div>
@@ -787,14 +809,17 @@ export default function EmployerProfilePage() {
               : "pointer-events-none z-0 translate-y-2 scale-[0.94] opacity-0"
               }`}
             role="region"
-            aria-label="רשימת השלמת פרופיל"
+            aria-label={t("checklistAriaRegion")}
             aria-hidden={!profileChecklistExpanded}
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-xl font-semibold leading-tight text-slate-900">Complete your profile checklist</p>
+                <p className="text-xl font-semibold leading-tight text-slate-900">{t("checklistTitle")}</p>
                 <p className="mt-1 text-xs font-medium text-slate-500">
-                  {employerChecklistCompletedCount}/{employerChecklistItems.length} completed
+                  {t("checklistProgress", {
+                    completed: employerChecklistCompletedCount,
+                    total: employerChecklistItems.length,
+                  })}
                 </p>
               </div>
               <button
@@ -810,16 +835,16 @@ export default function EmployerProfilePage() {
                 className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40"
                 aria-expanded="true"
                 aria-controls="employer-profile-checklist-panel"
-                title="הסתר רשימה"
+                title={t("checklistHideTitle")}
               >
                 <X className="h-4 w-4" aria-hidden />
-                <span className="sr-only">הסתר רשימת השלמת פרופיל</span>
+                <span className="sr-only">{t("checklistHideSr")}</span>
               </button>
             </div>
             <div id="employer-profile-checklist-panel" className="mt-4 space-y-2">
               {employerChecklistItems.map((item, index) => (
                 <div
-                  key={item.label}
+                  key={item.id}
                   className={`flex items-center justify-between rounded-xl border px-3 py-2.5 transition-colors ${item.completed
                     ? "border-emerald-200 bg-emerald-50/80"
                     : "border-slate-200 bg-slate-50/90"
@@ -852,8 +877,8 @@ export default function EmployerProfilePage() {
               : "pointer-events-auto z-20 scale-100 opacity-100"
               }`}
             aria-expanded="false"
-            aria-label="הצג רשימת השלמת פרופיל"
-            title="הצג רשימת השלמת פרופיל"
+            aria-label={t("checklistShowAria")}
+            title={t("checklistShowTitle")}
           >
             <ListChecks className="h-6 w-6" aria-hidden />
             {employerChecklistCompletedCount < employerChecklistItems.length ? (

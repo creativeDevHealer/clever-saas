@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import {
   BriefcaseBusiness,
   Car,
@@ -10,11 +11,11 @@ import {
   ShoppingBag,
   User,
 } from "lucide-react";
+import { useMemo } from "react";
 
 import {
   type EmployerAgentFilter,
   type EmployerAgentType,
-  AGENT_LABELS,
 } from "./ads-types";
 import FilterSelect from "./FilterSelect";
 
@@ -45,19 +46,14 @@ const agentButtons: Array<{ key: EmployerAgentType; Icon: typeof Phone }> = [
   { key: "manager", Icon: BriefcaseBusiness },
 ];
 
-const stageOptions: Array<{ value: CandidateStageFilter; label: string }> = [
-  { value: "all", label: "All stages" },
-  { value: "new", label: "New" },
-  { value: "contacted", label: "Contacted" },
-  { value: "interview", label: "Interview" },
-  { value: "hired", label: "Hired" },
-];
-
-const sortOptions: Array<{ value: CandidateSort; label: string }> = [
-  { value: "match", label: "Best match" },
-  { value: "recent", label: "Most recent" },
-  { value: "name", label: "Name A-Z" },
-];
+const AGENT_MSG_KEY: Record<EmployerAgentType, `agents.${EmployerAgentType}`> = {
+  phone: "agents.phone",
+  frontline: "agents.frontline",
+  hybrid: "agents.hybrid",
+  field: "agents.field",
+  retail_floor: "agents.retail_floor",
+  manager: "agents.manager",
+};
 
 export default function EmployerCandidatesToolbar({
   searchValue,
@@ -70,11 +66,36 @@ export default function EmployerCandidatesToolbar({
   onAgentFilterChange,
   stats,
 }: EmployerCandidatesToolbarProps) {
+  const t = useTranslations("employerCandidates");
+  const tAds = useTranslations("employerAds");
   const allSelected = agentFilter === "all";
+
+  const sortOptions = useMemo(
+    () =>
+      [
+        { value: "match" as const, label: t("sortMatch") },
+        { value: "recent" as const, label: t("sortRecent") },
+        { value: "name" as const, label: t("sortName") },
+      ] satisfies Array<{ value: CandidateSort; label: string }>,
+    [t],
+  );
+
+  const stageOptions = useMemo(
+    () =>
+      [
+        { value: "all" as const, label: t("stageAll") },
+        { value: "new" as const, label: t("stageNew") },
+        { value: "contacted" as const, label: t("stageContacted") },
+        { value: "interview" as const, label: t("stageInterview") },
+        { value: "hired" as const, label: t("stageHired") },
+      ] satisfies Array<{ value: CandidateStageFilter; label: string }>,
+    [t],
+  );
+
   const stageLabel =
     stageFilter === "all"
-      ? "All stages"
-      : stageOptions.find((option) => option.value === stageFilter)?.label ?? "All stages";
+      ? t("stageAll")
+      : stageOptions.find((option) => option.value === stageFilter)?.label ?? t("stageAll");
 
   return (
     <section className="space-y-4 px-6 py-4 text-slate-900">
@@ -89,7 +110,7 @@ export default function EmployerCandidatesToolbar({
           onClick={() => onAgentFilterChange("all")}
           aria-pressed={allSelected}
         >
-          <span>All agents</span>
+          <span>{tAds("allAgents")}</span>
           <LayoutGrid className="h-3.5 w-3.5" />
         </button>
         {agentButtons.map(({ key, Icon }) => {
@@ -106,7 +127,7 @@ export default function EmployerCandidatesToolbar({
               onClick={() => onAgentFilterChange(key)}
               aria-pressed={selected}
             >
-              <span>{AGENT_LABELS[key]}</span>
+              <span>{tAds(AGENT_MSG_KEY[key])}</span>
               <Icon className="h-3.5 w-3.5" />
             </button>
           );
@@ -115,28 +136,30 @@ export default function EmployerCandidatesToolbar({
 
       <div className="rounded-2xl border border-slate-200 bg-[#f3f4f6] p-3" dir="rtl">
         <div className="mb-3 text-right">
-          <p className="text-lg font-semibold text-slate-900">My candidates ({stats.total})</p>
-          <p className="text-xs text-slate-500">New candidates: {stats.newCount}</p>
+          <p className="text-lg font-semibold text-slate-900">
+            {t("myCandidates", { count: stats.total })}
+          </p>
+          <p className="text-xs text-slate-500">{t("newCandidates", { count: stats.newCount })}</p>
         </div>
 
         <div className="grid gap-3 md:grid-cols-3">
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3 md:col-span-3 xl:col-span-1">
             <p className="mb-2 flex items-center justify-end gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-              Search
+              {t("searchLabel")}
               <Search className="h-3.5 w-3.5" />
             </p>
             <input
               value={searchValue}
               onChange={(event) => onSearchChange(event.target.value)}
               className="h-11 w-full rounded-[10px] border border-slate-300 bg-[#FCFCFD] px-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
-              placeholder="Search candidate or posting..."
+              placeholder={t("searchPlaceholder")}
               dir="rtl"
             />
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
             <FilterSelect
-              label="Sort by"
+              label={t("sortBy")}
               value={sortValue}
               options={sortOptions}
               onChange={(value) => onSortChange(value as CandidateSort)}
@@ -145,7 +168,7 @@ export default function EmployerCandidatesToolbar({
 
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
             <FilterSelect
-              label="Status"
+              label={t("status")}
               value={stageFilter}
               options={stageOptions}
               onChange={(value) => onStageFilterChange(value as CandidateStageFilter)}
@@ -160,17 +183,15 @@ export default function EmployerCandidatesToolbar({
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold text-slate-900">Candidate pipeline state</p>
-            <p className="text-xs text-slate-600">
-              Move candidates through stages (new -&gt; contacted -&gt; interview -&gt; hired).
-            </p>
+            <p className="text-sm font-semibold text-slate-900">{t("pipelineTitle")}</p>
+            <p className="text-xs text-slate-600">{t("pipelineHint")}</p>
           </div>
           <div className="flex items-center gap-2 text-xs">
             <span className="rounded-full bg-white px-3 py-1 font-semibold text-slate-700">
-              Current filter: {stageLabel}
+              {t("currentFilter", { stage: stageLabel })}
             </span>
             <span className="rounded-full bg-[#E6F8F5] px-3 py-1 font-semibold text-[#0f8f7d]">
-              Total in pipeline: {stats.total}
+              {t("totalInPipeline", { total: stats.total })}
             </span>
           </div>
         </div>

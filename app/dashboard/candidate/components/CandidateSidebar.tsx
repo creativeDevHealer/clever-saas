@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
@@ -25,17 +26,7 @@ import { toast } from "sonner";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
-const navItems = [
-  { id: "search", label: "Job Search", href: "/dashboard/candidate", Icon: Search },
-  { id: "jobs", label: "My Applications", href: "/dashboard/candidate/jobs", Icon: Briefcase },
-  { id: "messages", label: "Messages", href: "/dashboard/candidate/messages", Icon: MessageSquare },
-  { id: "profile", label: "Profile", href: "/dashboard/candidate/profile", Icon: User },
-];
-
-const profileMenuItems = [
-  { id: "profile", label: "Edit profile", tone: "default" as const },
-  { id: "logout", label: "Sign out", tone: "danger" as const },
-];
+import { LanguageToggle } from "../../components/LanguageToggle";
 
 type SidebarNotification = {
   id: string;
@@ -67,6 +58,26 @@ function getInitials(name: string) {
 export default function CandidateSidebar() {
   const router = useRouter();
   const pathname = usePathname();
+  const t = useTranslations("candidateSidebar");
+  const tCommon = useTranslations("common");
+
+  const navItems = useMemo(
+    () => [
+      { id: "search", label: t("nav.search"), href: "/dashboard/candidate", Icon: Search },
+      { id: "jobs", label: t("nav.jobs"), href: "/dashboard/candidate/jobs", Icon: Briefcase },
+      { id: "messages", label: t("nav.messages"), href: "/dashboard/candidate/messages", Icon: MessageSquare },
+      { id: "profile", label: t("nav.profile"), href: "/dashboard/candidate/profile", Icon: User },
+    ],
+    [t],
+  );
+
+  const profileMenuItems = useMemo(
+    () => [
+      { id: "profile", label: t("profileEdit"), tone: "default" as const },
+      { id: "logout", label: t("signOut"), tone: "danger" as const },
+    ],
+    [t],
+  );
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationsVisible, setNotificationsVisible] = useState(false);
   const [notificationsShouldRender, setNotificationsShouldRender] = useState(false);
@@ -227,7 +238,7 @@ export default function CandidateSidebar() {
           }
 
           if (newNotification.type === "MATCH_UPDATE") {
-            toast.info("A new job is published. Please check inbox and refresh the page.", {
+            toast.info(tCommon("newJobPublished"), {
               duration: 5000,
             });
           } else {
@@ -255,7 +266,7 @@ export default function CandidateSidebar() {
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [userId]);
+  }, [userId, tCommon]);
 
   const loadNotifications = async () => {
     setNotificationsLoading(true);
@@ -375,12 +386,12 @@ export default function CandidateSidebar() {
                 height={40}
                 className="h-5 w-auto"
               />
-              <p className="text-[10px] text-white/60">Candidate Portal</p>
+              <p className="text-[10px] text-white/60">{t("portalTitle")}</p>
             </div>
             <button
               className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer"
               type="button"
-              aria-label="Notifications"
+              aria-label={t("notificationsAria")}
               onClick={toggleNotifications}
             >
               <Bell className="h-4 w-4" />
@@ -390,7 +401,7 @@ export default function CandidateSidebar() {
             </button>
           </div>
 
-          <nav className="flex-1 space-y-1 px-3 py-4 text-right">
+          <nav className="flex-1 min-h-0 space-y-1 overflow-y-auto px-3 py-4 text-right">
             {navItems.map(({ id, label, href, Icon }) => {
               const active = pathname === href;
               return (
@@ -417,23 +428,27 @@ export default function CandidateSidebar() {
             })}
           </nav>
 
+          <div className="flex-shrink-0 px-4 pb-3">
+            <LanguageToggle />
+          </div>
+
           <div className="px-4 pb-4">
             <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3 text-right">
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
-                Requirements
+                {t("requirements")}
               </p>
               <div className="mt-3 space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-white/65">Mandatory criteria</span>
+                  <span className="text-white/65">{t("mandatoryCriteria")}</span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F8F5] px-2 py-0.5 font-semibold text-[#0f8f7d]">
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    10/10
+                    {t("criteriaProgress")}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-white/65">Sales assessment</span>
+                  <span className="text-white/65">{t("salesAssessment")}</span>
                   <span className="rounded-full bg-[#E8EEFF] px-2 py-0.5 font-semibold text-[#84A4FF]">
-                    Optional
+                    {t("optional")}
                   </span>
                 </div>
               </div>
@@ -520,7 +535,7 @@ export default function CandidateSidebar() {
               <div className="flex h-16 items-center justify-between px-4 border-b border-slate-200 flex-shrink-0">
                 <div className="flex items-center gap-3">
                   <Bell className="h-5 w-5 text-slate-700" />
-                  <span className="text-xl text-slate-800">Notifications</span>
+                  <span className="text-xl text-slate-800">{t("notifications")}</span>
                 </div>
                 <button
                   className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
@@ -553,7 +568,7 @@ export default function CandidateSidebar() {
 
                 {!notificationsLoading && notifications.length === 0 ? (
                   <div className="px-5 py-5 text-center text-sm text-slate-500">
-                    No notifications yet.
+                    {t("noNotifications")}
                   </div>
                 ) : null}
 
@@ -595,12 +610,12 @@ export default function CandidateSidebar() {
                                   setNotificationsOpen(false);
                                   router.push("/dashboard/candidate/messages");
                                 }}
-                                aria-label="View message"
+                                aria-label={t("viewMessage")}
                               >
                                 <MessageSquare className="h-3 w-3" />
                               </button>
                               <div className="absolute bottom-full left-0 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
-                                View Message
+                                {t("viewMessageTooltip")}
                                 <div className="absolute top-full left-4 -mt-1 border-4 border-transparent border-t-slate-900" />
                               </div>
                             </div>
@@ -617,7 +632,7 @@ export default function CandidateSidebar() {
                               type="button"
                               onClick={() => void toggleNotificationRead(item.id, !!item.readAt)}
                               disabled={processingNotificationId === item.id}
-                              aria-label={item.readAt ? "Mark as unread" : "Mark as read"}
+                              aria-label={item.readAt ? t("markAsUnread") : t("markAsRead")}
                             >
                               {item.readAt ? (
                                 <CheckCircle className="h-3 w-3" />
@@ -627,7 +642,7 @@ export default function CandidateSidebar() {
                             </button>
                             {processingNotificationId !== item.id ? (
                               <div className="absolute bottom-full left-0 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
-                                {item.readAt ? "Mark as Unread" : "Mark as Read"}
+                                {item.readAt ? t("markAsUnread") : t("markAsRead")}
                                 <div className="absolute top-full left-4 -mt-1 border-4 border-transparent border-t-slate-900" />
                               </div>
                             ) : null}

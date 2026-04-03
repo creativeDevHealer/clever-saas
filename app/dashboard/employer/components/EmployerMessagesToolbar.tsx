@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 type EmployerMessagesToolbarProps = {
   totalThreads: number;
   unreadCount: number;
@@ -9,12 +11,14 @@ export default function EmployerMessagesToolbar({
   totalThreads,
   unreadCount,
 }: EmployerMessagesToolbarProps) {
+  const t = useTranslations("employerMessages");
+
   return (
     <section className="space-y-4 px-6 py-4 text-slate-900">
       <div className="flex flex-wrap items-center justify-start gap-4" dir="rtl">
         <div className="text-right">
-          <p className="text-lg font-semibold">Messages ({totalThreads})</p>
-          <p className="text-xs text-slate-500">Unread threads: {unreadCount}</p>
+          <p className="text-lg font-semibold">{t("title", { count: totalThreads })}</p>
+          <p className="text-xs text-slate-500">{t("unreadThreads", { count: unreadCount })}</p>
         </div>
       </div>
 
@@ -24,10 +28,8 @@ export default function EmployerMessagesToolbar({
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold text-slate-900">Conversation policy</p>
-            <p className="text-xs text-slate-600">
-              Keep all recruitment communication in-platform for complete activity history.
-            </p>
+            <p className="text-sm font-semibold text-slate-900">{t("policyTitle")}</p>
+            <p className="text-xs text-slate-600">{t("policyBody")}</p>
           </div>
         </div>
       </div>

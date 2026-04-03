@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import { CalendarDays, Circle, MapPin, Users, X } from "lucide-react";
 
 import { AGENT_LABELS, type EmployerPosting } from "./ads-types";
@@ -20,14 +21,6 @@ type EmployerJobPostingViewModalProps = {
   posting: EmployerPosting | null;
   onClose: () => void;
   loading?: boolean;
-};
-
-const statusLabelMap: Record<EmployerPosting["status"], string> = {
-  draft: "Draft",
-  pending_payment: "Pending publish",
-  live: "Live",
-  closed: "Closed",
-  expired: "Expired",
 };
 
 const valueLabelMaps: Record<string, Record<string, string>> = {
@@ -253,6 +246,19 @@ export default function EmployerJobPostingViewModal({
   onClose,
   loading = false,
 }: EmployerJobPostingViewModalProps) {
+  const t = useTranslations("employerJobView");
+
+  const statusLabelMap = useMemo(
+    (): Record<EmployerPosting["status"], string> => ({
+      draft: t("statusDraft"),
+      pending_payment: t("statusPending"),
+      live: t("statusLive"),
+      closed: t("statusClosed"),
+      expired: t("statusExpired"),
+    }),
+    [t],
+  );
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -309,11 +315,13 @@ export default function EmployerJobPostingViewModal({
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF3FF] px-3 py-1 font-semibold text-[#4B62D6]">
                     <Users className="h-3.5 w-3.5" />
-                    {posting.applicants} applicants
+                    {posting.applicants === 1
+                      ? t("applicantOne", { count: posting.applicants })
+                      : t("applicants", { count: posting.applicants })}
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 font-semibold text-slate-600">
                     <CalendarDays className="h-3.5 w-3.5" />
-                    Published: {formatDate(posting.publishedAt)}
+                    {t("published", { date: formatDate(posting.publishedAt) })}
                   </span>
                 </>
               ) : null}
@@ -323,7 +331,7 @@ export default function EmployerJobPostingViewModal({
             type="button"
             onClick={onClose}
             className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
-            aria-label="Close"
+            aria-label={t("close")}
           >
             <X className="h-5 w-5" />
           </button>
@@ -360,11 +368,11 @@ export default function EmployerJobPostingViewModal({
               </div>
             </div>
           ) : !posting ? (
-            <p className="py-10 text-center text-sm text-slate-600">Could not load job posting.</p>
+            <p className="py-10 text-center text-sm text-slate-600">{t("loadError")}</p>
           ) : (
             <>
               <FieldSection
-                title="Overview"
+                title={t("sectionOverview")}
                 fields={[
                   { label: "Description", value: posting.description, kind: "long" },
                   { label: "Ad visibility", value: posting.adVisibility, kind: "short" },
@@ -374,7 +382,7 @@ export default function EmployerJobPostingViewModal({
               />
 
               <FieldSection
-                title="Role & Requirements"
+                title={t("sectionRole")}
                 fields={[
                   { label: "Key responsibilities", value: posting.keyResponsibilities, kind: "long" },
                   { label: "Minimum requirements", value: posting.minimumRequirements, kind: "long" },
@@ -389,7 +397,7 @@ export default function EmployerJobPostingViewModal({
               />
 
               <FieldSection
-                title="Target Market & Region"
+                title={t("sectionMarket")}
                 fields={[
                   { label: "Job region", value: posting.jobRegion, kind: "short" },
                   { label: "Work location / city", value: posting.workLocation ?? posting.city, kind: "short" },
@@ -404,7 +412,7 @@ export default function EmployerJobPostingViewModal({
               />
 
               <FieldSection
-                title="Compensation & Team Context"
+                title={t("sectionCompensation")}
                 fields={[
                   { label: "Base salary", value: formatSalary(posting.baseSalary), kind: "short" },
                   {
@@ -430,7 +438,7 @@ export default function EmployerJobPostingViewModal({
               />
 
               <FieldSection
-                title="Methodology & Extra Details"
+                title={t("sectionMethodology")}
                 fields={[
                   { label: "Sales methodology", value: posting.salesMethodology, kind: "short" },
                   { label: "KPIs / measurements", value: posting.kpisMeasurements, kind: "short" },
@@ -443,7 +451,7 @@ export default function EmployerJobPostingViewModal({
 
               {optionalEntries.length > 0 ? (
                 <FieldSection
-                  title="Optional JSON Fields"
+                  title={t("sectionOptionalJson")}
                   fields={optionalEntries.map(([key, value]) => ({ label: key, value, kind: "short" as const }))}
                 />
               ) : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import {
   CheckCircle,
   Eye,
@@ -9,7 +10,7 @@ import {
   Star,
   Wallet,
 } from "lucide-react";
-import { LANGUAGE_OPTIONS } from "@/lib/matching-criteria";
+import { translateCriterionValue } from "@/lib/matching-criteria-labels";
 
 export type RecommendedJob = {
   id: string;
@@ -75,11 +76,6 @@ function parseLanguages(languages: string | null): string[] {
   }
 }
 
-function getLanguageLabel(value: string): string {
-  const option = LANGUAGE_OPTIONS.find((opt) => opt.value === value.toLowerCase());
-  return option?.label ?? value;
-}
-
 function formatSalary(amount: number | null): string {
   if (!amount) return "-";
   return new Intl.NumberFormat("en-GB", {
@@ -91,6 +87,7 @@ function formatSalary(amount: number | null): string {
 }
 
 function MatchProgressBar({ match }: { match: number }) {
+  const t = useTranslations("candidateJobsGrid");
   const matchPercent = Math.max(0, Math.min(100, match));
   const circlePosition = matchPercent;
 
@@ -130,9 +127,9 @@ function MatchProgressBar({ match }: { match: number }) {
           }}
         />
       </div>
-      <div className="mt-2 flex justify-start">
+      <div className="mt-2 w-full text-right">
         <span className="text-sm font-semibold text-slate-900">
-          {matchPercent}% Match
+          {t("matchPercent", { n: matchPercent })}
         </span>
       </div>
     </div>
@@ -200,6 +197,8 @@ function JobCard({
   reportingJobId: string | null;
   favoritingJobId: string | null;
 }) {
+  const t = useTranslations("candidateJobsGrid");
+  const tm = useTranslations("matchingCriteria");
   const languages = parseLanguages(job.languagesRequired);
   const descriptionPreview = job.description
     ? job.description.length > 100
@@ -218,7 +217,9 @@ function JobCard({
       <div className="flex items-start justify-between mb-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex flex-col gap-0.5 min-w-0">
-            <span className="text-xs text-slate-600">Publication date {formatPostedAt(job.postedAt)}</span>
+            <span className="text-xs text-slate-600">
+              {t("publicationDate")} {formatPostedAt(job.postedAt)}
+            </span>
           </div>
           <div className="h-2 w-2 rounded-full bg-teal-500 flex-shrink-0" />
         </div>
@@ -251,8 +252,8 @@ function JobCard({
               type="button"
               onClick={() => onViewDetails(job.id)}
               className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 cursor-pointer"
-              title="View full job details"
-              aria-label="View job details"
+              title={t("viewDetailsTitle")}
+              aria-label={t("viewDetailsAria")}
             >
               <Eye className="h-4 w-4" />
             </button>
@@ -261,12 +262,8 @@ function JobCard({
               onClick={() => onFavorite(job.id)}
               disabled={favoritingJobId === job.id}
               className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              title={
-                job.favorited
-                  ? "Remove this job from your saved favorites"
-                  : "Save this job to your favorites list"
-              }
-              aria-label={job.favorited ? "Remove from favorites" : "Add to favorites"}
+              title={job.favorited ? t("favoriteRemoveTitle") : t("favoriteAddTitle")}
+              aria-label={job.favorited ? t("favoriteRemoveAria") : t("favoriteAddAria")}
             >
               {favoritingJobId === job.id ? (
                 <Loader2 className="h-5 w-5 animate-spin text-slate-500" />
@@ -281,7 +278,7 @@ function JobCard({
       </div>
 
       <p className="mb-2 text-xs text-slate-500">
-        {hideEmployer ? "Anonymous" : job.company || "—"}
+        {hideEmployer ? t("anonymous") : job.company || "—"}
       </p>
 
       <h3 className="text-base font-semibold text-slate-900 mb-3">{job.title}</h3>
@@ -297,7 +294,7 @@ function JobCard({
           <div className="flex items-center gap-1.5">
             <FileUp className="h-4 w-4 text-slate-500" />
             <div>
-              <p className="text-xs text-slate-500">Maximum Salary</p>
+              <p className="text-xs text-slate-500">{t("maxSalary")}</p>
               <p className="text-sm font-semibold text-slate-900">
                 {formatSalary(job.averageTotalCompensation)}
               </p>
@@ -308,7 +305,7 @@ function JobCard({
           <div className="flex items-center gap-1.5">
             <Wallet className="h-4 w-4 text-slate-500" />
             <div>
-              <p className="text-xs text-slate-500">Base Salary</p>
+              <p className="text-xs text-slate-500">{t("baseSalary")}</p>
               <p className="text-sm font-semibold text-slate-900">
                 {formatSalary(job.baseSalary)}
               </p>
@@ -325,7 +322,7 @@ function JobCard({
               key={index}
               className="inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700"
             >
-              {getLanguageLabel(lang)}
+              {translateCriterionValue(tm, "language", lang)}
             </span>
           ))}
           {languages.length > 3 && (
@@ -349,22 +346,22 @@ function JobCard({
               ? "border-slate-300 bg-white text-slate-600 cursor-wait"
               : "border-[#2146f5]/40 bg-white text-[#2146f5] hover:border-[#2146f5] hover:bg-blue-50/80 cursor-pointer"
             }`}
-          aria-label={job.applied ? "Application submitted" : "Apply to job"}
+          aria-label={job.applied ? t("applySubmittedAria") : t("applyAria")}
         >
           {isApplying ? (
             <>
               <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-              Applying…
+              {t("applying")}
             </>
           ) : job.applied ? (
             <>
               <CheckCircle className="h-4 w-4 shrink-0" />
-              Application submitted
+              {t("applicationSubmitted")}
             </>
           ) : (
             <>
               <FileEdit className="h-4 w-4 shrink-0" />
-              Apply Job
+              {t("applyJob")}
             </>
           )}
         </button>
@@ -386,15 +383,13 @@ export default function CandidateJobsGrid({
   reportingJobId,
   favoritingJobId,
 }: CandidateJobsGridProps) {
+  const t = useTranslations("candidateJobsGrid");
   const isFree = variant === "free";
-  const title = isFree ? "Free Search" : "Recommended Jobs";
-  const subtitle = isFree
-    ? "Browse all live jobs — match % reflects your profile vs each posting"
-    : "Ranked by profile compatibility";
-  const emptyTitle = isFree ? "No jobs found" : "No matched jobs yet";
-  const emptySubtitle = isFree
-    ? "Try adjusting filters or clearing your search."
-    : "Check back later for new job opportunities that match your profile.";
+  const title = isFree ? t("titleFree") : t("titleRecommended");
+  const subtitle = isFree ? t("subtitleFree") : t("subtitleRecommended");
+  const emptyTitle = isFree ? t("emptyFreeTitle") : t("emptyRecommendedTitle");
+  const emptySubtitle = isFree ? t("emptyFreeSubtitle") : t("emptyRecommendedSubtitle");
+  const showMatchBar = variant === "recommended";
 
   if (loading) {
     return (
@@ -402,7 +397,7 @@ export default function CandidateJobsGrid({
         <div className="flex-shrink-0 border-b border-slate-200 px-5 py-4">
           {showProfileCompletionPrompt ? (
             <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
-              You have not completed the 10 mandatory criterias yet. To receive more accurate match percentages, please complete your profile.
+              {t("profilePrompt")}
             </p>
           ) : null}
           <div className="flex items-center justify-between">
@@ -411,7 +406,7 @@ export default function CandidateJobsGrid({
           </div>
         </div>
         <div className="flex-1 overflow-y-auto p-6">
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" dir="ltr">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" dir="rtl">
             {Array.from({ length: 8 }).map((_, index) => (
               <JobCardSkeleton key={index} />
             ))}
@@ -427,7 +422,7 @@ export default function CandidateJobsGrid({
         <div className="flex-shrink-0 border-b border-slate-200 px-5 py-4">
           {showProfileCompletionPrompt ? (
             <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
-              You have not completed the 10 mandatory criterias yet. To receive more accurate match percentages, please complete your profile.
+              {t("profilePrompt")}
             </p>
           ) : null}
           <div className="flex items-center justify-between">
@@ -448,7 +443,7 @@ export default function CandidateJobsGrid({
       <div className="flex-shrink-0 border-b border-slate-200 px-5 py-4">
         {showProfileCompletionPrompt ? (
           <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
-            You have not completed the 10 mandatory criterias yet. To receive more accurate match percentages, please complete your profile.
+            {t("profilePrompt")}
           </p>
         ) : null}
         <div className="flex items-center justify-between">
@@ -457,12 +452,12 @@ export default function CandidateJobsGrid({
         </div>
       </div>
       <div className="flex-1 overflow-y-auto p-6">
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" dir="ltr">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" dir="rtl">
           {jobs.map((job) => (
             <JobCard
               key={job.id}
               job={job}
-              showMatch
+              showMatch={showMatchBar}
               onApply={onApply}
               onReport={onReport}
               onFavorite={onFavorite}

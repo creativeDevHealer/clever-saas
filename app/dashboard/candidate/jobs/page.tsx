@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 
 import CandidateApplicationsGrid from "../components/CandidateApplicationsGrid";
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
@@ -23,6 +24,8 @@ type JobApplication = {
 };
 
 export default function CandidateJobsPage() {
+  const t = useTranslations("candidateApplications");
+  const locale = useLocale();
   const [applications, setApplications] = useState<JobApplication[]>([]);
   const [statusFilter, setStatusFilter] = useState<ApplicationStatus | "all">("all");
   const [search, setSearch] = useState("");
@@ -71,11 +74,12 @@ export default function CandidateJobsPage() {
       }
 
       if (!response.ok || !payload.applications) {
-        setError(payload.error ?? "Failed to load applications.");
+        setError(payload.error ?? t("errorLoad"));
         return;
       }
 
-      const formatter = new Intl.DateTimeFormat("en-GB", {
+      const intlLocale = locale === "he" ? "he-IL" : "en-GB";
+      const formatter = new Intl.DateTimeFormat(intlLocale, {
         dateStyle: "short",
       });
 
@@ -94,15 +98,26 @@ export default function CandidateJobsPage() {
         })),
       );
     } catch {
-      setError("Unexpected network error while loading applications.");
+      setError(t("errorNetwork"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [locale, t]);
 
   useEffect(() => {
     void fetchApplications();
   }, [fetchApplications]);
+
+  const statusFilterOptions = useMemo(
+    () => [
+      { value: "all" as const, label: t("filterAll") },
+      { value: "new" as const, label: t("filterNew") },
+      { value: "contacted" as const, label: t("filterContacted") },
+      { value: "interview" as const, label: t("filterInterview") },
+      { value: "hired" as const, label: t("filterHired") },
+    ],
+    [t],
+  );
 
   const visibleApplications = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -140,14 +155,14 @@ export default function CandidateJobsPage() {
       }
 
       if (!response.ok) {
-        setError(payload.error ?? "Failed to withdraw application.");
+        setError(payload.error ?? t("errorWithdraw"));
         return false;
       }
 
       setApplications((prev) => prev.filter((job) => job.id !== id));
       return true;
     } catch {
-      setError("Unexpected network error while withdrawing.");
+      setError(t("errorNetworkWithdraw"));
       return false;
     } finally {
       setWithdrawingId(null);
@@ -182,7 +197,7 @@ export default function CandidateJobsPage() {
       }
 
       if (!response.ok) {
-        setError(payload.error ?? "Failed to update bookmarked state.");
+        setError(payload.error ?? t("errorBookmark"));
         return;
       }
 
@@ -190,7 +205,7 @@ export default function CandidateJobsPage() {
         prev.map((job) => (job.id === id ? { ...job, bookmarked: nextState } : job)),
       );
     } catch {
-      setError("Unexpected network error while saving bookmark.");
+      setError(t("errorNetworkBookmark"));
     } finally {
       setBookmarkingId(null);
     }
@@ -201,29 +216,21 @@ export default function CandidateJobsPage() {
       <div className="space-y-4 px-6 py-6 md:px-8 md:py-8" dir="rtl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-right">
-            <h1 className="text-xl font-semibold text-slate-900">My Applications</h1>
-            <p className="text-sm text-slate-600">
-              Track every job application from submission to offer.
-            </p>
+            <h1 className="text-xl font-semibold text-slate-900">{t("title")}</h1>
+            <p className="text-sm text-slate-600">{t("subtitle")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-              placeholder="Search by company or role"
+              placeholder={t("searchPlaceholder")}
             />
             <CandidateFilterSelect
               value={statusFilter}
               onChange={(value) => setStatusFilter(value as ApplicationStatus | "all")}
-              options={[
-                { value: "all", label: "All statuses" },
-                { value: "new", label: "Application sent" },
-                { value: "contacted", label: "Contacted" },
-                { value: "interview", label: "Interview scheduled" },
-                { value: "hired", label: "Hired" },
-              ]}
-              placeholder="All statuses"
+              options={statusFilterOptions}
+              placeholder={t("filterAll")}
               className="w-[180px]"
             />
             <label className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-600">
@@ -233,7 +240,7 @@ export default function CandidateJobsPage() {
                 onChange={(event) => setBookmarkedOnly(event.target.checked)}
                 className="h-4 w-4"
               />
-              Starred only
+              {t("starredOnly")}
             </label>
           </div>
         </div>
@@ -296,11 +303,9 @@ export default function CandidateJobsPage() {
 
         {noteModalOpen ? (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b102c]/55 p-4">
-            <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]">
-              <h2 className="text-lg font-semibold">Application Note</h2>
-              <p className="mt-2 text-sm text-slate-600">
-                Note sent to the employer with your application
-              </p>
+            <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]" dir="rtl">
+              <h2 className="text-lg font-semibold">{t("noteModalTitle")}</h2>
+              <p className="mt-2 text-sm text-slate-600">{t("noteModalSubtitle")}</p>
               <div className="mt-4 rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3 text-sm text-slate-700 min-h-[120px]">
                 {selectedNoteLoading ? (
                   <div className="space-y-2 animate-pulse">
@@ -310,7 +315,7 @@ export default function CandidateJobsPage() {
                     <div className="h-4 w-9/12 rounded bg-slate-200" />
                   </div>
                 ) : (
-                  selectedNote || "No note provided."
+                  selectedNote || t("noNoteProvided")
                 )}
               </div>
               <div className="mt-6 flex items-center justify-end">
@@ -324,7 +329,7 @@ export default function CandidateJobsPage() {
                   }}
                   className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 cursor-pointer hover:bg-slate-50"
                 >
-                  Close
+                  {t("close")}
                 </button>
               </div>
             </div>

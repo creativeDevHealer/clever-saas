@@ -1,3 +1,7 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+
 const GoogleIcon = () => (
   <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden="true">
     <path
@@ -28,6 +32,8 @@ export default function AuthSocialSection({
   title,
   googleHref,
 }: AuthSocialSectionProps) {
+  const t = useTranslations("authModal");
+
   return (
     <div className="mt-8 flex flex-col gap-4">
       <p className="text-center text-base font-semibold text-slate-700">{title}</p>
@@ -41,7 +47,7 @@ export default function AuthSocialSection({
         }}
       >
         <GoogleIcon />
-        <span>Continue with Google</span>
+        <span>{t("continueWithGoogle")}</span>
       </a>
     </div>
   );

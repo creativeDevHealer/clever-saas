@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { CheckCircle, FileCheck, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -21,45 +22,12 @@ import {
   SALES_INTERACTION_FORMAT_OPTIONS,
   parseMultiSelect,
 } from "@/lib/matching-criteria";
-
-function formatPostedAt(value: string | null) {
-  if (!value) {
-    return "-";
-  }
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return "-";
-  }
-
-  return new Intl.DateTimeFormat("en-GB").format(date);
-}
-
-function optionLabel(options: Array<{ value: string; label: string }>, value: string) {
-  return options.find((option) => option.value === value)?.label ?? value;
-}
-
-function formatSalesInteractionFormat(value: string | null | undefined) {
-  const values = parseMultiSelect(value);
-  if (!values.length) return "-";
-  return values.map((item) => optionLabel(SALES_INTERACTION_FORMAT_OPTIONS, item)).join(", ");
-}
-
-function formatEmployment(
-  employmentType: string | null | undefined,
-  employmentScope: string | null | undefined,
-) {
-  const parts: string[] = [];
-  if (employmentType) {
-    parts.push(optionLabel(EMPLOYMENT_TYPE_OPTIONS, employmentType));
-  }
-  if (employmentScope) {
-    parts.push(optionLabel(EMPLOYMENT_SCOPE_OPTIONS, employmentScope));
-  }
-  return parts.length > 0 ? parts.join(" / ") : "-";
-}
+import { translateCriterionList, translateCriterionValue } from "@/lib/matching-criteria-labels";
 
 export default function CandidateDashboardPage() {
+  const t = useTranslations("candidateHome");
+  const tc = useTranslations("common");
+  const tm = useTranslations("matchingCriteria");
   const [jobs, setJobs] = useState<RecommendedJob[]>([]);
   const [freeJobs, setFreeJobs] = useState<RecommendedJob[]>([]);
   const [tab, setTab] = useState<"recommended" | "free">("recommended");
@@ -144,6 +112,21 @@ export default function CandidateDashboardPage() {
     });
   }, [freeJobs, favoritesOnly, sortValue]);
 
+  const formatSalesInteractionFormat = useCallback(
+    (value: string | null | undefined) => translateCriterionList(tm, "salesFormat", value) || "—",
+    [tm],
+  );
+
+  const formatEmployment = useCallback(
+    (employmentType: string | null | undefined, employmentScope: string | null | undefined) => {
+      const parts: string[] = [];
+      if (employmentType) parts.push(translateCriterionValue(tm, "employmentType", employmentType));
+      if (employmentScope) parts.push(translateCriterionValue(tm, "employmentScope", employmentScope));
+      return parts.length > 0 ? parts.join(" / ") : "—";
+    },
+    [tm],
+  );
+
   const fetchJobs = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -196,7 +179,7 @@ export default function CandidateDashboardPage() {
       }
 
       if (!jobsResponse.ok || !payload.jobs) {
-        setError(payload.error ?? "Failed to load jobs.");
+        setError(payload.error ?? tc("errorLoadJobs"));
         return;
       }
 
@@ -234,11 +217,14 @@ export default function CandidateDashboardPage() {
 
       setJobs(mappedJobs);
     } catch {
-      setError("Unexpected network error while loading jobs.");
+      setError(tc("errorNetwork"));
     } finally {
       setLoading(false);
     }
   }, [
+    tc,
+    formatEmployment,
+    formatSalesInteractionFormat,
     salesInteractionFormatFilter,
     employmentTypeFilter,
     jobRegionFilter,
@@ -302,7 +288,7 @@ export default function CandidateDashboardPage() {
       }
 
       if (!response.ok || !payload.jobs) {
-        setError(payload.error ?? "Failed to load jobs.");
+        setError(payload.error ?? tc("errorLoadJobs"));
         return;
       }
 
@@ -328,11 +314,14 @@ export default function CandidateDashboardPage() {
 
       setFreeJobs(mapped);
     } catch {
-      setError("Unexpected network error while loading jobs.");
+      setError(tc("errorNetwork"));
     } finally {
       setFreeLoading(false);
     }
   }, [
+    tc,
+    formatEmployment,
+    formatSalesInteractionFormat,
     salesInteractionFormatFilter,
     employmentTypeFilter,
     jobRegionFilter,
@@ -462,7 +451,7 @@ export default function CandidateDashboardPage() {
 
             const job = jobPayload.job;
 
-            toast.info("A new job is published. Please check inbox and refresh the page.", {
+            toast.info(tc("newJobPublished"), {
               duration: 5000,
             });
           } catch (error) {
@@ -535,7 +524,7 @@ export default function CandidateDashboardPage() {
               return;
             }
 
-            toast.info("A new job is published. Please check inbox and refresh the page.", {
+            toast.info(tc("newJobPublished"), {
               duration: 5000,
             });
           } catch (error) {
@@ -550,7 +539,7 @@ export default function CandidateDashboardPage() {
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [candidateId]);
+  }, [candidateId, tc]);
 
   useEffect(() => {
     if (applyModalOpen) {
@@ -574,11 +563,99 @@ export default function CandidateDashboardPage() {
     [jobs],
   );
 
+  const sortOptions = useMemo(
+    () => [
+      { value: "newest" as const, label: t("sortMostRecent") },
+      ...(tab === "recommended" ? [{ value: "match" as const, label: t("sortBestMatch") }] : []),
+      { value: "az" as const, label: t("sortAz") },
+    ],
+    [t, tab],
+  );
+
+  const filterOptionsSalesFormat = useMemo(
+    () => [
+      { value: "all", label: t("filterAllInteraction") },
+      ...SALES_INTERACTION_FORMAT_OPTIONS.map((o) => ({
+        value: o.value,
+        label: tm(`salesFormat.${o.value}` as never),
+      })),
+    ],
+    [t, tm],
+  );
+  const filterOptionsEmploymentType = useMemo(
+    () => [
+      { value: "all", label: t("filterAllEmploymentTypes") },
+      ...EMPLOYMENT_TYPE_OPTIONS.map((o) => ({
+        value: o.value,
+        label: tm(`employmentType.${o.value}` as never),
+      })),
+    ],
+    [t, tm],
+  );
+  const filterOptionsJobRegion = useMemo(
+    () => [
+      { value: "all", label: t("filterAllRegions") },
+      ...JOB_REGION_OPTIONS.map((o) => ({
+        value: o.value,
+        label: tm(`jobRegion.${o.value}` as never),
+      })),
+    ],
+    [t, tm],
+  );
+  const filterOptionsLanguage = useMemo(
+    () => [
+      { value: "all", label: t("filterAllLanguages") },
+      ...LANGUAGE_OPTIONS.map((o) => ({
+        value: o.value,
+        label: tm(`language.${o.value}` as never),
+      })),
+    ],
+    [t, tm],
+  );
+  const filterOptionsEmploymentScope = useMemo(
+    () => [
+      { value: "all", label: t("filterAllScopes") },
+      ...EMPLOYMENT_SCOPE_OPTIONS.map((o) => ({
+        value: o.value,
+        label: tm(`employmentScope.${o.value}` as never),
+      })),
+    ],
+    [t, tm],
+  );
+  const filterOptionsLeadOrigin = useMemo(
+    () => [
+      { value: "all", label: t("filterAllLeadOrigins") },
+      ...LEAD_ORIGIN_OPTIONS.map((o) => ({
+        value: o.value,
+        label: tm(`leadOrigin.${o.value}` as never),
+      })),
+    ],
+    [t, tm],
+  );
+  const filterOptionsRequiredExperience = useMemo(
+    () => [
+      { value: "all", label: t("filterAllExperience") },
+      ...REQUIRED_EXPERIENCE_OPTIONS.map((o) => ({
+        value: o.value,
+        label: tm(`requiredExperience.${o.value}` as never),
+      })),
+    ],
+    [t, tm],
+  );
+  const filterOptionsCustomerType = useMemo(
+    () => [
+      { value: "all", label: t("filterAllCustomerTypes") },
+      ...CUSTOMER_TYPE_OPTIONS.map((o) => ({
+        value: o.value,
+        label: tm(`customerType.${o.value}` as never),
+      })),
+    ],
+    [t, tm],
+  );
+
   const openApplyModal = (id: string) => {
     if (showProfileCompletionPrompt) {
-      toast.warning(
-        "You have not completed all 10 mandatory criteria yet. Please complete your profile.",
-      );
+      toast.warning(tc("profileIncompleteToast"));
     } else {
       setJobToApply(id);
       setApplyNote("");
@@ -609,7 +686,7 @@ export default function CandidateDashboardPage() {
       }
 
       if (!response.ok) {
-        toast.error(payload.error ?? "Failed to apply for this job.");
+        toast.error(payload.error ?? tc("errorApply"));
         return;
       }
 
@@ -622,9 +699,9 @@ export default function CandidateDashboardPage() {
       setApplyModalOpen(false);
       setJobToApply(null);
       setApplyNote("");
-      toast.success("Application submitted successfully!");
+      toast.success(tc("applySuccess"));
     } catch {
-      toast.error("Unexpected network error while applying.");
+      toast.error(tc("errorNetworkGeneric"));
     } finally {
       setApplyingJobId(null);
     }
@@ -660,7 +737,7 @@ export default function CandidateDashboardPage() {
       }
 
       if (!response.ok) {
-        toast.error("Failed to update favorite.");
+        toast.error(tc("errorFavorite"));
         return;
       }
 
@@ -680,7 +757,7 @@ export default function CandidateDashboardPage() {
         ),
       );
     } catch {
-      toast.error("Unexpected network error while updating favorite.");
+      toast.error(tc("errorNetworkGeneric"));
     } finally {
       setFavoritingJobId(null);
     }
@@ -691,12 +768,12 @@ export default function CandidateDashboardPage() {
       return;
     }
 
-    const reason = window.prompt("Why are you reporting this job?");
+    const reason = window.prompt(tc("promptReportWhy"));
     if (!reason) {
       return;
     }
 
-    const details = window.prompt("Additional details (optional)") || null;
+    const details = window.prompt(tc("promptReportDetails")) || null;
 
     setReportingJobId(id);
     setError("");
@@ -721,13 +798,13 @@ export default function CandidateDashboardPage() {
       }
 
       if (!response.ok) {
-        setError(payload.error ?? "Failed to submit report.");
+        setError(payload.error ?? tc("errorReport"));
         return;
       }
 
-      window.alert("Report submitted. Thank you.");
+      window.alert(tc("reportThanks"));
     } catch {
-      setError("Unexpected network error while submitting report.");
+      setError(tc("errorNetworkGeneric"));
     } finally {
       setReportingJobId(null);
     }
@@ -735,15 +812,13 @@ export default function CandidateDashboardPage() {
 
   return (
     <CandidateDashboardShell>
-      <div className="flex flex-col gap-6 h-full px-6 py-6 text-slate-900 md:px-8 md:py-8" dir="rtl">
+      <div className="flex flex-col gap-6 h-full px-6 py-6 text-slate-900 md:px-8 md:py-8">
         <div className="flex-shrink-0 space-y-6">
           <section className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-right">
-              <h1 className="text-xl font-semibold text-slate-900">Job Search</h1>
+              <h1 className="text-xl font-semibold text-slate-900">{t("title")}</h1>
               <p className="text-sm text-slate-600">
-                {tab === "recommended"
-                  ? "System recommendations ranked by match percentage."
-                  : "Free search: browse and search all live jobs."}
+                {tab === "recommended" ? t("subtitleRecommended") : t("subtitleFree")}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -756,7 +831,7 @@ export default function CandidateDashboardPage() {
                     : "text-slate-700 hover:bg-slate-50"
                     }`}
                 >
-                  Matched Jobs
+                  {t("tabMatched")}
                 </button>
                 <button
                   type="button"
@@ -766,7 +841,7 @@ export default function CandidateDashboardPage() {
                     : "text-slate-700 hover:bg-slate-50"
                     }`}
                 >
-                  Free Search
+                  {t("tabFree")}
                 </button>
               </div>
             </div>
@@ -775,13 +850,13 @@ export default function CandidateDashboardPage() {
           <section className="grid gap-4 md:grid-cols-4">
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-                Matched jobs
+                {t("statsMatched")}
               </p>
               <p className="mt-2 text-2xl font-semibold">{jobs.length}</p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-                High matches
+                {t("statsHigh")}
               </p>
               <p className="mt-2 text-2xl font-semibold">
                 {jobs.filter((job) => job.match >= 88).length}
@@ -789,16 +864,16 @@ export default function CandidateDashboardPage() {
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-                Applied jobs
+                {t("statsApplied")}
               </p>
               <p className="mt-2 text-2xl font-semibold">{appliedCount}</p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-                Assessment
+                {t("statsAssessment")}
               </p>
               <p className="mt-2 text-sm font-semibold text-[#1c3ed6]">
-                {assessmentCompleted ? "Completed" : "Not completed yet"}
+                {assessmentCompleted ? t("assessmentCompleted") : t("assessmentNotDone")}
               </p>
             </div>
           </section>
@@ -808,18 +883,14 @@ export default function CandidateDashboardPage() {
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search jobs"
+                placeholder={t("searchPlaceholder")}
                 className="h-8 min-w-0 rounded-lg border border-slate-200 px-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
               />
               <CandidateFilterSelect
                 size="compact"
                 value={sortValue}
-                options={[
-                  { value: "newest", label: "Most Recent" },
-                  ...(tab === "recommended" ? [{ value: "match", label: "Best Match" } as const] : []),
-                  { value: "az", label: "A-Z" },
-                ]}
-                placeholder="Sort By ..."
+                options={sortOptions}
+                placeholder={t("sortPlaceholder")}
                 onChange={(value) => setSortValue(value as typeof sortValue)}
               />
               <label className="inline-flex h-8 min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-600">
@@ -829,91 +900,67 @@ export default function CandidateDashboardPage() {
                   onChange={(event) => setFavoritesOnly(event.target.checked)}
                   className="h-3.5 w-3.5 shrink-0"
                 />
-                Starred only
+                {t("starredOnly")}
               </label>
               <CandidateFilterSelect
                 size="compact"
                 value={salesInteractionFormatFilter}
-                options={[
-                  { value: "all", label: "All interaction formats" },
-                  ...SALES_INTERACTION_FORMAT_OPTIONS,
-                ]}
+                options={filterOptionsSalesFormat}
                 onChange={setSalesInteractionFormatFilter}
               />
               <CandidateFilterSelect
                 size="compact"
                 value={employmentTypeFilter}
-                options={[
-                  { value: "all", label: "All employment types" },
-                  ...EMPLOYMENT_TYPE_OPTIONS,
-                ]}
+                options={filterOptionsEmploymentType}
                 onChange={setEmploymentTypeFilter}
               />
               <CandidateFilterSelect
                 size="compact"
                 value={jobRegionFilter}
-                options={[
-                  { value: "all", label: "All regions" },
-                  ...JOB_REGION_OPTIONS,
-                ]}
+                options={filterOptionsJobRegion}
                 onChange={setJobRegionFilter}
               />
               <CandidateFilterSelect
                 size="compact"
                 value={languageFilter}
-                options={[
-                  { value: "all", label: "All languages" },
-                  ...LANGUAGE_OPTIONS,
-                ]}
+                options={filterOptionsLanguage}
                 onChange={setLanguageFilter}
               />
               <CandidateFilterSelect
                 size="compact"
                 value={employmentScopeFilter}
-                options={[
-                  { value: "all", label: "All employment scopes" },
-                  ...EMPLOYMENT_SCOPE_OPTIONS,
-                ]}
+                options={filterOptionsEmploymentScope}
                 onChange={setEmploymentScopeFilter}
               />
               <CandidateFilterSelect
                 size="compact"
                 value={leadOriginFilter}
-                options={[
-                  { value: "all", label: "All lead origins" },
-                  ...LEAD_ORIGIN_OPTIONS,
-                ]}
+                options={filterOptionsLeadOrigin}
                 onChange={setLeadOriginFilter}
               />
               <CandidateFilterSelect
                 size="compact"
                 value={requiredExperienceFilter}
-                options={[
-                  { value: "all", label: "All experience" },
-                  ...REQUIRED_EXPERIENCE_OPTIONS,
-                ]}
+                options={filterOptionsRequiredExperience}
                 onChange={setRequiredExperienceFilter}
               />
               <CandidateFilterSelect
                 size="compact"
                 value={customerTypeFilter}
-                options={[
-                  { value: "all", label: "All customer types" },
-                  ...CUSTOMER_TYPE_OPTIONS,
-                ]}
+                options={filterOptionsCustomerType}
                 onChange={setCustomerTypeFilter}
               />
               <input
                 value={minSalaryFilter}
                 onChange={(event) => setMinSalaryFilter(event.target.value)}
-                placeholder="Min salary"
+                placeholder={t("minSalary")}
                 inputMode="numeric"
                 className="h-8 min-w-0 rounded-lg border border-slate-200 px-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
               />
               <input
                 value={maxSalaryFilter}
                 onChange={(event) => setMaxSalaryFilter(event.target.value)}
-                placeholder="Max salary"
+                placeholder={t("maxSalary")}
                 inputMode="numeric"
                 className="h-8 min-w-0 rounded-lg border border-slate-200 px-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
               />
@@ -953,7 +1000,7 @@ export default function CandidateDashboardPage() {
                 setJobToApply(null);
                 setApplyNote("");
               }}
-              aria-label="Close modal"
+              aria-label={t("closeModal")}
             />
             <div
               className={`relative z-10 w-full max-w-lg rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)] transition-all duration-300 ${applyModalVisible
@@ -967,17 +1014,17 @@ export default function CandidateDashboardPage() {
                   <FileCheck className="h-8 w-8 text-white" />
                 </div>
                 <h2 className="text-xl font-semibold text-slate-900">
-                  Apply to Job
+                  {t("applyModalTitle")}
                 </h2>
                 <p className="mt-2 text-sm text-slate-600">
-                  Add an optional note to the employer
+                  {t("applyModalHint")}
                 </p>
               </div>
               <textarea
                 value={applyNote}
                 onChange={(event) => setApplyNote(event.target.value)}
                 className="mt-6 min-h-[140px] w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-[#2146f5] focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                placeholder="e.g. I'm particularly interested in this role because..."
+                placeholder={t("applyModalPlaceholder")}
               />
               <div className="mt-2 flex items-center justify-end gap-3">
                 <button
@@ -989,7 +1036,7 @@ export default function CandidateDashboardPage() {
                   }}
                   className="rounded-xl border border-[#2146f5] bg-white px-6 py-2.5 text-sm font-semibold text-[#2146f5] transition-colors hover:bg-blue-50 cursor-pointer"
                 >
-                  Cancel
+                  {t("cancel")}
                 </button>
                 <button
                   type="button"
@@ -1002,7 +1049,7 @@ export default function CandidateDashboardPage() {
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     </>
                   ) : (
-                    "Send"
+                    t("send")
                   )}
                 </button>
               </div>

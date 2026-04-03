@@ -2,6 +2,7 @@
 
 import { AlertCircle, Camera, Loader2, X } from "lucide-react";
 import Image from "next/image";
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -18,6 +19,7 @@ function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
 }
 
 export default function CandidateOnboardingStepTwoPage() {
+  const t = useTranslations("onboarding");
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
@@ -68,7 +70,7 @@ export default function CandidateOnboardingStepTwoPage() {
         }
 
         if (!response.ok || !payload.candidate) {
-          setError(payload.error ?? "Failed to load onboarding data.");
+          setError(payload.error ?? t("common.errorLoad"));
           return;
         }
 
@@ -84,7 +86,7 @@ export default function CandidateOnboardingStepTwoPage() {
         if (!active) {
           return;
         }
-        setError("Unexpected network error while loading onboarding data.");
+        setError(t("common.errorNetworkLoad"));
       } finally {
         if (active) {
           setLoading(false);
@@ -97,14 +99,14 @@ export default function CandidateOnboardingStepTwoPage() {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [router, t]);
 
   const handlePhotoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
     if (file.size > 5 * 1024 * 1024) {
-      toast.error("File size must be less than 5MB");
+      toast.error(t("common.toastFileSize"));
       return;
     }
 
@@ -120,14 +122,14 @@ export default function CandidateOnboardingStepTwoPage() {
       });
 
       if (!response.ok) {
-        throw new Error("Upload failed");
+        throw new Error(t("common.toastUploadFail"));
       }
 
       const data = (await response.json()) as { url: string };
       setProfilePictureUrl(data.url);
-      toast.success("Profile photo uploaded successfully");
+      toast.success(t("common.toastPhotoOk"));
     } catch {
-      toast.error("Failed to upload profile photo");
+      toast.error(t("common.toastPhotoFail"));
     } finally {
       setUploadingPhoto(false);
     }
@@ -173,13 +175,13 @@ export default function CandidateOnboardingStepTwoPage() {
       }
 
       if (!response.ok) {
-        setError(payload.error ?? "Failed to save step 2.");
+        setError(payload.error ?? t("common.errorSaveStep2"));
         return;
       }
 
       router.push("/onboarding/candidate/step-3");
     } catch {
-      setError("Unexpected network error while saving step 2.");
+      setError(t("common.errorNetworkSave"));
     } finally {
       setSaving(false);
     }
@@ -206,7 +208,7 @@ export default function CandidateOnboardingStepTwoPage() {
             <Image
               loading="eager"
               src="/images/logo-black.svg"
-              alt="clever."
+              alt={t("common.logoAlt")}
               width={120}
               height={40}
               className="h-6 w-auto"
@@ -215,8 +217,12 @@ export default function CandidateOnboardingStepTwoPage() {
 
           <div className="mx-auto mt-8 w-full max-w-[760px]">
             <div className="flex items-center justify-between gap-4">
-              <p className="text-sm font-medium text-slate-600">Step 2 of 4</p>
-              <p className="text-sm font-medium text-slate-500">{stepsRemaining} steps remaining</p>
+              <p className="text-sm font-medium text-slate-600">
+                {t("common.stepProgress", { current: currentStep, total: totalSteps })}
+              </p>
+              <p className="text-sm font-medium text-slate-500">
+                {t("common.stepsRemaining", { count: stepsRemaining })}
+              </p>
             </div>
             <div className="mt-2 h-[6px] w-full rounded-full bg-slate-200">
               <div className="h-[6px] rounded-full bg-[#12C7B1] transition-[width]" style={{ width: progressPercent }} />
@@ -225,13 +231,13 @@ export default function CandidateOnboardingStepTwoPage() {
 
           <div className="mx-auto mt-8 w-full max-w-[760px] text-left">
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">
-              Step 2 - Personal & contact
+              {t("candidateStep2.kicker")}
             </p>
             <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">
-              Your name and contact details
+              {t("candidateStep2.title")}
             </h1>
             <p className="mt-3 text-sm leading-7 text-slate-600">
-              Add your name, phone, and email. Profile photo is optional.
+              {t("candidateStep2.subtitle")}
             </p>
           </div>
 
@@ -246,8 +252,8 @@ export default function CandidateOnboardingStepTwoPage() {
               <div className="space-y-6">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-slate-700 mt-0.5">Add Profile Photo</span>
-                    <span className="text-xs font-semibold text-slate-400">(optional)</span>
+                    <span className="text-sm font-medium text-slate-700 mt-0.5">{t("common.addProfilePhoto")}</span>
+                    <span className="text-xs font-semibold text-slate-400">{t("common.optional")}</span>
                   </div>
                   <div className="mt-4 flex flex-col items-center">
                     <div className="relative group h-24 w-24">
@@ -266,7 +272,7 @@ export default function CandidateOnboardingStepTwoPage() {
                         ) : profilePictureUrl ? (
                           <img
                             src={profilePictureUrl}
-                            alt="Profile"
+                            alt={t("common.profilePhotoAlt")}
                             className="h-full w-full object-cover"
                             onError={(e) => {
                               (e.target as HTMLImageElement).src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Crect fill='%23e9d5ff' width='96' height='96'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2394a3b8' font-size='12'%3EPhoto%3C/text%3E%3C/svg%3E";
@@ -274,7 +280,7 @@ export default function CandidateOnboardingStepTwoPage() {
                           />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center">
-                            <span className="text-lg font-medium text-purple-300">Photo</span>
+                            <span className="text-lg font-medium text-purple-300">{t("common.photo")}</span>
                           </div>
                         )}
                       </div>
@@ -299,52 +305,52 @@ export default function CandidateOnboardingStepTwoPage() {
                         </button>
                       )}
                     </div>
-                    <p className="mt-3 text-xs text-slate-500">PNG, JPG, GIF or WEBP (max. 5MB)</p>
+                    <p className="mt-3 text-xs text-slate-500">{t("common.photoFormats")}</p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <RequiredFieldLabel>First Name</RequiredFieldLabel>
+                    <RequiredFieldLabel>{t("candidateStep2.firstName")}</RequiredFieldLabel>
                     <input
                       value={firstName}
                       onChange={(e) => setFirstName(e.target.value)}
                       className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      placeholder="e.g. John"
+                      placeholder={t("candidateStep2.placeholderFirst")}
                     />
                   </div>
 
                   <div>
-                    <RequiredFieldLabel>Last Name</RequiredFieldLabel>
+                    <RequiredFieldLabel>{t("candidateStep2.lastName")}</RequiredFieldLabel>
                     <input
                       value={lastName}
                       onChange={(e) => setLastName(e.target.value)}
                       className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      placeholder="e.g. Doe"
+                      placeholder={t("candidateStep2.placeholderLast")}
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <RequiredFieldLabel>Phone Number</RequiredFieldLabel>
+                    <RequiredFieldLabel>{t("candidateStep2.phone")}</RequiredFieldLabel>
                     <input
                       type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      placeholder="e.g. 0501234567"
+                      placeholder={t("candidateStep2.placeholderPhone")}
                     />
                   </div>
 
                   <div>
-                    <RequiredFieldLabel>Email Address</RequiredFieldLabel>
+                    <RequiredFieldLabel>{t("candidateStep2.email")}</RequiredFieldLabel>
                     <input
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      placeholder="e.g. john@example.com"
+                      placeholder={t("candidateStep2.placeholderEmail")}
                     />
                   </div>
                 </div>
@@ -352,7 +358,7 @@ export default function CandidateOnboardingStepTwoPage() {
 
               <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-6">
                 {loading ? (
-                  <p className="text-xs text-slate-500">Loading saved data...</p>
+                  <p className="text-xs text-slate-500">{t("common.loadingSaved")}</p>
                 ) : null}
                 <div className="ml-auto flex items-center gap-3">
                   <button
@@ -360,7 +366,7 @@ export default function CandidateOnboardingStepTwoPage() {
                     onClick={() => router.push("/onboarding")}
                     className="inline-flex items-center justify-center rounded-full border border-[#2146f5] px-10 py-3 text-sm font-semibold text-[#2146f5] cursor-pointer"
                   >
-                    Back
+                    {t("common.back")}
                   </button>
                   <button
                     type="button"
@@ -371,7 +377,7 @@ export default function CandidateOnboardingStepTwoPage() {
                       : "bg-slate-300 text-slate-600"
                       }`}
                   >
-                    {saving ? "Saving..." : "Continue"}
+                    {saving ? t("common.saving") : t("common.continue")}
                   </button>
                 </div>
               </div>
@@ -384,9 +390,9 @@ export default function CandidateOnboardingStepTwoPage() {
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
             <div className="w-full space-y-2">
-              <p className="text-[26px] font-semibold">Personal & contact</p>
+              <p className="text-[26px] font-semibold">{t("candidateStep2.asideTitle")}</p>
               <p className="text-base text-white/80">
-                Your name and contact details.
+                {t("candidateStep2.asideBody")}
               </p>
             </div>
           </div>

@@ -1,18 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileUp } from "lucide-react";
 
 type UploadKind = "resume" | "cover" | "other";
 type UploadState = Record<UploadKind, File | null>;
-
-const uploadCards: Array<{ id: keyof UploadState; title: string; hint: string }> = [
-  { id: "resume", title: "Resume", hint: "PDF, DOCX" },
-  { id: "cover", title: "Cover note", hint: "Optional" },
-  { id: "other", title: "Other file", hint: "Certification or reference" },
-];
 
 function fileLabelFromUrl(value: string) {
   if (!value) return "";
@@ -26,6 +21,7 @@ function fileLabelFromUrl(value: string) {
 }
 
 export default function CandidateOnboardingStepFourPage() {
+  const t = useTranslations("onboarding");
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -47,6 +43,16 @@ export default function CandidateOnboardingStepFourPage() {
   const [hideCurrentEmployer, setHideCurrentEmployer] = useState(false);
   const [introVideoUrl, setIntroVideoUrl] = useState("");
   const [salesCallRecordingUrl, setSalesCallRecordingUrl] = useState("");
+
+  const uploadCards = useMemo(
+    () =>
+      [
+        { id: "resume" as const, title: t("candidateStep4.uploadResume"), hint: t("candidateStep4.uploadResumeHint") },
+        { id: "cover" as const, title: t("candidateStep4.uploadCover"), hint: t("candidateStep4.uploadCoverHint") },
+        { id: "other" as const, title: t("candidateStep4.uploadOther"), hint: t("candidateStep4.uploadOtherHint") },
+      ] as const,
+    [t],
+  );
 
   useEffect(() => {
     let active = true;
@@ -74,7 +80,7 @@ export default function CandidateOnboardingStepFourPage() {
           return;
         }
         if (!response.ok || !payload.candidate) {
-          setError(payload.error ?? "Failed to load onboarding data.");
+          setError(payload.error ?? t("common.errorLoad"));
           return;
         }
         const c = payload.candidate;
@@ -89,7 +95,7 @@ export default function CandidateOnboardingStepFourPage() {
           other: c.otherFileUrl ?? "",
         });
       } catch {
-        if (active) setError("Unexpected network error while loading onboarding data.");
+        if (active) setError(t("common.errorNetworkLoad"));
       } finally {
         if (active) setLoading(false);
       }
@@ -98,7 +104,7 @@ export default function CandidateOnboardingStepFourPage() {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [router, t]);
 
   const uploadSelectedFile = async (kind: UploadKind, file: File) => {
     setUploadingKind(kind);
@@ -109,10 +115,10 @@ export default function CandidateOnboardingStepFourPage() {
     const payload = (await response.json()) as { error?: string; url?: string };
     if (response.status === 401) {
       router.push("/");
-      throw new Error("Unauthorized");
+      throw new Error(t("common.unauthorized"));
     }
     if (!response.ok || !payload.url) {
-      throw new Error(payload.error ?? `Failed to upload ${kind}.`);
+      throw new Error(payload.error ?? t("common.errorSave"));
     }
     return payload.url;
   };
@@ -158,7 +164,7 @@ export default function CandidateOnboardingStepFourPage() {
         return;
       }
       if (!response.ok) {
-        setError(payload.error ?? "Failed to save step 4.");
+        setError(payload.error ?? t("common.errorSaveStep4"));
         return;
       }
       setExistingUploadUrls({
@@ -168,7 +174,7 @@ export default function CandidateOnboardingStepFourPage() {
       });
       router.push("/dashboard/candidate");
     } catch {
-      setError("Unexpected network error while saving step 4.");
+      setError(t("common.errorNetworkSave"));
     } finally {
       setUploadingKind(null);
       setSaving(false);
@@ -194,38 +200,50 @@ export default function CandidateOnboardingStepFourPage() {
       }
       if (!response.ok) {
         const payload = (await response.json()) as { error?: string };
-        setError(payload.error ?? "Failed to complete onboarding.");
+        setError(payload.error ?? t("common.errorCompleteOnboarding"));
         return;
       }
       router.push("/dashboard/candidate");
     } catch {
-      setError("Unexpected network error.");
+      setError(t("common.errorUnexpected"));
     } finally {
       setSkipping(false);
     }
   };
+
+  const totalSteps = 4;
+  const currentStep = 4;
 
   return (
     <div className="min-h-screen bg-[#F7F8FB] text-slate-900">
       <div className="flex min-h-screen flex-col lg:flex-row">
         <section className="flex flex-1 flex-col px-8 py-10 sm:px-14 lg:px-16">
           <div className="flex items-center justify-start">
-            <Image loading="eager" src="/images/logo-black.svg" alt="clever." width={120} height={40} className="h-6 w-auto" />
+            <Image
+              loading="eager"
+              src="/images/logo-black.svg"
+              alt={t("common.logoAlt")}
+              width={120}
+              height={40}
+              className="h-6 w-auto"
+            />
           </div>
           <div className="mx-auto mt-8 w-full max-w-[700px]">
             <div className="flex items-center justify-between gap-4">
-              <p className="text-sm font-medium text-slate-600">Step 4 of 4</p>
-              <p className="text-sm font-medium text-slate-500">Last step</p>
+              <p className="text-sm font-medium text-slate-600">
+                {t("common.stepProgress", { current: currentStep, total: totalSteps })}
+              </p>
+              <p className="text-sm font-medium text-slate-500">{t("common.lastStep")}</p>
             </div>
             <div className="mt-2 h-[6px] w-full rounded-full bg-slate-200">
               <div className="h-[6px] rounded-full bg-[#12C7B1] transition-[width]" style={{ width: "100%" }} />
             </div>
           </div>
           <div className="mx-auto mt-8 w-full max-w-[700px] text-left">
-            <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">Step 4 - Professional Profile (Optional)</p>
-            <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">Add profile depth and assessment</h1>
+            <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">{t("candidateStep4.kicker")}</p>
+            <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">{t("candidateStep4.title")}</h1>
             <p className="mt-3 text-sm leading-7 text-slate-600">
-              This step is optional but recommended. It improves visibility and helps employers understand your sales profile better.
+              {t("candidateStep4.subtitle")}
             </p>
           </div>
           {error ? (
@@ -235,27 +253,27 @@ export default function CandidateOnboardingStepFourPage() {
           ) : null}
           <div className="mx-auto mt-8 grid w-full max-w-[700px] gap-5">
             <label className="text-sm font-medium text-slate-700">
-              About me
+              {t("candidateStep4.about")}
               <textarea
                 rows={4}
-                placeholder="Describe your sales background and strengths..."
+                placeholder={t("candidateStep4.placeholderAbout")}
                 value={about}
                 onChange={(e) => setAbout(e.target.value)}
                 className="mt-2 min-h-[120px] w-full rounded-2xl bg-[#EFF3F8] px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30"
               />
             </label>
             <label className="text-sm font-medium text-slate-700">
-              Key achievements
+              {t("candidateStep4.achievements")}
               <textarea
                 rows={4}
-                placeholder="Quota achievements, win rates, or deal sizes..."
+                placeholder={t("candidateStep4.placeholderAchievements")}
                 value={achievements}
                 onChange={(e) => setAchievements(e.target.value)}
                 className="mt-2 min-h-[120px] w-full rounded-2xl bg-[#EFF3F8] px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30"
               />
             </label>
             <div>
-              <div className="text-sm font-medium text-slate-700">Uploads</div>
+              <div className="text-sm font-medium text-slate-700">{t("candidateStep4.uploads")}</div>
               <div className="mt-3 grid gap-4 sm:grid-cols-3">
                 {uploadCards.map((card) => {
                   const uploaded = Boolean(uploads[card.id] || existingUploadUrls[card.id]);
@@ -281,8 +299,12 @@ export default function CandidateOnboardingStepFourPage() {
                       <p className="mt-1 text-xs text-slate-500">
                         {uploads[card.id]?.name || fileLabelFromUrl(existingUploadUrls[card.id]) || card.hint}
                       </p>
-                      {uploadingKind === card.id ? <p className="mt-1 text-[11px] font-semibold text-[#2146f5]">Uploading...</p> : null}
-                      {existingUploadUrls[card.id] ? <p className="mt-1 text-[11px] text-emerald-600">Uploaded</p> : null}
+                      {uploadingKind === card.id ? (
+                        <p className="mt-1 text-[11px] font-semibold text-[#2146f5]">{t("common.uploading")}</p>
+                      ) : null}
+                      {existingUploadUrls[card.id] ? (
+                        <p className="mt-1 text-[11px] text-emerald-600">{t("common.uploaded")}</p>
+                      ) : null}
                     </label>
                   );
                 })}
@@ -296,7 +318,7 @@ export default function CandidateOnboardingStepFourPage() {
               disabled={!canContinue || saving || skipping || loading || Boolean(uploadingKind)}
               className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {saving ? "Saving..." : "Continue"}
+              {saving ? t("common.saving") : t("common.continue")}
             </button>
             <button
               type="button"
@@ -304,7 +326,7 @@ export default function CandidateOnboardingStepFourPage() {
               disabled={saving || skipping}
               className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
             >
-              Back
+              {t("common.back")}
             </button>
             <button
               type="button"
@@ -312,7 +334,7 @@ export default function CandidateOnboardingStepFourPage() {
               disabled={saving || skipping || loading || Boolean(uploadingKind)}
               className="inline-flex h-11 items-center justify-center rounded-full border border-slate-300 px-10 text-sm font-semibold text-slate-600 cursor-pointer hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {skipping ? "Skipping ..." : "Skip"}
+              {skipping ? t("common.skipping") : t("common.skip")}
             </button>
           </div>
         </section>
@@ -321,8 +343,8 @@ export default function CandidateOnboardingStepFourPage() {
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
             <div className="w-full space-y-2">
-              <p className="text-[26px] font-semibold">Profile and assessment</p>
-              <p className="text-sm text-white/80">Optional profile enrichment and one-time assessment.</p>
+              <p className="text-[26px] font-semibold">{t("candidateStep4.asideTitle")}</p>
+              <p className="text-sm text-white/80">{t("candidateStep4.asideBody")}</p>
             </div>
           </div>
         </aside>

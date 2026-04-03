@@ -1,6 +1,7 @@
 "use client";
 
 import { ExternalLink, Loader2, MessageSquare, Rocket, Trash2, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -185,6 +186,7 @@ function mapPostingFromApi(job: JobApiItem): EmployerPosting {
 }
 
 export default function EmployerDashboard() {
+  const tCand = useTranslations("employerCandidates");
   const router = useRouter();
   const [postings, setPostings] = useState<EmployerPosting[]>([]);
   const [subscription, setSubscription] = useState<EmployerSubscription>(fallbackSubscription);
@@ -259,11 +261,13 @@ export default function EmployerDashboard() {
   }, []);
 
   const formatExperience = (months: number | null | undefined) => {
-    if (!months || months <= 0) return "No experience data";
+    if (!months || months <= 0) return tCand("experienceNone");
     const years = Math.floor(months / 12);
     const roundedYears = Math.max(1, Math.round(months / 12));
     const labelYears = years <= 0 ? roundedYears : years;
-    return `${labelYears} ${labelYears === 1 ? "year" : "years"} experience`;
+    return labelYears === 1
+      ? tCand("experienceYear", { n: labelYears })
+      : tCand("experienceYears", { n: labelYears });
   };
 
   const formatCurrency = (amount: number | null | undefined) => {
@@ -968,14 +972,16 @@ export default function EmployerDashboard() {
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4" dir="rtl">
               <div className="min-w-0 flex-1">
                 <h2 id="candidates-modal-title" className="text-lg font-semibold text-slate-900 truncate">
-                  Candidates — {candidatesModalJobTitle || "Job"}
+                  {tCand("modalTitle", {
+                    jobTitle: candidatesModalJobTitle || tCand("modalJobFallback"),
+                  })}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={closeCandidatesModal}
                 className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-                aria-label="Close"
+                aria-label={tCand("ariaCloseModal")}
               >
                 <X className="h-5 w-5" />
               </button>
@@ -997,7 +1003,7 @@ export default function EmployerDashboard() {
                       : "text-slate-600 hover:text-slate-900"
                       }`}
                   >
-                    System Recommendations
+                    {tCand("tabSystemRecommendations")}
                   </button>
                   <button
                     type="button"
@@ -1008,7 +1014,7 @@ export default function EmployerDashboard() {
                       : "text-slate-600 hover:text-slate-900"
                       }`}
                   >
-                    Applications
+                    {tCand("tabApplications")}
                   </button>
                 </div>
               </div>
@@ -1036,8 +1042,8 @@ export default function EmployerDashboard() {
                 ) : candidatesModalList.length === 0 ? (
                   <p className="text-sm text-center text-slate-500 py-6">
                     {candidatesModalSource === "matched"
-                      ? "No suggested candidates with 50%+ match for this job yet."
-                      : "No candidates have applied to this job yet."}
+                      ? tCand("emptyModalMatched")
+                      : tCand("emptyModalApplied")}
                   </p>
                 ) : (
                   <ul className="space-y-2">
@@ -1083,7 +1089,7 @@ export default function EmployerDashboard() {
                                     <p className="truncate text-sm font-semibold text-slate-900">{c.candidateName}</p>
                                     {c.rejected ? (
                                       <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-800">
-                                        Rejected
+                                        {tCand("rejected")}
                                       </span>
                                     ) : null}
                                   </div>
@@ -1092,7 +1098,9 @@ export default function EmployerDashboard() {
                                       {formatExperience(c.experienceMonths ?? null)}
                                     </span>
                                     <span className="inline-flex items-center rounded-full border border-slate-200 bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-                                      Expected: {formatCurrency(c.totalSalaryExpectation ?? null)}
+                                      {tCand("expectedSalary", {
+                                        amount: formatCurrency(c.totalSalaryExpectation ?? null),
+                                      })}
                                     </span>
                                   </div>
                                 </div>
@@ -1104,8 +1112,12 @@ export default function EmployerDashboard() {
                                       onClick={() => openMessageComposer(c.candidateId, c.candidateName)}
                                       disabled={messagingCandidateId === c.candidateId || Boolean(c.hasConversation)}
                                       className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-                                      aria-label="Message candidate"
-                                      title={c.hasConversation ? "Already messaged" : "Message candidate"}
+                                      aria-label={tCand("ariaMessageCandidate")}
+                                      title={
+                                        c.hasConversation
+                                          ? tCand("titleAlreadyMessaged")
+                                          : tCand("ariaMessageCandidate")
+                                      }
                                     >
                                       {messagingCandidateId === c.candidateId ? (
                                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -1117,8 +1129,8 @@ export default function EmployerDashboard() {
                                       type="button"
                                       onClick={() => openCandidateProfileModal(c.candidateId)}
                                       className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
-                                      aria-label="View candidate profile"
-                                      title="View candidate profile"
+                                      aria-label={tCand("ariaViewProfile")}
+                                      title={tCand("ariaViewProfile")}
                                     >
                                       <ExternalLink className="h-4 w-4" />
                                     </button>
@@ -1156,9 +1168,9 @@ export default function EmployerDashboard() {
                                 }}
                               />
                             </div>
-                            <div className="mt-2 flex justify-start">
+                            <div className="mt-2 w-full text-right">
                               <span className="text-xs font-semibold text-slate-700">
-                                {matchPercent}% Match
+                                {tCand("matchPercentInline", { percent: matchPercent })}
                               </span>
                             </div>
                           </div>

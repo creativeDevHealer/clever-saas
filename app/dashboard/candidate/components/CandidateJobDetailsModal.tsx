@@ -1,30 +1,11 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { X } from "lucide-react";
 import { toast } from "sonner";
 
-import {
-  CUSTOMER_TYPE_OPTIONS,
-  EMPLOYMENT_TYPE_OPTIONS,
-  EMPLOYMENT_SCOPE_OPTIONS,
-  JOB_REGION_OPTIONS,
-  LANGUAGE_OPTIONS,
-  LEAD_ORIGIN_OPTIONS,
-  REQUIRED_EXPERIENCE_OPTIONS,
-  SALES_INTERACTION_FORMAT_OPTIONS,
-  parseMultiSelect,
-} from "@/lib/matching-criteria";
-
-function optionLabel(options: Array<{ value: string; label: string }>, value: string) {
-  return options.find((option) => option.value === value)?.label ?? value;
-}
-
-function formatSalesInteractionFormat(value: string | null | undefined) {
-  const values = parseMultiSelect(value);
-  if (!values.length) return "-";
-  return values.map((item) => optionLabel(SALES_INTERACTION_FORMAT_OPTIONS, item)).join(", ");
-}
+import { translateCriterionList, translateCriterionValue } from "@/lib/matching-criteria-labels";
 
 type CandidateJobDetailsModalProps = {
   isOpen: boolean;
@@ -37,11 +18,18 @@ export default function CandidateJobDetailsModal({
   jobId,
   onClose,
 }: CandidateJobDetailsModalProps) {
+  const t = useTranslations("candidateJobDetails");
+  const tm = useTranslations("matchingCriteria");
   const [shouldRender, setShouldRender] = useState(false);
   const [visible, setVisible] = useState(false);
   const [jobDetails, setJobDetails] = useState<Record<string, unknown> | null>(null);
   const [loadingJobDetails, setLoadingJobDetails] = useState(false);
   const [fetchFailed, setFetchFailed] = useState(false);
+
+  const formatSalesInteractionFormat = useCallback(
+    (value: string | null | undefined) => translateCriterionList(tm, "salesFormat", value) || "—",
+    [tm],
+  );
 
   useLayoutEffect(() => {
     if (isOpen && jobId) {
@@ -103,9 +91,9 @@ export default function CandidateJobDetailsModal({
           if (!cancelled) {
             setFetchFailed(true);
             if (response.status === 403 && payload.code === "JOB_ACCESS_REVOKED") {
-              toast.error("You no longer have access to this job.");
+              toast.error(t("toastAccessRevoked"));
             } else {
-              toast.error(payload.error ?? "Failed to load job details.");
+              toast.error(payload.error ?? t("toastLoadFailed"));
             }
           }
           return;
@@ -117,7 +105,7 @@ export default function CandidateJobDetailsModal({
       } catch {
         if (!cancelled) {
           setFetchFailed(true);
-          toast.error("Unexpected network error while loading job details.");
+          toast.error(t("toastNetwork"));
         }
       } finally {
         if (!cancelled) {
@@ -129,7 +117,7 @@ export default function CandidateJobDetailsModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, jobId]);
+  }, [isOpen, jobId, t]);
 
   const handleClose = () => {
     onClose();
@@ -177,7 +165,7 @@ export default function CandidateJobDetailsModal({
         className={`absolute inset-0 cursor-default bg-[#0b102c]/55 transition-opacity duration-300 ${visible ? "opacity-100" : "opacity-0"}`}
         type="button"
         onClick={handleClose}
-        aria-label="Close modal"
+        aria-label={t("closeModal")}
       />
       <div
         className={`relative z-10 flex h-full max-h-[90vh] w-full max-w-4xl flex-col rounded-[32px] bg-white text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)] overflow-hidden transition-all duration-300 ${visible
@@ -189,7 +177,7 @@ export default function CandidateJobDetailsModal({
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 p-6 flex-shrink-0" dir="rtl">
           <div className="flex flex-1 items-start gap-4">
             <div className="flex-1 text-right">
-              <h2 className="text-xl font-semibold">Job Details</h2>
+              <h2 className="text-xl font-semibold">{t("headerTitle")}</h2>
               {loadingJobDetails ? (
                 <div className="mt-1 h-4 w-32 animate-pulse rounded bg-slate-200" />
               ) : (
@@ -201,7 +189,7 @@ export default function CandidateJobDetailsModal({
             type="button"
             onClick={handleClose}
             className="flex-shrink-0 cursor-pointer rounded-lg border border-slate-200 p-2 text-slate-600 transition-colors hover:bg-slate-50"
-            aria-label="Close"
+            aria-label={t("close")}
           >
             <X className="h-5 w-5" />
           </button>
@@ -234,33 +222,33 @@ export default function CandidateJobDetailsModal({
           ) : jd ? (
             <div className="space-y-6" dir="rtl">
               <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                <h3 className="mb-4 text-base font-semibold text-slate-900">Job Information</h3>
+                <h3 className="mb-4 text-base font-semibold text-slate-900">{t("sectionJobInfo")}</h3>
                 <div className="space-y-4">
                   <div>
-                    <p className="text-xs font-medium text-slate-500">Title</p>
+                    <p className="text-xs font-medium text-slate-500">{t("labelTitle")}</p>
                     <p className="mt-1 text-sm text-slate-900">{jd.title}</p>
                   </div>
                   {jd.description ? (
                     <div>
-                      <p className="text-xs font-medium text-slate-500">Description</p>
+                      <p className="text-xs font-medium text-slate-500">{t("labelDescription")}</p>
                       <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{String(jd.description)}</p>
                     </div>
                   ) : null}
                   {jd.keyResponsibilities ? (
                     <div>
-                      <p className="text-xs font-medium text-slate-500">Key Responsibilities</p>
+                      <p className="text-xs font-medium text-slate-500">{t("labelKeyResponsibilities")}</p>
                       <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{String(jd.keyResponsibilities)}</p>
                     </div>
                   ) : null}
                   {jd.minimumRequirements ? (
                     <div>
-                      <p className="text-xs font-medium text-slate-500">Minimum Requirements</p>
+                      <p className="text-xs font-medium text-slate-500">{t("labelMinimumRequirements")}</p>
                       <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{String(jd.minimumRequirements)}</p>
                     </div>
                   ) : null}
                   {jd.workLocation ? (
                     <div>
-                      <p className="text-xs font-medium text-slate-500">Location</p>
+                      <p className="text-xs font-medium text-slate-500">{t("labelLocation")}</p>
                       <p className="mt-1 text-sm text-slate-900">{String(jd.workLocation)}</p>
                     </div>
                   ) : null}
@@ -268,7 +256,7 @@ export default function CandidateJobDetailsModal({
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                <h3 className="mb-4 text-base font-semibold text-slate-900">Company Information</h3>
+                <h3 className="mb-4 text-base font-semibold text-slate-900">{t("sectionCompany")}</h3>
                 <div className="space-y-4">
                   {!loadingJobDetails &&
                     jd &&
@@ -278,7 +266,7 @@ export default function CandidateJobDetailsModal({
                     <div className="h-16 w-16 flex-shrink-0 overflow-hidden rounded-xl border-2 border-slate-200">
                       <img
                         src={String(jd.employer.logoUrl)}
-                        alt={jd.employer.companyName || "Company logo"}
+                        alt={jd.employer.companyName || t("labelLogoAlt")}
                         className="h-full w-full object-cover"
                         onError={(e) => {
                           (e.target as HTMLImageElement).style.display = "none";
@@ -290,7 +278,7 @@ export default function CandidateJobDetailsModal({
                     !jd.employer?.companyAnonymous &&
                     (jd.employer?.companyName || jd.employer?.user?.fullName) ? (
                     <div>
-                      <p className="text-xs font-medium text-slate-500">Company</p>
+                      <p className="text-xs font-medium text-slate-500">{t("labelCompany")}</p>
                       <p className="mt-1 text-sm text-slate-900">
                         {jd.employer!.companyName ?? jd.employer!.user!.fullName}
                       </p>
@@ -298,7 +286,7 @@ export default function CandidateJobDetailsModal({
                   ) : null}
                   {jd.employer?.industry ? (
                     <div>
-                      <p className="text-xs font-medium text-slate-500">Industry/Sector</p>
+                      <p className="text-xs font-medium text-slate-500">{t("labelIndustry")}</p>
                       <p className="mt-1 text-sm text-slate-900">{String(jd.employer.industry)}</p>
                     </div>
                   ) : null}
@@ -306,11 +294,11 @@ export default function CandidateJobDetailsModal({
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                <h3 className="mb-4 text-base font-semibold text-slate-900">Job Requirements</h3>
+                <h3 className="mb-4 text-base font-semibold text-slate-900">{t("sectionRequirements")}</h3>
                 <div className="grid gap-4 sm:grid-cols-2">
                   {jd.salesInteractionFormat ? (
                     <div>
-                      <p className="text-xs font-medium text-slate-500">Sales Interaction Format</p>
+                      <p className="text-xs font-medium text-slate-500">{t("labelSalesFormat")}</p>
                       <p className="mt-1 text-sm text-slate-900">
                         {formatSalesInteractionFormat(String(jd.salesInteractionFormat))}
                       </p>
@@ -318,65 +306,57 @@ export default function CandidateJobDetailsModal({
                   ) : null}
                   {jd.employmentType ? (
                     <div>
-                      <p className="text-xs font-medium text-slate-500">Employment Type</p>
+                      <p className="text-xs font-medium text-slate-500">{t("labelEmploymentType")}</p>
                       <p className="mt-1 text-sm text-slate-900">
-                        {optionLabel(EMPLOYMENT_TYPE_OPTIONS, String(jd.employmentType))}
+                        {translateCriterionValue(tm, "employmentType", String(jd.employmentType))}
                       </p>
                     </div>
                   ) : null}
                   {jd.employmentScope ? (
                     <div>
-                      <p className="text-xs font-medium text-slate-500">Employment Scope</p>
+                      <p className="text-xs font-medium text-slate-500">{t("labelEmploymentScope")}</p>
                       <p className="mt-1 text-sm text-slate-900">
-                        {optionLabel(EMPLOYMENT_SCOPE_OPTIONS, String(jd.employmentScope))}
+                        {translateCriterionValue(tm, "employmentScope", String(jd.employmentScope))}
                       </p>
                     </div>
                   ) : null}
                   {jd.jobRegion ? (
                     <div>
-                      <p className="text-xs font-medium text-slate-500">Job Region</p>
+                      <p className="text-xs font-medium text-slate-500">{t("labelJobRegion")}</p>
                       <p className="mt-1 text-sm text-slate-900">
-                        {parseMultiSelect(String(jd.jobRegion))
-                          .map((item) => optionLabel(JOB_REGION_OPTIONS, item))
-                          .join(", ")}
+                        {translateCriterionList(tm, "jobRegion", String(jd.jobRegion))}
                       </p>
                     </div>
                   ) : null}
                   {jd.languagesRequired ? (
                     <div>
-                      <p className="text-xs font-medium text-slate-500">Languages Required</p>
+                      <p className="text-xs font-medium text-slate-500">{t("labelLanguages")}</p>
                       <p className="mt-1 text-sm text-slate-900">
-                        {parseMultiSelect(String(jd.languagesRequired))
-                          .map((item) => optionLabel(LANGUAGE_OPTIONS, item))
-                          .join(", ")}
+                        {translateCriterionList(tm, "language", String(jd.languagesRequired))}
                       </p>
                     </div>
                   ) : null}
                   {jd.leadOrigin ? (
                     <div>
-                      <p className="text-xs font-medium text-slate-500">Lead Origin</p>
+                      <p className="text-xs font-medium text-slate-500">{t("labelLeadOrigin")}</p>
                       <p className="mt-1 text-sm text-slate-900">
-                        {parseMultiSelect(String(jd.leadOrigin))
-                          .map((item) => optionLabel(LEAD_ORIGIN_OPTIONS, item))
-                          .join(", ")}
+                        {translateCriterionList(tm, "leadOrigin", String(jd.leadOrigin))}
                       </p>
                     </div>
                   ) : null}
                   {jd.requiredExperience ? (
                     <div>
-                      <p className="text-xs font-medium text-slate-500">Required Experience</p>
+                      <p className="text-xs font-medium text-slate-500">{t("labelRequiredExperience")}</p>
                       <p className="mt-1 text-sm text-slate-900">
-                        {optionLabel(REQUIRED_EXPERIENCE_OPTIONS, String(jd.requiredExperience))}
+                        {translateCriterionValue(tm, "requiredExperience", String(jd.requiredExperience))}
                       </p>
                     </div>
                   ) : null}
                   {jd.customerTypes ? (
                     <div>
-                      <p className="text-xs font-medium text-slate-500">Customer Types</p>
+                      <p className="text-xs font-medium text-slate-500">{t("labelCustomerTypes")}</p>
                       <p className="mt-1 text-sm text-slate-900">
-                        {parseMultiSelect(String(jd.customerTypes))
-                          .map((item) => optionLabel(CUSTOMER_TYPE_OPTIONS, item))
-                          .join(", ")}
+                        {translateCriterionList(tm, "customerType", String(jd.customerTypes))}
                       </p>
                     </div>
                   ) : null}
@@ -384,37 +364,37 @@ export default function CandidateJobDetailsModal({
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                <h3 className="mb-4 text-base font-semibold text-slate-900">Compensation</h3>
+                <h3 className="mb-4 text-base font-semibold text-slate-900">{t("sectionCompensation")}</h3>
                 <div className="grid gap-4 sm:grid-cols-2">
                   {jd.baseSalary != null ? (
                     <div>
-                      <p className="text-xs font-medium text-slate-500">Base Salary (Monthly)</p>
+                      <p className="text-xs font-medium text-slate-500">{t("labelBaseSalary")}</p>
                       <p className="mt-1 text-sm text-slate-900">
-                        {Number(jd.baseSalary).toLocaleString()} ILS
+                        {Number(jd.baseSalary).toLocaleString()} {t("currencyIls")}
                       </p>
                     </div>
                   ) : null}
                   {jd.averageTotalCompensation != null ? (
                     <div>
-                      <p className="text-xs font-medium text-slate-500">Average Total Compensation (Monthly)</p>
+                      <p className="text-xs font-medium text-slate-500">{t("labelAvgTotalComp")}</p>
                       <p className="mt-1 text-sm text-slate-900">
-                        {Number(jd.averageTotalCompensation).toLocaleString()} ILS
+                        {Number(jd.averageTotalCompensation).toLocaleString()} {t("currencyIls")}
                       </p>
                     </div>
                   ) : null}
                   {jd.maximumTotalCompensation != null ? (
                     <div>
-                      <p className="text-xs font-medium text-slate-500">Maximum Total Compensation (Monthly)</p>
+                      <p className="text-xs font-medium text-slate-500">{t("labelMaxTotalComp")}</p>
                       <p className="mt-1 text-sm text-slate-900">
-                        {Number(jd.maximumTotalCompensation).toLocaleString()} ILS
+                        {Number(jd.maximumTotalCompensation).toLocaleString()} {t("currencyIls")}
                       </p>
                     </div>
                   ) : null}
                   {jd.totalSalary != null ? (
                     <div>
-                      <p className="text-xs font-medium text-slate-500">Total Salary (Monthly)</p>
+                      <p className="text-xs font-medium text-slate-500">{t("labelTotalSalary")}</p>
                       <p className="mt-1 text-sm text-slate-900">
-                        {Number(jd.totalSalary).toLocaleString()} ILS
+                        {Number(jd.totalSalary).toLocaleString()} {t("currencyIls")}
                       </p>
                     </div>
                   ) : null}
@@ -423,26 +403,28 @@ export default function CandidateJobDetailsModal({
 
               {jd.productsServicesSold || jd.trainingProgramAvailable || jd.salesRepBenefitsPerks ? (
                 <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                  <h3 className="mb-4 text-base font-semibold text-slate-900">Additional Information</h3>
+                  <h3 className="mb-4 text-base font-semibold text-slate-900">{t("sectionAdditional")}</h3>
                   <div className="space-y-4">
                     {jd.productsServicesSold ? (
                       <div>
-                        <p className="text-xs font-medium text-slate-500">Products/Services Sold</p>
+                        <p className="text-xs font-medium text-slate-500">{t("labelProductsServices")}</p>
                         <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{String(jd.productsServicesSold)}</p>
                       </div>
                     ) : null}
                     {jd.trainingProgramAvailable ? (
                       <div>
-                        <p className="text-xs font-medium text-slate-500">Training Program</p>
+                        <p className="text-xs font-medium text-slate-500">{t("labelTrainingProgram")}</p>
                         <p className="mt-1 text-sm text-slate-700">{String(jd.trainingProgramAvailable)}</p>
                         {jd.trainingProgramDuration ? (
-                          <p className="mt-1 text-xs text-slate-600">Duration: {String(jd.trainingProgramDuration)}</p>
+                          <p className="mt-1 text-xs text-slate-600">
+                            {t("labelTrainingDuration")}: {String(jd.trainingProgramDuration)}
+                          </p>
                         ) : null}
                       </div>
                     ) : null}
                     {jd.salesRepBenefitsPerks ? (
                       <div>
-                        <p className="text-xs font-medium text-slate-500">Benefits & Perks</p>
+                        <p className="text-xs font-medium text-slate-500">{t("labelBenefits")}</p>
                         <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{String(jd.salesRepBenefitsPerks)}</p>
                       </div>
                     ) : null}
@@ -452,7 +434,7 @@ export default function CandidateJobDetailsModal({
             </div>
           ) : fetchFailed ? (
             <div className="py-12 text-center text-sm text-slate-600" dir="rtl">
-              Could not load job details.
+              {t("loadError")}
             </div>
           ) : null}
         </div>

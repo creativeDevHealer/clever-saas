@@ -1,25 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import {
-  Car,
   Circle,
   FileUp,
   MoreVertical,
   PencilLine,
   RefreshCcw,
-  Rocket,
   Trash2,
   Users,
   Wallet,
 } from "lucide-react";
 
 import { LANGUAGE_OPTIONS } from "@/lib/matching-criteria";
-import {
-  type EmployerPosting,
-  type EmployerPostingStatus,
-  AGENT_LABELS,
-} from "./ads-types";
+import { type EmployerPosting, type EmployerPostingStatus } from "./ads-types";
 
 function getExpirationDate(posting: EmployerPosting): string | null {
   if (posting.expiresAt) {
@@ -54,41 +49,15 @@ type JobCardHandlers = Pick<
 // | "onOpenPurchase" // Commented out - purchase feature skipped
 >;
 
-const statusUi: Record<
-  EmployerPostingStatus,
-  { label: string; className: string; hint: string }
-> = {
-  draft: {
-    label: "Draft",
-    className: "bg-[#EEF1FF] text-[#4B62D6]",
-    hint: "Drafts are editable and do not consume quota.",
-  },
-  pending_payment: {
-    // label: "Pending payment",
-    label: 'Pending Publish',
-    className: "bg-[#FFF4DE] text-[#A26A0A]",
-    hint: "Ready to publish.",
-  },
-  live: {
-    label: "Live",
-    className: "bg-[#E8F7F5] text-[#12B29C]",
-    hint: "Live postings cannot be paused/frozen.",
-  },
-  closed: {
-    label: "Closed",
-    className: "bg-[#EEF1FF] text-[#4B62D6]",
-    hint: "Closed postings are archived and hidden from matches.",
-  },
-  expired: {
-    label: "Expired",
-    className: "bg-[#FCE9E7] text-[#F06C63]",
-    hint: "Renewing requires available posting quota.",
-  },
+const statusClassName: Record<EmployerPostingStatus, string> = {
+  draft: "bg-[#EEF1FF] text-[#4B62D6]",
+  pending_payment: "bg-[#FFF4DE] text-[#A26A0A]",
+  live: "bg-[#E8F7F5] text-[#12B29C]",
+  closed: "bg-[#EEF1FF] text-[#4B62D6]",
+  expired: "bg-[#FCE9E7] text-[#F06C63]",
 };
 
-const dateFormatter = new Intl.DateTimeFormat("en-GB");
-
-function formatDate(value: string | null): string {
+function formatDate(value: string | null, locale: string): string {
   if (!value) {
     return "-";
   }
@@ -97,7 +66,8 @@ function formatDate(value: string | null): string {
   if (Number.isNaN(date.getTime())) {
     return "-";
   }
-  return dateFormatter.format(date);
+  const intlLocale = locale === "he" ? "he-IL" : "en-GB";
+  return new Intl.DateTimeFormat(intlLocale).format(date);
 }
 
 function parseLanguages(languages: string | null): string[] {
@@ -115,50 +85,15 @@ function getLanguageLabel(value: string): string {
   return option?.label ?? value;
 }
 
-function formatSalary(amount: number | null): string {
+function formatSalary(amount: number | null, locale: string): string {
   if (!amount) return "-";
-  return new Intl.NumberFormat("en-GB", {
+  const intlLocale = locale === "he" ? "he-IL" : "en-GB";
+  return new Intl.NumberFormat(intlLocale, {
     style: "currency",
     currency: "ILS",
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   }).format(amount);
-}
-
-function renderPrimaryAction(
-  posting: EmployerPosting,
-  handlers: Pick<
-    JobCardHandlers,
-    | "onPublish"
-    | "onRenew"
-    | "onClose"
-  >,
-) {
-  if (posting.status === "expired") {
-    return (
-      <button
-        type="button"
-        onClick={(event) => {
-          event.stopPropagation();
-          handlers.onRenew(posting.id);
-        }}
-        className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#2146f5] px-3 py-1.5 text-xs font-semibold text-white"
-      >
-        <RefreshCcw className="h-3.5 w-3.5" />
-        Renew
-      </button>
-    );
-  }
-
-  if (posting.status === "closed") {
-    return (
-      <span className="inline-flex items-center justify-center rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-400">
-        Closed
-      </span>
-    );
-  }
-
-  return null;
 }
 
 function JobCardSkeleton() {
@@ -194,10 +129,31 @@ function JobCardSkeleton() {
 }
 
 function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: JobCardHandlers }) {
+  const t = useTranslations("employerAds");
+  const locale = useLocale();
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
   const [actionsMenuShouldRender, setActionsMenuShouldRender] = useState(false);
   const [actionsMenuVisible, setActionsMenuVisible] = useState(false);
   const actionsMenuRef = useRef<HTMLDivElement>(null);
+
+  const statusCopy = useMemo(
+    () =>
+      ({
+        draft: { label: t("postingStatus.draft.label"), hint: t("postingStatus.draft.hint") },
+        pending_payment: {
+          label: t("postingStatus.pending_payment.label"),
+          hint: t("postingStatus.pending_payment.hint"),
+        },
+        live: { label: t("postingStatus.live.label"), hint: t("postingStatus.live.hint") },
+        closed: { label: t("postingStatus.closed.label"), hint: t("postingStatus.closed.hint") },
+        expired: { label: t("postingStatus.expired.label"), hint: t("postingStatus.expired.hint") },
+      }) satisfies Record<
+        EmployerPostingStatus,
+        { label: string; hint: string }
+      >,
+    [t],
+  );
+  const { label: statusLabel, hint: statusHint } = statusCopy[posting.status];
 
   useEffect(() => {
     if (actionsMenuOpen) {
@@ -224,7 +180,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [actionsMenuOpen]);
 
-  const ui = statusUi[posting.status];
+  const uiClass = statusClassName[posting.status];
   const criteriaValid = posting.mandatoryCount >= 10;
   const languages = parseLanguages(posting.languagesRequired ?? posting.languages);
   const description = posting.description
@@ -250,19 +206,22 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
           openPostingView();
         }
       }}
-      aria-label={`Open full view for ${posting.title}`}
+      aria-label={t("openPostingAria", { title: posting.title })}
     >
       <div className="flex items-start justify-between mb-3">
         <div className="flex items-center gap-3">
           <div className="flex flex-col gap-0.5">
             <span className="text-xs text-slate-600">
-              Publication date {formatDate(posting.publishedAt || posting.createdAt)}
+              {t("publicationDate")}{" "}
+              {formatDate(posting.publishedAt || posting.createdAt, locale)}
             </span>
             {posting.adDuration != null ? (
-              <span className="text-xs text-slate-500">Ad duration (weeks) {posting.adDuration}</span>
+              <span className="text-xs text-slate-500">
+                {t("adDurationWeeks")} {posting.adDuration}
+              </span>
             ) : null}
             <span className="text-xs text-slate-500">
-              Expiration date {formatDate(getExpirationDate(posting))}
+              {t("expirationDate")} {formatDate(getExpirationDate(posting), locale)}
             </span>
           </div>
           <div
@@ -307,7 +266,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
               className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 cursor-pointer"
               aria-expanded={actionsMenuOpen}
               aria-haspopup="menu"
-              aria-label="Job actions"
+              aria-label={t("jobActions")}
             >
               <MoreVertical
                 className={`h-5 w-5 transition-transform duration-200 ${actionsMenuOpen ? "rotate-90" : ""}`}
@@ -330,7 +289,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
                   className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
                 >
                   <PencilLine className="h-4 w-4 shrink-0 text-slate-500" />
-                  Edit
+                  {t("edit")}
                 </button>
                 <button
                   type="button"
@@ -343,7 +302,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
                   className="flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2.5 text-left text-sm font-semibold text-red-600 transition-colors hover:bg-red-50 cursor-pointer"
                 >
                   <Trash2 className="h-4 w-4 shrink-0" />
-                  Delete
+                  {t("delete")}
                 </button>
               </div>
             ) : null}
@@ -353,7 +312,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
 
       {(posting.anonymous || (posting.region && posting.region !== "-")) && (
         <p className="text-xs text-slate-500 mb-2">
-          {posting.anonymous ? "Anonymous employer" : posting.region}
+          {posting.anonymous ? t("anonymousEmployer") : posting.region}
         </p>
       )}
 
@@ -375,9 +334,9 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
             <div className="flex items-center gap-1.5">
               <FileUp className="h-4 w-4 text-slate-500" />
               <div>
-                <p className="text-xs text-slate-500">Maximum Salary</p>
+                <p className="text-xs text-slate-500">{t("maxSalary")}</p>
                 <p className="text-sm font-semibold text-slate-900">
-                  {formatSalary(posting.averageTotalCompensation)}
+                  {formatSalary(posting.averageTotalCompensation, locale)}
                 </p>
               </div>
             </div>
@@ -386,9 +345,9 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
             <div className="flex items-center gap-1.5">
               <Wallet className="h-4 w-4 text-slate-500" />
               <div>
-                <p className="text-xs text-slate-500">Base Salary</p>
+                <p className="text-xs text-slate-500">{t("baseSalary")}</p>
                 <p className="text-sm font-semibold text-slate-900">
-                  {formatSalary(posting.baseSalary)}
+                  {formatSalary(posting.baseSalary, locale)}
                 </p>
               </div>
             </div>
@@ -424,26 +383,43 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
           />
           {posting.mandatoryCount}/10
         </div>
-        <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${ui.className}`}>
-          {ui.label}
+        <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${uiClass}`}>
+          {statusLabel}
         </span>
         <span className="rounded-full bg-[#EEF3FF] px-3 py-1 text-xs font-semibold text-[#4B62D6]">
-          {posting.applicants} {posting.applicants === 1 ? "applicant" : "applicants"}
+          {posting.applicants}{" "}
+          {posting.applicants === 1 ? t("applicantOne") : t("applicantsCount")}
         </span>
       </div>
 
       {(posting.status !== "draft" && posting.status !== "pending_payment") && (
         <div className="pt-2 border-t border-slate-100">
           <div className="flex items-center justify-between">
-            {renderPrimaryAction(posting, handlers)}
+            {posting.status === "expired" ? (
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  handlers.onRenew(posting.id);
+                }}
+                className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#2146f5] px-3 py-1.5 text-xs font-semibold text-white"
+              >
+                <RefreshCcw className="h-3.5 w-3.5" />
+                {t("renew")}
+              </button>
+            ) : posting.status === "closed" ? (
+              <span className="inline-flex items-center justify-center rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-400">
+                {t("closedBadge")}
+              </span>
+            ) : null}
             <div className="flex-1" />
           </div>
-          <p className="mt-2 text-[11px] text-slate-400">{ui.hint}</p>
+          <p className="mt-2 text-[11px] text-slate-400">{statusHint}</p>
         </div>
       )}
       {(posting.status === "draft" || posting.status === "pending_payment") && (
         <div className="pt-2 border-t border-slate-100">
-          <p className="text-[11px] text-slate-400">{ui.hint}</p>
+          <p className="text-[11px] text-slate-400">{statusHint}</p>
         </div>
       )}
 
@@ -458,7 +434,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 cursor-pointer"
           >
             <Users className="h-4 w-4 shrink-0" />
-            View Candidates
+            {t("viewCandidates")}
           </button>
         </div>
       ) : null}
@@ -478,9 +454,11 @@ export default function EmployerAdsGrid({
   onViewPosting,
   // onOpenPurchase, // Commented out - purchase feature skipped
 }: EmployerAdsGridProps) {
+  const t = useTranslations("employerAds");
+
   if (loading) {
     return (
-      <section className="px-6 py-6" dir="ltr">
+      <section className="px-6 py-6" dir="rtl">
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 8 }).map((_, index) => (
             <JobCardSkeleton key={index} />
@@ -492,19 +470,17 @@ export default function EmployerAdsGrid({
 
   if (postings.length === 0) {
     return (
-      <section className="px-6 py-6" dir="ltr">
+      <section className="px-6 py-6" dir="rtl">
         <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-[0_18px_40px_rgba(15,23,42,0.05)]">
-          <p className="text-lg font-semibold text-slate-900">No job postings found</p>
-          <p className="mt-2 text-sm text-slate-600">
-            Create your first job posting to get started.
-          </p>
+          <p className="text-lg font-semibold text-slate-900">{t("emptyTitle")}</p>
+          <p className="mt-2 text-sm text-slate-600">{t("emptySubtitle")}</p>
         </div>
       </section>
     );
   }
 
   return (
-    <section className="px-6 py-6" dir="ltr">
+    <section className="px-6 py-6" dir="rtl">
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {postings.map((posting) => (
           <JobCard

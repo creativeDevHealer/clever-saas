@@ -1,40 +1,15 @@
 "use client";
 
 import Image from "next/image";
+import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Building2, UserRound } from "lucide-react";
 
 type OnboardingRole = "employer" | "candidate";
 
-const roleContent = {
-  employer: {
-    title: "Employer / Recruiter",
-    subtitle: "Hire sales talent with a structured workflow.",
-    points: [
-      "2-step onboarding flow",
-      "Define 10 mandatory matching criteria per job",
-      "Subscription is required before publishing jobs",
-    ],
-    nextRoute: "/onboarding/employer/step-2",
-    totalSteps: 3,
-    Icon: Building2,
-  },
-  candidate: {
-    title: "Candidate (Sales Agent)",
-    subtitle: "Get matched with relevant sales opportunities.",
-    points: [
-      "4-step onboarding flow",
-      "Core preferences and salary captured in one step",
-      "Professional sales assessment is optional (one-time)",
-    ],
-    nextRoute: "/onboarding/candidate/step-2",
-    totalSteps: 4,
-    Icon: UserRound,
-  },
-} as const;
-
 export default function OnboardingStepOnePage() {
+  const t = useTranslations("onboarding");
   const router = useRouter();
   const searchParams = useSearchParams();
   const roleParam = searchParams.get("role");
@@ -42,12 +17,29 @@ export default function OnboardingStepOnePage() {
     return roleParam === "employer" ? "employer" : "candidate";
   });
 
-  const selectedConfig = useMemo(
-    () => roleContent[selectedRole],
-    [selectedRole],
+  const roleContent = useMemo(
+    () => ({
+      employer: {
+        title: t("step1.employerTitle"),
+        subtitle: t("step1.employerSubtitle"),
+        points: [t("step1.employerPoint1"), t("step1.employerPoint2"), t("step1.employerPoint3")],
+        nextRoute: "/onboarding/employer/step-2",
+        totalSteps: 3,
+        Icon: Building2,
+      },
+      candidate: {
+        title: t("step1.candidateTitle"),
+        subtitle: t("step1.candidateSubtitle"),
+        points: [t("step1.candidatePoint1"), t("step1.candidatePoint2"), t("step1.candidatePoint3")],
+        nextRoute: "/onboarding/candidate/step-2",
+        totalSteps: 4,
+        Icon: UserRound,
+      },
+    }),
+    [t],
   );
 
-  const progressPercent = `${Math.round((1 / selectedConfig.totalSteps) * 100)}%`;
+  const selectedConfig = useMemo(() => roleContent[selectedRole], [roleContent, selectedRole]);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -76,13 +68,13 @@ export default function OnboardingStepOnePage() {
       }
 
       if (!response.ok) {
-        setError(payload.error ?? "Failed to save role selection.");
+        setError(payload.error ?? t("common.errorSaveRole"));
         return;
       }
 
       router.push(selectedConfig.nextRoute);
     } catch {
-      setError("Unexpected network error while saving role selection.");
+      setError(t("common.errorNetworkRole"));
     } finally {
       setSaving(false);
     }
@@ -96,7 +88,7 @@ export default function OnboardingStepOnePage() {
             <Image
               loading="eager"
               src="/images/logo-black.svg"
-              alt="clever."
+              alt={t("common.logoAlt")}
               width={120}
               height={40}
               className="h-6 w-auto"
@@ -105,14 +97,13 @@ export default function OnboardingStepOnePage() {
 
           <div className="mx-auto mt-16 w-full max-w-[640px] text-center">
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">
-              Step 1 - Account Type
+              {t("step1.stepLabel")}
             </p>
             <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">
-              Choose your role
+              {t("step1.title")}
             </h1>
             <p className="mx-auto mt-4 max-w-[520px] text-sm leading-7 text-slate-600">
-              The selected role controls your onboarding flow, dashboard layout,
-              and matching logic across the platform.
+              {t("step1.subtitle")}
             </p>
           </div>
 
@@ -143,8 +134,8 @@ export default function OnboardingStepOnePage() {
                       </h2>
                       <p className="mt-1 text-sm text-slate-600">{config.subtitle}</p>
                       <ul className="mt-3 space-y-1 text-xs text-slate-600">
-                        {config.points.map((point) => (
-                          <li key={point}>- {point}</li>
+                        {config.points.map((point, idx) => (
+                          <li key={idx}>- {point}</li>
                         ))}
                       </ul>
                     </div>
@@ -167,14 +158,14 @@ export default function OnboardingStepOnePage() {
               disabled={saving}
               className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
             >
-              {saving ? "Saving..." : "Continue"}
+              {saving ? t("common.saving") : t("common.continue")}
             </button>
             <button
               type="button"
               onClick={() => router.push("/")}
               className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer"
             >
-              Back
+              {t("common.back")}
             </button>
           </div>
         </section>
@@ -184,23 +175,10 @@ export default function OnboardingStepOnePage() {
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
 
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
-            {/* <div className="mt-6 w-full">
-              <div className="h-[6px] w-full rounded-full bg-white/80">
-                <div
-                  className="ml-auto h-[6px] rounded-full bg-[#12C7B1] transition-[width]"
-                  style={{ width: progressPercent }}
-                />
-              </div>
-            </div>
-            <p className="text-sm font-medium text-white/80">
-              Step 1 of {selectedConfig.totalSteps}
-            </p> */}
             <div className="w-full space-y-2">
-              <p className="text-[26px] font-semibold">Define account type</p>
-              <p className="text-base text-white/80">
-                Candidate flow: 4 steps
-                <br />
-                Employer flow: 2 steps
+              <p className="text-[26px] font-semibold">{t("step1.asideTitle")}</p>
+              <p className="text-base text-white/80 whitespace-pre-line">
+                {t("step1.asideBody")}
               </p>
             </div>
           </div>

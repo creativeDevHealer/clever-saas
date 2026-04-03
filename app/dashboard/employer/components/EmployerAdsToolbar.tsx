@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import {
   BriefcaseBusiness,
   Car,
@@ -11,15 +12,24 @@ import {
   ShoppingBag,
   User,
 } from "lucide-react";
+import { useMemo } from "react";
 
 import {
   type EmployerAdsSort,
   type EmployerAgentFilter,
   type EmployerAgentType,
   type EmployerSubscription,
-  AGENT_LABELS,
 } from "./ads-types";
 import FilterSelect from "./FilterSelect";
+
+const AGENT_MSG_KEY: Record<EmployerAgentType, `agents.${EmployerAgentType}`> = {
+  phone: "agents.phone",
+  frontline: "agents.frontline",
+  hybrid: "agents.hybrid",
+  field: "agents.field",
+  retail_floor: "agents.retail_floor",
+  manager: "agents.manager",
+};
 
 type EmployerAdsToolbarProps = {
   subscription: EmployerSubscription;
@@ -52,17 +62,6 @@ const agentButtons: Array<{
     { key: "manager", Icon: BriefcaseBusiness },
   ];
 
-const sortOptions: Array<{ value: EmployerAdsSort; label: string }> = [
-  { value: "newest", label: "Most Recent" },
-  { value: "popular", label: "Most Popular (based on candidates count)" },
-  { value: "az", label: "A-Z" },
-];
-
-const statusOptions = [
-  { value: "all", label: "All ads" },
-  { value: "published", label: "Published only" },
-];
-
 export default function EmployerAdsToolbar({
   subscription,
   searchValue,
@@ -77,7 +76,26 @@ export default function EmployerAdsToolbar({
   onCreateDraft,
   // onOpenPurchase, // Commented out - purchase feature skipped
 }: EmployerAdsToolbarProps) {
+  const t = useTranslations("employerAds");
   const allSelected = agentFilter === "all";
+
+  const sortOptions = useMemo(
+    () =>
+      [
+        { value: "newest" as const, label: t("sortNewest") },
+        { value: "popular" as const, label: t("sortPopular") },
+        { value: "az" as const, label: t("sortAz") },
+      ] satisfies Array<{ value: EmployerAdsSort; label: string }>,
+    [t],
+  );
+
+  const statusOptions = useMemo(
+    () => [
+      { value: "all", label: t("statusAll") },
+      { value: "published", label: t("statusPublished") },
+    ],
+    [t],
+  );
 
   return (
     <section className="space-y-4 px-6 py-4 text-slate-900">
@@ -91,7 +109,7 @@ export default function EmployerAdsToolbar({
           onClick={() => onAgentFilterChange("all")}
           aria-pressed={allSelected}
         >
-          <span>All agents</span>
+          <span>{t("allAgents")}</span>
           <LayoutGrid className="h-3.5 w-3.5" />
         </button>
         {agentButtons.map(({ key, Icon }) => {
@@ -107,7 +125,7 @@ export default function EmployerAdsToolbar({
               onClick={() => onAgentFilterChange(key)}
               aria-pressed={selected}
             >
-              <span>{AGENT_LABELS[key]}</span>
+              <span>{t(AGENT_MSG_KEY[key])}</span>
               <Icon className="h-3.5 w-3.5" />
             </button>
           );
@@ -117,8 +135,12 @@ export default function EmployerAdsToolbar({
       <div className="rounded-2xl border border-slate-200 bg-[#f3f4f6] p-3" dir="rtl">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
           <div className="text-right">
-            <p className="text-lg font-semibold text-slate-900">My job postings ({stats.total})</p>
-            <p className="text-xs text-slate-500">Live: {stats.live} | Pending payment: {stats.pendingPayment}</p>
+            <p className="text-lg font-semibold text-slate-900">
+              {t("myJobPostings", { count: stats.total })}
+            </p>
+            <p className="text-xs text-slate-500">
+              {t("livePendingLine", { live: stats.live, pending: stats.pendingPayment })}
+            </p>
           </div>
           <div className="flex items-center gap-2">
             {/* Purchase button commented out - purchase feature skipped
@@ -136,7 +158,7 @@ export default function EmployerAdsToolbar({
               onClick={onCreateDraft}
             >
               <Plus className="h-4 w-4" />
-              Create posting
+              {t("createPosting")}
             </button>
           </div>
         </div>
@@ -144,21 +166,21 @@ export default function EmployerAdsToolbar({
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3 xl:col-span-2">
             <p className="mb-2 flex items-center justify-end gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-              Search
+              {t("searchLabel")}
               <Search className="h-3.5 w-3.5" />
             </p>
             <input
               value={searchValue}
               onChange={(event) => onSearchChange(event.target.value)}
               className="h-11 w-full rounded-[10px] border border-slate-300 bg-[#FCFCFD] px-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
-              placeholder="Search posting..."
+              placeholder={t("searchPlaceholder")}
               dir="rtl"
             />
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
             <FilterSelect
-              label="Sort by"
+              label={t("sortBy")}
               value={sortValue}
               options={sortOptions}
               onChange={(value) => onSortChange(value as EmployerAdsSort)}
@@ -167,7 +189,7 @@ export default function EmployerAdsToolbar({
 
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
             <FilterSelect
-              label="Status"
+              label={t("status")}
               value={showDrafts ? "all" : "published"}
               options={statusOptions}
               onChange={(value) => onShowDraftsChange(value === "all")}
@@ -182,8 +204,10 @@ export default function EmployerAdsToolbar({
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold text-slate-900">Subscription: {subscription.planName}</p>
-            <p className="text-xs text-slate-600">Publish is payment-gated. Drafts do not consume posting quota.</p>
+            <p className="text-sm font-semibold text-slate-900">
+              {t("subscriptionPlan", { plan: subscription.planName })}
+            </p>
+            <p className="text-xs text-slate-600">{t("publishHint")}</p>
           </div>
           <div className="flex items-center gap-2 text-xs">
             <span
@@ -192,13 +216,13 @@ export default function EmployerAdsToolbar({
                 : "bg-[#FCE9E7] text-[#b5534b]"
                 }`}
             >
-              {subscription.active ? "Active" : "Inactive"}
+              {subscription.active ? t("active") : t("inactive")}
             </span>
             <span className="rounded-full bg-white px-3 py-1 font-semibold text-slate-700">
-              Remaining postings: {subscription.tokens}
+              {t("remainingPostings", { count: subscription.tokens })}
             </span>
             <span className="rounded-full bg-white px-3 py-1 font-semibold text-slate-700">
-              Duration: {subscription.durationWeeks} weeks
+              {t("durationWeeks", { weeks: subscription.durationWeeks })}
             </span>
           </div>
         </div>

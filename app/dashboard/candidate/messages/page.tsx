@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Briefcase, ChevronDown, ChevronRight, Search, Smile, X } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -78,17 +79,10 @@ function getDateKey(iso: string): string {
   return iso.slice(0, 10);
 }
 
-function formatDateLabel(iso: string): string {
-  const d = new Date(iso);
-  const key = getDateKey(iso);
-  const today = getDateKey(new Date().toISOString());
-  const yesterday = getDateKey(new Date(Date.now() - 864e5).toISOString());
-  if (key === today) return "Today";
-  if (key === yesterday) return "Yesterday";
-  return new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" }).format(d);
-}
-
-function groupMessagesByDate(messages: CandidateMessage[]): { dateKey: string; label: string; messages: CandidateMessage[] }[] {
+function groupMessagesByDate(
+  messages: CandidateMessage[],
+  formatDateLabel: (iso: string) => string,
+): { dateKey: string; label: string; messages: CandidateMessage[] }[] {
   const byDate = new Map<string, CandidateMessage[]>();
   for (const m of messages) {
     const key = getDateKey(m.createdAt);
@@ -121,10 +115,13 @@ function section(
 function AppliedJobModalContent({
   job,
   optionLabel,
+  t,
 }: {
   job: Record<string, unknown>;
   optionLabel: (opts: Array<{ value: string; label: string }>, v: string) => string;
+  t: (key: string) => string;
 }) {
+  const aj = (key: string) => t(`appliedJob.${key}`);
   const employer = job.employer as { companyName?: string | null; companyAnonymous?: boolean; industry?: string | null; user?: { fullName?: string } } | undefined;
   const title = (job.title as string) ?? "";
   const description = job.description as string | null | undefined;
@@ -155,14 +152,14 @@ function AppliedJobModalContent({
   return (
     <div className="space-y-6">
       <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
-        <h3 className="text-sm font-semibold text-slate-900 mb-3">Job information</h3>
+        <h3 className="text-sm font-semibold text-slate-900 mb-3">{aj("jobInformation")}</h3>
         <div className="space-y-3">
-          {section("Title", title)}
-          {description ? section("Description", description, { preWrap: true }) : null}
-          {keyResponsibilities ? section("Key responsibilities", keyResponsibilities, { preWrap: true }) : null}
-          {minimumRequirements ? section("Minimum requirements", minimumRequirements, { preWrap: true }) : null}
-          {workLocation ? section("Work location", workLocation) : null}
-          {jobRegion ? section("Job region", parseMultiSelect(jobRegion).map((v) => optionLabel(JOB_REGION_OPTIONS, v)).join(", ")) : null}
+          {section(aj("title"), title)}
+          {description ? section(aj("description"), description, { preWrap: true }) : null}
+          {keyResponsibilities ? section(aj("keyResponsibilities"), keyResponsibilities, { preWrap: true }) : null}
+          {minimumRequirements ? section(aj("minimumRequirements"), minimumRequirements, { preWrap: true }) : null}
+          {workLocation ? section(aj("workLocation"), workLocation) : null}
+          {jobRegion ? section(aj("jobRegion"), parseMultiSelect(jobRegion).map((v) => optionLabel(JOB_REGION_OPTIONS, v)).join(", ")) : null}
         </div>
       </div>
 
@@ -175,36 +172,36 @@ function AppliedJobModalContent({
       </div> */}
 
       <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
-        <h3 className="text-sm font-semibold text-slate-900 mb-3">Job requirements</h3>
+        <h3 className="text-sm font-semibold text-slate-900 mb-3">{aj("jobRequirements")}</h3>
         <div className="grid gap-3 sm:grid-cols-2">
-          {salesInteractionFormat ? section("Sales interaction format", optionLabel(SALES_INTERACTION_FORMAT_OPTIONS, salesInteractionFormat)) : null}
-          {employmentType ? section("Employment type", optionLabel(EMPLOYMENT_TYPE_OPTIONS, employmentType)) : null}
-          {employmentScope ? section("Employment scope", optionLabel(EMPLOYMENT_SCOPE_OPTIONS, employmentScope)) : null}
-          {languagesRequired ? section("Languages", parseMultiSelect(languagesRequired).map((v) => optionLabel(LANGUAGE_OPTIONS, v)).join(", ")) : null}
-          {leadOrigin ? section("Lead origin", parseMultiSelect(leadOrigin).map((v) => optionLabel(LEAD_ORIGIN_OPTIONS, v)).join(", ")) : null}
-          {requiredExperience ? section("Required experience", optionLabel(REQUIRED_EXPERIENCE_OPTIONS, requiredExperience)) : null}
-          {customerTypes ? section("Customer types", parseMultiSelect(customerTypes).map((v) => optionLabel(CUSTOMER_TYPE_OPTIONS, v)).join(", ")) : null}
+          {salesInteractionFormat ? section(aj("salesInteractionFormat"), optionLabel(SALES_INTERACTION_FORMAT_OPTIONS, salesInteractionFormat)) : null}
+          {employmentType ? section(aj("employmentType"), optionLabel(EMPLOYMENT_TYPE_OPTIONS, employmentType)) : null}
+          {employmentScope ? section(aj("employmentScope"), optionLabel(EMPLOYMENT_SCOPE_OPTIONS, employmentScope)) : null}
+          {languagesRequired ? section(aj("languages"), parseMultiSelect(languagesRequired).map((v) => optionLabel(LANGUAGE_OPTIONS, v)).join(", ")) : null}
+          {leadOrigin ? section(aj("leadOrigin"), parseMultiSelect(leadOrigin).map((v) => optionLabel(LEAD_ORIGIN_OPTIONS, v)).join(", ")) : null}
+          {requiredExperience ? section(aj("requiredExperience"), optionLabel(REQUIRED_EXPERIENCE_OPTIONS, requiredExperience)) : null}
+          {customerTypes ? section(aj("customerTypes"), parseMultiSelect(customerTypes).map((v) => optionLabel(CUSTOMER_TYPE_OPTIONS, v)).join(", ")) : null}
           {daysWorkingHoursRange
             ? section(
-              "Days / working hours",
+              aj("daysWorkingHours"),
               formatJobPostingFieldDisplayValue("Days / working hours", daysWorkingHoursRange),
             )
             : null}
           {salesMethodology
             ? section(
-              "Sales methodology",
+              aj("salesMethodology"),
               formatJobPostingFieldDisplayValue("Sales methodology", salesMethodology),
             )
             : null}
           {kpisMeasurements
             ? section(
-              "KPIs / measurements",
+              aj("kpisMeasurements"),
               formatJobPostingFieldDisplayValue("KPIs / measurements", kpisMeasurements),
             )
             : null}
           {coachingRoutineCoachType
             ? section(
-              "Coaching routine & coach type",
+              aj("coachingRoutine"),
               formatJobPostingFieldDisplayValue(
                 "Coaching routine & coach type",
                 coachingRoutineCoachType,
@@ -215,30 +212,30 @@ function AppliedJobModalContent({
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
-        <h3 className="text-sm font-semibold text-slate-900 mb-3">Compensation</h3>
+        <h3 className="text-sm font-semibold text-slate-900 mb-3">{aj("compensation")}</h3>
         <div className="grid gap-3 sm:grid-cols-2">
-          {baseSalary != null ? section("Base salary (₪/month)", baseSalary.toLocaleString()) : null}
-          {averageTotalCompensation != null ? section("Average total compensation (₪/month)", averageTotalCompensation.toLocaleString()) : null}
-          {maximumTotalCompensation != null ? section("Maximum total compensation (₪/month)", maximumTotalCompensation.toLocaleString()) : null}
-          {totalSalary != null ? section("Total salary (₪/month)", totalSalary.toLocaleString()) : null}
+          {baseSalary != null ? section(aj("baseSalaryMonth"), baseSalary.toLocaleString()) : null}
+          {averageTotalCompensation != null ? section(aj("avgTotalCompMonth"), averageTotalCompensation.toLocaleString()) : null}
+          {maximumTotalCompensation != null ? section(aj("maxTotalCompMonth"), maximumTotalCompensation.toLocaleString()) : null}
+          {totalSalary != null ? section(aj("totalSalaryMonth"), totalSalary.toLocaleString()) : null}
         </div>
       </div>
 
       {(productsServicesSold || trainingProgramAvailable || salesRepBenefitsPerks) ? (
         <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
-          <h3 className="text-sm font-semibold text-slate-900 mb-3">Additional information</h3>
+          <h3 className="text-sm font-semibold text-slate-900 mb-3">{aj("additionalInformation")}</h3>
           <div className="space-y-3">
-            {productsServicesSold ? section("Products / services sold", productsServicesSold, { preWrap: true }) : null}
+            {productsServicesSold ? section(aj("productsServicesSold"), productsServicesSold, { preWrap: true }) : null}
             {trainingProgramAvailable ? (
               <div>
                 {section(
-                  "Training program",
+                  aj("trainingProgram"),
                   formatJobPostingFieldDisplayValue("Training program available", trainingProgramAvailable),
                 )}
-                {trainingProgramDuration ? section("Duration", trainingProgramDuration) : null}
+                {trainingProgramDuration ? section(aj("duration"), trainingProgramDuration) : null}
               </div>
             ) : null}
-            {salesRepBenefitsPerks ? section("Benefits & perks", salesRepBenefitsPerks, { preWrap: true }) : null}
+            {salesRepBenefitsPerks ? section(aj("benefitsPerks"), salesRepBenefitsPerks, { preWrap: true }) : null}
           </div>
         </div>
       ) : null}
@@ -249,6 +246,8 @@ function AppliedJobModalContent({
 export default function CandidateMessagesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const t = useTranslations("candidateMessages");
+  const locale = useLocale();
   const [threads, setThreads] = useState<CandidateThread[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [messages, setMessages] = useState<CandidateMessage[]>([]);
@@ -273,6 +272,20 @@ export default function CandidateMessagesPage() {
   const [jobModalLoading, setJobModalLoading] = useState(false);
   const [candidateId, setCandidateId] = useState<string | null>(null);
   const conversationListChannelRef = useRef<RealtimeChannel | null>(null);
+
+  const formatMessageDateLabel = useCallback(
+    (iso: string) => {
+      const d = new Date(iso);
+      const key = getDateKey(iso);
+      const today = getDateKey(new Date().toISOString());
+      const yesterday = getDateKey(new Date(Date.now() - 864e5).toISOString());
+      if (key === today) return t("today");
+      if (key === yesterday) return t("yesterday");
+      const intlLocale = locale === "he" ? "he-IL" : "en-US";
+      return new Intl.DateTimeFormat(intlLocale, { month: "long", day: "numeric" }).format(d);
+    },
+    [locale, t],
+  );
 
   useEffect(() => {
     void (async () => {
@@ -323,11 +336,12 @@ export default function CandidateMessagesPage() {
       }
 
       if (!response.ok || !payload.conversations) {
-        setError(payload.error ?? "Failed to load conversations.");
+        setError(payload.error ?? t("errorLoadConversations"));
         return;
       }
 
-      const formatter = new Intl.DateTimeFormat("en-GB", {
+      const intlLocale = locale === "he" ? "he-IL" : "en-GB";
+      const formatter = new Intl.DateTimeFormat(intlLocale, {
         hour: "2-digit",
         minute: "2-digit",
         day: "2-digit",
@@ -340,7 +354,7 @@ export default function CandidateMessagesPage() {
         const label = hidden
           ? ""
           : conversation.employer.companyName || conversation.employer.fullName;
-        const jobTitle = conversation.job?.title ?? "General conversation";
+        const jobTitle = conversation.job?.title ?? t("generalConversation");
         return {
           id: conversation.id,
           employer: label,
@@ -348,7 +362,7 @@ export default function CandidateMessagesPage() {
           employerIdentityHidden: hidden,
           role: jobTitle,
           jobId: conversation.job?.id ?? null,
-          preview: conversation.lastMessage?.body ?? "No messages yet",
+          preview: conversation.lastMessage?.body ?? t("noMessagesYet"),
           unreadCount: Math.max(0, conversation.unreadCount ?? 0),
           updatedAt: formatter.format(new Date(conversation.updatedAt)),
         };
@@ -373,13 +387,13 @@ export default function CandidateMessagesPage() {
         setMessages([]);
       }
     } catch {
-      setError("Unexpected network error while loading conversations.");
+      setError(t("errorNetworkConversations"));
     } finally {
       if (!opts?.quiet) {
         setThreadsLoading(false);
       }
     }
-  }, []);
+  }, [locale, t]);
 
   const loadMessages = useCallback(async (conversationId: string, showLoading = true) => {
     if (!conversationId) {
@@ -412,11 +426,12 @@ export default function CandidateMessagesPage() {
       }
 
       if (!response.ok || !payload.messages) {
-        setError(payload.error ?? "Failed to load messages.");
+        setError(payload.error ?? t("errorLoadMessages"));
         return;
       }
 
-      const timeFormatter = new Intl.DateTimeFormat("en-GB", {
+      const intlLocale = locale === "he" ? "he-IL" : "en-GB";
+      const timeFormatter = new Intl.DateTimeFormat(intlLocale, {
         hour: "2-digit",
         minute: "2-digit",
       });
@@ -445,13 +460,13 @@ export default function CandidateMessagesPage() {
         window.dispatchEvent(new Event("clever-messaging-read"));
       }
     } catch {
-      setError("Unexpected network error while loading messages.");
+      setError(t("errorNetworkMessages"));
     } finally {
       if (showLoading) {
         setMessagesLoading(false);
       }
     }
-  }, []);
+  }, [locale, t]);
 
   useEffect(() => {
     void fetchConversations();
@@ -576,8 +591,8 @@ export default function CandidateMessagesPage() {
   const selectedThread = visibleThreads.find((thread) => thread.id === selectedId) ?? visibleThreads[0];
 
   const dateGroups = useMemo(
-    () => (messages.length ? groupMessagesByDate(messages) : []),
-    [messages],
+    () => (messages.length ? groupMessagesByDate(messages, formatMessageDateLabel) : []),
+    [messages, formatMessageDateLabel],
   );
 
   const toggleDateGroup = useCallback((dateKey: string) => {
@@ -643,7 +658,7 @@ export default function CandidateMessagesPage() {
       e.preventDefault();
     }
     if (!canSendMessages) {
-      setError("Messaging is employer-initiated. You can receive updates here.");
+      setError(t("employerInitiated"));
       return;
     }
     const body = draft.trim();
@@ -652,7 +667,8 @@ export default function CandidateMessagesPage() {
     setError("");
 
     const tempId = `temp-${Date.now()}`;
-    const timeFormatter = new Intl.DateTimeFormat("en-GB", {
+    const intlLocale = locale === "he" ? "he-IL" : "en-GB";
+    const timeFormatter = new Intl.DateTimeFormat(intlLocale, {
       hour: "2-digit",
       minute: "2-digit",
     });
@@ -670,7 +686,7 @@ export default function CandidateMessagesPage() {
 
     const originalDraft = body;
     setDraft("");
-    setScrollToBottomTrigger((t) => t + 1);
+    setScrollToBottomTrigger((n) => n + 1);
 
     try {
       const response = await fetch(`/api/conversations/${selectedThread.id}/messages`, {
@@ -686,7 +702,7 @@ export default function CandidateMessagesPage() {
       }
 
       if (!response.ok) {
-        setError(payload.error ?? "Failed to send message.");
+        setError(payload.error ?? t("errorSendMessage"));
         setMessages((prev) => prev.filter((msg) => msg.id !== tempId));
         setDraft(originalDraft);
         return;
@@ -698,7 +714,7 @@ export default function CandidateMessagesPage() {
         );
       }
     } catch {
-      setError("Unexpected network error while sending message.");
+      setError(t("errorNetworkSend"));
       setMessages((prev) => prev.filter((msg) => msg.id !== tempId));
       setDraft(originalDraft);
     }
@@ -726,14 +742,16 @@ export default function CandidateMessagesPage() {
           <div className="grid flex-1 min-h-0 gap-6 lg:grid-cols-[320px_1fr]">
             <aside className="flex min-h-0 flex-col rounded-2xl border border-[#E6ECFF] bg-white shadow-[0_20px_50px_rgba(15,23,42,0.05)]" dir="rtl">
               <div className="border-b border-[#EEF2FF] px-5 py-4">
-                <p className="text-sm font-semibold text-slate-800">Threads {visibleThreads.length}</p>
+                <p className="text-sm font-semibold text-slate-800">
+                  {t("threadsSidebar", { count: visibleThreads.length })}
+                </p>
                 <div className="relative mt-4">
                   <Search className="absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <input
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                     className="w-full rounded-full border border-[#E2E8FF] bg-[#F7F9FF] py-2 pl-4 pr-10 text-sm text-slate-600 placeholder:text-slate-400 focus:outline-none"
-                    placeholder="...Search messages"
+                    placeholder={t("searchPlaceholder")}
                   />
                 </div>
               </div>
@@ -825,10 +843,10 @@ export default function CandidateMessagesPage() {
                           setJobModalOpen(true);
                         }}
                         className="flex items-center gap-2 rounded-xl border border-[#E2E8FF] bg-[#F7F9FF] px-3 py-2 text-xs font-medium text-slate-700 hover:bg-[#EEF2FF] cursor-pointer"
-                        aria-label="View applied job"
+                        aria-label={t("viewAppliedJob")}
                       >
                         <Briefcase className="h-4 w-4 text-[#2146f5]" />
-                        View applied job
+                        {t("viewAppliedJob")}
                       </button>
                     ) : null}
                   </div>
@@ -916,7 +934,7 @@ export default function CandidateMessagesPage() {
                         type="button"
                         onClick={() => scrollToBottom("smooth")}
                         className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full bg-white/95 text-slate-600 shadow-md border border-slate-200 hover:bg-slate-50 cursor-pointer h-9 w-9"
-                        aria-label="Scroll to bottom"
+                        aria-label={t("scrollToBottom")}
                       >
                         <ChevronDown className="h-5 w-5" />
                       </button>
@@ -943,14 +961,14 @@ export default function CandidateMessagesPage() {
                               }
                             }}
                             className="w-full rounded-full border border-[#E2E8FF] bg-[#F7F9FF] py-3 pl-12 pr-11 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
-                            placeholder="...Type message"
+                            placeholder={t("inputPlaceholder")}
                           />
                           <div ref={emojiPickerContainerRef} className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center gap-2">
                             <button
                               type="button"
                               onClick={() => setShowEmojiPicker((prev) => !prev)}
                               className={`flex h-8 w-8 items-center justify-center rounded-full cursor-pointer ${showEmojiPicker ? "bg-[#E2E8FF] text-[#2146f5]" : "text-slate-500 hover:bg-slate-100"}`}
-                              aria-label="Pick an emoji"
+                              aria-label={t("pickEmoji")}
                               aria-expanded={showEmojiPicker}
                             >
                               <Smile className="h-5 w-5" />
@@ -970,7 +988,7 @@ export default function CandidateMessagesPage() {
                             <button
                               className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2146f5] text-white cursor-pointer"
                               type="submit"
-                              aria-label="Send message"
+                              aria-label={t("sendMessage")}
                             >
                               <ArrowLeft className="h-4 w-4" />
                             </button>
@@ -979,7 +997,7 @@ export default function CandidateMessagesPage() {
                       </>
                     ) : (
                       <div className="rounded-xl border border-[#E2E8FF] bg-[#F7F9FF] px-4 py-3 text-sm text-slate-600">
-                        Messaging is employer-initiated. You can receive updates here.
+                        {t("employerInitiated")}
                       </div>
                     )}
                   </div>
@@ -1031,13 +1049,13 @@ export default function CandidateMessagesPage() {
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
               <h2 id="job-modal-title" className="text-lg font-semibold text-slate-900">
-                Applied job
+                {t("modalTitle")}
               </h2>
               <button
                 type="button"
                 onClick={() => { setJobModalOpen(false); setJobModalJobId(null); setJobModalDetails(null); }}
                 className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-                aria-label="Close"
+                aria-label={t("modalClose")}
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1068,9 +1086,9 @@ export default function CandidateMessagesPage() {
                   </div>
                 </div>
               ) : jobModalDetails ? (
-                <AppliedJobModalContent job={jobModalDetails} optionLabel={optionLabel} />
+                <AppliedJobModalContent job={jobModalDetails} optionLabel={optionLabel} t={t} />
               ) : (
-                <p className="text-sm text-slate-500 py-6">Could not load job details.</p>
+                <p className="text-sm text-slate-500 py-6">{t("jobLoadError")}</p>
               )}
             </div>
           </div>

@@ -1,4 +1,7 @@
-import { useState } from "react";
+"use client";
+
+import { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Eye, Loader2, Mail, Star, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -28,14 +31,14 @@ type CandidateApplicationsGridProps = {
   bookmarkingId: string | null;
 };
 
-const statusUi: Record<ApplicationStatus, { label: string; className: string }> = {
-  new: { label: "Application sent", className: "bg-[#EEF1FF] text-[#4B62D6]" },
-  contacted: { label: "Contacted", className: "bg-[#E6F8F5] text-[#0f8f7d]" },
-  interview: { label: "Interview scheduled", className: "bg-[#FFF4DE] text-[#A26A0A]" },
-  hired: { label: "Hired", className: "bg-[#E7F8EA] text-[#3B8A4B]" },
+const statusClassName: Record<ApplicationStatus, string> = {
+  new: "bg-[#EEF1FF] text-[#4B62D6]",
+  contacted: "bg-[#E6F8F5] text-[#0f8f7d]",
+  interview: "bg-[#FFF4DE] text-[#A26A0A]",
+  hired: "bg-[#E7F8EA] text-[#3B8A4B]",
 };
 
-function MatchProgressBar({ match }: { match: number }) {
+function MatchProgressBar({ match, label }: { match: number; label: string }) {
   const matchPercent = Math.max(0, Math.min(100, match));
   const circlePosition = matchPercent;
 
@@ -57,28 +60,26 @@ function MatchProgressBar({ match }: { match: number }) {
           className="absolute left-0 top-0 h-full bg-[#FFB561] rounded-full"
           style={{
             left: "calc(33.33% + 2px)",
-            width: "calc(33.33% - 4px)"
+            width: "calc(33.33% - 4px)",
           }}
         />
         <div
           className="absolute left-0 top-0 h-full bg-[#02A391] rounded-full"
           style={{
             left: "calc(66.66% + 2px)",
-            width: "calc(33.34% - 2px)"
+            width: "calc(33.34% - 2px)",
           }}
         />
         <div
           className="absolute top-1/2 -translate-y-1/2 h-4 w-4 rounded-full bg-white border-2 shadow-md transition-all duration-300 z-10"
           style={{
             left: `calc(${circlePosition}% - 10px)`,
-            borderColor: borderColor
+            borderColor: borderColor,
           }}
         />
       </div>
-      <div className="mt-2 flex justify-end">
-        <span className="text-sm font-semibold text-slate-900">
-          {matchPercent}% Match
-        </span>
+      <div className="mt-2 w-full text-right">
+        <span className="text-sm font-semibold text-slate-900">{label}</span>
       </div>
     </div>
   );
@@ -129,31 +130,41 @@ function ApplicationCard({
   withdrawingId: string | null;
   bookmarkingId: string | null;
 }) {
-  const status = statusUi[application.status];
+  const t = useTranslations("candidateApplications");
+
+  const statusLabel = useMemo(() => {
+    const labels: Record<ApplicationStatus, string> = {
+      new: t("statusApplicationSent"),
+      contacted: t("statusContacted"),
+      interview: t("statusInterviewScheduled"),
+      hired: t("statusHired"),
+    };
+    return labels[application.status];
+  }, [application.status, t]);
+
+  const statusClass = statusClassName[application.status];
   const isWithdrawing = withdrawingId === application.id;
   const isBookmarking = bookmarkingId === application.id;
   const isProcessing = isWithdrawing || isBookmarking;
+  const matchLabel = t("matchPercent", { percent: application.matchPercent });
 
   return (
     <div className="group relative rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-shadow hover:shadow-[0_18px_40px_rgba(15,23,42,0.1)] overflow-hidden">
-      {/* Hover overlay with action buttons */}
       <div className="absolute inset-0 bg-slate-100/20 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity duration-200 rounded-2xl z-10 flex items-center justify-center gap-3">
         <div className="relative group/btn">
           <button
             type="button"
             onClick={() => onViewJobDetails(application.jobId)}
             disabled={isProcessing}
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing
-              ? "opacity-50 cursor-not-allowed"
-              : "hover:bg-slate-50 cursor-pointer"
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing ? "opacity-50 cursor-not-allowed" : "hover:bg-slate-50 cursor-pointer"
               }`}
-            aria-label="View job details"
+            aria-label={t("viewJobDetails")}
           >
             <Eye className="h-4 w-4" />
           </button>
           {!isProcessing ? (
             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
-              View job details
+              {t("viewJobDetailsTooltip")}
               <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
             </div>
           ) : null}
@@ -164,17 +175,15 @@ function ApplicationCard({
               type="button"
               onClick={() => onViewNote(application.id)}
               disabled={isProcessing}
-              className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing
-                ? "opacity-50 cursor-not-allowed"
-                : "hover:bg-slate-50 cursor-pointer"
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing ? "opacity-50 cursor-not-allowed" : "hover:bg-slate-50 cursor-pointer"
                 }`}
-              aria-label="View application note"
+              aria-label={t("viewNote")}
             >
               <Mail className="h-4 w-4" />
             </button>
             {!isProcessing ? (
               <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
-                View Note
+                {t("viewNoteTooltip")}
                 <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
               </div>
             ) : null}
@@ -185,11 +194,9 @@ function ApplicationCard({
             type="button"
             onClick={() => onToggleBookmark(application.id)}
             disabled={isBookmarking}
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 shadow-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${application.bookmarked
-              ? "text-[#F5B942] hover:bg-yellow-50"
-              : "text-slate-500 hover:bg-slate-50"
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 shadow-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${application.bookmarked ? "text-[#F5B942] hover:bg-yellow-50" : "text-slate-500 hover:bg-slate-50"
               }`}
-            aria-label={application.bookmarked ? "Remove bookmark" : "Bookmark application"}
+            aria-label={application.bookmarked ? t("removeBookmark") : t("addBookmark")}
           >
             <Star
               className={`h-4 w-4 ${application.bookmarked ? "fill-[#F5B942] text-[#F5B942]" : ""}`}
@@ -197,7 +204,7 @@ function ApplicationCard({
           </button>
           {!isBookmarking ? (
             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
-              {application.bookmarked ? "Remove Bookmark" : "Add Bookmark"}
+              {application.bookmarked ? t("bookmarkRemove") : t("bookmarkAdd")}
               <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
             </div>
           ) : null}
@@ -207,17 +214,15 @@ function ApplicationCard({
             type="button"
             onClick={() => onWithdraw(application.id)}
             disabled={isWithdrawing}
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-red-600 shadow-md transition-colors cursor-pointer ${isWithdrawing
-              ? "opacity-50 cursor-not-allowed"
-              : "hover:bg-red-50 cursor-pointer"
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-red-600 shadow-md transition-colors cursor-pointer ${isWithdrawing ? "opacity-50 cursor-not-allowed" : "hover:bg-red-50 cursor-pointer"
               }`}
-            aria-label="Withdraw application"
+            aria-label={t("withdrawAria")}
           >
             <X className="h-4 w-4" />
           </button>
           {!isWithdrawing ? (
             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
-              Withdraw
+              {t("withdrawTooltip")}
               <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
             </div>
           ) : null}
@@ -225,8 +230,8 @@ function ApplicationCard({
       </div>
 
       <div className="flex items-center justify-end mb-3">
-        <span className={`rounded-full px-3 py-1.5 text-xs font-semibold flex-shrink-0 ${status.className}`}>
-          {status.label}
+        <span className={`rounded-full px-3 py-1.5 text-xs font-semibold flex-shrink-0 ${statusClass}`}>
+          {statusLabel}
         </span>
       </div>
 
@@ -235,10 +240,10 @@ function ApplicationCard({
         {!application.employerAnonymous && application.company ? (
           <p className="text-xs text-slate-500 truncate">{application.company}</p>
         ) : null}
-        <p className="text-xs text-slate-400 mt-1">Updated: {application.updatedAt}</p>
+        <p className="text-xs text-slate-400 mt-1">{t("updated", { date: application.updatedAt })}</p>
       </div>
 
-      <MatchProgressBar match={application.matchPercent} />
+      <MatchProgressBar match={application.matchPercent} label={matchLabel} />
     </div>
   );
 }
@@ -253,13 +258,14 @@ export default function CandidateApplicationsGrid({
   withdrawingId,
   bookmarkingId,
 }: CandidateApplicationsGridProps) {
+  const t = useTranslations("candidateApplications");
   const [confirmWithdrawApplication, setConfirmWithdrawApplication] = useState<JobApplication | null>(null);
   const confirmWithdrawInFlight =
     confirmWithdrawApplication != null && withdrawingId === confirmWithdrawApplication.id;
 
   if (loading) {
     return (
-      <section className="px-6 py-6" dir="ltr">
+      <section className="px-6 py-6" dir="rtl">
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 8 }).map((_, index) => (
             <ApplicationCardSkeleton key={index} />
@@ -271,12 +277,10 @@ export default function CandidateApplicationsGrid({
 
   if (applications.length === 0) {
     return (
-      <section className="px-6 py-6" dir="ltr">
+      <section className="px-6 py-6" dir="rtl">
         <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-[0_18px_40px_rgba(15,23,42,0.05)]">
-          <p className="text-lg font-semibold text-slate-900">No applications found</p>
-          <p className="mt-2 text-sm text-slate-600">
-            Applications you submit will appear here.
-          </p>
+          <p className="text-lg font-semibold text-slate-900">{t("emptyTitle")}</p>
+          <p className="mt-2 text-sm text-slate-600">{t("emptySubtitle")}</p>
         </div>
       </section>
     );
@@ -284,7 +288,7 @@ export default function CandidateApplicationsGrid({
 
   return (
     <>
-      <section className="px-6 py-6" dir="ltr">
+      <section className="px-6 py-6" dir="rtl">
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {applications.map((application) => (
             <ApplicationCard
@@ -308,13 +312,12 @@ export default function CandidateApplicationsGrid({
           aria-modal="true"
           aria-labelledby="candidate-withdraw-confirm-title"
         >
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl" dir="ltr">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl" dir="rtl">
             <h3 id="candidate-withdraw-confirm-title" className="text-lg font-semibold text-slate-900">
-              Withdraw application?
+              {t("withdrawConfirmTitle")}
             </h3>
             <p className="mt-2 text-sm text-slate-600">
-              Are you sure you want to withdraw your application for{" "}
-              <span className="font-semibold text-slate-900">{confirmWithdrawApplication.title}</span>?
+              {t("withdrawConfirmBody", { title: confirmWithdrawApplication.title })}
             </p>
             <div className="mt-5 flex items-center justify-end gap-3">
               <button
@@ -323,7 +326,7 @@ export default function CandidateApplicationsGrid({
                 onClick={() => setConfirmWithdrawApplication(null)}
                 className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Cancel
+                {t("cancel")}
               </button>
               <button
                 type="button"
@@ -332,7 +335,7 @@ export default function CandidateApplicationsGrid({
                   const id = confirmWithdrawApplication.id;
                   const ok = await onWithdraw(id);
                   if (ok) {
-                    toast.success("Application withdrawn.");
+                    toast.success(t("withdrawSuccess"));
                     setConfirmWithdrawApplication(null);
                   }
                 }}
@@ -343,7 +346,7 @@ export default function CandidateApplicationsGrid({
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                   </>
                 ) : (
-                  "Confirm withdraw"
+                  t("confirmWithdraw")
                 )}
               </button>
             </div>

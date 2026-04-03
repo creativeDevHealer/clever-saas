@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import type { ApexOptions } from "apexcharts";
+import { useTranslations } from "next-intl";
 import { useLayoutEffect, useMemo, useState } from "react";
 
 import {
@@ -12,18 +13,6 @@ import {
 const ApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
 export type SalesAssessmentScores = Record<string, number>;
-
-const SCORE_LABELS: Record<string, string> = {
-  confidenceScore: "Confidence",
-  objectionHandlingScore: "Objection handling",
-  proactivityScore: "Proactivity",
-  resilienceScore: "Resilience",
-  communicationScore: "Communication",
-  processDisciplineScore: "Process & discipline",
-  learningAgilityScore: "Learning agility",
-  empathyScore: "Empathy",
-  assertivenessScore: "Assertiveness",
-};
 
 const SCORE_BAR_COLOR = "#8CD4E1";
 
@@ -42,16 +31,20 @@ export default function SalesAssessmentScoresBreakdown({
   passingAveragePercent = PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
   className,
 }: SalesAssessmentScoresBreakdownProps) {
+  const t = useTranslations("assessmentBreakdown");
   const roundedAvg = Math.round(averageScore * 10) / 10;
   const [chartFont, setChartFont] = useState<string | undefined>(undefined);
 
   useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync chart font with document body (ApexCharts)
     setChartFont(getComputedStyle(document.body).fontFamily);
   }, []);
 
   const { options, series } = useMemo(() => {
     const keysRtl = [...PROFESSIONAL_SALES_MODEL_KEYS].reverse();
-    const categories = keysRtl.map((key) => SCORE_LABELS[key] ?? key);
+    const categories = keysRtl.map((key) =>
+      t(`dimensions.${key}` as Parameters<typeof t>[0]),
+    );
     const candidateSeries = keysRtl.map((key) =>
       Math.min(100, Math.max(0, Math.round(Number(scores[key]) || 0))),
     );
@@ -190,9 +183,9 @@ export default function SalesAssessmentScoresBreakdown({
 
     return {
       options: opts,
-      series: [{ name: "Your score", data: candidateSeries }],
+      series: [{ name: t("seriesName"), data: candidateSeries }],
     };
-  }, [scores, chartFont]);
+  }, [scores, chartFont, t]);
 
   return (
     <div className={`space-y-4 text-right ${className ?? "mt-5"}`} dir="rtl">
@@ -203,24 +196,28 @@ export default function SalesAssessmentScoresBreakdown({
           }`}
       >
         <p className="text-xs font-medium text-slate-600">
-          Overall result (average across all nine skill dimensions)
+          {t("overallResultTitle")}
         </p>
         <p className="mt-1 text-lg font-semibold text-slate-900">
-          {roundedAvg}%{" "}
-          <span className="text-sm font-normal text-slate-600">
-            {variant === "passed" ? "meets" : "below"} the {passingAveragePercent}% threshold
-          </span>
+          {variant === "passed"
+            ? t("resultLinePassed", {
+                avg: roundedAvg,
+                threshold: passingAveragePercent,
+              })
+            : t("resultLineFailed", {
+                avg: roundedAvg,
+                threshold: passingAveragePercent,
+              })}
         </p>
         <p className="mt-2 text-xs text-slate-600">
-          Passing requires at least {passingAveragePercent}% when averaging the nine scores below. Individual
-          dimensions can vary; use the chart to see where your profile is strongest and where to improve.
+          {t("instruction", { percent: passingAveragePercent })}
         </p>
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-[0_12px_32px_rgba(15,23,42,0.04)]">
         <div className="mb-4 text-right">
-          <p className="text-sm font-semibold text-slate-900">Sales skills breakdown</p>
-          <p className="mt-0.5 text-xs text-slate-500">Your score for each dimension</p>
+          <p className="text-sm font-semibold text-slate-900">{t("chartTitle")}</p>
+          <p className="mt-0.5 text-xs text-slate-500">{t("chartSubtitle")}</p>
         </div>
 
         <div className="sales-assessment-apex w-full overflow-hidden" dir="ltr">

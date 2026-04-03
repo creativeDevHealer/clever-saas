@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { ChevronRight, Loader2 } from "lucide-react";
 import { useFormik } from "formik";
+import { useTranslations } from "next-intl";
+import { useMemo } from "react";
 import * as Yup from "yup";
 
 import AuthSocialSection from "./AuthSocialSection";
@@ -12,24 +14,6 @@ type SignUpCardProps = {
   onBack?: () => void;
   onSwitchToSignIn?: () => void;
 };
-
-const validationSchema = Yup.object({
-  fullName: Yup.string()
-    .min(2, "Full name must be at least 2 characters")
-    .required("Full name is required"),
-  phone: Yup.string()
-    .min(10, "Phone number must be at least 10 characters")
-    .required("Phone number is required"),
-  email: Yup.string()
-    .email("Please enter a valid email address")
-    .required("Email address is required"),
-  password: Yup.string()
-    .min(6, "Password must be at least 6 characters")
-    .required("Password is required"),
-  acceptedTerms: Yup.boolean()
-    .oneOf([true], "You must accept the privacy policy and platform terms")
-    .required("You must accept the privacy policy and platform terms"),
-});
 
 type FormValues = {
   fullName: string;
@@ -44,10 +28,33 @@ export default function SignUpCard({
   onBack,
   onSwitchToSignIn,
 }: SignUpCardProps) {
+  const t = useTranslations("authModal");
   const router = useRouter();
 
   const fallbackRoute =
     role === "EMPLOYER" ? "/onboarding?role=employer" : "/onboarding?role=candidate";
+
+  const validationSchema = useMemo(
+    () =>
+      Yup.object({
+        fullName: Yup.string()
+          .min(2, t("validationFullNameMin"))
+          .required(t("validationFullNameRequired")),
+        phone: Yup.string()
+          .min(10, t("validationPhoneMin"))
+          .required(t("validationPhoneRequired")),
+        email: Yup.string()
+          .email(t("validationEmailInvalid"))
+          .required(t("validationEmailRequired")),
+        password: Yup.string()
+          .min(6, t("validationPasswordMin"))
+          .required(t("validationPasswordRequired")),
+        acceptedTerms: Yup.boolean()
+          .oneOf([true], t("validationTermsRequired"))
+          .required(t("validationTermsRequired")),
+      }),
+    [t],
+  );
 
   const formik = useFormik<FormValues>({
     initialValues: {
@@ -75,13 +82,13 @@ export default function SignUpCard({
         const payload = (await response.json()) as { error?: string; nextRoute?: string };
 
         if (!response.ok) {
-          setFieldError("email", payload.error ?? "Sign up failed. Please try again.");
+          setFieldError("email", payload.error ?? t("errorSignUpFailed"));
           return;
         }
 
         router.push(payload.nextRoute ?? fallbackRoute);
       } catch {
-        setFieldError("email", "Unexpected network error. Please try again.");
+        setFieldError("email", t("errorNetwork"));
       } finally {
         setSubmitting(false);
       }
@@ -89,28 +96,31 @@ export default function SignUpCard({
   });
 
   return (
-    <section className="w-full max-w-[560px] max-h-[calc(100vh-2rem)] rounded-[36px] border border-slate-100 bg-white shadow-[0_30px_80px_rgba(15,23,42,0.18)] overflow-hidden flex flex-col">
+    <section
+      className="w-full max-w-[560px] max-h-[calc(100vh-2rem)] rounded-[36px] border border-slate-100 bg-white shadow-[0_30px_80px_rgba(15,23,42,0.18)] overflow-hidden flex flex-col"
+      dir="rtl"
+    >
       <div className="flex-1 overflow-y-auto p-10 sm:p-12 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-        <div className="flex items-center justify-end gap-3">
-          <h2 className="text-3xl font-semibold text-slate-800">Sign Up</h2>
+        <div className="flex items-center justify-start gap-3">
+          <h2 className="text-3xl font-semibold text-slate-800">{t("signUpTitle")}</h2>
           <button
             className="rounded-full p-1 text-slate-500 transition hover:text-slate-700"
             type="button"
             onClick={onBack}
-            aria-label="Back"
+            aria-label={t("backAria")}
           >
             <ChevronRight className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="mt-2 flex justify-end items-center gap-2 text-sm text-slate-500">
-          <span>Already registered?</span>
+        <div className="mt-2 flex justify-start items-center gap-2 text-sm text-slate-500">
+          <span>{t("alreadyRegistered")}</span>
           <button
             className="font-semibold text-[#2146f5] hover:underline cursor-pointer"
             type="button"
             onClick={onSwitchToSignIn}
           >
-            Sign in
+            {t("signInLink")}
           </button>
         </div>
 
@@ -119,11 +129,11 @@ export default function SignUpCard({
           onSubmit={formik.handleSubmit}
         >
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
-            <span>Full name</span>
+            <span>{t("fullNameLabel")}</span>
             <input
               type="text"
               name="fullName"
-              placeholder="Jane Doe"
+              placeholder={t("fullNamePlaceholder")}
               value={formik.values.fullName}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
@@ -140,11 +150,11 @@ export default function SignUpCard({
           </label>
 
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
-            <span>Phone number</span>
+            <span>{t("phoneLabel")}</span>
             <input
               type="tel"
               name="phone"
-              placeholder="+972 ..."
+              placeholder={t("phonePlaceholder")}
               value={formik.values.phone}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
@@ -161,11 +171,11 @@ export default function SignUpCard({
           </label>
 
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
-            <span>Email address</span>
+            <span>{t("emailLabel")}</span>
             <input
               type="email"
               name="email"
-              placeholder="name@company.com"
+              placeholder={t("emailPlaceholder")}
               value={formik.values.email}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
@@ -182,11 +192,11 @@ export default function SignUpCard({
           </label>
 
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
-            <span>Password</span>
+            <span>{t("passwordLabel")}</span>
             <input
               type="password"
               name="password"
-              placeholder="Create password"
+              placeholder={t("passwordPlaceholderCreate")}
               value={formik.values.password}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
@@ -203,8 +213,8 @@ export default function SignUpCard({
           </label>
 
           <div className="flex flex-col gap-2">
-            <label className="flex justify-end items-center gap-3 text-sm text-slate-500">
-              <span>I accept the privacy policy and platform terms</span>
+            <label className="flex justify-start items-center gap-3 text-sm text-slate-500">
+              <span>{t("termsLabel")}</span>
               <input
                 type="checkbox"
                 name="acceptedTerms"
@@ -229,15 +239,12 @@ export default function SignUpCard({
             {formik.isSubmitting ? (
               <Loader2 className="h-6 w-6 animate-spin" />
             ) : (
-              "Create Account"
+              t("createAccount")
             )}
           </button>
         </form>
 
-        <AuthSocialSection
-          title="Or sign up with"
-          googleHref={`/api/auth/google/start?intent=signup&role=${role}`}
-        />
+        <AuthSocialSection title={t("orSignUpWith")} googleHref={`/api/auth/google/start?intent=signup&role=${role}`} />
       </div>
     </section>
   );

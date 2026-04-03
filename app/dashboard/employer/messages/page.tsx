@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -31,6 +32,8 @@ function getInitials(name: string) {
 }
 
 export default function EmployerMessagesPage() {
+  const t = useTranslations("employerMessages");
+  const locale = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [threads, setThreads] = useState<EmployerThread[]>([]);
@@ -82,11 +85,12 @@ export default function EmployerMessagesPage() {
       }
 
       if (!response.ok || !payload.conversations) {
-        setError(payload.error ?? "Failed to load message threads.");
+        setError(payload.error ?? t("errorLoadThreads"));
         return;
       }
 
-      const formatter = new Intl.DateTimeFormat("en-GB", {
+      const intlLocale = locale === "he" ? "he-IL" : "en-GB";
+      const formatter = new Intl.DateTimeFormat(intlLocale, {
         dateStyle: "short",
         timeStyle: "short",
       });
@@ -98,8 +102,8 @@ export default function EmployerMessagesPage() {
         candidateProfilePictureUrl: conversation.candidate.profilePictureUrl ?? null,
         jobId: conversation.job?.id ?? null,
         jobTitle: conversation.job?.title ?? null,
-        role: conversation.job?.title ?? "General conversation",
-        preview: conversation.lastMessage?.body ?? "No messages yet",
+        role: conversation.job?.title ?? t("generalConversation"),
+        preview: conversation.lastMessage?.body ?? t("noMessagesYet"),
         updatedAt: formatter.format(new Date(conversation.updatedAt)),
         unreadCount: Math.max(0, conversation.unreadCount ?? 0),
         messages: [],
@@ -122,13 +126,13 @@ export default function EmployerMessagesPage() {
         }
       }
     } catch {
-      setError("Unexpected network error while loading message threads.");
+      setError(t("errorNetworkLoadThreads"));
     } finally {
       if (!opts?.quiet) {
         setLoading(false);
       }
     }
-  }, [router]);
+  }, [router, locale, t]);
 
   const loadMessages = useCallback(async (conversationId: string, showLoading = true) => {
     if (!conversationId) {
@@ -158,12 +162,13 @@ export default function EmployerMessagesPage() {
       }
 
       if (!response.ok || !payload.messages) {
-        setError(payload.error ?? "Failed to load thread messages.");
+        setError(payload.error ?? t("errorLoadMessages"));
         return;
       }
 
       const messageList = payload.messages;
-      const timeFormatter = new Intl.DateTimeFormat("en-GB", {
+      const intlLocale = locale === "he" ? "he-IL" : "en-GB";
+      const timeFormatter = new Intl.DateTimeFormat(intlLocale, {
         hour: "2-digit",
         minute: "2-digit",
       });
@@ -191,13 +196,13 @@ export default function EmployerMessagesPage() {
         window.dispatchEvent(new Event("clever-messaging-read"));
       }
     } catch {
-      setError("Unexpected network error while loading thread messages.");
+      setError(t("errorNetworkMessages"));
     } finally {
       if (showLoading) {
         setMessagesLoading(false);
       }
     }
-  }, []);
+  }, [locale, t]);
 
   useEffect(() => {
     void (async () => {
@@ -356,7 +361,8 @@ export default function EmployerMessagesPage() {
     setError("");
 
     const tempId = `temp-${Date.now()}`;
-    const timeFormatter = new Intl.DateTimeFormat("en-GB", {
+    const intlLocale = locale === "he" ? "he-IL" : "en-GB";
+    const timeFormatter = new Intl.DateTimeFormat(intlLocale, {
       hour: "2-digit",
       minute: "2-digit",
     });
@@ -399,7 +405,7 @@ export default function EmployerMessagesPage() {
         }
 
         if (!response.ok) {
-          setError(payload.error ?? "Failed to send message.");
+          setError(payload.error ?? t("errorSendMessage"));
           setThreads((prev) =>
             prev.map((thread) =>
               thread.id === activeThreadId
@@ -434,7 +440,7 @@ export default function EmployerMessagesPage() {
           );
         }
       } catch {
-        setError("Unexpected network error while sending message.");
+        setError(t("errorNetworkSend"));
         setThreads((prev) =>
           prev.map((thread) =>
             thread.id === activeThreadId

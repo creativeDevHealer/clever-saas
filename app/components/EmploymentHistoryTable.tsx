@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import {
   CUSTOMER_TYPE_OPTIONS,
   LEAD_ORIGIN_OPTIONS,
@@ -47,22 +48,24 @@ export function EmploymentHistoryTableHead({
 }: {
   showActions?: boolean;
 }) {
+  const t = useTranslations("employmentHistoryTable");
+
   return (
     <thead className="sticky top-0 bg-white">
       <tr dir="rtl">
-        <HeaderCell title="Period" subtitle="(month / year)" />
-        <HeaderCell title="Company" subtitle="(brand)" />
-        <HeaderCell title="Product" subtitle="(what the company sells)" />
-        <HeaderCell title="Average price per transaction" />
-        <HeaderCell title="Leads" subtitle="(Detection · Cold · Hot · Retention)" />
-        <HeaderCell title="Customers" subtitle="(B2X)" />
-        <HeaderCell title="Interaction" subtitle="(face-to-face / telephone)" />
-        <HeaderCell title="Role" subtitle="(Title)" />
+        <HeaderCell title={t("period")} subtitle={t("periodSub")} />
+        <HeaderCell title={t("company")} subtitle={t("companySub")} />
+        <HeaderCell title={t("product")} subtitle={t("productSub")} />
+        <HeaderCell title={t("avgDeal")} />
+        <HeaderCell title={t("leads")} subtitle={t("leadsSub")} />
+        <HeaderCell title={t("customers")} subtitle={t("customersSub")} />
+        <HeaderCell title={t("interaction")} subtitle={t("interactionSub")} />
+        <HeaderCell title={t("role")} subtitle={t("roleSub")} />
         {showActions ? (
           <th
             className={`whitespace-nowrap border-b border-slate-200 px-3 py-3 text-center align-middle text-sm font-semibold text-slate-900 ${cellBorder}`}
           >
-            Actions
+            {t("actions")}
           </th>
         ) : null}
       </tr>
@@ -77,12 +80,13 @@ export function EmploymentHistoryTableRow({
   entry: EmploymentHistoryDisplayEntry;
   actions?: ReactNode;
 }) {
+  const t = useTranslations("employmentHistoryTable");
   const formats = parseMultiSelect(entry.salesInteractionFormat ?? "");
   const leads = parseMultiSelect(entry.leadOrigin ?? "");
   const cust = parseMultiSelect(entry.customerTypes ?? "");
   const customerLabels = cust.length
     ? cust.map((value) => optionLabel(CUSTOMER_TYPE_OPTIONS, value))
-    : ["None/Unknown"];
+    : [t("noneUnknown")];
   const formatText = formats.length
     ? formats.map((value) => optionLabel(SALES_INTERACTION_FORMAT_OPTIONS, value)).join(", ")
     : "—";

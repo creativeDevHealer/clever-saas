@@ -1,12 +1,39 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Camera, Check, ChevronDown, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 
 const DROPDOWN_OPEN_UP_THRESHOLD = 250;
+
+const INDUSTRY_META = [
+  { value: "Software Engineering", key: "softwareEngineering" },
+  { value: "Healthcare", key: "healthcare" },
+  { value: "Finance & Banking", key: "financeBanking" },
+  { value: "Retail", key: "retail" },
+  { value: "Manufacturing", key: "manufacturing" },
+  { value: "Professional Services", key: "professionalServices" },
+  { value: "Media & Communications", key: "mediaCommunications" },
+  { value: "Education", key: "education" },
+  { value: "Real Estate", key: "realEstate" },
+  { value: "Energy & Utilities", key: "energyUtilities" },
+  { value: "Transportation & Logistics", key: "transportationLogistics" },
+  { value: "Hospitality", key: "hospitality" },
+  { value: "Construction", key: "construction" },
+  { value: "Other", key: "other" },
+] as const;
+
+const COMPANY_SIZE_META = [
+  { value: "1-10", key: "1to10" },
+  { value: "11-50", key: "11to50" },
+  { value: "51-200", key: "51to200" },
+  { value: "201-500", key: "201to500" },
+  { value: "501-1000", key: "501to1000" },
+  { value: "1001+", key: "1001plus" },
+] as const;
 
 type AnimatedSelectOption = { value: string; label: string };
 
@@ -121,6 +148,8 @@ function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
 }
 
 export default function EmployerOnboardingStepTwoPage() {
+  const t = useTranslations("onboarding");
+  const tProfile = useTranslations("employerProfile");
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -133,6 +162,15 @@ export default function EmployerOnboardingStepTwoPage() {
   const [logoUrl, setLogoUrl] = useState("");
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const industryOptions = useMemo(
+    () => INDUSTRY_META.map(({ value, key }) => ({ value, label: tProfile(`industry.${key}`) })),
+    [tProfile],
+  );
+  const companySizeOptions = useMemo(
+    () => COMPANY_SIZE_META.map(({ value, key }) => ({ value, label: tProfile(`companySize.${key}`) })),
+    [tProfile],
+  );
 
   useEffect(() => {
     let active = true;
@@ -165,7 +203,7 @@ export default function EmployerOnboardingStepTwoPage() {
         }
 
         if (!response.ok || !payload.employer) {
-          setError(payload.error ?? "Failed to load onboarding data.");
+          setError(payload.error ?? t("common.errorLoad"));
           return;
         }
 
@@ -177,7 +215,7 @@ export default function EmployerOnboardingStepTwoPage() {
         setCompanyDescription(employer.companyDescription ?? "");
         setLogoUrl(employer.logoUrl ?? "");
       } catch {
-        if (active) setError("Unexpected network error while loading onboarding data.");
+        if (active) setError(t("common.errorNetworkLoad"));
       } finally {
         if (active) setLoading(false);
       }
@@ -185,14 +223,14 @@ export default function EmployerOnboardingStepTwoPage() {
 
     void loadProfile();
     return () => { active = false; };
-  }, [router]);
+  }, [router, t]);
 
   const handleLogoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
     if (file.size > 5 * 1024 * 1024) {
-      toast.error("File size must be less than 5MB");
+      toast.error(t("common.toastFileSize"));
       return;
     }
 
@@ -208,14 +246,14 @@ export default function EmployerOnboardingStepTwoPage() {
 
       if (!response.ok) {
         const data = (await response.json()) as { error?: string };
-        throw new Error(data.error ?? "Upload failed");
+        throw new Error(data.error ?? t("common.toastUploadFail"));
       }
 
       const data = (await response.json()) as { url: string };
       setLogoUrl(data.url);
-      toast.success("Company logo uploaded successfully");
+      toast.success(t("common.toastLogoOk"));
     } catch {
-      toast.error("Failed to upload company logo");
+      toast.error(t("common.toastLogoFail"));
     } finally {
       setUploadingLogo(false);
     }
@@ -254,13 +292,13 @@ export default function EmployerOnboardingStepTwoPage() {
       }
 
       if (!response.ok) {
-        setError(payload.error ?? "Failed to save company details.");
+        setError(payload.error ?? t("common.errorSaveCompany"));
         return;
       }
 
       router.push("/dashboard/employer");
     } catch {
-      setError("Unexpected network error while saving.");
+      setError(t("common.errorNetworkSave"));
     } finally {
       setSaving(false);
     }
@@ -282,7 +320,7 @@ export default function EmployerOnboardingStepTwoPage() {
             <Image
               loading="eager"
               src="/images/logo-black.svg"
-              alt="clever."
+              alt={t("common.logoAlt")}
               width={120}
               height={40}
               className="h-6 w-auto"
@@ -291,8 +329,10 @@ export default function EmployerOnboardingStepTwoPage() {
 
           <div className="mx-auto mt-8 w-full max-w-[760px]">
             <div className="flex items-center justify-between gap-4">
-              <p className="text-sm font-medium text-slate-600">Step 2 of 2</p>
-              <p className="text-sm font-medium text-slate-500">Last step</p>
+              <p className="text-sm font-medium text-slate-600">
+                {t("common.stepProgress", { current: 2, total: 2 })}
+              </p>
+              <p className="text-sm font-medium text-slate-500">{t("common.lastStep")}</p>
             </div>
             <div className="mt-2 h-[6px] w-full rounded-full bg-slate-200">
               <div className="h-[6px] rounded-full bg-[#12C7B1] transition-[width]" style={{ width: "100%" }} />
@@ -301,13 +341,13 @@ export default function EmployerOnboardingStepTwoPage() {
 
           <div className="mx-auto mt-8 w-full max-w-[760px] text-left">
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">
-              Step 2 - Company details
+              {t("employerStep2.kicker")}
             </p>
             <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">
-              Set your company profile
+              {t("employerStep2.title")}
             </h1>
             <p className="mt-3 text-sm leading-7 text-slate-600">
-              Add your company information and logo.
+              {t("employerStep2.subtitle")}
             </p>
           </div>
 
@@ -319,12 +359,12 @@ export default function EmployerOnboardingStepTwoPage() {
 
           <div className="mx-auto mt-8 grid w-full max-w-[760px] gap-6">
             <div className="rounded-2xl border border-slate-200 bg-white p-6">
-              <h2 className="text-base font-semibold text-slate-900">Company details</h2>
+              <h2 className="text-base font-semibold text-slate-900">{t("employerStep2.companyDetails")}</h2>
 
               <div className="mt-4 flex flex-col items-start gap-6">
                 <div className="flex w-full justify-center">
                   <div className="mt-4 flex flex-col items-center">
-                    <RequiredFieldLabel>Company Logo</RequiredFieldLabel>
+                    <RequiredFieldLabel>{t("employerStep2.companyLogo")}</RequiredFieldLabel>
                     <div className="relative group h-24 w-24">
                       <input
                         ref={fileInputRef}
@@ -341,7 +381,7 @@ export default function EmployerOnboardingStepTwoPage() {
                         ) : logoUrl ? (
                           <img
                             src={logoUrl}
-                            alt="Company logo"
+                            alt={t("employerStep2.logoAlt")}
                             className="h-full w-full object-cover"
                             onError={(e) => {
                               (e.target as HTMLImageElement).src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Crect fill='%23e2e8f0' width='96' height='96'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2394a3b8' font-size='12'%3ELogo%3C/text%3E%3C/svg%3E";
@@ -349,7 +389,7 @@ export default function EmployerOnboardingStepTwoPage() {
                           />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center">
-                            <span className="text-lg font-medium text-slate-400">Logo</span>
+                            <span className="text-lg font-medium text-slate-400">{t("employerStep2.logoPlaceholder")}</span>
                           </div>
                         )}
                       </div>
@@ -374,13 +414,13 @@ export default function EmployerOnboardingStepTwoPage() {
                         </button>
                       )}
                     </div>
-                    <p className="mt-3 text-xs text-slate-500">PNG, JPG, GIF or WEBP (max. 5MB)</p>
+                    <p className="mt-3 text-xs text-slate-500">{tProfile("logoFormatsHint")}</p>
                   </div>
                 </div>
 
                 <div className="grid w-full gap-4 sm:grid-cols-2">
                   <label className="text-sm font-medium text-slate-700">
-                    <RequiredFieldLabel>Company Name</RequiredFieldLabel>
+                    <RequiredFieldLabel>{t("employerStep2.companyName")}</RequiredFieldLabel>
                     <input
                       value={companyName}
                       onChange={(e) => setCompanyName(e.target.value)}
@@ -388,59 +428,37 @@ export default function EmployerOnboardingStepTwoPage() {
                     />
                   </label>
                   <label className="text-sm font-medium text-slate-700">
-                    Website
+                    {t("employerStep2.website")}
                     <input
                       value={website}
                       onChange={(e) => setWebsite(e.target.value)}
                       className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      placeholder="https://..."
+                      placeholder={tProfile("placeholderWebsite")}
                     />
                   </label>
                   <label className="text-sm font-medium text-slate-700">
-                    Industry
+                    {t("employerStep2.industry")}
                     <AnimatedSelect
                       value={industry}
-                      options={[
-                        { value: "Software Engineering", label: "Software Engineering" },
-                        { value: "Healthcare", label: "Healthcare" },
-                        { value: "Finance & Banking", label: "Finance & Banking" },
-                        { value: "Retail", label: "Retail" },
-                        { value: "Manufacturing", label: "Manufacturing" },
-                        { value: "Professional Services", label: "Professional Services" },
-                        { value: "Media & Communications", label: "Media & Communications" },
-                        { value: "Education", label: "Education" },
-                        { value: "Real Estate", label: "Real Estate" },
-                        { value: "Energy & Utilities", label: "Energy & Utilities" },
-                        { value: "Transportation & Logistics", label: "Transportation & Logistics" },
-                        { value: "Hospitality", label: "Hospitality" },
-                        { value: "Construction", label: "Construction" },
-                        { value: "Other", label: "Other" },
-                      ]}
+                      options={industryOptions}
                       onChange={setIndustry}
-                      placeholder="Select industry"
-                      aria-label="Industry"
+                      placeholder={t("common.selectIndustry")}
+                      aria-label={tProfile("ariaIndustry")}
                     />
                   </label>
                   <label className="text-sm font-medium text-slate-700">
-                    Company size
+                    {t("employerStep2.companySize")}
                     <AnimatedSelect
                       value={companySize}
-                      options={[
-                        { value: "1-10", label: "1-10 employees" },
-                        { value: "11-50", label: "11-50 employees" },
-                        { value: "51-200", label: "51-200 employees" },
-                        { value: "201-500", label: "201-500 employees" },
-                        { value: "501-1000", label: "501-1000 employees" },
-                        { value: "1001+", label: "1001+ employees" },
-                      ]}
+                      options={companySizeOptions}
                       onChange={setCompanySize}
-                      placeholder="Select size"
-                      aria-label="Company size"
+                      placeholder={t("common.selectSize")}
+                      aria-label={tProfile("ariaCompanySize")}
                     />
                   </label>
                 </div>
                 <label className="block w-full text-sm font-medium text-slate-700">
-                  <span className="text-sm font-medium text-slate-700 mt-0.5">Company Description</span>
+                  <span className="text-sm font-medium text-slate-700 mt-0.5">{t("employerStep2.companyDescription")}</span>
                   <textarea
                     value={companyDescription}
                     onChange={(e) => setCompanyDescription(e.target.value)}
@@ -458,14 +476,14 @@ export default function EmployerOnboardingStepTwoPage() {
               disabled={!allRequiredComplete || saving}
               className={`inline-flex h-11 items-center justify-center rounded-full px-10 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 ${allRequiredComplete ? "bg-[#2146f5]" : "bg-slate-300 text-slate-600"}`}
             >
-              {saving ? "Saving..." : "Continue"}
+              {saving ? t("common.saving") : t("common.continue")}
             </button>
             <button
               type="button"
               onClick={() => router.push("/onboarding")}
               className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer"
             >
-              Back
+              {t("common.back")}
             </button>
           </div>
         </section>
@@ -475,9 +493,9 @@ export default function EmployerOnboardingStepTwoPage() {
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
             <div className="w-full space-y-2">
-              <p className="text-[26px] font-semibold">Company details</p>
+              <p className="text-[26px] font-semibold">{t("employerStep2.asideTitle")}</p>
               <p className="text-sm text-white/80">
-                Add your company information and logo.
+                {t("employerStep2.asideBody")}
               </p>
             </div>
           </div>

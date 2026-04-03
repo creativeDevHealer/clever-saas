@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 
 import { requireSession } from "@/lib/auth";
 
+import { OnboardingProviders } from "./components/OnboardingProviders";
+
 export default async function OnboardingLayout({
   children,
 }: {
@@ -24,6 +26,6 @@ export default async function OnboardingLayout({
     redirect("/dashboard/employer");
   }
 
-  return <>{children}</>;
+  return <OnboardingProviders>{children}</OnboardingProviders>;
 }
 

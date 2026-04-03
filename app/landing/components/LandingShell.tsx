@@ -1,7 +1,9 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { LandingI18nProvider } from "../../components/LandingI18nProvider";
 import SignInCard from "../../components/SignInCard";
 import SignUpCard from "../../components/SignUpCard";
 import LandingPage from "./LandingPage";
@@ -19,11 +21,13 @@ type LandingShellProps = {
 };
 
 function AuthDialog({ open, onClose, children }: AuthDialogProps) {
+  const t = useTranslations("authModal");
   const [isVisible, setIsVisible] = useState(false);
   const [shouldRender, setShouldRender] = useState(false);
 
   useEffect(() => {
     if (open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- dialog mount / animation sequence
       setShouldRender(true);
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -50,7 +54,7 @@ function AuthDialog({ open, onClose, children }: AuthDialogProps) {
           }`}
         type="button"
         onClick={onClose}
-        aria-label="Close dialog"
+        aria-label={t("closeDialog")}
       />
       <div
         className={`relative z-10 w-full max-w-[640px] transition-all duration-300 ${isVisible
@@ -92,32 +96,34 @@ export default function LandingShell({ variant }: LandingShellProps) {
   }, [activeDialog]);
 
   return (
-    <div className="min-h-screen bg-[#060A3A] font-sans text-slate-100">
-      <LandingPage
-        variant={variant}
-        onSignIn={() => setActiveDialog("signin")}
-        onSignUp={() => setActiveDialog("signup")}
-      />
+    <LandingI18nProvider>
+      <div className="min-h-screen bg-[#060A3A] font-sans text-slate-100">
+        <LandingPage
+          variant={variant}
+          onSignIn={() => setActiveDialog("signin")}
+          onSignUp={() => setActiveDialog("signup")}
+        />
 
-      <AuthDialog
-        open={activeDialog === "signin"}
-        onClose={() => setActiveDialog(null)}
-      >
-        <SignInCard
-          onBack={() => setActiveDialog(null)}
-          onSwitchToSignUp={() => setActiveDialog("signup")}
-        />
-      </AuthDialog>
-      <AuthDialog
-        open={activeDialog === "signup"}
-        onClose={() => setActiveDialog(null)}
-      >
-        <SignUpCard
-          role={authRole}
-          onBack={() => setActiveDialog(null)}
-          onSwitchToSignIn={() => setActiveDialog("signin")}
-        />
-      </AuthDialog>
-    </div>
+        <AuthDialog
+          open={activeDialog === "signin"}
+          onClose={() => setActiveDialog(null)}
+        >
+          <SignInCard
+            onBack={() => setActiveDialog(null)}
+            onSwitchToSignUp={() => setActiveDialog("signup")}
+          />
+        </AuthDialog>
+        <AuthDialog
+          open={activeDialog === "signup"}
+          onClose={() => setActiveDialog(null)}
+        >
+          <SignUpCard
+            role={authRole}
+            onBack={() => setActiveDialog(null)}
+            onSwitchToSignIn={() => setActiveDialog("signin")}
+          />
+        </AuthDialog>
+      </div>
+    </LandingI18nProvider>
   );
 }
