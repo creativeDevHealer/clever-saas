@@ -1345,7 +1345,7 @@ export default function EmployerDashboard() {
           setComposerOpen(false);
           setComposerCandidate(null);
         }}
-        candidateName={composerCandidate?.name ?? "Candidate"}
+        candidateName={composerCandidate?.name ?? tCand("candidateFallbackName")}
         onSend={sendComposerMessage}
       />
     </>

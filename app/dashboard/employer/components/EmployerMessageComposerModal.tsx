@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Loader2, Send, X } from "lucide-react";
 
 export type EmployerMessageComposerModalProps = {
@@ -14,12 +15,15 @@ export type EmployerMessageComposerModalProps = {
 export default function EmployerMessageComposerModal({
   open,
   onClose,
-  title = "Message candidate",
+  title,
   candidateName,
   onSend,
 }: EmployerMessageComposerModalProps) {
+  const t = useTranslations("employerMessageComposer");
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
+
+  const displayTitle = title ?? t("title");
 
   useEffect(() => {
     if (!open) return;
@@ -40,7 +44,7 @@ export default function EmployerMessageComposerModal({
       }}
       role="dialog"
       aria-modal="true"
-      aria-label={title}
+      aria-label={displayTitle}
     >
       <div
         className="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
@@ -49,7 +53,7 @@ export default function EmployerMessageComposerModal({
       >
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <div className="min-w-0">
-            <h3 className="truncate text-base font-semibold text-slate-900">{title}</h3>
+            <h3 className="truncate text-base font-semibold text-slate-900">{displayTitle}</h3>
             <p className="mt-0.5 truncate text-xs text-slate-500">{candidateName}</p>
           </div>
           <button
@@ -59,18 +63,18 @@ export default function EmployerMessageComposerModal({
               onClose();
             }}
             className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-            aria-label="Close"
+            aria-label={t("closeAria")}
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <div className="px-5 py-4">
-          <label className="block text-xs font-semibold text-slate-700">Message</label>
+          <label className="block text-xs font-semibold text-slate-700">{t("messageLabel")}</label>
           <textarea
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            placeholder={`Write a message to ${candidateName}...`}
+            placeholder={t("placeholder", { name: candidateName })}
             rows={6}
             className="mt-2 w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-slate-300 focus:ring-2 focus:ring-slate-200"
             disabled={sending}
@@ -87,7 +91,7 @@ export default function EmployerMessageComposerModal({
             className="inline-flex items-center justify-center rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
             disabled={sending}
           >
-            Cancel
+            {t("cancel")}
           </button>
 
           <button
@@ -106,7 +110,7 @@ export default function EmployerMessageComposerModal({
             className="inline-flex w-20 justify-center items-center gap-2 rounded-full bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
           >
             {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <div className="flex items-center gap-2">
-              Send
+              {t("send")}
               <Send className="h-4 w-4" />
             </div>}
           </button>
@@ -115,4 +119,3 @@ export default function EmployerMessageComposerModal({
     </div>
   );
 }
-

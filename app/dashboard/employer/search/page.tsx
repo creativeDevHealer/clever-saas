@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 
 import EmployerDashboardShell from "../components/EmployerDashboardShell";
@@ -49,6 +50,8 @@ function deriveFitPercent(assessment?: {
 }
 
 export default function EmployerSearchPage() {
+  const tCand = useTranslations("employerCandidates");
+  const tSearch = useTranslations("employerSearch");
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [agentFilter, setAgentFilter] = useState<EmployerAgentFilter>("all");
@@ -144,7 +147,7 @@ export default function EmployerSearchPage() {
       }
 
       if (!response.ok || !payload.candidates) {
-        setError(payload.error ?? "Failed to load candidate search results.");
+        setError(payload.error ?? tCand("searchErrorLoad"));
         setCandidates([]);
         return;
       }
@@ -153,8 +156,8 @@ export default function EmployerSearchPage() {
         payload.candidates.map((candidate) => ({
           id: candidate.id,
           fullName: candidate.fullName,
-          headline: candidate.agentType || "Sales candidate",
-          bio: candidate.about || "No profile summary yet.",
+          headline: candidate.agentType || tCand("searchHeadlineFallback"),
+          bio: candidate.about || tCand("searchBioFallback"),
           salaryExpectation:
             candidate.totalSalaryExpectation ?? candidate.baseSalaryExpectation ?? 0,
           experienceBracket: candidate.experienceBracket ?? "no_experience",
@@ -167,7 +170,7 @@ export default function EmployerSearchPage() {
         })),
       );
     } catch {
-      setError("Unexpected network error while searching candidates.");
+      setError(tCand("searchErrorNetwork"));
       setCandidates([]);
     } finally {
       setLoading(false);
@@ -185,6 +188,7 @@ export default function EmployerSearchPage() {
     maxSalary,
     query,
     shortlistedOnly,
+    tCand,
   ]);
 
   useEffect(() => {
@@ -219,7 +223,7 @@ export default function EmployerSearchPage() {
         }
 
         if (!response.ok) {
-          setError(payload.error ?? "Failed to update shortlist.");
+          setError(payload.error ?? tCand("shortlistErrorUpdate"));
           return;
         }
 
@@ -229,7 +233,7 @@ export default function EmployerSearchPage() {
           ),
         );
       } catch {
-        setError("Unexpected network error while updating shortlist.");
+        setError(tCand("shortlistErrorNetwork"));
       } finally {
         setShortlistUpdatingId(null);
       }
@@ -256,12 +260,12 @@ export default function EmployerSearchPage() {
       return;
     }
 
-    const reason = window.prompt("Why are you reporting this candidate?");
+    const reason = window.prompt(tSearch("reportPromptWhy"));
     if (!reason) {
       return;
     }
 
-    const details = window.prompt("Additional details (optional)") || null;
+    const details = window.prompt(tSearch("reportPromptDetailsOptional")) || null;
 
     setSubmitting(true);
     setError("");
@@ -287,13 +291,13 @@ export default function EmployerSearchPage() {
         }
 
         if (!response.ok) {
-          setError(payload.error ?? "Failed to submit report.");
+          setError(payload.error ?? tSearch("reportErrorSubmit"));
           return;
         }
 
-        window.alert("Report submitted. Thank you.");
+        window.alert(tSearch("reportThankYouAlert"));
       } catch {
-        setError("Unexpected network error while submitting report.");
+        setError(tSearch("reportErrorNetwork"));
       } finally {
         setSubmitting(false);
       }
@@ -342,7 +346,7 @@ export default function EmployerSearchPage() {
 
       {loading ? (
         <div className="px-6 py-6 text-center text-sm text-slate-500">
-          Loading candidate search results...
+          {tSearch("loadingResults")}
         </div>
       ) : (
         <EmployerSearchResults
@@ -359,7 +363,7 @@ export default function EmployerSearchPage() {
           setComposerOpen(false);
           setComposerCandidateId(null);
         }}
-        candidateName={candidates.find((c) => c.id === composerCandidateId)?.fullName ?? "Candidate"}
+        candidateName={candidates.find((c) => c.id === composerCandidateId)?.fullName ?? tCand("candidateFallbackName")}
         onSend={async (message) => {
           const candidate = candidates.find((c) => c.id === composerCandidateId);
           if (!candidate || submitting) return;
@@ -385,13 +389,13 @@ export default function EmployerSearchPage() {
             }
 
             if (!response.ok || !payload.conversation?.id) {
-              setError(payload.error ?? "Failed to send message.");
+              setError(payload.error ?? tCand("errorSendMessage"));
               return;
             }
 
             router.push(`/dashboard/employer/messages?conversation=${payload.conversation.id}`);
           } catch {
-            setError("Unexpected network error while sending message.");
+            setError(tCand("errorNetworkSendMessage"));
           } finally {
             setSubmitting(false);
           }

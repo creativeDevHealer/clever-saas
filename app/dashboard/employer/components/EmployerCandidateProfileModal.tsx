@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { Award, Loader2, MessageSquare, Undo2, UserX, X } from "lucide-react";
 import { toast } from "sonner";
 import { EmploymentHistoryTableHead, EmploymentHistoryTableRow } from "@/app/components/EmploymentHistoryTable";
 import { isPrivacyMaskString } from "@/lib/employer-candidate-privacy";
 import type { EmploymentHistoryDisplayEntry } from "@/lib/employment-history-display";
+import { parseMultiSelect } from "@/lib/matching-criteria";
+import { translateCriterionList, translateCriterionValue } from "@/lib/matching-criteria-labels";
 import EmployerMessageComposerModal from "./EmployerMessageComposerModal";
 import EmployerRejectCandidateModal from "./EmployerRejectCandidateModal";
 
@@ -34,6 +37,32 @@ export function CandidateProfileModalContent({
   candidate: Record<string, unknown>;
   actions?: React.ReactNode;
 }) {
+  const t = useTranslations("employerCandidateProfileModal");
+  const tm = useTranslations("matchingCriteria");
+  const locale = useLocale();
+  const numberLocale = locale === "he" ? "he-IL" : "en-US";
+
+  const displaySalesFormats = (raw: string | null | undefined) =>
+    translateCriterionList(tm, "salesFormat", raw) || raw || "";
+  const displayJobRegions = (raw: string | null | undefined) =>
+    translateCriterionList(tm, "jobRegion", raw) || raw || "";
+  const displayEmploymentTypes = (raw: string | null | undefined) => {
+    if (raw == null || raw === "") return "";
+    const parts = parseMultiSelect(String(raw));
+    if (parts.length <= 1) {
+      return translateCriterionValue(tm, "employmentType", String(raw).trim()) || raw;
+    }
+    return translateCriterionList(tm, "employmentType", raw) || raw;
+  };
+  const displayEmploymentScopes = (raw: string | null | undefined) =>
+    translateCriterionList(tm, "employmentScope", raw) || raw || "";
+  const displayLanguages = (raw: string | null | undefined) =>
+    translateCriterionList(tm, "language", raw) || raw || "";
+  const displayLeadOrigins = (raw: string | null | undefined) =>
+    translateCriterionList(tm, "leadOrigin", raw) || raw || "";
+  const displayAvailability = (raw: string | null | undefined) =>
+    translateCriterionValue(tm, "availability", String(raw ?? "").trim()) || raw || "";
+
   const fullName = candidate.fullName as string | undefined;
   const lastName = candidate.lastName as string | null | undefined;
   const email = candidate.email as string | null | undefined;
@@ -65,13 +94,13 @@ export function CandidateProfileModalContent({
           <div className="relative h-16 w-16 shrink-0">
             <img
               src={profilePictureUrl}
-              alt={fullName ?? "Candidate"}
+              alt={fullName ?? t("photoAltFallback")}
               className="h-16 w-16 rounded-full object-cover border-2 border-slate-200"
             />
             {professionalSalesBlueBadge ? (
               <span
                 className="absolute -right-0.5 -top-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-[#2146f5] to-[#4f7cff] shadow-md"
-                title="Professional Sales Assessment — Blue Badge"
+                title={t("badgeBlueTitle")}
               >
                 <Award className="h-3 w-3 text-white" aria-hidden />
               </span>
@@ -85,24 +114,24 @@ export function CandidateProfileModalContent({
             {professionalSalesBlueBadge ? (
               <span
                 className="absolute -right-0.5 -top-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-[#2146f5] to-[#4f7cff] shadow-md"
-                title="Professional Sales Assessment — Blue Badge"
+                title={t("badgeBlueTitle")}
               >
                 <Award className="h-3 w-3 text-white" aria-hidden />
               </span>
             ) : null}
           </div>
         )}
-        <div className="flex-1 min-w-0">{field("Name", fullName)}</div>
+        <div className="flex-1 min-w-0">{field(t("name"), fullName)}</div>
         {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
-        <h3 className="text-sm font-semibold text-slate-900 mb-3">Contact</h3>
+        <h3 className="text-sm font-semibold text-slate-900 mb-3">{t("contact")}</h3>
         <div className="space-y-3">
-          {field("Email", email)}
+          {field(t("email"), email)}
           {phone ? (
             <div>
-              <p className="text-xs font-medium text-slate-500">Phone</p>
+              <p className="text-xs font-medium text-slate-500">{t("phone")}</p>
               <p
                 className={`mt-1 text-sm ${isPrivacyMaskString(phone) ? "text-slate-600" : "text-slate-700"}`}
               >
@@ -114,40 +143,44 @@ export function CandidateProfileModalContent({
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
-        <h3 className="text-sm font-semibold text-slate-900 mb-3">Profile</h3>
+        <h3 className="text-sm font-semibold text-slate-900 mb-3">{t("profile")}</h3>
         <div className="grid gap-3 sm:grid-cols-2">
-          {field("Agent type", agentType)}
-          {field("Job region", jobRegion)}
-          {field("Residence city", residenceCity)}
-          {field("Employment type", employmentType)}
-          {field("Employment scope", employmentScope)}
-          {field("Languages", languages)}
-          {field("Lead types", leadTypes)}
-          {field("Availability", availability)}
+          {field(t("agentType"), displaySalesFormats(agentType))}
+          {field(t("jobRegion"), displayJobRegions(jobRegion))}
+          {field(t("residenceCity"), residenceCity)}
+          {field(t("employmentType"), displayEmploymentTypes(employmentType))}
+          {field(t("employmentScope"), displayEmploymentScopes(employmentScope))}
+          {field(t("languages"), displayLanguages(languages))}
+          {field(t("leadTypes"), displayLeadOrigins(leadTypes))}
+          {field(t("availability"), displayAvailability(availability))}
         </div>
       </div>
 
       {(baseSalaryExpectation != null || totalSalaryExpectation != null) && (
         <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
-          <h3 className="text-sm font-semibold text-slate-900 mb-3">Salary expectations (₪/month)</h3>
+          <h3 className="text-sm font-semibold text-slate-900 mb-3">{t("salarySectionTitle")}</h3>
           <div className="grid gap-3 sm:grid-cols-2">
-            {baseSalaryExpectation != null ? field("Base salary expectation", baseSalaryExpectation.toLocaleString()) : null}
-            {totalSalaryExpectation != null ? field("Total salary expectation", totalSalaryExpectation.toLocaleString()) : null}
+            {baseSalaryExpectation != null
+              ? field(t("baseSalaryExpectation"), baseSalaryExpectation.toLocaleString(numberLocale))
+              : null}
+            {totalSalaryExpectation != null
+              ? field(t("totalSalaryExpectation"), totalSalaryExpectation.toLocaleString(numberLocale))
+              : null}
           </div>
         </div>
       )}
 
       {(educationInstitution || educationProgram) && (
         <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
-          <h3 className="text-sm font-semibold text-slate-900 mb-3">Education</h3>
+          <h3 className="text-sm font-semibold text-slate-900 mb-3">{t("education")}</h3>
           <div className="space-y-3">
-            {field("Institution", educationInstitution)}
-            {field("Program", educationProgram)}
+            {field(t("institution"), educationInstitution)}
+            {field(t("program"), educationProgram)}
             {(educationStartYear != null || educationEndYear != null) && (
               <div>
-                <p className="text-xs font-medium text-slate-500">Years</p>
+                <p className="text-xs font-medium text-slate-500">{t("years")}</p>
                 <p className="mt-1 text-sm text-slate-700">
-                  {educationStartYear ?? "?"} – {educationEndYear ?? "Present"}
+                  {educationStartYear ?? t("yearUnknown")} – {educationEndYear ?? t("present")}
                 </p>
               </div>
             )}
@@ -157,7 +190,7 @@ export function CandidateProfileModalContent({
 
       {employmentHistory && employmentHistory.length > 0 && (
         <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
-          <h3 className="text-sm font-semibold text-slate-900 mb-3">Employment history</h3>
+          <h3 className="text-sm font-semibold text-slate-900 mb-3">{t("employmentHistory")}</h3>
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white" dir="rtl">
             <table
               dir="rtl"
@@ -179,16 +212,16 @@ export function CandidateProfileModalContent({
 
       {(resumeUrl || coverLetterUrl) && (
         <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
-          <h3 className="text-sm font-semibold text-slate-900 mb-3">Attachments</h3>
+          <h3 className="text-sm font-semibold text-slate-900 mb-3">{t("attachments")}</h3>
           <div className="flex flex-wrap gap-2">
             {resumeUrl ? (
               <a href={resumeUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-[#2146f5] hover:underline">
-                Resume
+                {t("resume")}
               </a>
             ) : null}
             {coverLetterUrl ? (
               <a href={coverLetterUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-[#2146f5] hover:underline">
-                Cover letter
+                {t("coverLetter")}
               </a>
             ) : null}
           </div>
@@ -213,13 +246,14 @@ export function EmployerCandidateProfileModal({
   open,
   onClose,
   candidateId,
-  title = "Candidate profile",
+  title,
   overlayZClass = "z-50",
   jobId = null,
   jobTitle = null,
   onRejectionRecorded,
 }: EmployerCandidateProfileModalProps) {
   const router = useRouter();
+  const t = useTranslations("employerCandidateProfileModal");
   const [profileModalData, setProfileModalData] = useState<Record<string, unknown> | null>(null);
   const [profileModalLoading, setProfileModalLoading] = useState(false);
   const [messaging, setMessaging] = useState(false);
@@ -255,10 +289,11 @@ export function EmployerCandidateProfileModal({
   const candidateName =
     (profileModalData?.fullName as string | undefined) ??
     (profileModalData?.lastName as string | undefined) ??
-    "Candidate";
+    t("candidateFallback");
   const hasConversation = Boolean(profileModalData?.hasConversation);
   const rejectedJobIds = (profileModalData?.rejectedJobIds as string[] | undefined) ?? [];
   const rejectedForContextJob = Boolean(jobId && rejectedJobIds.includes(jobId));
+  const modalHeading = title ?? t("modalTitle");
 
   const sendMessage = useCallback(
     async (message: string) => {
@@ -280,18 +315,18 @@ export function EmployerCandidateProfileModal({
           return;
         }
         if (!response.ok || !payload.conversation?.id) {
-          toast.error(payload.error ?? "Failed to send message.");
+          toast.error(payload.error ?? t("toastSendFailed"));
           return;
         }
         onClose();
         router.push(`/dashboard/employer/messages?conversation=${payload.conversation.id}`);
       } catch {
-        toast.error("Unexpected network error while sending message.");
+        toast.error(t("toastNetworkError"));
       } finally {
         setMessaging(false);
       }
     },
-    [candidateId, messaging, onClose, router],
+    [candidateId, messaging, onClose, router, t],
   );
 
   const submitRejection = useCallback(
@@ -310,20 +345,20 @@ export function EmployerCandidateProfileModal({
           return;
         }
         if (!response.ok) {
-          toast.error(payload.error ?? "Could not record rejection.");
+          toast.error(payload.error ?? t("toastRejectFailed"));
           return;
         }
-        toast.success("Candidate rejected.");
+        toast.success(t("toastRejected"));
         setRejectOpen(false);
-        setProfileRefreshToken((t) => t + 1);
+        setProfileRefreshToken((tok) => tok + 1);
         onRejectionRecorded?.();
       } catch {
-        toast.error("Unexpected error while rejecting.");
+        toast.error(t("toastRejectUnexpected"));
       } finally {
         setRejectSubmitting(false);
       }
     },
-    [candidateId, rejectSubmitting, onRejectionRecorded],
+    [candidateId, rejectSubmitting, onRejectionRecorded, t],
   );
 
   const submitCancelRejection = useCallback(async () => {
@@ -341,18 +376,18 @@ export function EmployerCandidateProfileModal({
         return;
       }
       if (!response.ok) {
-        toast.error(payload.error ?? "Could not cancel rejection.");
+        toast.error(payload.error ?? t("toastCancelRejectFailed"));
         return;
       }
-      toast.success("Rejection cancelled.");
-      setProfileRefreshToken((t) => t + 1);
+      toast.success(t("toastRejectionCancelled"));
+      setProfileRefreshToken((tok) => tok + 1);
       onRejectionRecorded?.();
     } catch {
-      toast.error("Unexpected error while cancelling rejection.");
+      toast.error(t("toastCancelRejectUnexpected"));
     } finally {
       setCancelRejectSubmitting(false);
     }
-  }, [candidateId, jobId, cancelRejectSubmitting, rejectSubmitting, onRejectionRecorded]);
+  }, [candidateId, jobId, cancelRejectSubmitting, rejectSubmitting, onRejectionRecorded, t]);
 
   if (!open) return null;
 
@@ -372,11 +407,11 @@ export function EmployerCandidateProfileModal({
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 flex-shrink-0 gap-2">
           <div className="flex items-center gap-2">
             <h2 id="employer-candidate-profile-modal-title" className="text-lg font-semibold text-slate-900 truncate">
-              {title}
+              {modalHeading}
             </h2>
             {jobId && rejectedForContextJob ? (
               <span className="shrink-0 rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-800">
-                Rejected
+                {t("rejectedBadge")}
               </span>
             ) : null}
           </div>
@@ -384,7 +419,7 @@ export function EmployerCandidateProfileModal({
             type="button"
             onClick={onClose}
             className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-            aria-label="Close"
+            aria-label={t("closeAria")}
           >
             <X className="h-5 w-5" />
           </button>
@@ -419,11 +454,11 @@ export function EmployerCandidateProfileModal({
                       setComposerOpen(true);
                     }}
                     className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
-                    aria-label="Message candidate"
-                    title={hasConversation ? "Already messaged" : "Message candidate"}
+                    aria-label={t("messageCandidateAria")}
+                    title={hasConversation ? t("alreadyMessaged") : t("messageCandidate")}
                   >
                     <MessageSquare className="h-4 w-4" />
-                    Message candidate
+                    {t("messageCandidate")}
                   </button>
                   {jobId && rejectedForContextJob ? (
                     <button
@@ -434,15 +469,15 @@ export function EmployerCandidateProfileModal({
                         void submitCancelRejection();
                       }}
                       className="inline-flex items-center gap-2 rounded-full border border-rose-500 bg-white px-4 py-2 text-xs font-semibold text-rose-700 shadow-sm transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-                      aria-label="Cancel rejection"
-                      title="Remove rejection for this job"
+                      aria-label={t("cancelRejectionAria")}
+                      title={t("removeRejectionTitle")}
                     >
                       {cancelRejectSubmitting ? (
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                       ) : (
                         <Undo2 className="h-4 w-4" />
                       )}
-                      Cancel rejection
+                      {t("cancelRejection")}
                     </button>
                   ) : (
                     <button
@@ -453,18 +488,18 @@ export function EmployerCandidateProfileModal({
                         setRejectOpen(true);
                       }}
                       className="inline-flex items-center gap-2 rounded-full bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-                      aria-label="Reject candidate"
-                      title="Reject candidate"
+                      aria-label={t("rejectCandidateAria")}
+                      title={t("rejectCandidateTitle")}
                     >
                       <UserX className="h-4 w-4" />
-                      Reject candidate
+                      {t("rejectCandidate")}
                     </button>
                   )}
                 </>
               }
             />
           ) : (
-            <p className="text-sm text-slate-500 py-6">Could not load candidate profile.</p>
+            <p className="text-sm text-slate-500 py-6">{t("loadError")}</p>
           )}
         </div>
       </div>

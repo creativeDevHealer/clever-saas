@@ -1,5 +1,7 @@
 "use client";
 
+import { useMemo } from "react";
+import { useTranslations } from "next-intl";
 import {
   BriefcaseBusiness,
   Car,
@@ -60,35 +62,6 @@ const agentButtons: Array<{ key: EmployerAgentType; Icon: typeof Phone }> = [
   { key: "manager", Icon: BriefcaseBusiness },
 ];
 
-const employmentTypeOptions = [
-  { value: "all", label: "All" },
-  ...EMPLOYMENT_TYPE_OPTIONS,
-];
-
-const geographicFocusOptions = [
-  { value: "all", label: "All" },
-  ...JOB_REGION_OPTIONS,
-];
-
-const languageOptions = [{ value: "all", label: "All" }, ...LANGUAGE_OPTIONS];
-
-const employmentExtentOptions = [
-  { value: "all", label: "All" },
-  ...EMPLOYMENT_SCOPE_OPTIONS,
-];
-
-const leadTypeOptions = [{ value: "all", label: "All" }, ...LEAD_ORIGIN_OPTIONS];
-
-const experienceOptions = [
-  { value: "all", label: "All" },
-  ...REQUIRED_EXPERIENCE_OPTIONS,
-];
-
-const customerTypeOptions = [
-  { value: "all", label: "All" },
-  ...CUSTOMER_TYPE_OPTIONS,
-];
-
 export default function EmployerSearchToolbar({
   resultsCount,
   query,
@@ -116,6 +89,37 @@ export default function EmployerSearchToolbar({
   shortlistedOnly,
   onShortlistedOnlyChange,
 }: EmployerSearchToolbarProps) {
+  const t = useTranslations("employerSearch");
+
+  const employmentTypeOptions = useMemo(
+    () => [{ value: "all", label: t("optionAll") }, ...EMPLOYMENT_TYPE_OPTIONS],
+    [t],
+  );
+  const geographicFocusOptions = useMemo(
+    () => [{ value: "all", label: t("optionAll") }, ...JOB_REGION_OPTIONS],
+    [t],
+  );
+  const languageOptions = useMemo(
+    () => [{ value: "all", label: t("optionAll") }, ...LANGUAGE_OPTIONS],
+    [t],
+  );
+  const employmentExtentOptions = useMemo(
+    () => [{ value: "all", label: t("optionAll") }, ...EMPLOYMENT_SCOPE_OPTIONS],
+    [t],
+  );
+  const leadTypeOptions = useMemo(
+    () => [{ value: "all", label: t("optionAll") }, ...LEAD_ORIGIN_OPTIONS],
+    [t],
+  );
+  const experienceOptions = useMemo(
+    () => [{ value: "all", label: t("optionAll") }, ...REQUIRED_EXPERIENCE_OPTIONS],
+    [t],
+  );
+  const customerTypeOptions = useMemo(
+    () => [{ value: "all", label: t("optionAll") }, ...CUSTOMER_TYPE_OPTIONS],
+    [t],
+  );
+
   const allSelected = agentFilter === "all";
   const activeFilters =
     (agentFilter !== "all" ? 1 : 0) +
@@ -143,7 +147,7 @@ export default function EmployerSearchToolbar({
           onClick={() => onAgentFilterChange("all")}
           aria-pressed={allSelected}
         >
-          <span>All agents</span>
+          <span>{t("allAgents")}</span>
           <LayoutGrid className="h-3.5 w-3.5" />
         </button>
         {agentButtons.map(({ key, Icon }) => {
@@ -169,8 +173,8 @@ export default function EmployerSearchToolbar({
       <div className="rounded-2xl border border-slate-200 bg-[#f3f4f6] p-3" dir="rtl">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div className="text-right">
-            <p className="text-lg font-semibold text-slate-900">Candidate search</p>
-            <p className="text-xs text-slate-500">Matching profiles: {resultsCount}</p>
+            <p className="text-lg font-semibold text-slate-900">{t("title")}</p>
+            <p className="text-xs text-slate-500">{t("matchingProfiles", { count: resultsCount })}</p>
           </div>
           <label className="inline-flex items-center gap-2 rounded-[10px] border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-600">
             <input
@@ -179,49 +183,52 @@ export default function EmployerSearchToolbar({
               onChange={(event) => onShortlistedOnlyChange(event.target.checked)}
               className="h-4 w-4 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
             />
-            Shortlisted only
+            {t("shortlistedOnly")}
           </label>
         </div>
 
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3 xl:col-span-1">
             <p className="mb-2 flex items-center justify-end gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-              Search
+              {t("searchLabel")}
               <Search className="h-3.5 w-3.5" />
             </p>
             <input
               value={query}
               onChange={(event) => onQueryChange(event.target.value)}
               className="h-11 w-full rounded-[10px] border border-slate-300 bg-[#FCFCFD] px-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
-              placeholder="Search candidate..."
+              placeholder={t("searchPlaceholder")}
               dir="rtl"
             />
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
             <FilterSelect
-              label="Employment type"
+              label={t("filterEmploymentType")}
               value={employmentType}
               options={employmentTypeOptions}
               onChange={onEmploymentTypeChange}
+              placeholder={t("filterSelectPlaceholder")}
             />
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
             <FilterSelect
-              label="Employment extent"
+              label={t("filterEmploymentExtent")}
               value={employmentExtent}
               options={employmentExtentOptions}
               onChange={onEmploymentExtentChange}
+              placeholder={t("filterSelectPlaceholder")}
             />
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
             <FilterSelect
-              label="Geographic focus"
+              label={t("filterGeographicFocus")}
               value={geographicFocus}
               options={geographicFocusOptions}
               onChange={onGeographicFocusChange}
+              placeholder={t("filterSelectPlaceholder")}
             />
           </div>
         </div>
@@ -229,58 +236,62 @@ export default function EmployerSearchToolbar({
         <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
             <FilterSelect
-              label="Languages"
+              label={t("filterLanguages")}
               value={languages}
               options={languageOptions}
               onChange={onLanguagesChange}
+              placeholder={t("filterSelectPlaceholder")}
             />
           </div>
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
             <FilterSelect
-              label="Lead types"
+              label={t("filterLeadTypes")}
               value={leadTypes}
               options={leadTypeOptions}
               onChange={onLeadTypesChange}
+              placeholder={t("filterSelectPlaceholder")}
             />
           </div>
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
             <FilterSelect
-              label="Experience"
+              label={t("filterExperience")}
               value={experienceBracket}
               options={experienceOptions}
               onChange={onExperienceBracketChange}
+              placeholder={t("filterSelectPlaceholder")}
             />
           </div>
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
             <FilterSelect
-              label="Customer types"
+              label={t("filterCustomerTypes")}
               value={customerTypes}
               options={customerTypeOptions}
               onChange={onCustomerTypesChange}
+              placeholder={t("filterSelectPlaceholder")}
             />
           </div>
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
             <p className="mb-2 flex items-center justify-end gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-              Min salary
+              {t("minSalary")}
             </p>
             <input
               value={minSalary}
               onChange={(event) => onMinSalaryChange(event.target.value)}
               className="h-11 w-full rounded-[10px] border border-slate-300 bg-[#FCFCFD] px-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
-              placeholder="e.g. 12000"
+              placeholder={t("salaryPlaceholderExample")}
               inputMode="numeric"
               dir="rtl"
             />
           </div>
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
             <p className="mb-2 flex items-center justify-end gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-              Max salary
+              {t("maxSalary")}
             </p>
             <input
               value={maxSalary}
               onChange={(event) => onMaxSalaryChange(event.target.value)}
               className="h-11 w-full rounded-[10px] border border-slate-300 bg-[#FCFCFD] px-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
-              placeholder="e.g. 20000"
+              placeholder={t("salaryPlaceholderExampleMax")}
               inputMode="numeric"
               dir="rtl"
             />
@@ -294,12 +305,16 @@ export default function EmployerSearchToolbar({
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold text-slate-900">Search policy</p>
-            <p className="text-xs text-slate-600">Results are aligned with required criteria and your selected filters.</p>
+            <p className="text-sm font-semibold text-slate-900">{t("searchPolicy")}</p>
+            <p className="text-xs text-slate-600">{t("searchPolicyBody")}</p>
           </div>
           <div className="flex items-center gap-2 text-xs">
-            <span className="rounded-full bg-white px-3 py-1 font-semibold text-slate-700">Active filters: {activeFilters}</span>
-            <span className="rounded-full bg-[#E6F8F5] px-3 py-1 font-semibold text-[#0f8f7d]">Matches: {resultsCount}</span>
+            <span className="rounded-full bg-white px-3 py-1 font-semibold text-slate-700">
+              {t("activeFilters", { count: activeFilters })}
+            </span>
+            <span className="rounded-full bg-[#E6F8F5] px-3 py-1 font-semibold text-[#0f8f7d]">
+              {t("matches", { count: resultsCount })}
+            </span>
           </div>
         </div>
       </div>

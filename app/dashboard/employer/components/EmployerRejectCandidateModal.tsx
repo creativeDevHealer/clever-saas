@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Loader2, X } from "lucide-react";
 
 export type EmployerJobOption = { id: string; title: string };
@@ -24,6 +25,7 @@ export default function EmployerRejectCandidateModal({
   onSubmit,
   submitting,
 }: EmployerRejectCandidateModalProps) {
+  const t = useTranslations("employerRejectCandidate");
   const [reason, setReason] = useState("");
   const [selectedJobId, setSelectedJobId] = useState<string>("");
   const [jobs, setJobs] = useState<EmployerJobOption[]>([]);
@@ -78,41 +80,35 @@ export default function EmployerRejectCandidateModal({
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <h2 id="employer-reject-candidate-title" className="text-lg font-semibold text-slate-900">
-            Reject candidate
+            {t("title")}
           </h2>
           <button
             type="button"
             onClick={onClose}
             className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-            aria-label="Close"
+            aria-label={t("closeAria")}
           >
             <X className="h-5 w-5" />
           </button>
         </div>
         <div className="px-5 py-4 space-y-4">
           <p className="text-sm text-slate-600">
-            You are rejecting <span className="font-semibold text-slate-800">{candidateName}</span>
-            {jobTitleHint ? (
-              <>
-                {" "}
-                for <span className="font-semibold text-slate-800">{jobTitleHint}</span>
-              </>
-            ) : null}
-            . The candidate will be notified about this. They will no longer be able to
-            view this job ad.
+            {jobTitleHint
+              ? t("rejectIntroWithJob", { name: candidateName, job: jobTitleHint })
+              : t("rejectIntroNoJob", { name: candidateName })}
           </p>
           {!jobIdProp ? (
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1.5">Job</label>
+              <label className="block text-xs font-medium text-slate-500 mb-1.5">{t("jobLabel")}</label>
               {jobsLoading ? (
-                <p className="text-sm text-slate-500">Loading jobs…</p>
+                <p className="text-sm text-slate-500">{t("loadingJobs")}</p>
               ) : (
                 <select
                   value={selectedJobId}
                   onChange={(e) => setSelectedJobId(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
                 >
-                  <option value="">Select a job</option>
+                  <option value="">{t("selectJobPlaceholder")}</option>
                   {jobs.map((j) => (
                     <option key={j.id} value={j.id}>
                       {j.title}
@@ -123,13 +119,13 @@ export default function EmployerRejectCandidateModal({
             </div>
           ) : null}
           <div>
-            <label className="block text-xs font-medium text-slate-500 mb-1.5">Rejection reason</label>
+            <label className="block text-xs font-medium text-slate-500 mb-1.5">{t("rejectionReasonLabel")}</label>
             <textarea
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               rows={4}
               className="w-full min-h-[5.5rem] resize-y rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 focus:ring-offset-0"
-              placeholder="Explain why you are not moving forward…"
+              placeholder={t("reasonPlaceholder")}
             />
           </div>
           <div className="flex justify-end gap-2 pt-1">
@@ -138,7 +134,7 @@ export default function EmployerRejectCandidateModal({
               onClick={onClose}
               className="rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
-              Cancel
+              {t("cancel")}
             </button>
             <button
               type="button"
@@ -149,7 +145,7 @@ export default function EmployerRejectCandidateModal({
               }}
               className="w-36 rounded-full bg-rose-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer flex justify-center items-center"
             >
-              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirm rejection"}
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : t("confirmRejection")}
             </button>
           </div>
         </div>

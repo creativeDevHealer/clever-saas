@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import {
@@ -56,6 +57,8 @@ function toApiStage(value: EmployerCandidateStage): PipelineStageApi {
 const stageOrder: EmployerCandidateStage[] = ["new", "contacted", "interview", "hired"];
 
 export default function EmployerCandidatesPage() {
+  const t = useTranslations("employerCandidates");
+  const locale = useLocale();
   const router = useRouter();
   const [rows, setRows] = useState<CandidateRowWithMeta[]>([]);
   const [loading, setLoading] = useState(true);
@@ -246,11 +249,11 @@ export default function EmployerCandidatesPage() {
       }
 
       if (!response.ok || !payload.candidates) {
-        setError(payload.error ?? "Failed to load candidate pipeline.");
+        setError(payload.error ?? t("errorPipelineLoad"));
         return;
       }
 
-      const formatter = new Intl.DateTimeFormat("en-GB", {
+      const formatter = new Intl.DateTimeFormat(locale === "he" ? "he-IL" : "en-GB", {
         dateStyle: "short",
         timeStyle: "short",
       });
@@ -260,7 +263,7 @@ export default function EmployerCandidatesPage() {
           id: candidate.applicationId,
           candidateId: candidate.candidateId,
           fullName: candidate.candidateName,
-          targetRole: candidate.candidateEmail ?? "Candidate",
+          targetRole: candidate.candidateEmail ?? t("candidateFallbackName"),
           postedFor: candidate.jobTitle,
           fitPercent: candidate.fitPercent,
           stage: mapStage(candidate.stage),
@@ -274,11 +277,11 @@ export default function EmployerCandidatesPage() {
         })),
       );
     } catch {
-      setError("Unexpected network error while loading candidates.");
+      setError(t("errorNetworkCandidates"));
     } finally {
       setLoading(false);
     }
-  }, [searchValue, stageFilter, agentFilter]);
+  }, [searchValue, stageFilter, agentFilter, locale, t]);
 
   useEffect(() => {
     void fetchRows();
@@ -345,13 +348,13 @@ export default function EmployerCandidatesPage() {
         }
 
         if (!response.ok) {
-          setError(payload.error ?? "Failed to update candidate stage.");
+          setError(payload.error ?? t("errorStageUpdate"));
           return;
         }
 
         await fetchRows();
       } catch {
-        setError("Unexpected network error while updating stage.");
+        setError(t("errorNetworkStage"));
       } finally {
         setUpdating(false);
       }
@@ -380,13 +383,13 @@ export default function EmployerCandidatesPage() {
       }
 
       if (!response.ok || !payload.candidate) {
-        setError(payload.error ?? "Failed to load candidate details.");
+        setError(payload.error ?? t("errorDetailsLoad"));
         return;
       }
 
       setCandidateDetails(payload.candidate);
     } catch {
-      setError("Unexpected network error while loading candidate details.");
+      setError(t("errorNetworkDetails"));
     } finally {
       setLoadingDetails(false);
     }
@@ -440,7 +443,7 @@ export default function EmployerCandidatesPage() {
           setComposerOpen(false);
           setComposerRowId(null);
         }}
-        candidateName={rows.find((r) => r.id === composerRowId)?.fullName ?? "Candidate"}
+        candidateName={rows.find((r) => r.id === composerRowId)?.fullName ?? t("candidateFallbackName")}
         onSend={async (message) => {
           if (updating || processingMessageId) return;
           const row = rows.find((r) => r.id === composerRowId);
@@ -469,13 +472,13 @@ export default function EmployerCandidatesPage() {
             }
 
             if (!response.ok || !payload.conversation?.id) {
-              setError(payload.error ?? "Failed to send message.");
+              setError(payload.error ?? t("errorSendMessage"));
               return;
             }
 
             router.push(`/dashboard/employer/messages?conversation=${payload.conversation.id}`);
           } catch {
-            setError("Unexpected network error while sending message.");
+            setError(t("errorNetworkSendMessage"));
           } finally {
             setUpdating(false);
             setProcessingMessageId(null);
@@ -493,9 +496,12 @@ export default function EmployerCandidatesPage() {
       {detailsModalOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b102c]/55 p-4">
           <div className="flex h-full max-h-[90vh] w-full max-w-4xl flex-col rounded-[32px] bg-white text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)] overflow-hidden">
-            <div className="flex items-start justify-between gap-4 border-b border-slate-200 p-6 flex-shrink-0" dir="rtl">
-              <div className="text-right flex-1">
-                <h2 className="text-xl font-semibold">Candidate Details</h2>
+            <div
+              className="flex items-start justify-between gap-4 border-b border-slate-200 p-6 flex-shrink-0"
+              dir="rtl"
+            >
+              <div className="flex-1 text-right">
+                <h2 className="text-xl font-semibold">{t("detailModalTitle")}</h2>
                 {loadingDetails ? (
                   <div className="mt-1 h-4 w-32 rounded bg-slate-200 animate-pulse" />
                 ) : (
@@ -512,7 +518,7 @@ export default function EmployerCandidatesPage() {
                   setCandidateDetails(null);
                 }}
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer flex-shrink-0"
-                aria-label="Close"
+                aria-label={t("ariaCloseModal")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -520,7 +526,10 @@ export default function EmployerCandidatesPage() {
 
             <div className="flex-1 overflow-y-auto p-6 min-h-0">
               {loadingDetails ? (
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 animate-pulse" dir="rtl">
+                <div
+                  className="rounded-2xl border border-slate-200 bg-white p-6 animate-pulse"
+                  dir="rtl"
+                >
                   <div className="h-6 w-40 rounded bg-slate-200 mb-3" />
                   <div className="h-4 w-56 rounded bg-slate-200 mb-4" />
                   <div className="h-2 w-full max-w-[200px] rounded bg-slate-200 mb-2" />
@@ -546,7 +555,9 @@ export default function EmployerCandidatesPage() {
                       <div className="flex-1 min-w-0">
                         <h3 className="text-lg font-semibold text-slate-900">{candidateDetails.fullName}</h3>
                         {candidateDetails.appliedFor ? (
-                          <p className="mt-1 text-sm text-slate-600">Applied for: {candidateDetails.appliedFor}</p>
+                          <p className="mt-1 text-sm text-slate-600">
+                            {t("appliedFor", { job: candidateDetails.appliedFor })}
+                          </p>
                         ) : null}
                         {candidateDetails.fitPercent != null ? (
                           <div className="mt-4">
@@ -583,7 +594,7 @@ export default function EmployerCandidatesPage() {
                               />
                             </div>
                             <p className="mt-1.5 text-sm font-semibold text-slate-700">
-                              Match: {candidateDetails.fitPercent}%
+                              {t("matchLabel", { percent: candidateDetails.fitPercent })}
                             </p>
                           </div>
                         ) : null}
@@ -593,7 +604,7 @@ export default function EmployerCandidatesPage() {
 
                   {candidateDetails.applicationNote ? (
                     <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                      <h3 className="text-base font-semibold text-slate-900 mb-4">Application Note</h3>
+                      <h3 className="text-base font-semibold text-slate-900 mb-4">{t("applicationNoteTitle")}</h3>
                       <p className="text-sm text-slate-700 whitespace-pre-wrap">{candidateDetails.applicationNote}</p>
                     </div>
                   ) : null}
@@ -604,14 +615,14 @@ export default function EmployerCandidatesPage() {
                       onClick={() => {
                         const id = (candidateDetails?.id as string | undefined) ?? selectedCandidateId ?? null;
                         if (!id) {
-                          setError("Missing candidate id for public profile.");
+                          setError(t("errorMissingPublicProfileId"));
                           return;
                         }
                         openPublicProfileModal(id);
                       }}
                       className="inline-flex items-center justify-center rounded-full bg-[#2146f5] px-6 py-3 text-sm font-semibold text-white hover:bg-[#1a3bda] transition-colors cursor-pointer"
                     >
-                      View Public Profile
+                      {t("viewPublicProfile")}
                     </button>
                   </div>
                 </div>
