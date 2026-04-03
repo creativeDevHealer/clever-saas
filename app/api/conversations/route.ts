@@ -9,6 +9,10 @@ import {
   unauthorizedResponse,
 } from "@/lib/auth";
 import { buildEmployerMaskedIdentity } from "@/lib/employer-candidate-privacy";
+import {
+  countUnreadMessagesForCandidate,
+  countUnreadMessagesForEmployer,
+} from "@/lib/messaging-read-state";
 import { prisma } from "@/lib/prisma";
 import { createConversationSchema } from "@/lib/validators";
 
@@ -56,8 +60,29 @@ export async function GET(request: Request) {
       orderBy: { updatedAt: "desc" },
     });
 
+    const withUnread = await Promise.all(
+      conversations.map(async (conversation) => {
+        const row = conversation as unknown as {
+          id: string;
+          candidateLastReadAt: Date | null;
+          employerLastReadAt: Date | null;
+        };
+        const unreadCount =
+          auth.user.role === UserRole.CANDIDATE
+            ? await countUnreadMessagesForCandidate({
+                id: row.id,
+                candidateLastReadAt: row.candidateLastReadAt,
+              })
+            : await countUnreadMessagesForEmployer({
+                id: row.id,
+                employerLastReadAt: row.employerLastReadAt,
+              });
+        return { conversation, unreadCount };
+      }),
+    );
+
     return NextResponse.json({
-      conversations: conversations.map((conversation) => {
+      conversations: withUnread.map(({ conversation, unreadCount }) => {
         const identityHidden =
           auth.user.role === UserRole.CANDIDATE &&
           (conversation.job?.adVisibility === "Anonymous" ||
@@ -69,10 +94,10 @@ export async function GET(request: Request) {
           );
         const candidateFullName = candidatePrivacyRestricted
           ? buildEmployerMaskedIdentity({
-              fullName: conversation.candidate.user.fullName,
-              firstName: conversation.candidate.user.firstName,
-              lastName: conversation.candidate.user.lastName,
-            }).fullName
+            fullName: conversation.candidate.user.fullName,
+            firstName: conversation.candidate.user.firstName,
+            lastName: conversation.candidate.user.lastName,
+          }).fullName
           : conversation.candidate.user.fullName;
         return {
           id: conversation.id,
@@ -95,6 +120,7 @@ export async function GET(request: Request) {
           job: conversation.job,
           lastMessage: conversation.messages[0] ?? null,
           updatedAt: conversation.updatedAt,
+          unreadCount,
         };
       }),
     });

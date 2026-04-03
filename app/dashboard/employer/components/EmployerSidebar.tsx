@@ -20,7 +20,7 @@ import {
   X,
   Eye,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
@@ -109,7 +109,10 @@ export default function EmployerSidebar() {
   const [liveJobs, setLiveJobs] = useState(0);
   const [remainingQuota, setRemainingQuota] = useState(0);
   const [userId, setUserId] = useState<string | null>(null);
+  const [employerId, setEmployerId] = useState<string | null>(null);
+  const [hasUnreadMessages, setHasUnreadMessages] = useState(false);
   const channelRef = useRef<RealtimeChannel | null>(null);
+  const conversationUnreadChannelRef = useRef<RealtimeChannel | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -124,6 +127,10 @@ export default function EmployerSidebar() {
           if (mePayload.user.id) {
             setUserId(mePayload.user.id);
           }
+        }
+        const employerPayload = mePayload as { employer?: { id?: string } | null };
+        if (employerPayload.employer?.id) {
+          setEmployerId(employerPayload.employer.id);
         }
       }
 
@@ -149,6 +156,70 @@ export default function EmployerSidebar() {
       }
     })();
   }, []);
+
+  const fetchUnreadSummary = useCallback(async () => {
+    try {
+      const res = await fetch("/api/conversations/unread-summary", { cache: "no-store" });
+      if (res.status === 401) return;
+      if (!res.ok) return;
+      const data = (await res.json()) as { hasUnread?: boolean };
+      setHasUnreadMessages(Boolean(data.hasUnread));
+    } catch {
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchUnreadSummary();
+  }, [fetchUnreadSummary]);
+
+  useEffect(() => {
+    const onRead = () => {
+      void fetchUnreadSummary();
+    };
+    window.addEventListener("clever-messaging-read", onRead);
+    return () => window.removeEventListener("clever-messaging-read", onRead);
+  }, [fetchUnreadSummary]);
+
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === "visible") {
+        void fetchUnreadSummary();
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [fetchUnreadSummary]);
+
+  useEffect(() => {
+    if (pathname?.startsWith("/dashboard/employer/messages")) {
+      void fetchUnreadSummary();
+    }
+  }, [pathname, fetchUnreadSummary]);
+
+  useEffect(() => {
+    if (!employerId) return;
+    const supabase = getSupabaseClient();
+    const channel = supabase
+      .channel(`sidebar-conv-employer:${employerId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "Conversation",
+          filter: `employerId=eq.${employerId}`,
+        },
+        () => {
+          void fetchUnreadSummary();
+        },
+      )
+      .subscribe();
+    conversationUnreadChannelRef.current = channel;
+    return () => {
+      void supabase.removeChannel(channel);
+      conversationUnreadChannelRef.current = null;
+    };
+  }, [employerId, fetchUnreadSummary]);
 
   useEffect(() => {
     if (userId) {
@@ -400,7 +471,12 @@ export default function EmployerSidebar() {
                     <span className="absolute right-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-l-full bg-white" />
                   ) : null}
                   <span className="flex-1">{label}</span>
-                  <Icon className="h-5 w-5" />
+                  <span className="relative inline-flex">
+                    <Icon className="h-5 w-5" />
+                    {id === "messages" && hasUnreadMessages ? (
+                      <span className="absolute -left-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#3b82f6] ring-2 ring-[#020617]" />
+                    ) : null}
+                  </span>
                 </Link>
               );
             })}

@@ -8,6 +8,10 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
+import {
+  markConversationReadForCandidate,
+  markConversationReadForEmployer,
+} from "@/lib/messaging-read-state";
 import { prisma } from "@/lib/prisma";
 import { messageSchema } from "@/lib/validators";
 
@@ -64,6 +68,17 @@ export async function GET(_request: Request, { params }: Params) {
         },
       },
     });
+
+    const now = new Date();
+    try {
+      if (auth.user.role === UserRole.CANDIDATE) {
+        await markConversationReadForCandidate(id, now);
+      } else if (auth.user.role === UserRole.EMPLOYER) {
+        await markConversationReadForEmployer(id, now);
+      }
+    } catch (markError) {
+      logApiError(context, markError);
+    }
 
     return NextResponse.json({ messages });
   } catch (error) {

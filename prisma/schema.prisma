@@ -370,14 +370,16 @@ model ContactRequest {
 }
 
 model Conversation {
-  id             String            @id @default(cuid())
-  employerId     String
-  candidateId    String
-  jobId          String?
-  createdById    String
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
-  employer       EmployerProfile   @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  id                   String            @id @default(cuid())
+  employerId           String
+  candidateId          String
+  jobId                String?
+  createdById          String
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  candidateLastReadAt  DateTime?
+  employerLastReadAt   DateTime?
+  employer             EmployerProfile   @relation(fields: [employerId], references: [id], onDelete: Cascade)
   candidate      CandidateProfile  @relation(fields: [candidateId], references: [id], onDelete: Cascade)
   job            JobPosting?       @relation(fields: [jobId], references: [id], onDelete: SetNull)
   messages       Message[]

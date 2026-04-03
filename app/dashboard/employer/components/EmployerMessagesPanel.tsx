@@ -27,7 +27,7 @@ export type EmployerThread = {
   role: string;
   preview: string;
   updatedAt: string;
-  unread: boolean;
+  unreadCount: number;
   messages: ThreadMessage[];
 };
 
@@ -203,7 +203,9 @@ export default function EmployerMessagesPanel({
                   key={thread.id}
                   type="button"
                   onClick={() => onSelectThread(thread.id)}
-                  className={`flex w-full items-start justify-between gap-3 px-5 py-4 text-right ${thread.id === activeThreadId ? "bg-[#F5F7FF]" : "bg-white"
+                  className={`flex w-full cursor-pointer items-start justify-between gap-3 px-5 py-4 text-right transition-colors duration-150 ${thread.id === activeThreadId
+                    ? "bg-[#F5F7FF] hover:bg-[#EEF2FF]"
+                    : "bg-white hover:bg-[#F5F7FF]"
                     }`}
                 >
                   <div className="flex-1 min-w-0">
@@ -212,7 +214,11 @@ export default function EmployerMessagesPanel({
                     <p className="mt-2 text-[11px] text-slate-400">{thread.updatedAt}</p>
                   </div>
                   <div className="flex items-center gap-2 flex-shrink-0">
-                    {thread.unread ? <span className="mt-1 h-2 w-2 rounded-full bg-[#ff6b6b]" /> : null}
+                    {thread.unreadCount > 0 ? (
+                      <span className="mt-1 inline-flex min-h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold leading-none text-white">
+                        {thread.unreadCount > 99 ? "99+" : thread.unreadCount}
+                      </span>
+                    ) : null}
                     {thread.candidateProfilePictureUrl ? (
                       <img
                         src={thread.candidateProfilePictureUrl}

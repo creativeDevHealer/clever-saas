@@ -42,7 +42,7 @@ type CandidateThread = {
   role: string;
   jobId: string | null;
   preview: string;
-  unread: boolean;
+  unreadCount: number;
   updatedAt: string;
 };
 
@@ -271,6 +271,8 @@ export default function CandidateMessagesPage() {
   const [jobModalJobId, setJobModalJobId] = useState<string | null>(null);
   const [jobModalDetails, setJobModalDetails] = useState<Record<string, unknown> | null>(null);
   const [jobModalLoading, setJobModalLoading] = useState(false);
+  const [candidateId, setCandidateId] = useState<string | null>(null);
+  const conversationListChannelRef = useRef<RealtimeChannel | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -278,16 +280,22 @@ export default function CandidateMessagesPage() {
       if (meResponse.ok) {
         const mePayload = (await meResponse.json()) as {
           user?: { fullName?: string };
+          candidate?: { id?: string } | null;
         };
         if (mePayload.user?.fullName) {
           setUserInitials(getInitials(mePayload.user.fullName));
+        }
+        if (mePayload.candidate?.id) {
+          setCandidateId(mePayload.candidate.id);
         }
       }
     })();
   }, []);
 
-  const fetchConversations = useCallback(async () => {
-    setThreadsLoading(true);
+  const fetchConversations = useCallback(async (opts?: { quiet?: boolean }) => {
+    if (!opts?.quiet) {
+      setThreadsLoading(true);
+    }
     setError("");
 
     try {
@@ -305,6 +313,7 @@ export default function CandidateMessagesPage() {
           job?: { id: string; title: string } | null;
           lastMessage?: { body: string; sender?: { role?: "CANDIDATE" | "EMPLOYER" } } | null;
           updatedAt: string;
+          unreadCount?: number;
         }>;
       };
 
@@ -340,7 +349,7 @@ export default function CandidateMessagesPage() {
           role: jobTitle,
           jobId: conversation.job?.id ?? null,
           preview: conversation.lastMessage?.body ?? "No messages yet",
-          unread: Boolean(conversation.lastMessage?.sender?.role === "EMPLOYER"),
+          unreadCount: Math.max(0, conversation.unreadCount ?? 0),
           updatedAt: formatter.format(new Date(conversation.updatedAt)),
         };
       });
@@ -366,7 +375,9 @@ export default function CandidateMessagesPage() {
     } catch {
       setError("Unexpected network error while loading conversations.");
     } finally {
-      setThreadsLoading(false);
+      if (!opts?.quiet) {
+        setThreadsLoading(false);
+      }
     }
   }, []);
 
@@ -425,6 +436,14 @@ export default function CandidateMessagesPage() {
           ? mergeServerWithPendingMessages(fromApi, prev)
           : fromApi;
       });
+      setThreads((prev) =>
+        prev.map((thread) =>
+          thread.id === conversationId ? { ...thread, unreadCount: 0 } : thread,
+        ),
+      );
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("clever-messaging-read"));
+      }
     } catch {
       setError("Unexpected network error while loading messages.");
     } finally {
@@ -434,10 +453,34 @@ export default function CandidateMessagesPage() {
     }
   }, []);
 
-  // Load threads only once on initial mount
   useEffect(() => {
     void fetchConversations();
-  }, []);
+  }, [fetchConversations]);
+
+  useEffect(() => {
+    if (!candidateId) return;
+    const supabase = getSupabaseClient();
+    const channel = supabase
+      .channel(`conversation-list-candidate:${candidateId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "Conversation",
+          filter: `candidateId=eq.${candidateId}`,
+        },
+        () => {
+          void fetchConversations({ quiet: true });
+        },
+      )
+      .subscribe();
+    conversationListChannelRef.current = channel;
+    return () => {
+      void supabase.removeChannel(channel);
+      conversationListChannelRef.current = null;
+    };
+  }, [candidateId, fetchConversations]);
 
   useEffect(() => {
     if (!selectedId) {
@@ -526,7 +569,7 @@ export default function CandidateMessagesPage() {
   }, [threads, search]);
 
   const unreadCount = useMemo(
-    () => threads.filter((thread) => thread.unread).length,
+    () => threads.filter((thread) => thread.unreadCount > 0).length,
     [threads],
   );
 
@@ -548,7 +591,7 @@ export default function CandidateMessagesPage() {
 
   const selectThread = (id: string) => {
     setSelectedId(id);
-    setThreads((prev) => prev.map((thread) => (thread.id === id ? { ...thread, unread: false } : thread)));
+    setThreads((prev) => prev.map((thread) => (thread.id === id ? { ...thread, unreadCount: 0 } : thread)));
   };
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = "smooth") => {
@@ -716,7 +759,9 @@ export default function CandidateMessagesPage() {
                       key={thread.id}
                       type="button"
                       onClick={() => selectThread(thread.id)}
-                      className={`flex w-full items-start justify-between gap-3 px-5 py-4 text-right ${thread.id === selectedThread?.id ? "bg-[#F5F7FF]" : "bg-white"
+                      className={`flex w-full cursor-pointer items-start justify-between gap-3 px-5 py-4 text-right transition-colors duration-150 ${thread.id === selectedThread?.id
+                        ? "bg-[#F5F7FF] hover:bg-[#EEF2FF]"
+                        : "bg-white hover:bg-[#F5F7FF]"
                         }`}
                     >
                       <div className="flex-1 min-w-0">
@@ -727,7 +772,11 @@ export default function CandidateMessagesPage() {
                         <p className="mt-2 text-[11px] text-slate-400">{thread.updatedAt}</p>
                       </div>
                       <div className="flex items-center gap-2 flex-shrink-0">
-                        {thread.unread ? <span className="mt-1 h-2 w-2 rounded-full bg-[#ff6b6b]" /> : null}
+                        {thread.unreadCount > 0 ? (
+                          <span className="mt-1 inline-flex min-h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold leading-none text-white">
+                            {thread.unreadCount > 99 ? "99+" : thread.unreadCount}
+                          </span>
+                        ) : null}
                         {thread.employerIdentityHidden ? null : thread.employerLogoUrl ? (
                           <img
                             src={thread.employerLogoUrl}

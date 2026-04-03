@@ -45,14 +45,18 @@ export default function EmployerMessagesPage() {
   const [currentUserRole, setCurrentUserRole] = useState<"EMPLOYER" | "CANDIDATE">("EMPLOYER");
   const threadsLoadedRef = useRef(false);
   const channelRef = useRef<RealtimeChannel | null>(null);
+  const conversationListChannelRef = useRef<RealtimeChannel | null>(null);
+  const [employerId, setEmployerId] = useState<string | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileModalCandidateId, setProfileModalCandidateId] = useState<string | null>(null);
   const [profileModalJobId, setProfileModalJobId] = useState<string | null>(null);
   const [profileModalJobTitle, setProfileModalJobTitle] = useState<string | null>(null);
   const [scrollToBottomTrigger, setScrollToBottomTrigger] = useState(0);
 
-  const fetchThreads = useCallback(async () => {
-    setLoading(true);
+  const fetchThreads = useCallback(async (opts?: { quiet?: boolean }) => {
+    if (!opts?.quiet) {
+      setLoading(true);
+    }
     setError("");
 
     try {
@@ -68,6 +72,7 @@ export default function EmployerMessagesPage() {
             sender?: { role?: "CANDIDATE" | "EMPLOYER" };
           } | null;
           updatedAt: string;
+          unreadCount?: number;
         }>;
       };
 
@@ -96,7 +101,7 @@ export default function EmployerMessagesPage() {
         role: conversation.job?.title ?? "General conversation",
         preview: conversation.lastMessage?.body ?? "No messages yet",
         updatedAt: formatter.format(new Date(conversation.updatedAt)),
-        unread: Boolean(conversation.lastMessage?.sender?.role === "CANDIDATE"),
+        unreadCount: Math.max(0, conversation.unreadCount ?? 0),
         messages: [],
       }));
 
@@ -119,7 +124,9 @@ export default function EmployerMessagesPage() {
     } catch {
       setError("Unexpected network error while loading message threads.");
     } finally {
-      setLoading(false);
+      if (!opts?.quiet) {
+        setLoading(false);
+      }
     }
   }, [router]);
 
@@ -174,12 +181,15 @@ export default function EmployerMessagesPage() {
           thread.id === conversationId
             ? {
               ...thread,
-              unread: false,
+              unreadCount: 0,
               messages: mergeServerWithPendingMessages(fromApi, thread.messages),
             }
             : thread,
         ),
       );
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("clever-messaging-read"));
+      }
     } catch {
       setError("Unexpected network error while loading thread messages.");
     } finally {
@@ -195,18 +205,46 @@ export default function EmployerMessagesPage() {
       if (meResponse.ok) {
         const mePayload = (await meResponse.json()) as {
           user?: { fullName?: string };
+          employer?: { id?: string } | null;
         };
         if (mePayload.user?.fullName) {
           setUserInitials(getInitials(mePayload.user.fullName));
+        }
+        if (mePayload.employer?.id) {
+          setEmployerId(mePayload.employer.id);
         }
       }
     })();
   }, []);
 
-  // Load threads only once on initial mount
   useEffect(() => {
     void fetchThreads();
-  }, []);
+  }, [fetchThreads]);
+
+  useEffect(() => {
+    if (!employerId) return;
+    const supabase = getSupabaseClient();
+    const channel = supabase
+      .channel(`conversation-list-employer:${employerId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "Conversation",
+          filter: `employerId=eq.${employerId}`,
+        },
+        () => {
+          void fetchThreads({ quiet: true });
+        },
+      )
+      .subscribe();
+    conversationListChannelRef.current = channel;
+    return () => {
+      void supabase.removeChannel(channel);
+      conversationListChannelRef.current = null;
+    };
+  }, [employerId, fetchThreads]);
 
   useEffect(() => {
     if (!activeThreadId) {
@@ -292,14 +330,14 @@ export default function EmployerMessagesPage() {
   }, [threads, threadSearch]);
 
   const unreadCount = useMemo(
-    () => threads.filter((thread) => thread.unread).length,
+    () => threads.filter((thread) => thread.unreadCount > 0).length,
     [threads],
   );
 
   const selectThread = (id: string) => {
     setActiveThreadId(id);
     setThreads((prev) =>
-      prev.map((thread) => (thread.id === id ? { ...thread, unread: false } : thread)),
+      prev.map((thread) => (thread.id === id ? { ...thread, unreadCount: 0 } : thread)),
     );
     // Update URL with conversation ID
     router.push(`/dashboard/employer/messages?conversation=${id}`, { scroll: false });
