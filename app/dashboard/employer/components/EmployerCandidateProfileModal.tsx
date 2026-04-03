@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Award, MessageSquare, UserX, X } from "lucide-react";
+import { Award, Loader2, MessageSquare, Undo2, UserX, X } from "lucide-react";
 import { toast } from "sonner";
 import { EmploymentHistoryTableHead, EmploymentHistoryTableRow } from "@/app/components/EmploymentHistoryTable";
 import { isPrivacyMaskString } from "@/lib/employer-candidate-privacy";
@@ -54,7 +54,6 @@ export function CandidateProfileModalContent({
   const educationStartYear = candidate.educationStartYear as number | null | undefined;
   const educationEndYear = candidate.educationEndYear as number | null | undefined;
   const employmentHistory = candidate.employmentHistory as EmploymentHistoryDisplayEntry[] | undefined;
-  const assessment = candidate.assessment as { confidenceScore?: number | null; objectionHandlingScore?: number | null; proactivityScore?: number | null; resilienceScore?: number | null } | null | undefined;
   const professionalSalesBlueBadge = Boolean(candidate.professionalSalesBlueBadge);
   const resumeUrl = candidate.resumeUrl as string | null | undefined;
   const coverLetterUrl = candidate.coverLetterUrl as string | null | undefined;
@@ -178,18 +177,6 @@ export function CandidateProfileModalContent({
         </div>
       )}
 
-      {assessment && (assessment.confidenceScore != null || assessment.objectionHandlingScore != null || assessment.proactivityScore != null || assessment.resilienceScore != null) && (
-        <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
-          <h3 className="text-sm font-semibold text-slate-900 mb-3">Assessment scores</h3>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {assessment.confidenceScore != null ? field("Confidence", assessment.confidenceScore) : null}
-            {assessment.objectionHandlingScore != null ? field("Objection handling", assessment.objectionHandlingScore) : null}
-            {assessment.proactivityScore != null ? field("Proactivity", assessment.proactivityScore) : null}
-            {assessment.resilienceScore != null ? field("Resilience", assessment.resilienceScore) : null}
-          </div>
-        </div>
-      )}
-
       {(resumeUrl || coverLetterUrl) && (
         <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
           <h3 className="text-sm font-semibold text-slate-900 mb-3">Attachments</h3>
@@ -239,6 +226,7 @@ export function EmployerCandidateProfileModal({
   const [composerOpen, setComposerOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectSubmitting, setRejectSubmitting] = useState(false);
+  const [cancelRejectSubmitting, setCancelRejectSubmitting] = useState(false);
   const [profileRefreshToken, setProfileRefreshToken] = useState(0);
 
   useEffect(() => {
@@ -338,6 +326,34 @@ export function EmployerCandidateProfileModal({
     [candidateId, rejectSubmitting, onRejectionRecorded],
   );
 
+  const submitCancelRejection = useCallback(async () => {
+    if (!candidateId || !jobId || cancelRejectSubmitting || rejectSubmitting) return;
+    setCancelRejectSubmitting(true);
+    try {
+      const qs = new URLSearchParams({ jobId });
+      const response = await fetch(
+        `/api/employer/candidates/${candidateId}/reject?${qs.toString()}`,
+        { method: "DELETE" },
+      );
+      const payload = (await response.json()) as { error?: string };
+      if (response.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+      if (!response.ok) {
+        toast.error(payload.error ?? "Could not cancel rejection.");
+        return;
+      }
+      toast.success("Rejection cancelled.");
+      setProfileRefreshToken((t) => t + 1);
+      onRejectionRecorded?.();
+    } catch {
+      toast.error("Unexpected error while cancelling rejection.");
+    } finally {
+      setCancelRejectSubmitting(false);
+    }
+  }, [candidateId, jobId, cancelRejectSubmitting, rejectSubmitting, onRejectionRecorded]);
+
   if (!open) return null;
 
   return (
@@ -409,21 +425,41 @@ export function EmployerCandidateProfileModal({
                     <MessageSquare className="h-4 w-4" />
                     Message candidate
                   </button>
-                  <button
-                    type="button"
-                    disabled={rejectSubmitting || (Boolean(jobId) && rejectedForContextJob)}
-                    onClick={() => {
-                      if (rejectSubmitting) return;
-                      if (jobId && rejectedForContextJob) return;
-                      setRejectOpen(true);
-                    }}
-                    className="inline-flex items-center rounded-full bg-rose-600 px-4 py-2 gap-2 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-                    aria-label="Reject candidate"
-                    title={jobId && rejectedForContextJob ? "Already rejected for this job" : "Reject candidate"}
-                  >
-                    <UserX className="h-4 w-4" />
-                    Reject candidate
-                  </button>
+                  {jobId && rejectedForContextJob ? (
+                    <button
+                      type="button"
+                      disabled={cancelRejectSubmitting || rejectSubmitting}
+                      onClick={() => {
+                        if (cancelRejectSubmitting || rejectSubmitting) return;
+                        void submitCancelRejection();
+                      }}
+                      className="inline-flex items-center gap-2 rounded-full border border-rose-500 bg-white px-4 py-2 text-xs font-semibold text-rose-700 shadow-sm transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                      aria-label="Cancel rejection"
+                      title="Remove rejection for this job"
+                    >
+                      {cancelRejectSubmitting ? (
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                      ) : (
+                        <Undo2 className="h-4 w-4" />
+                      )}
+                      Cancel rejection
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={rejectSubmitting || cancelRejectSubmitting}
+                      onClick={() => {
+                        if (rejectSubmitting || cancelRejectSubmitting) return;
+                        setRejectOpen(true);
+                      }}
+                      className="inline-flex items-center gap-2 rounded-full bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                      aria-label="Reject candidate"
+                      title="Reject candidate"
+                    >
+                      <UserX className="h-4 w-4" />
+                      Reject candidate
+                    </button>
+                  )}
                 </>
               }
             />

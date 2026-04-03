@@ -50,14 +50,14 @@ export function EmploymentHistoryTableHead({
   return (
     <thead className="sticky top-0 bg-white">
       <tr dir="rtl">
-        <HeaderCell title="Role" subtitle="(Title)" />
-        <HeaderCell title="Product" subtitle="(what the company sells)" />
-        <HeaderCell title="Company" subtitle="(brand)" />
-        <HeaderCell title="Interaction" subtitle="(face-to-face / telephone)" />
-        <HeaderCell title="Customers" subtitle="(B2X)" />
-        <HeaderCell title="Leads" subtitle="(Detection · Cold · Hot · Retention)" />
-        <HeaderCell title="Average price per transaction" />
         <HeaderCell title="Period" subtitle="(month / year)" />
+        <HeaderCell title="Company" subtitle="(brand)" />
+        <HeaderCell title="Product" subtitle="(what the company sells)" />
+        <HeaderCell title="Average price per transaction" />
+        <HeaderCell title="Leads" subtitle="(Detection · Cold · Hot · Retention)" />
+        <HeaderCell title="Customers" subtitle="(B2X)" />
+        <HeaderCell title="Interaction" subtitle="(face-to-face / telephone)" />
+        <HeaderCell title="Role" subtitle="(Title)" />
         {showActions ? (
           <th
             className={`whitespace-nowrap border-b border-slate-200 px-3 py-3 text-center align-middle text-sm font-semibold text-slate-900 ${cellBorder}`}
@@ -103,14 +103,14 @@ export function EmploymentHistoryTableRow({
 
   return (
     <tr className="hover:bg-slate-50/60" dir="rtl">
-      {cell(<span className={nowrapCellInner}>{entry.roleTitle || "—"}</span>)}
-      {cell(<span className={nowrapCellInner}>{entry.companySells || "—"}</span>)}
-      {cell(<span className={nowrapCellInner}>{entry.companyName || "—"}</span>)}
-      {cell(<span className={nowrapCellInner}>{formatText}</span>)}
-      {cell(<span className={nowrapCellInner}>{customerText}</span>)}
-      {cell(<span className={nowrapCellInner}>{leadText}</span>)}
-      {cell(<span className={`tabular-nums ${nowrapCellInner}`}>{dealText}</span>)}
       {cell(<span className={`tabular-nums ${nowrapCellInner}`}>{periodText}</span>)}
+      {cell(<span className={nowrapCellInner}>{entry.companyName || "—"}</span>)}
+      {cell(<span className={nowrapCellInner}>{entry.companySells || "—"}</span>)}
+      {cell(<span className={`tabular-nums ${nowrapCellInner}`}>{dealText}</span>)}
+      {cell(<span className={nowrapCellInner}>{leadText}</span>)}
+      {cell(<span className={nowrapCellInner}>{customerText}</span>)}
+      {cell(<span className={nowrapCellInner}>{formatText}</span>)}
+      {cell(<span className={nowrapCellInner}>{entry.roleTitle || "—"}</span>)}
       {actions != null ? (
         <td
           className={`border-b border-slate-100 px-2 py-3 text-center align-middle ${cellBorder}`}

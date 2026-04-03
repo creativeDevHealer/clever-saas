@@ -217,7 +217,7 @@ export default function CandidateSidebar() {
             userId: string;
             title: string;
             body: string;
-            type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY";
+            type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY" | "REJECTION";
             createdAt: string;
             readAt: string | null;
           };
