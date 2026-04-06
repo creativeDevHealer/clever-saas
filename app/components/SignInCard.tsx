@@ -101,7 +101,7 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
             {t("createOne")}
           </button>
         </div>
-
+        <AuthSocialSection title={t("orContinueWith")} googleHref="/api/auth/google/start?intent=signin" />
         <form
           className="mt-10 flex flex-col gap-6"
           onSubmit={formik.handleSubmit}
@@ -156,8 +156,6 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
             {formik.isSubmitting ? <Loader2 className="h-6 w-6 animate-spin" /> : t("continue")}
           </button>
         </form>
-
-        <AuthSocialSection title={t("orContinueWith")} googleHref="/api/auth/google/start?intent=signin" />
       </div>
     </section>
   );

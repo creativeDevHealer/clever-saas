@@ -202,7 +202,7 @@ export default function CandidateOnboardingStepTwoPage() {
 
   return (
     <div className="min-h-screen bg-[#F7F8FB] text-slate-900">
-      <div className="flex min-h-screen flex-col lg:flex-row">
+      <div className="flex min-h-screen flex-col lg:flex-row" dir="rtl">
         <section className="flex flex-1 flex-col px-8 py-10 sm:px-14 lg:px-16">
           <div className="flex items-center justify-start">
             <Image
@@ -229,7 +229,7 @@ export default function CandidateOnboardingStepTwoPage() {
             </div>
           </div>
 
-          <div className="mx-auto mt-8 w-full max-w-[760px] text-left">
+          <div className="mx-auto mt-8 w-full max-w-[760px]">
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">
               {t("candidateStep2.kicker")}
             </p>
@@ -251,9 +251,9 @@ export default function CandidateOnboardingStepTwoPage() {
             <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-[0_12px_35px_rgba(15,23,42,0.08)]">
               <div className="space-y-6">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex justify-center items-center gap-2">
                     <span className="text-sm font-medium text-slate-700 mt-0.5">{t("common.addProfilePhoto")}</span>
-                    <span className="text-xs font-semibold text-slate-400">{t("common.optional")}</span>
+                    {/* <span className="text-xs font-semibold text-slate-400">{t("common.optional")}</span> */}
                   </div>
                   <div className="mt-4 flex flex-col items-center">
                     <div className="relative group h-24 w-24">
@@ -338,6 +338,7 @@ export default function CandidateOnboardingStepTwoPage() {
                       type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
+                      dir="rtl"
                       className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                       placeholder={t("candidateStep2.placeholderPhone")}
                     />

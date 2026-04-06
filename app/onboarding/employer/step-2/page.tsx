@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Camera, Check, ChevronDown, Loader2, X } from "lucide-react";
+import { Camera, Check, ChevronDown, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 
 const DROPDOWN_OPEN_UP_THRESHOLD = 250;
@@ -92,24 +92,30 @@ function AnimatedSelect({
   };
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative" dir="rtl">
       <button
         type="button"
         onClick={handleToggle}
         aria-expanded={isOpen}
         aria-haspopup="listbox"
         aria-label={ariaLabel}
-        className="mt-2 flex h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-[#EFF3F8] px-4 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+        className="mt-2 flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[#EFF3F8] px-4 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
       >
-        <span className={selectedOption ? "text-slate-900" : "text-slate-400"}>{displayValue}</span>
+        <span
+          className={`min-w-0 flex-1 truncate text-right ${selectedOption ? "text-slate-900" : "text-slate-400"}`}
+          title={displayValue}
+        >
+          {displayValue}
+        </span>
         <ChevronDown
-          className={`h-4 w-4 text-slate-400 transition-transform duration-200 shrink-0 ${isOpen ? "rotate-180" : ""}`}
+          className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
         />
       </button>
       {shouldRender && (
         <div
           role="listbox"
-          className={`absolute left-0 z-50 w-full max-h-60 overflow-y-auto overflow-x-hidden rounded-xl border border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.15)] transition-all duration-200 ${openUp ? "bottom-full mb-1" : "top-full mt-1"} ${isVisible ? "translate-y-0 opacity-100" : openUp ? "translate-y-2 opacity-0" : "-translate-y-2 opacity-0"}`}
+          dir="rtl"
+          className={`absolute inset-x-0 z-50 max-h-60 w-full overflow-y-auto overflow-x-hidden rounded-xl border border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.15)] transition-all duration-200 ${openUp ? "bottom-full mb-1" : "top-full mt-1"} ${isVisible ? "translate-y-0 opacity-100" : openUp ? "translate-y-2 opacity-0" : "-translate-y-2 opacity-0"}`}
         >
           {options.map((option) => {
             const selected = option.value === value;
@@ -123,7 +129,7 @@ function AnimatedSelect({
                 }}
                 role="option"
                 aria-selected={selected}
-                className={`flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition-colors ${selected ? "bg-[#F4F7FF] text-slate-900 font-medium" : "bg-white text-slate-700 hover:bg-slate-50"}`}
+                className={`flex w-full items-center justify-between px-4 py-2.5 text-right text-sm transition-colors ${selected ? "bg-[#F4F7FF] text-slate-900 font-medium" : "bg-white text-slate-700 hover:bg-slate-50"}`}
               >
                 <span>{option.label}</span>
                 {selected && <Check className="h-4 w-4 text-[#2146f5] shrink-0" />}
@@ -132,17 +138,6 @@ function AnimatedSelect({
           })}
         </div>
       )}
-    </div>
-  );
-}
-
-function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-1">
-      <span className="text-sm font-medium text-slate-700 mt-0.5">{children}</span>
-      <div className="flex h-5 w-5 items-center justify-center rounded-full bg-white">
-        <AlertCircle className="h-4 w-4 text-slate-400" />
-      </div>
     </div>
   );
 }
@@ -259,12 +254,8 @@ export default function EmployerOnboardingStepTwoPage() {
     }
   };
 
-  const allRequiredComplete =
-    companyName.trim().length > 0 &&
-    logoUrl.trim().length > 0;
-
   const handleContinue = async () => {
-    if (!allRequiredComplete || saving) return;
+    if (saving) return;
 
     setSaving(true);
     setError("");
@@ -314,7 +305,7 @@ export default function EmployerOnboardingStepTwoPage() {
 
   return (
     <div className="min-h-screen bg-[#F7F8FB] text-slate-900">
-      <div className="flex min-h-screen flex-col lg:flex-row">
+      <div className="flex min-h-screen flex-col lg:flex-row" dir="rtl">
         <section className="flex flex-1 flex-col px-8 py-10 sm:px-14 lg:px-16">
           <div className="flex items-center justify-start">
             <Image
@@ -339,7 +330,7 @@ export default function EmployerOnboardingStepTwoPage() {
             </div>
           </div>
 
-          <div className="mx-auto mt-8 w-full max-w-[760px] text-left">
+          <div className="mx-auto mt-8 w-full max-w-[760px]">
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">
               {t("employerStep2.kicker")}
             </p>
@@ -364,7 +355,7 @@ export default function EmployerOnboardingStepTwoPage() {
               <div className="mt-4 flex flex-col items-start gap-6">
                 <div className="flex w-full justify-center">
                   <div className="mt-4 flex flex-col items-center">
-                    <RequiredFieldLabel>{t("employerStep2.companyLogo")}</RequiredFieldLabel>
+                    <span className="text-sm font-medium text-slate-700">{t("employerStep2.companyLogo")}</span>
                     <div className="relative group h-24 w-24">
                       <input
                         ref={fileInputRef}
@@ -420,7 +411,7 @@ export default function EmployerOnboardingStepTwoPage() {
 
                 <div className="grid w-full gap-4 sm:grid-cols-2">
                   <label className="text-sm font-medium text-slate-700">
-                    <RequiredFieldLabel>{t("employerStep2.companyName")}</RequiredFieldLabel>
+                    {t("employerStep2.companyName")}
                     <input
                       value={companyName}
                       onChange={(e) => setCompanyName(e.target.value)}
@@ -473,8 +464,8 @@ export default function EmployerOnboardingStepTwoPage() {
             <button
               type="button"
               onClick={handleContinue}
-              disabled={!allRequiredComplete || saving}
-              className={`inline-flex h-11 items-center justify-center rounded-full px-10 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 ${allRequiredComplete ? "bg-[#2146f5]" : "bg-slate-300 text-slate-600"}`}
+              disabled={saving}
+              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
             >
               {saving ? t("common.saving") : t("common.continue")}
             </button>

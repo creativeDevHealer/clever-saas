@@ -216,7 +216,7 @@ export default function CandidateOnboardingStepFourPage() {
 
   return (
     <div className="min-h-screen bg-[#F7F8FB] text-slate-900">
-      <div className="flex min-h-screen flex-col lg:flex-row">
+      <div className="flex min-h-screen flex-col lg:flex-row" dir="rtl">
         <section className="flex flex-1 flex-col px-8 py-10 sm:px-14 lg:px-16">
           <div className="flex items-center justify-start">
             <Image
@@ -239,7 +239,7 @@ export default function CandidateOnboardingStepFourPage() {
               <div className="h-[6px] rounded-full bg-[#12C7B1] transition-[width]" style={{ width: "100%" }} />
             </div>
           </div>
-          <div className="mx-auto mt-8 w-full max-w-[700px] text-left">
+          <div className="mx-auto mt-8 w-full max-w-[700px]">
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">{t("candidateStep4.kicker")}</p>
             <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">{t("candidateStep4.title")}</h1>
             <p className="mt-3 text-sm leading-7 text-slate-600">
@@ -332,7 +332,7 @@ export default function CandidateOnboardingStepFourPage() {
               type="button"
               onClick={handleSkip}
               disabled={saving || skipping || loading || Boolean(uploadingKind)}
-              className="inline-flex h-11 items-center justify-center rounded-full border border-slate-300 px-10 text-sm font-semibold text-slate-600 cursor-pointer hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-70"
+              className="inline-flex h-11 items-center justify-center rounded-full border border-slate-400 px-10 text-sm font-semibold text-slate-600 cursor-pointer hover:border-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-70"
             >
               {skipping ? t("common.skipping") : t("common.skip")}
             </button>

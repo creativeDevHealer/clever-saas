@@ -124,6 +124,8 @@ export default function SignUpCard({
           </button>
         </div>
 
+        <AuthSocialSection title={t("orSignUpWith")} googleHref={`/api/auth/google/start?intent=signup&role=${role}`} />
+
         <form
           className="mt-10 flex flex-col gap-6"
           onSubmit={formik.handleSubmit}
@@ -243,8 +245,6 @@ export default function SignUpCard({
             )}
           </button>
         </form>
-
-        <AuthSocialSection title={t("orSignUpWith")} googleHref={`/api/auth/google/start?intent=signup&role=${role}`} />
       </div>
     </section>
   );

@@ -84,7 +84,7 @@ export function MultiSelect({
       <button
         type="button"
         onClick={handleToggle}
-        className={`flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg border px-3 text-sm text-slate-700 transition-colors focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 focus:ring-offset-0 cursor-pointer ${error ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"}`}
+        className={`flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border px-3 text-sm text-slate-700 transition-colors focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 focus:ring-offset-0 cursor-pointer ${error ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"}`}
       >
         <span
           className={`min-w-0 flex-1 truncate text-right ${selectedOptions.length > 0 ? "text-slate-700" : "text-slate-400"}`}
@@ -99,7 +99,8 @@ export function MultiSelect({
       {shouldRender && (
         <div
           role="listbox"
-          className={`absolute left-0 z-40 w-full max-h-60 overflow-y-auto overflow-x-hidden rounded-xl border border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.15)] transition-all duration-200 ${openUp ? "bottom-full mb-1" : "top-full mt-1"} ${isVisible ? "translate-y-0 opacity-100" : openUp ? "translate-y-2 opacity-0" : "-translate-y-2 opacity-0"}`}
+          dir="rtl"
+          className={`absolute inset-x-0 z-40 max-h-60 w-full overflow-y-auto overflow-x-hidden rounded-xl border border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.15)] transition-all duration-200 ${openUp ? "bottom-full mb-1" : "top-full mt-1"} ${isVisible ? "translate-y-0 opacity-100" : openUp ? "translate-y-2 opacity-0" : "-translate-y-2 opacity-0"}`}
         >
           {options.map((option) => {
             const selected = value.includes(option.value);

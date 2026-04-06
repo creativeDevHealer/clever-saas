@@ -36,7 +36,6 @@ export default function AuthSocialSection({
 
   return (
     <div className="mt-8 flex flex-col gap-4">
-      <p className="text-center text-base font-semibold text-slate-700">{title}</p>
       <a
         className="flex h-14 w-full items-center justify-center gap-3 rounded-full border border-slate-200 text-sm font-medium text-slate-700"
         href={googleHref ?? "#"}
@@ -49,6 +48,7 @@ export default function AuthSocialSection({
         <GoogleIcon />
         <span>{t("continueWithGoogle")}</span>
       </a>
+      <p className="text-center text-base font-semibold text-slate-700">{title}</p>
     </div>
   );
 }

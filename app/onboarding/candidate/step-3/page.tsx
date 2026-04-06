@@ -1,11 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { AlertCircle, Check, ChevronDown, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { MultiSelect } from "@/app/components/MultiSelect";
 import {
   EMPLOYMENT_SCOPE_OPTIONS,
   JOB_REGION_OPTIONS,
@@ -21,81 +22,6 @@ function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
       <div className="flex h-5 w-5 items-center justify-center rounded-full bg-white">
         <AlertCircle className="h-4 w-4 text-slate-400" />
       </div>
-    </div>
-  );
-}
-
-const DROPDOWN_OPEN_UP_THRESHOLD = 250;
-
-type MultiSelectProps = {
-  value: string[];
-  options: Array<{ value: string; label: string }>;
-  onChange: (value: string[]) => void;
-  placeholder?: string;
-};
-
-function MultiSelect({ value, options, onChange, placeholder = "Select" }: MultiSelectProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [openUp, setOpenUp] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const selectedOptions = options.filter((opt) => value.includes(opt.value));
-  const displayValue = selectedOptions.length > 0 ? selectedOptions.map((opt) => opt.label).join(", ") : placeholder;
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    if (isOpen) document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isOpen]);
-
-  const handleToggle = () => {
-    if (!isOpen && containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect();
-      const spaceBelow = typeof window !== "undefined" ? window.innerHeight - rect.bottom : 0;
-      setOpenUp(spaceBelow < DROPDOWN_OPEN_UP_THRESHOLD);
-    }
-    setIsOpen(!isOpen);
-  };
-
-  const toggleOption = (optionValue: string) => {
-    if (value.includes(optionValue)) {
-      onChange(value.filter((v) => v !== optionValue));
-    } else {
-      onChange([...value, optionValue]);
-    }
-  };
-
-  return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={handleToggle}
-        className="mt-2 flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 cursor-pointer"
-      >
-        <span className={`min-w-0 flex-1 truncate text-left ${selectedOptions.length > 0 ? "text-slate-700" : "text-slate-400"}`} title={displayValue}>{displayValue}</span>
-        <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`} />
-      </button>
-      {isOpen && (
-        <div className={`absolute z-40 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg ${openUp ? "bottom-full mb-1" : "top-full mt-1"}`}>
-          {options.map((option) => {
-            const selected = value.includes(option.value);
-            return (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => toggleOption(option.value)}
-                className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-sm ${selected ? "bg-[#F4F7FF] text-slate-900" : "bg-white text-slate-700 hover:bg-slate-50"}`}
-              >
-                <span>{option.label}</span>
-                {selected ? <Check className="h-4 w-4 text-slate-500" /> : null}
-              </button>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }
@@ -247,7 +173,7 @@ export default function CandidateOnboardingStepThreePage() {
 
   return (
     <div className="min-h-screen bg-[#F7F8FB] text-slate-900">
-      <div className="flex min-h-screen flex-col lg:flex-row">
+      <div className="flex min-h-screen flex-col lg:flex-row" dir="rtl">
         <section className="flex flex-1 flex-col px-8 py-10 sm:px-14 lg:px-16">
           <div className="flex items-center justify-start">
             <Image
@@ -272,7 +198,7 @@ export default function CandidateOnboardingStepThreePage() {
               <div className="h-[6px] rounded-full bg-[#12C7B1] transition-[width]" style={{ width: progressPercent }} />
             </div>
           </div>
-          <div className="mx-auto mt-8 w-full max-w-[760px] text-left">
+          <div className="mx-auto mt-8 w-full max-w-[760px]">
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">{t("candidateStep3.kicker")}</p>
             <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">{t("candidateStep3.title")}</h1>
             <p className="mt-3 text-sm leading-7 text-slate-600">
@@ -291,6 +217,7 @@ export default function CandidateOnboardingStepThreePage() {
                   <div>
                     <RequiredFieldLabel>{t("candidateStep3.jobRegion")}</RequiredFieldLabel>
                     <MultiSelect
+                      className="mt-2"
                       value={jobRegion}
                       options={jobRegionOptions}
                       onChange={(next) => {
@@ -304,6 +231,7 @@ export default function CandidateOnboardingStepThreePage() {
                   <div>
                     <RequiredFieldLabel>{t("candidateStep3.salesAgentType")}</RequiredFieldLabel>
                     <MultiSelect
+                      className="mt-2"
                       value={agentTypes}
                       options={salesFormatOptions}
                       onChange={setAgentTypes}
@@ -313,6 +241,7 @@ export default function CandidateOnboardingStepThreePage() {
                   <div>
                     <RequiredFieldLabel>{t("candidateStep3.employmentScope")}</RequiredFieldLabel>
                     <MultiSelect
+                      className="mt-2"
                       value={employmentScope}
                       options={employmentScopeOptions}
                       onChange={setEmploymentScope}
