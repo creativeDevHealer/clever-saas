@@ -16,6 +16,10 @@ export default async function CandidateOnboardingLayout({
 
   const { user } = auth;
 
+  if (user.role === null) {
+    return <>{children}</>;
+  }
+
   if (user.role === UserRole.EMPLOYER) {
     if (user.employer?.onboardingCompleted) {
       redirect("/dashboard/employer");

@@ -270,7 +270,7 @@ export function Autocomplete({
                   data-ac-index={idx}
                   role="option"
                   aria-selected={selected}
-                  className={`flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition-colors ${active
+                  className={`flex w-full items-center justify-between px-4 py-2.5 text-left text-sm cursor-pointer transition-colors ${active
                     ? "bg-slate-100 text-slate-900"
                     : selected
                       ? "bg-[#F4F7FF] text-slate-900 font-medium"

@@ -1242,23 +1242,6 @@
       "logoAlt": "Company logo",
       "logoPlaceholder": "Logo"
     },
-    "employerStep3": {
-      "kicker": "Step 3 - Business & billing details",
-      "title": "Billing and contact information",
-      "subtitle": "These details appear on invoices and billing communication. You can open jobs after this step.",
-      "sectionTitle": "Business & billing details",
-      "sectionHint": "Used for invoices and billing communication.",
-      "contactName": "Primary contact name",
-      "billingEmail": "Billing email",
-      "businessIdType": "Business ID type",
-      "businessIdValue": "Business ID value",
-      "billingAddress": "Billing address",
-      "placeholderBusinessId": "e.g. VAT / Company ID",
-      "asideProgress": "Step 3 of 3",
-      "asideTitle": "Business & billing",
-      "asideBody": "Final step. Then you can open jobs and proceed to payment before publishing.",
-      "continueDashboard": "Continue to employer dashboard"
-    },
     "activation": {
       "kicker": "Payment activation",
       "titleAllSet": "All set",

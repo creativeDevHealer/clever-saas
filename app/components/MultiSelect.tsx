@@ -111,7 +111,7 @@ export function MultiSelect({
                 role="option"
                 aria-selected={selected}
                 onClick={() => toggleOption(option.value)}
-                className={`flex w-full items-center justify-between px-3 py-2.5 text-right text-sm transition-colors ${selected ? "bg-[#F4F7FF] text-slate-900 font-medium" : "bg-white text-slate-700 hover:bg-slate-50"}`}
+                className={`flex w-full items-center justify-between px-3 py-2.5 text-right text-sm cursor-pointer transition-colors ${selected ? "bg-[#F4F7FF] text-slate-900 font-medium" : "bg-white text-slate-700 hover:bg-slate-50"}`}
               >
                 <span>{option.label}</span>
                 {selected ? <Check className="h-4 w-4 shrink-0 text-[#2146f5]" /> : null}

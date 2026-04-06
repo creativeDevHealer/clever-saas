@@ -8,6 +8,7 @@ import { useMemo } from "react";
 import * as Yup from "yup";
 
 import AuthSocialSection from "./AuthSocialSection";
+import { splitFullNameForSignup, writeSignupDraft } from "@/lib/onboarding-draft";
 
 type SignUpCardProps = {
   role: "CANDIDATE" | "EMPLOYER";
@@ -85,6 +86,14 @@ export default function SignUpCard({
           setFieldError("email", payload.error ?? t("errorSignUpFailed"));
           return;
         }
+
+        const { firstName, lastName } = splitFullNameForSignup(values.fullName.trim());
+        writeSignupDraft({
+          firstName,
+          lastName,
+          email: values.email.trim(),
+          phone: values.phone.trim(),
+        });
 
         router.push(payload.nextRoute ?? fallbackRoute);
       } catch {

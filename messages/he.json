@@ -1242,23 +1242,6 @@
       "logoAlt": "לוגו חברה",
       "logoPlaceholder": "לוגו"
     },
-    "employerStep3": {
-      "kicker": "שלב 3 - פרטי עסק וחיוב",
-      "title": "חיוב ופרטי קשר",
-      "subtitle": "הפרטים מופיעים בחשבוניות ובתקשורת חיוב. לאחר מכן ניתן לפתוח משרות.",
-      "sectionTitle": "פרטי עסק וחיוב",
-      "sectionHint": "משמש לחשבוניות ותקשורת חיוב.",
-      "contactName": "שם איש קשר ראשי",
-      "billingEmail": "אימייל לחיוב",
-      "businessIdType": "סוג מזהה עסקי",
-      "businessIdValue": "ערך מזהה עסקי",
-      "billingAddress": "כתובת לחיוב",
-      "placeholderBusinessId": "למשל מע\"מ / מספר חברה",
-      "asideProgress": "שלב 3 מתוך 3",
-      "asideTitle": "עסק וחיוב",
-      "asideBody": "שלב אחרון. לאחר מכן ניתן לפתוח משרות ולעבור לתשלום לפני פרסום.",
-      "continueDashboard": "המשך לפורטל מעסיק"
-    },
     "activation": {
       "kicker": "הפעלת תשלום",
       "titleAllSet": "הכול מוכן",

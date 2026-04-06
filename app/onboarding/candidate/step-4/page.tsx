@@ -4,7 +4,18 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileUp } from "lucide-react";
+import { FileUp, Loader2 } from "lucide-react";
+
+import { useOnboardingFiles } from "@/app/onboarding/components/OnboardingFilesContext";
+import {
+  buildCandidateOnboardingPatchBody,
+  clearCandidateDraft,
+  clearSignupDraft,
+  defaultCandidateDraft,
+  mergeCandidateDraft,
+  postPendingOnboardingRoleForRoute,
+  readCandidateDraft,
+} from "@/lib/onboarding-draft";
 
 type UploadKind = "resume" | "cover" | "other";
 type UploadState = Record<UploadKind, File | null>;
@@ -23,7 +34,7 @@ function fileLabelFromUrl(value: string) {
 export default function CandidateOnboardingStepFourPage() {
   const t = useTranslations("onboarding");
   const router = useRouter();
-  const [loading, setLoading] = useState(true);
+  const { candidateProfilePictureFile, clearOnboardingFiles } = useOnboardingFiles();
   const [saving, setSaving] = useState(false);
   const [skipping, setSkipping] = useState(false);
   const [uploadingKind, setUploadingKind] = useState<UploadKind | null>(null);
@@ -55,56 +66,20 @@ export default function CandidateOnboardingStepFourPage() {
   );
 
   useEffect(() => {
-    let active = true;
-    const loadProfile = async () => {
-      setLoading(true);
-      setError("");
-      try {
-        const response = await fetch("/api/onboarding/candidate", { cache: "no-store" });
-        const payload = (await response.json()) as {
-          error?: string;
-          candidate?: {
-            about?: string | null;
-            achievements?: string | null;
-            hideCurrentEmployer?: boolean;
-            resumeUrl?: string | null;
-            coverLetterUrl?: string | null;
-            introVideoUrl?: string | null;
-            salesCallRecordingUrl?: string | null;
-            otherFileUrl?: string | null;
-          };
-        };
-        if (!active) return;
-        if (response.status === 401) {
-          router.push("/");
-          return;
-        }
-        if (!response.ok || !payload.candidate) {
-          setError(payload.error ?? t("common.errorLoad"));
-          return;
-        }
-        const c = payload.candidate;
-        setAbout(c.about ?? "");
-        setAchievements(c.achievements ?? "");
-        setHideCurrentEmployer(Boolean(c.hideCurrentEmployer));
-        setIntroVideoUrl(c.introVideoUrl ?? "");
-        setSalesCallRecordingUrl(c.salesCallRecordingUrl ?? "");
-        setExistingUploadUrls({
-          resume: c.resumeUrl ?? "",
-          cover: c.coverLetterUrl ?? "",
-          other: c.otherFileUrl ?? "",
-        });
-      } catch {
-        if (active) setError(t("common.errorNetworkLoad"));
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-    void loadProfile();
-    return () => {
-      active = false;
-    };
-  }, [router, t]);
+    const draft = readCandidateDraft();
+    if (draft) {
+      setAbout(draft.about ?? "");
+      setAchievements(draft.achievements ?? "");
+      setHideCurrentEmployer(Boolean(draft.currentEmployerAnonymous));
+      setIntroVideoUrl(draft.introVideoUrl ?? "");
+      setSalesCallRecordingUrl(draft.salesCallRecordingUrl ?? "");
+      setExistingUploadUrls({
+        resume: draft.existingResumeUrl ?? "",
+        cover: draft.existingCoverUrl ?? "",
+        other: draft.existingOtherUrl ?? "",
+      });
+    }
+  }, []);
 
   const uploadSelectedFile = async (kind: UploadKind, file: File) => {
     setUploadingKind(kind);
@@ -130,6 +105,58 @@ export default function CandidateOnboardingStepFourPage() {
     setSaving(true);
     setError("");
     try {
+      mergeCandidateDraft({
+        about,
+        achievements,
+        currentEmployerAnonymous: hideCurrentEmployer,
+        introVideoUrl,
+        salesCallRecordingUrl,
+        existingResumeUrl: existingUploadUrls.resume,
+        existingCoverUrl: existingUploadUrls.cover,
+        existingOtherUrl: existingUploadUrls.other,
+      });
+      const merged = readCandidateDraft() ?? defaultCandidateDraft();
+
+      const roleRes = await postPendingOnboardingRoleForRoute("candidate");
+      if (!roleRes.ok) {
+        if (roleRes.error === "mismatch") {
+          router.replace("/onboarding/employer/step-2");
+          return;
+        }
+        if (roleRes.error === "unauthorized") {
+          router.push("/");
+          return;
+        }
+        setError(t("common.errorSaveRole"));
+        return;
+      }
+
+      let profilePictureUrlFinal = merged.profilePictureUrl;
+      if (profilePictureUrlFinal.startsWith("blob:")) {
+        profilePictureUrlFinal = "";
+      }
+      if (candidateProfilePictureFile) {
+        const formData = new FormData();
+        formData.append("file", candidateProfilePictureFile);
+        formData.append("type", "profile-picture");
+        const picRes = await fetch("/api/uploads/profile-picture", {
+          method: "POST",
+          body: formData,
+        });
+        if (picRes.status === 401) {
+          router.push("/");
+          return;
+        }
+        if (!picRes.ok) {
+          setError(t("common.toastPhotoFail"));
+          return;
+        }
+        const picData = (await picRes.json()) as { url: string };
+        profilePictureUrlFinal = picData.url;
+      }
+
+      const mergedForPatch = { ...merged, profilePictureUrl: profilePictureUrlFinal };
+
       const uploadedUrls: Record<UploadKind, string> = {
         resume: existingUploadUrls.resume,
         cover: existingUploadUrls.cover,
@@ -139,21 +166,20 @@ export default function CandidateOnboardingStepFourPage() {
         const file = uploads[kind];
         if (file) uploadedUrls[kind] = await uploadSelectedFile(kind, file);
       }
+
       const response = await fetch("/api/onboarding/candidate", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          onboardingStep: 4,
-          onboardingCompleted: true,
-          about: about || null,
-          achievements: achievements || null,
-          hideCurrentEmployer,
-          resumeUrl: uploadedUrls.resume || null,
-          coverLetterUrl: uploadedUrls.cover || null,
-          introVideoUrl: introVideoUrl.trim() || null,
-          salesCallRecordingUrl: salesCallRecordingUrl.trim() || null,
-          otherFileUrl: uploadedUrls.other || null,
-        }),
+        body: JSON.stringify(
+          buildCandidateOnboardingPatchBody(mergedForPatch, {
+            currentEmployerAnonymous: hideCurrentEmployer,
+            resumeUrl: uploadedUrls.resume || null,
+            coverLetterUrl: uploadedUrls.cover || null,
+            introVideoUrl: introVideoUrl.trim() || null,
+            salesCallRecordingUrl: salesCallRecordingUrl.trim() || null,
+            otherFileUrl: uploadedUrls.other || null,
+          }),
+        ),
       });
       const payload = (await response.json()) as {
         error?: string;
@@ -172,6 +198,9 @@ export default function CandidateOnboardingStepFourPage() {
         cover: payload.candidate?.coverLetterUrl ?? "",
         other: payload.candidate?.otherFileUrl ?? "",
       });
+      clearCandidateDraft();
+      clearSignupDraft();
+      clearOnboardingFiles();
       router.push("/dashboard/candidate");
     } catch {
       setError(t("common.errorNetworkSave"));
@@ -186,13 +215,52 @@ export default function CandidateOnboardingStepFourPage() {
     setSkipping(true);
     setError("");
     try {
+      const draft = readCandidateDraft() ?? defaultCandidateDraft();
+
+      const roleRes = await postPendingOnboardingRoleForRoute("candidate");
+      if (!roleRes.ok) {
+        if (roleRes.error === "mismatch") {
+          router.replace("/onboarding/employer/step-2");
+          return;
+        }
+        if (roleRes.error === "unauthorized") {
+          router.push("/");
+          return;
+        }
+        setError(t("common.errorSaveRole"));
+        return;
+      }
+
+      let profilePictureUrlFinal = draft.profilePictureUrl;
+      if (profilePictureUrlFinal.startsWith("blob:")) {
+        profilePictureUrlFinal = "";
+      }
+      if (candidateProfilePictureFile) {
+        const formData = new FormData();
+        formData.append("file", candidateProfilePictureFile);
+        formData.append("type", "profile-picture");
+        const picRes = await fetch("/api/uploads/profile-picture", {
+          method: "POST",
+          body: formData,
+        });
+        if (picRes.status === 401) {
+          router.push("/");
+          return;
+        }
+        if (!picRes.ok) {
+          setError(t("common.toastPhotoFail"));
+          return;
+        }
+        const picData = (await picRes.json()) as { url: string };
+        profilePictureUrlFinal = picData.url;
+      }
+
+      const mergedForPatch = { ...draft, profilePictureUrl: profilePictureUrlFinal };
+
       const response = await fetch("/api/onboarding/candidate", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          onboardingStep: 4,
-          onboardingCompleted: true,
-        }),
+        body: JSON.stringify(buildCandidateOnboardingPatchBody(mergedForPatch)),
       });
       if (response.status === 401) {
         router.push("/");
@@ -203,6 +271,9 @@ export default function CandidateOnboardingStepFourPage() {
         setError(payload.error ?? t("common.errorCompleteOnboarding"));
         return;
       }
+      clearCandidateDraft();
+      clearSignupDraft();
+      clearOnboardingFiles();
       router.push("/dashboard/candidate");
     } catch {
       setError(t("common.errorUnexpected"));
@@ -215,9 +286,9 @@ export default function CandidateOnboardingStepFourPage() {
   const currentStep = 4;
 
   return (
-    <div className="min-h-screen bg-[#F7F8FB] text-slate-900">
+    <div className="onboarding-shell min-h-screen bg-[#F7F8FB] text-slate-900">
       <div className="flex min-h-screen flex-col lg:flex-row" dir="rtl">
-        <section className="flex flex-1 flex-col px-8 py-10 sm:px-14 lg:px-16">
+        <section className="onboarding-main-col flex flex-1 flex-col px-8 py-10 sm:px-14 lg:px-16">
           <div className="flex items-center justify-start">
             <Image
               loading="eager"
@@ -236,10 +307,10 @@ export default function CandidateOnboardingStepFourPage() {
               <p className="text-sm font-medium text-slate-500">{t("common.lastStep")}</p>
             </div>
             <div className="mt-2 h-[6px] w-full rounded-full bg-slate-200">
-              <div className="h-[6px] rounded-full bg-[#12C7B1] transition-[width]" style={{ width: "100%" }} />
+              <div className="onboarding-progress-fill h-[6px] rounded-full bg-[#12C7B1]" style={{ width: "100%" }} />
             </div>
           </div>
-          <div className="mx-auto mt-8 w-full max-w-[700px]">
+          <div className="onboarding-copy mx-auto mt-8 w-full max-w-[700px]">
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">{t("candidateStep4.kicker")}</p>
             <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">{t("candidateStep4.title")}</h1>
             <p className="mt-3 text-sm leading-7 text-slate-600">
@@ -251,7 +322,7 @@ export default function CandidateOnboardingStepFourPage() {
               {error}
             </div>
           ) : null}
-          <div className="mx-auto mt-8 grid w-full max-w-[700px] gap-5">
+          <div className="onboarding-form-card mx-auto mt-8 grid w-full max-w-[700px] gap-5">
             <label className="text-sm font-medium text-slate-700">
               {t("candidateStep4.about")}
               <textarea
@@ -311,34 +382,56 @@ export default function CandidateOnboardingStepFourPage() {
               </div>
             </div>
           </div>
-          <div className="mx-auto mt-10 flex w-full max-w-[700px] flex-wrap items-center gap-4">
+          <div className="onboarding-actions mx-auto mt-10 flex w-full max-w-[700px] flex-wrap items-center gap-4">
             <button
               type="button"
               onClick={handleContinue}
-              disabled={!canContinue || saving || skipping || loading || Boolean(uploadingKind)}
-              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+              disabled={!canContinue || saving || skipping || Boolean(uploadingKind)}
+              aria-busy={saving}
+              className="inline-flex h-11 w-40 shrink-0 items-center justify-center rounded-full bg-[#2146f5] text-sm font-semibold text-white cursor-pointer transition-all duration-200 ease-out hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {saving ? t("common.saving") : t("common.continue")}
+              {saving ? (
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
+              ) : (
+                t("common.continue")
+              )}
             </button>
             <button
               type="button"
-              onClick={() => router.push("/onboarding/candidate/step-3")}
+              onClick={() => {
+                mergeCandidateDraft({
+                  about,
+                  achievements,
+                  currentEmployerAnonymous: hideCurrentEmployer,
+                  introVideoUrl,
+                  salesCallRecordingUrl,
+                  existingResumeUrl: existingUploadUrls.resume,
+                  existingCoverUrl: existingUploadUrls.cover,
+                  existingOtherUrl: existingUploadUrls.other,
+                });
+                router.push("/onboarding/candidate/step-3");
+              }}
               disabled={saving || skipping}
-              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer transition-all duration-200 ease-out hover:bg-[#2146f5]/5 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
             >
               {t("common.back")}
             </button>
             <button
               type="button"
               onClick={handleSkip}
-              disabled={saving || skipping || loading || Boolean(uploadingKind)}
-              className="inline-flex h-11 items-center justify-center rounded-full border border-slate-400 px-10 text-sm font-semibold text-slate-600 cursor-pointer hover:border-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-70"
+              disabled={saving || skipping || Boolean(uploadingKind)}
+              aria-busy={skipping}
+              className="inline-flex h-11 w-32 shrink-0 items-center justify-center rounded-full border border-slate-400 text-sm font-semibold text-slate-600 cursor-pointer transition-all duration-200 ease-out hover:border-slate-500 hover:bg-slate-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {skipping ? t("common.skipping") : t("common.skip")}
+              {skipping ? (
+                <Loader2 className="h-5 w-5 animate-spin text-slate-600" aria-hidden />
+              ) : (
+                t("common.skip")
+              )}
             </button>
           </div>
         </section>
-        <aside className="relative flex min-h-[320px] flex-[0_0_38%] items-start justify-end overflow-hidden bg-gradient-to-b from-[#171a3f] to-[#0c1030] px-10 py-12 text-white lg:sticky lg:top-0 lg:self-start lg:h-screen lg:min-h-0">
+        <aside className="onboarding-aside-col relative flex min-h-[320px] flex-[0_0_38%] items-start justify-end overflow-hidden bg-gradient-to-b from-[#171a3f] to-[#0c1030] px-10 py-12 text-white lg:sticky lg:top-0 lg:self-start lg:h-screen lg:min-h-0">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(96,106,194,0.45),transparent_55%)]" />
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">

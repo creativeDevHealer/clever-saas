@@ -6,6 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Building2, UserRound } from "lucide-react";
 
+import { setPendingOnboardingRole } from "@/lib/onboarding-draft";
+
 type OnboardingRole = "employer" | "candidate";
 
 export default function OnboardingStepOnePage() {
@@ -24,7 +26,7 @@ export default function OnboardingStepOnePage() {
         subtitle: t("step1.employerSubtitle"),
         points: [t("step1.employerPoint1"), t("step1.employerPoint2"), t("step1.employerPoint3")],
         nextRoute: "/onboarding/employer/step-2",
-        totalSteps: 3,
+        totalSteps: 2,
         Icon: Building2,
       },
       candidate: {
@@ -41,49 +43,15 @@ export default function OnboardingStepOnePage() {
 
   const selectedConfig = useMemo(() => roleContent[selectedRole], [roleContent, selectedRole]);
 
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-
-  const handleContinue = async () => {
-    if (saving) {
-      return;
-    }
-
-    setSaving(true);
-    setError("");
-
-    try {
-      const roleToSave = selectedRole === "employer" ? "EMPLOYER" : "CANDIDATE";
-      const response = await fetch("/api/onboarding/role", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role: roleToSave }),
-      });
-
-      const payload = (await response.json()) as { error?: string };
-
-      if (response.status === 401) {
-        router.push("/");
-        return;
-      }
-
-      if (!response.ok) {
-        setError(payload.error ?? t("common.errorSaveRole"));
-        return;
-      }
-
-      router.push(selectedConfig.nextRoute);
-    } catch {
-      setError(t("common.errorNetworkRole"));
-    } finally {
-      setSaving(false);
-    }
+  const handleContinue = () => {
+    setPendingOnboardingRole(selectedRole === "employer" ? "EMPLOYER" : "CANDIDATE");
+    router.push(selectedConfig.nextRoute);
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F8FB] text-slate-900">
+    <div className="onboarding-shell min-h-screen bg-[#F7F8FB] text-slate-900">
       <div className="flex min-h-screen flex-col lg:flex-row" dir="rtl">
-        <section className="flex flex-1 flex-col px-8 py-10 sm:px-14 lg:px-16">
+        <section className="onboarding-main-col flex flex-1 flex-col px-8 py-10 sm:px-14 lg:px-16">
           <div className="flex items-center justify-start">
             <Image
               loading="eager"
@@ -95,7 +63,7 @@ export default function OnboardingStepOnePage() {
             />
           </div>
 
-          <div className="mx-auto mt-16 w-full max-w-[640px] text-center">
+          <div className="onboarding-copy mx-auto mt-16 w-full max-w-[640px] text-center">
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">
               {t("step1.stepLabel")}
             </p>
@@ -116,7 +84,7 @@ export default function OnboardingStepOnePage() {
                   key={role}
                   type="button"
                   onClick={() => setSelectedRole(role)}
-                  className={`rounded-2xl border bg-white p-6 text-left shadow-[0_12px_35px_rgba(15,23,42,0.08)] transition cursor-pointer ${active
+                  className={`onboarding-role-card rounded-2xl border bg-white p-6 text-left shadow-[0_12px_35px_rgba(15,23,42,0.08)] transition-all duration-300 ease-out cursor-pointer ${active
                     ? "border-[#2146f5] ring-2 ring-[#2146f5]/15"
                     : "border-slate-200 hover:border-slate-300"
                     }`}
@@ -145,32 +113,25 @@ export default function OnboardingStepOnePage() {
             })}
           </div>
 
-          {error ? (
-            <div className="mx-auto mt-6 w-full max-w-[640px] rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
-              {error}
-            </div>
-          ) : null}
-
-          <div className="mx-auto mt-10 flex w-full max-w-[640px] items-center gap-4">
+          <div className="onboarding-actions mx-auto mt-10 flex w-full max-w-[640px] items-center gap-4">
             <button
               type="button"
               onClick={handleContinue}
-              disabled={saving}
-              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
+              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer transition-transform duration-200 ease-out hover:brightness-110 active:scale-[0.98]"
             >
-              {saving ? t("common.saving") : t("common.continue")}
+              {t("common.continue")}
             </button>
             <button
               type="button"
               onClick={() => router.push("/")}
-              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer"
+              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer transition-all duration-200 ease-out hover:bg-[#2146f5]/5 active:scale-[0.98]"
             >
               {t("common.back")}
             </button>
           </div>
         </section>
 
-        <aside className="relative flex min-h-[320px] flex-[0_0_38%] items-start justify-end overflow-hidden bg-gradient-to-b from-[#171a3f] to-[#0c1030] px-10 py-12 text-white lg:sticky lg:top-0 lg:self-start lg:h-screen lg:min-h-0">
+        <aside className="onboarding-aside-col relative flex min-h-[320px] flex-[0_0_38%] items-start justify-end overflow-hidden bg-gradient-to-b from-[#171a3f] to-[#0c1030] px-10 py-12 text-white lg:sticky lg:top-0 lg:self-start lg:h-screen lg:min-h-0">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(96,106,194,0.45),transparent_55%)]" />
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
 

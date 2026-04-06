@@ -4,8 +4,20 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, Check, ChevronDown, Loader2, X } from "lucide-react";
+import { Camera, Check, ChevronDown, X } from "lucide-react";
 import { toast } from "sonner";
+
+import { useOnboardingFiles } from "@/app/onboarding/components/OnboardingFilesContext";
+import {
+  buildEmployerOnboardingPatchBody,
+  clearEmployerDraft,
+  clearSignupDraft,
+  defaultEmployerDraft,
+  mergeEmployerDraft,
+  postPendingOnboardingRoleForRoute,
+  readEmployerDraft,
+  readSignupDraft,
+} from "@/lib/onboarding-draft";
 
 const DROPDOWN_OPEN_UP_THRESHOLD = 250;
 
@@ -146,16 +158,15 @@ export default function EmployerOnboardingStepTwoPage() {
   const t = useTranslations("onboarding");
   const tProfile = useTranslations("employerProfile");
   const router = useRouter();
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const { employerLogoFile, setEmployerLogoFile, clearOnboardingFiles } = useOnboardingFiles();
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [companyName, setCompanyName] = useState("");
   const [website, setWebsite] = useState("");
   const [industry, setIndustry] = useState("");
   const [companySize, setCompanySize] = useState("");
   const [companyDescription, setCompanyDescription] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
-  const [uploadingLogo, setUploadingLogo] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const industryOptions = useMemo(
@@ -168,59 +179,35 @@ export default function EmployerOnboardingStepTwoPage() {
   );
 
   useEffect(() => {
-    let active = true;
-
-    const loadProfile = async () => {
-      setLoading(true);
-      setError("");
-
-      try {
-        const response = await fetch("/api/onboarding/employer", {
-          cache: "no-store",
-        });
-        const payload = (await response.json()) as {
-          error?: string;
-          employer?: {
-            companyName?: string | null;
-            website?: string | null;
-            industry?: string | null;
-            companySize?: string | null;
-            companyDescription?: string | null;
-            logoUrl?: string | null;
-          };
-        };
-
-        if (!active) return;
-
-        if (response.status === 401) {
-          router.push("/");
-          return;
-        }
-
-        if (!response.ok || !payload.employer) {
-          setError(payload.error ?? t("common.errorLoad"));
-          return;
-        }
-
-        const employer = payload.employer;
-        setCompanyName(employer.companyName ?? "");
-        setWebsite(employer.website ?? "");
-        setIndustry(employer.industry ?? "");
-        setCompanySize(employer.companySize ?? "");
-        setCompanyDescription(employer.companyDescription ?? "");
-        setLogoUrl(employer.logoUrl ?? "");
-      } catch {
-        if (active) setError(t("common.errorNetworkLoad"));
-      } finally {
-        if (active) setLoading(false);
+    const draft = readEmployerDraft();
+    const signup = readSignupDraft();
+    if (draft) {
+      setCompanyName(draft.companyName ?? "");
+      setWebsite(draft.website ?? "");
+      setIndustry(draft.industry ?? "");
+      setCompanySize(draft.companySize ?? "");
+      setCompanyDescription(draft.companyDescription ?? "");
+      setLogoUrl(draft.logoUrl ?? "");
+      return;
+    }
+    if (signup) {
+      mergeEmployerDraft({
+        billingEmail: signup.email,
+        contactName: `${signup.firstName} ${signup.lastName}`.trim(),
+      });
+      const d = readEmployerDraft();
+      if (d) {
+        setCompanyName(d.companyName ?? "");
+        setWebsite(d.website ?? "");
+        setIndustry(d.industry ?? "");
+        setCompanySize(d.companySize ?? "");
+        setCompanyDescription(d.companyDescription ?? "");
+        setLogoUrl(d.logoUrl ?? "");
       }
-    };
+    }
+  }, []);
 
-    void loadProfile();
-    return () => { active = false; };
-  }, [router, t]);
-
-  const handleLogoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleLogoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
@@ -229,50 +216,75 @@ export default function EmployerOnboardingStepTwoPage() {
       return;
     }
 
-    setUploadingLogo(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-
-      const response = await fetch("/api/uploads/employer-logo", {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!response.ok) {
-        const data = (await response.json()) as { error?: string };
-        throw new Error(data.error ?? t("common.toastUploadFail"));
-      }
-
-      const data = (await response.json()) as { url: string };
-      setLogoUrl(data.url);
-      toast.success(t("common.toastLogoOk"));
-    } catch {
-      toast.error(t("common.toastLogoFail"));
-    } finally {
-      setUploadingLogo(false);
+    if (logoUrl.startsWith("blob:")) {
+      URL.revokeObjectURL(logoUrl);
     }
+    setEmployerLogoFile(file);
+    const url = URL.createObjectURL(file);
+    setLogoUrl(url);
+    mergeEmployerDraft({ logoUrl: url });
+    toast.success(t("common.toastLogoOk"));
   };
 
-  const handleContinue = async () => {
+  const handleComplete = async () => {
     if (saving) return;
 
     setSaving(true);
     setError("");
 
     try {
+      mergeEmployerDraft({
+        companyName,
+        website,
+        industry,
+        companySize,
+        companyDescription,
+        logoUrl,
+      });
+      let merged = readEmployerDraft() ?? defaultEmployerDraft();
+
+      const roleRes = await postPendingOnboardingRoleForRoute("employer");
+      if (!roleRes.ok) {
+        if (roleRes.error === "mismatch") {
+          router.replace("/onboarding/candidate/step-4");
+          return;
+        }
+        if (roleRes.error === "unauthorized") {
+          router.push("/");
+          return;
+        }
+        setError(t("common.errorSaveRole"));
+        return;
+      }
+
+      let logoUrlFinal = merged.logoUrl;
+      if (logoUrlFinal.startsWith("blob:")) {
+        logoUrlFinal = "";
+      }
+      if (employerLogoFile) {
+        const formData = new FormData();
+        formData.append("file", employerLogoFile);
+        const logoRes = await fetch("/api/uploads/employer-logo", {
+          method: "POST",
+          body: formData,
+        });
+        if (logoRes.status === 401) {
+          router.push("/");
+          return;
+        }
+        if (!logoRes.ok) {
+          setError(t("common.toastLogoFail"));
+          return;
+        }
+        const logoData = (await logoRes.json()) as { url: string };
+        logoUrlFinal = logoData.url;
+      }
+      merged = { ...merged, logoUrl: logoUrlFinal };
+
       const response = await fetch("/api/onboarding/employer", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          companyName: companyName || null,
-          website: website || null,
-          industry: industry || null,
-          companySize: companySize || null,
-          companyDescription: companyDescription || null,
-          logoUrl: logoUrl || null,
-          onboardingCompleted: true,
-        }),
+        body: JSON.stringify(buildEmployerOnboardingPatchBody(merged)),
       });
 
       const payload = (await response.json()) as { error?: string };
@@ -283,10 +295,13 @@ export default function EmployerOnboardingStepTwoPage() {
       }
 
       if (!response.ok) {
-        setError(payload.error ?? t("common.errorSaveCompany"));
+        setError(payload.error ?? t("common.errorCompleteOnboarding"));
         return;
       }
 
+      clearEmployerDraft();
+      clearSignupDraft();
+      clearOnboardingFiles();
       router.push("/dashboard/employer");
     } catch {
       setError(t("common.errorNetworkSave"));
@@ -295,18 +310,10 @@ export default function EmployerOnboardingStepTwoPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F7F8FB]">
-        <Loader2 className="h-8 w-8 animate-spin text-[#2146f5]" />
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-[#F7F8FB] text-slate-900">
+    <div className="onboarding-shell min-h-screen bg-[#F7F8FB] text-slate-900">
       <div className="flex min-h-screen flex-col lg:flex-row" dir="rtl">
-        <section className="flex flex-1 flex-col px-8 py-10 sm:px-14 lg:px-16">
+        <section className="onboarding-main-col flex flex-1 flex-col px-8 py-10 sm:px-14 lg:px-16">
           <div className="flex items-center justify-start">
             <Image
               loading="eager"
@@ -326,11 +333,11 @@ export default function EmployerOnboardingStepTwoPage() {
               <p className="text-sm font-medium text-slate-500">{t("common.lastStep")}</p>
             </div>
             <div className="mt-2 h-[6px] w-full rounded-full bg-slate-200">
-              <div className="h-[6px] rounded-full bg-[#12C7B1] transition-[width]" style={{ width: "100%" }} />
+              <div className="onboarding-progress-fill h-[6px] rounded-full bg-[#12C7B1]" style={{ width: "100%" }} />
             </div>
           </div>
 
-          <div className="mx-auto mt-8 w-full max-w-[760px]">
+          <div className="onboarding-copy mx-auto mt-8 w-full max-w-[760px]">
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">
               {t("employerStep2.kicker")}
             </p>
@@ -349,7 +356,7 @@ export default function EmployerOnboardingStepTwoPage() {
           ) : null}
 
           <div className="mx-auto mt-8 grid w-full max-w-[760px] gap-6">
-            <div className="rounded-2xl border border-slate-200 bg-white p-6">
+            <div className="onboarding-form-card rounded-2xl border border-slate-200 bg-white p-6">
               <h2 className="text-base font-semibold text-slate-900">{t("employerStep2.companyDetails")}</h2>
 
               <div className="mt-4 flex flex-col items-start gap-6">
@@ -365,11 +372,7 @@ export default function EmployerOnboardingStepTwoPage() {
                         onChange={handleLogoUpload}
                       />
                       <div className="h-24 w-24 overflow-hidden rounded-full border-2 border-slate-200 bg-gradient-to-br from-slate-100 to-slate-200">
-                        {uploadingLogo ? (
-                          <div className="flex h-full w-full items-center justify-center">
-                            <Loader2 className="h-8 w-8 animate-spin text-[#2146f5]" />
-                          </div>
-                        ) : logoUrl ? (
+                        {logoUrl ? (
                           <img
                             src={logoUrl}
                             alt={t("employerStep2.logoAlt")}
@@ -387,17 +390,21 @@ export default function EmployerOnboardingStepTwoPage() {
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        disabled={uploadingLogo}
-                        className="absolute -bottom-1 -left-1 flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-md transition-all hover:scale-110 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                        className="absolute -bottom-1 -left-1 flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-md transition-all hover:scale-110 hover:shadow-lg cursor-pointer"
                       >
                         <Camera className="h-4 w-4 text-[#2146f5]" />
                       </button>
-                      {logoUrl && !uploadingLogo && (
+                      {logoUrl && (
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (logoUrl.startsWith("blob:")) {
+                              URL.revokeObjectURL(logoUrl);
+                            }
                             setLogoUrl("");
+                            setEmployerLogoFile(null);
+                            mergeEmployerDraft({ logoUrl: "" });
                           }}
                           className="absolute -top-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-slate-600 shadow-md transition-all hover:scale-110 hover:bg-slate-300 cursor-pointer"
                         >
@@ -460,26 +467,37 @@ export default function EmployerOnboardingStepTwoPage() {
             </div>
           </div>
 
-          <div className="mx-auto mt-10 flex w-full max-w-[760px] items-center gap-4">
+          <div className="onboarding-actions mx-auto mt-10 flex w-full max-w-[760px] items-center gap-4">
             <button
               type="button"
-              onClick={handleContinue}
+              onClick={handleComplete}
               disabled={saving}
-              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer transition-all duration-200 ease-out hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:brightness-100 disabled:active:scale-100"
             >
               {saving ? t("common.saving") : t("common.continue")}
             </button>
             <button
               type="button"
-              onClick={() => router.push("/onboarding")}
-              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer"
+              disabled={saving}
+              onClick={() => {
+                mergeEmployerDraft({
+                  companyName,
+                  website,
+                  industry,
+                  companySize,
+                  companyDescription,
+                  logoUrl,
+                });
+                router.push("/onboarding");
+              }}
+              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer transition-all duration-200 ease-out hover:bg-[#2146f5]/5 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
             >
               {t("common.back")}
             </button>
           </div>
         </section>
 
-        <aside className="relative flex min-h-[320px] flex-[0_0_38%] items-start justify-end overflow-hidden bg-gradient-to-b from-[#171a3f] to-[#0c1030] px-10 py-12 text-white lg:sticky lg:top-0 lg:self-start lg:h-screen lg:min-h-0">
+        <aside className="onboarding-aside-col relative flex min-h-[320px] flex-[0_0_38%] items-start justify-end overflow-hidden bg-gradient-to-b from-[#171a3f] to-[#0c1030] px-10 py-12 text-white lg:sticky lg:top-0 lg:self-start lg:h-screen lg:min-h-0">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(96,106,194,0.45),transparent_55%)]" />
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
@@ -491,7 +509,7 @@ export default function EmployerOnboardingStepTwoPage() {
             </div>
           </div>
         </aside>
-      </div >
-    </div >
+      </div>
+    </div>
   );
 }

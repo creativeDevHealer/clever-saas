@@ -1,11 +1,18 @@
 "use client";
 
-import { AlertCircle, Camera, Loader2, X } from "lucide-react";
+import { AlertCircle, Camera, X } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+
+import {
+  mergeCandidateDraft,
+  readCandidateDraft,
+  readSignupDraft,
+} from "@/lib/onboarding-draft";
+import { useOnboardingFiles } from "@/app/onboarding/components/OnboardingFilesContext";
 
 function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -21,11 +28,9 @@ function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
 export default function CandidateOnboardingStepTwoPage() {
   const t = useTranslations("onboarding");
   const router = useRouter();
+  const { setCandidateProfilePictureFile } = useOnboardingFiles();
 
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   const [profilePictureUrl, setProfilePictureUrl] = useState<string>("");
   const [firstName, setFirstName] = useState("");
@@ -36,72 +41,31 @@ export default function CandidateOnboardingStepTwoPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    let active = true;
+    const draft = readCandidateDraft();
+    const signup = readSignupDraft();
+    if (draft) {
+      setProfilePictureUrl(draft.profilePictureUrl ?? "");
+      setFirstName(draft.firstName ?? "");
+      setLastName(draft.lastName ?? "");
+      setPhone(draft.phone ?? "");
+      setEmail(draft.email ?? "");
+      return;
+    }
+    if (signup) {
+      setFirstName(signup.firstName);
+      setLastName(signup.lastName);
+      setPhone(signup.phone);
+      setEmail(signup.email);
+      mergeCandidateDraft({
+        firstName: signup.firstName,
+        lastName: signup.lastName,
+        phone: signup.phone,
+        email: signup.email,
+      });
+    }
+  }, []);
 
-    const loadProfile = async () => {
-      setLoading(true);
-      setError("");
-
-      try {
-        const response = await fetch("/api/onboarding/candidate", {
-          cache: "no-store",
-        });
-        const payload = (await response.json()) as {
-          error?: string;
-          candidate?: {
-            profilePictureUrl?: string | null;
-            residenceCity?: string | null;
-          };
-          user?: {
-            firstName?: string | null;
-            lastName?: string | null;
-            phone?: string | null;
-            email?: string | null;
-          };
-        };
-
-        if (!active) {
-          return;
-        }
-
-        if (response.status === 401) {
-          router.push("/");
-          return;
-        }
-
-        if (!response.ok || !payload.candidate) {
-          setError(payload.error ?? t("common.errorLoad"));
-          return;
-        }
-
-        const candidate = payload.candidate;
-        const user = payload.user;
-
-        setProfilePictureUrl(candidate.profilePictureUrl ?? "");
-        setFirstName(user?.firstName ?? "");
-        setLastName(user?.lastName ?? "");
-        setPhone(user?.phone ?? "");
-        setEmail(user?.email ?? "");
-      } catch {
-        if (!active) {
-          return;
-        }
-        setError(t("common.errorNetworkLoad"));
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    };
-
-    void loadProfile();
-
-    return () => {
-      active = false;
-    };
-  }, [router, t]);
-
-  const handlePhotoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
@@ -110,29 +74,14 @@ export default function CandidateOnboardingStepTwoPage() {
       return;
     }
 
-    setUploadingPhoto(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("type", "profile-picture");
-
-      const response = await fetch("/api/uploads/profile-picture", {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!response.ok) {
-        throw new Error(t("common.toastUploadFail"));
-      }
-
-      const data = (await response.json()) as { url: string };
-      setProfilePictureUrl(data.url);
-      toast.success(t("common.toastPhotoOk"));
-    } catch {
-      toast.error(t("common.toastPhotoFail"));
-    } finally {
-      setUploadingPhoto(false);
+    if (profilePictureUrl.startsWith("blob:")) {
+      URL.revokeObjectURL(profilePictureUrl);
     }
+    setCandidateProfilePictureFile(file);
+    const url = URL.createObjectURL(file);
+    setProfilePictureUrl(url);
+    mergeCandidateDraft({ profilePictureUrl: url });
+    toast.success(t("common.toastPhotoOk"));
   };
 
   const allRequiredComplete = useMemo(() => {
@@ -144,56 +93,23 @@ export default function CandidateOnboardingStepTwoPage() {
     );
   }, [firstName, lastName, phone, email]);
 
-  const handleContinue = async () => {
-    if (!allRequiredComplete || saving) {
+  const handleContinue = () => {
+    if (!allRequiredComplete) {
       return;
     }
 
-    setSaving(true);
     setError("");
 
-    try {
-      const response = await fetch("/api/onboarding/candidate", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          onboardingStep: 2,
-          onboardingCompleted: false,
-          profilePictureUrl: profilePictureUrl || null,
-          firstName: firstName.trim() || null,
-          lastName: lastName.trim() || null,
-          phone: phone.trim() || null,
-          email: email.trim() || null,
-        }),
-      });
+    mergeCandidateDraft({
+      profilePictureUrl,
+      firstName,
+      lastName,
+      phone,
+      email,
+    });
 
-      const payload = (await response.json()) as { error?: string };
-
-      if (response.status === 401) {
-        router.push("/");
-        return;
-      }
-
-      if (!response.ok) {
-        setError(payload.error ?? t("common.errorSaveStep2"));
-        return;
-      }
-
-      router.push("/onboarding/candidate/step-3");
-    } catch {
-      setError(t("common.errorNetworkSave"));
-    } finally {
-      setSaving(false);
-    }
+    router.push("/onboarding/candidate/step-3");
   };
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F7F8FB]">
-        <Loader2 className="h-8 w-8 animate-spin text-[#2146f5]" />
-      </div>
-    );
-  }
 
   const totalSteps = 4;
   const currentStep = 2;
@@ -201,9 +117,9 @@ export default function CandidateOnboardingStepTwoPage() {
   const progressPercent = `${(currentStep / totalSteps) * 100}%`;
 
   return (
-    <div className="min-h-screen bg-[#F7F8FB] text-slate-900">
+    <div className="onboarding-shell min-h-screen bg-[#F7F8FB] text-slate-900">
       <div className="flex min-h-screen flex-col lg:flex-row" dir="rtl">
-        <section className="flex flex-1 flex-col px-8 py-10 sm:px-14 lg:px-16">
+        <section className="onboarding-main-col flex flex-1 flex-col px-8 py-10 sm:px-14 lg:px-16">
           <div className="flex items-center justify-start">
             <Image
               loading="eager"
@@ -225,11 +141,14 @@ export default function CandidateOnboardingStepTwoPage() {
               </p>
             </div>
             <div className="mt-2 h-[6px] w-full rounded-full bg-slate-200">
-              <div className="h-[6px] rounded-full bg-[#12C7B1] transition-[width]" style={{ width: progressPercent }} />
+              <div
+                className="onboarding-progress-fill h-[6px] rounded-full bg-[#12C7B1]"
+                style={{ width: progressPercent }}
+              />
             </div>
           </div>
 
-          <div className="mx-auto mt-8 w-full max-w-[760px]">
+          <div className="onboarding-copy mx-auto mt-8 w-full max-w-[760px]">
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">
               {t("candidateStep2.kicker")}
             </p>
@@ -248,8 +167,9 @@ export default function CandidateOnboardingStepTwoPage() {
           ) : null}
 
           <div className="mx-auto mt-8 w-full max-w-[760px]">
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-[0_12px_35px_rgba(15,23,42,0.08)]">
-              <div className="space-y-6">
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_12px_35px_rgba(15,23,42,0.08)]">
+              <div className="onboarding-form-card p-8">
+                <div className="space-y-6">
                 <div>
                   <div className="flex justify-center items-center gap-2">
                     <span className="text-sm font-medium text-slate-700 mt-0.5">{t("common.addProfilePhoto")}</span>
@@ -265,11 +185,7 @@ export default function CandidateOnboardingStepTwoPage() {
                         onChange={handlePhotoUpload}
                       />
                       <div className="h-24 w-24 overflow-hidden rounded-full border-2 border-purple-200 bg-gradient-to-br from-purple-100 to-purple-200">
-                        {uploadingPhoto ? (
-                          <div className="flex h-full w-full items-center justify-center">
-                            <Loader2 className="h-8 w-8 animate-spin text-[#2146f5]" />
-                          </div>
-                        ) : profilePictureUrl ? (
+                        {profilePictureUrl ? (
                           <img
                             src={profilePictureUrl}
                             alt={t("common.profilePhotoAlt")}
@@ -287,17 +203,21 @@ export default function CandidateOnboardingStepTwoPage() {
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        disabled={uploadingPhoto}
-                        className="absolute -bottom-1 -left-1 flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-md transition-all hover:scale-110 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                        className="absolute -bottom-1 -left-1 flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-md transition-all hover:scale-110 hover:shadow-lg cursor-pointer"
                       >
                         <Camera className="h-4 w-4 text-[#2146f5]" />
                       </button>
-                      {profilePictureUrl && !uploadingPhoto && (
+                      {profilePictureUrl && (
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (profilePictureUrl.startsWith("blob:")) {
+                              URL.revokeObjectURL(profilePictureUrl);
+                            }
                             setProfilePictureUrl("");
+                            setCandidateProfilePictureFile(null);
+                            mergeCandidateDraft({ profilePictureUrl: "" });
                           }}
                           className="absolute -top-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-slate-600 shadow-md transition-all hover:scale-110 hover:bg-slate-300"
                         >
@@ -356,29 +276,36 @@ export default function CandidateOnboardingStepTwoPage() {
                   </div>
                 </div>
               </div>
+              </div>
 
-              <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-6">
-                {loading ? (
-                  <p className="text-xs text-slate-500">{t("common.loadingSaved")}</p>
-                ) : null}
+              <div className="onboarding-actions flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-8 pb-8 pt-6">
                 <div className="ml-auto flex items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => router.push("/onboarding")}
-                    className="inline-flex items-center justify-center rounded-full border border-[#2146f5] px-10 py-3 text-sm font-semibold text-[#2146f5] cursor-pointer"
+                    onClick={() => {
+                      mergeCandidateDraft({
+                        profilePictureUrl,
+                        firstName,
+                        lastName,
+                        phone,
+                        email,
+                      });
+                      router.push("/onboarding");
+                    }}
+                    className="inline-flex items-center justify-center rounded-full border border-[#2146f5] px-10 py-3 text-sm font-semibold text-[#2146f5] cursor-pointer transition-all duration-200 ease-out hover:bg-[#2146f5]/5 active:scale-[0.98]"
                   >
                     {t("common.back")}
                   </button>
                   <button
                     type="button"
-                    disabled={!allRequiredComplete || saving}
+                    disabled={!allRequiredComplete}
                     onClick={handleContinue}
-                    className={`inline-flex items-center justify-center rounded-full px-10 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer ${allRequiredComplete
-                      ? "bg-[#2146f5]"
+                    className={`inline-flex items-center justify-center rounded-full px-10 py-3 text-sm font-semibold text-white transition-all duration-200 ease-out disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer active:scale-[0.98] ${allRequiredComplete
+                      ? "bg-[#2146f5] hover:brightness-110"
                       : "bg-slate-300 text-slate-600"
                       }`}
                   >
-                    {saving ? t("common.saving") : t("common.continue")}
+                    {t("common.continue")}
                   </button>
                 </div>
               </div>
@@ -386,7 +313,7 @@ export default function CandidateOnboardingStepTwoPage() {
           </div>
         </section>
 
-        <aside className="relative flex min-h-[320px] flex-[0_0_38%] items-start justify-end overflow-hidden bg-gradient-to-b from-[#171a3f] to-[#0c1030] px-10 py-12 text-white lg:sticky lg:top-0 lg:self-start lg:h-screen lg:min-h-0">
+        <aside className="onboarding-aside-col relative flex min-h-[320px] flex-[0_0_38%] items-start justify-end overflow-hidden bg-gradient-to-b from-[#171a3f] to-[#0c1030] px-10 py-12 text-white lg:sticky lg:top-0 lg:self-start lg:h-screen lg:min-h-0">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(96,106,194,0.45),transparent_55%)]" />
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
