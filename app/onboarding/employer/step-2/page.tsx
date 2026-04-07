@@ -2,9 +2,10 @@
 
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Check, ChevronDown, X } from "lucide-react";
+import Cropper, { Area } from "react-easy-crop";
 import { toast } from "sonner";
 
 import { useOnboardingFiles } from "@/app/onboarding/components/OnboardingFilesContext";
@@ -20,6 +21,43 @@ import {
 } from "@/lib/onboarding-draft";
 
 const DROPDOWN_OPEN_UP_THRESHOLD = 250;
+
+async function imageUrlToCroppedJpegBlob(imageSrc: string, pixelCrop: Area): Promise<Blob> {
+  const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = document.createElement("img");
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = imageSrc;
+  });
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("canvas");
+  }
+  canvas.width = pixelCrop.width;
+  canvas.height = pixelCrop.height;
+  ctx.drawImage(
+    image,
+    pixelCrop.x,
+    pixelCrop.y,
+    pixelCrop.width,
+    pixelCrop.height,
+    0,
+    0,
+    pixelCrop.width,
+    pixelCrop.height,
+  );
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("blob"));
+      },
+      "image/jpeg",
+      0.92,
+    );
+  });
+}
 
 const INDUSTRY_META = [
   { value: "Software Engineering", key: "softwareEngineering" },
@@ -168,6 +206,13 @@ export default function EmployerOnboardingStepTwoPage() {
   const [companyDescription, setCompanyDescription] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [cropModalOpen, setCropModalOpen] = useState(false);
+  const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
+  const [crop, setCrop] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [cropApplying, setCropApplying] = useState(false);
+  const pendingOriginalNameRef = useRef("");
+  const croppedPixelsRef = useRef<Area | null>(null);
 
   const industryOptions = useMemo(
     () => INDUSTRY_META.map(({ value, key }) => ({ value, label: tProfile(`industry.${key}`) })),
@@ -207,8 +252,27 @@ export default function EmployerOnboardingStepTwoPage() {
     }
   }, []);
 
+  const onCropComplete = useCallback((_area: Area, areaPixels: Area) => {
+    croppedPixelsRef.current = areaPixels;
+  }, []);
+
+  const closeCropModal = () => {
+    if (cropImageSrc) {
+      URL.revokeObjectURL(cropImageSrc);
+    }
+    setCropImageSrc(null);
+    setCropModalOpen(false);
+    setCrop({ x: 0, y: 0 });
+    setZoom(1);
+    croppedPixelsRef.current = null;
+    pendingOriginalNameRef.current = "";
+  };
+
   const handleLogoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
     if (!file) return;
 
     if (file.size > 5 * 1024 * 1024) {
@@ -216,14 +280,50 @@ export default function EmployerOnboardingStepTwoPage() {
       return;
     }
 
-    if (logoUrl.startsWith("blob:")) {
-      URL.revokeObjectURL(logoUrl);
-    }
-    setEmployerLogoFile(file);
+    pendingOriginalNameRef.current = file.name;
     const url = URL.createObjectURL(file);
-    setLogoUrl(url);
-    mergeEmployerDraft({ logoUrl: url });
-    toast.success(t("common.toastLogoOk"));
+    setCrop({ x: 0, y: 0 });
+    setZoom(1);
+    croppedPixelsRef.current = null;
+    setCropImageSrc(url);
+    setCropModalOpen(true);
+  };
+
+  const handleCropApply = async () => {
+    if (!cropImageSrc || cropApplying) return;
+    const pixels = croppedPixelsRef.current;
+    if (!pixels) {
+      toast.error(t("common.errorUnexpected"));
+      return;
+    }
+    setCropApplying(true);
+    try {
+      const blob = await imageUrlToCroppedJpegBlob(cropImageSrc, pixels);
+      const base =
+        pendingOriginalNameRef.current.replace(/\.[^.]+$/, "") || "logo";
+      const outFile = new File([blob], `${base}.jpg`, {
+        type: "image/jpeg",
+      });
+      if (logoUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(logoUrl);
+      }
+      URL.revokeObjectURL(cropImageSrc);
+      setEmployerLogoFile(outFile);
+      const nextUrl = URL.createObjectURL(outFile);
+      setLogoUrl(nextUrl);
+      mergeEmployerDraft({ logoUrl: nextUrl });
+      toast.success(t("common.toastLogoOk"));
+      setCropImageSrc(null);
+      setCropModalOpen(false);
+      setCrop({ x: 0, y: 0 });
+      setZoom(1);
+      croppedPixelsRef.current = null;
+      pendingOriginalNameRef.current = "";
+    } catch {
+      toast.error(t("common.toastLogoFail"));
+    } finally {
+      setCropApplying(false);
+    }
   };
 
   const handleComplete = async () => {
@@ -510,6 +610,75 @@ export default function EmployerOnboardingStepTwoPage() {
           </div>
         </aside>
       </div>
+
+      {cropModalOpen && cropImageSrc ? (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+          role="presentation"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) closeCropModal();
+          }}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl bg-white p-4 shadow-xl"
+            dir="rtl"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="employer-logo-crop-title"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <h2
+              id="employer-logo-crop-title"
+              className="text-base font-semibold text-slate-900"
+            >
+              {t("employerStep2.cropTitle")}
+            </h2>
+            <div className="relative mt-4 h-[min(55vh,300px)] w-full overflow-hidden rounded-xl bg-slate-900">
+              <Cropper
+                image={cropImageSrc}
+                crop={crop}
+                zoom={zoom}
+                aspect={1}
+                cropShape="round"
+                showGrid={false}
+                onCropChange={setCrop}
+                onZoomChange={setZoom}
+                onCropComplete={onCropComplete}
+              />
+            </div>
+            <label className="mt-4 flex items-center gap-3 text-sm text-slate-600">
+              <span className="shrink-0">{t("employerStep2.cropZoom")}</span>
+              <input
+                type="range"
+                min={1}
+                max={3}
+                step={0.02}
+                value={zoom}
+                onChange={(e) => setZoom(Number(e.target.value))}
+                className="h-2 w-full cursor-pointer accent-[#2146f5]"
+              />
+            </label>
+            <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={closeCropModal}
+                disabled={cropApplying}
+                className="inline-flex h-10 items-center justify-center rounded-full border border-slate-200 px-6 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {t("employerStep2.cropCancel")}
+              </button>
+              <button
+                type="button"
+                onClick={handleCropApply}
+                disabled={cropApplying}
+                className="inline-flex h-10 items-center justify-center rounded-full bg-[#2146f5] px-6 text-sm font-semibold text-white transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {cropApplying ? t("common.uploading") : t("employerStep2.cropApply")}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

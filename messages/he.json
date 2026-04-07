@@ -1161,17 +1161,17 @@
     },
     "step1": {
       "stepLabel": "שלב 1 - סוג חשבון",
-      "title": "בחרו את התפקיד שלכם",
-      "subtitle": "התפקיד שנבחר קובע את תהליך ההגדרה, פריסת המסך ולוגיקת ההתאמה בפלטפורמה.",
+      "title": "בחרו את סוג החשבון שלכם",
+      "subtitle": "בחירת סוג החשבון תקבע את תהליך ההרשמה שלכ.",
       "asideTitle": "הגדרת סוג חשבון",
       "asideBody": "מסלול מועמד: 4 שלבים\nמסלול מעסיק: 2 שלבים",
       "employerTitle": "מעסיק / מגייס",
-      "employerSubtitle": "גיוסו של אנשי מכירות בתהליך מובנה.",
+      "employerSubtitle": "גיוס סוכני מכירות בעזרת תהליך קל ומדויק.",
       "employerPoint1": "תהליך הגדרה בשני שלבים",
       "employerPoint2": "הגדרת 10 קריטריוני התאמה חובה לכל משרה",
       "employerPoint3": "נדרש מנוי לפני פרסום משרות",
       "candidateTitle": "מועמד (סוכן מכירות)",
-      "candidateSubtitle": "התאמה לתפקידי מכירות רלוונטיים.",
+      "candidateSubtitle": " מותאמות אישית.",
       "candidatePoint1": "תהליך הגדרה בארבעה שלבים",
       "candidatePoint2": "העדפות ושכר במסך אחד",
       "candidatePoint3": "הערכת מכירות מקצועית אופציונלית (חד-פעמית)"
@@ -1240,7 +1240,11 @@
       "companySize": "גודל חברה",
       "companyDescription": "תיאור החברה",
       "logoAlt": "לוגו חברה",
-      "logoPlaceholder": "לוגו"
+      "logoPlaceholder": "לוגו",
+      "cropTitle": "כוונון לוגו",
+      "cropZoom": "זום",
+      "cropApply": "החלה",
+      "cropCancel": "ביטול"
     },
     "activation": {
       "kicker": "הפעלת תשלום",

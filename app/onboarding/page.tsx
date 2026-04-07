@@ -59,18 +59,18 @@ export default function OnboardingStepOnePage() {
               alt={t("common.logoAlt")}
               width={120}
               height={40}
-              className="h-6 w-auto"
+              className="h-8 w-auto"
             />
           </div>
 
           <div className="onboarding-copy mx-auto mt-16 w-full max-w-[640px] text-center">
-            <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">
+            <p className="text-md font-medium uppercase tracking-[0.2em] text-slate-500">
               {t("step1.stepLabel")}
             </p>
-            <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">
+            <h1 className="mt-4 text-4xl font-semibold sm:text-5xl">
               {t("step1.title")}
             </h1>
-            <p className="mx-auto mt-4 max-w-[520px] text-sm leading-7 text-slate-600">
+            <p className="mx-auto mt-4 max-w-[520px] text-lg leading-7 text-slate-600">
               {t("step1.subtitle")}
             </p>
           </div>
@@ -96,16 +96,16 @@ export default function OnboardingStepOnePage() {
                     >
                       <config.Icon className="h-5 w-5" />
                     </span>
-                    <div className="text-left">
-                      <h2 className="text-lg font-semibold text-slate-900">
+                    <div className="text-right">
+                      <h2 className="text-xl font-semibold text-slate-900">
                         {config.title}
                       </h2>
-                      <p className="mt-1 text-sm text-slate-600">{config.subtitle}</p>
-                      <ul className="mt-3 space-y-1 text-xs text-slate-600">
+                      <p className="mt-1 text-md text-slate-600">{config.subtitle}</p>
+                      {/* <ul className="mt-3 space-y-1 text-sm text-slate-600">
                         {config.points.map((point, idx) => (
                           <li key={idx}>- {point}</li>
                         ))}
-                      </ul>
+                      </ul> */}
                     </div>
                   </div>
                 </button>
@@ -137,8 +137,8 @@ export default function OnboardingStepOnePage() {
 
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
             <div className="w-full space-y-2">
-              <p className="text-[26px] font-semibold">{t("step1.asideTitle")}</p>
-              <p className="text-base text-white/80 whitespace-pre-line">
+              <p className="text-[40px] font-semibold">{t("step1.asideTitle")}</p>
+              <p className="text-lg text-white/80 whitespace-pre-line">
                 {t("step1.asideBody")}
               </p>
             </div>

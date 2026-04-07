@@ -1166,12 +1166,12 @@
       "asideTitle": "Define account type",
       "asideBody": "Candidate flow: 4 steps\nEmployer flow: 2 steps",
       "employerTitle": "Employer / Recruiter",
-      "employerSubtitle": "Hire sales talent with a structured workflow.",
+      "employerSubtitle": "Recruit sales agents through an easy and accurate process.",
       "employerPoint1": "2-step onboarding flow",
       "employerPoint2": "Define 10 mandatory matching criteria per job",
       "employerPoint3": "Subscription is required before publishing jobs",
       "candidateTitle": "Candidate (Sales Agent)",
-      "candidateSubtitle": "Get matched with relevant sales opportunities.",
+      "candidateSubtitle": "Personalized relevant job opportunities.",
       "candidatePoint1": "4-step onboarding flow",
       "candidatePoint2": "Core preferences and salary captured in one step",
       "candidatePoint3": "Professional sales assessment is optional (one-time)"
@@ -1240,7 +1240,11 @@
       "companySize": "Company size",
       "companyDescription": "Company Description",
       "logoAlt": "Company logo",
-      "logoPlaceholder": "Logo"
+      "logoPlaceholder": "Logo",
+      "cropTitle": "Adjust logo",
+      "cropZoom": "Zoom",
+      "cropApply": "Apply",
+      "cropCancel": "Cancel"
     },
     "activation": {
       "kicker": "Payment activation",

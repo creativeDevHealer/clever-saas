@@ -224,7 +224,7 @@ export default function SignUpCard({
           </label>
 
           <div className="flex flex-col gap-2">
-            <label className="flex justify-start items-center gap-3 text-sm text-slate-500">
+            <label className="flex justify-start items-center gap-3 text-sm text-slate-500 cursor-pointer">
               <span>{t("termsLabel")}</span>
               <input
                 type="checkbox"
