@@ -1157,7 +1157,12 @@
       "errorSaveRole": "שמירת בחירת התפקיד נכשלה.",
       "errorNetworkRole": "שגיאת רשת בשמירת בחירת התפקיד.",
       "unauthorized": "לא מורשה",
-      "uploadFailedKind": "העלאת {kind} נכשלה."
+      "uploadFailedKind": "העלאת {kind} נכשלה.",
+      "cropAdjustImage": "כוונון תמונה",
+      "cropAdjustLogo": "כוונון לוגו",
+      "cropZoom": "זום",
+      "cropApply": "החלה",
+      "cropCancel": "ביטול"
     },
     "step1": {
       "stepLabel": "שלב 1 - סוג חשבון",
@@ -1171,7 +1176,7 @@
       "employerPoint2": "הגדרת 10 קריטריוני התאמה חובה לכל משרה",
       "employerPoint3": "נדרש מנוי לפני פרסום משרות",
       "candidateTitle": "מועמד (סוכן מכירות)",
-      "candidateSubtitle": " מותאמות אישית.",
+      "candidateSubtitle": "הצעות עבודה רלוונטיות מותאמות אישית.",
       "candidatePoint1": "תהליך הגדרה בארבעה שלבים",
       "candidatePoint2": "העדפות ושכר במסך אחד",
       "candidatePoint3": "הערכת מכירות מקצועית אופציונלית (חד-פעמית)"
@@ -1240,11 +1245,7 @@
       "companySize": "גודל חברה",
       "companyDescription": "תיאור החברה",
       "logoAlt": "לוגו חברה",
-      "logoPlaceholder": "לוגו",
-      "cropTitle": "כוונון לוגו",
-      "cropZoom": "זום",
-      "cropApply": "החלה",
-      "cropCancel": "ביטול"
+      "logoPlaceholder": "לוגו"
     },
     "activation": {
       "kicker": "הפעלת תשלום",

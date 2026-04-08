@@ -1157,7 +1157,12 @@
       "errorSaveRole": "Failed to save role selection.",
       "errorNetworkRole": "Unexpected network error while saving role selection.",
       "unauthorized": "Unauthorized",
-      "uploadFailedKind": "Failed to upload {kind}."
+      "uploadFailedKind": "Failed to upload {kind}.",
+      "cropAdjustImage": "Adjust image",
+      "cropAdjustLogo": "Adjust logo",
+      "cropZoom": "Zoom",
+      "cropApply": "Apply",
+      "cropCancel": "Cancel"
     },
     "step1": {
       "stepLabel": "Step 1 - Account Type",
@@ -1240,11 +1245,7 @@
       "companySize": "Company size",
       "companyDescription": "Company Description",
       "logoAlt": "Company logo",
-      "logoPlaceholder": "Logo",
-      "cropTitle": "Adjust logo",
-      "cropZoom": "Zoom",
-      "cropApply": "Apply",
-      "cropCancel": "Cancel"
+      "logoPlaceholder": "Logo"
     },
     "activation": {
       "kicker": "Payment activation",

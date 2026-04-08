@@ -2,12 +2,12 @@
 
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Check, ChevronDown, X } from "lucide-react";
-import Cropper, { Area } from "react-easy-crop";
 import { toast } from "sonner";
 
+import { ImageCropDialog } from "@/app/components/ImageCropDialog";
 import { useOnboardingFiles } from "@/app/onboarding/components/OnboardingFilesContext";
 import {
   buildEmployerOnboardingPatchBody,
@@ -21,43 +21,6 @@ import {
 } from "@/lib/onboarding-draft";
 
 const DROPDOWN_OPEN_UP_THRESHOLD = 250;
-
-async function imageUrlToCroppedJpegBlob(imageSrc: string, pixelCrop: Area): Promise<Blob> {
-  const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-    const img = document.createElement("img");
-    img.onload = () => resolve(img);
-    img.onerror = reject;
-    img.src = imageSrc;
-  });
-  const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    throw new Error("canvas");
-  }
-  canvas.width = pixelCrop.width;
-  canvas.height = pixelCrop.height;
-  ctx.drawImage(
-    image,
-    pixelCrop.x,
-    pixelCrop.y,
-    pixelCrop.width,
-    pixelCrop.height,
-    0,
-    0,
-    pixelCrop.width,
-    pixelCrop.height,
-  );
-  return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (blob) resolve(blob);
-        else reject(new Error("blob"));
-      },
-      "image/jpeg",
-      0.92,
-    );
-  });
-}
 
 const INDUSTRY_META = [
   { value: "Software Engineering", key: "softwareEngineering" },
@@ -208,11 +171,7 @@ export default function EmployerOnboardingStepTwoPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [cropModalOpen, setCropModalOpen] = useState(false);
   const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
-  const [crop, setCrop] = useState({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
-  const [cropApplying, setCropApplying] = useState(false);
   const pendingOriginalNameRef = useRef("");
-  const croppedPixelsRef = useRef<Area | null>(null);
 
   const industryOptions = useMemo(
     () => INDUSTRY_META.map(({ value, key }) => ({ value, label: tProfile(`industry.${key}`) })),
@@ -252,19 +211,12 @@ export default function EmployerOnboardingStepTwoPage() {
     }
   }, []);
 
-  const onCropComplete = useCallback((_area: Area, areaPixels: Area) => {
-    croppedPixelsRef.current = areaPixels;
-  }, []);
-
   const closeCropModal = () => {
     if (cropImageSrc) {
       URL.revokeObjectURL(cropImageSrc);
     }
     setCropImageSrc(null);
     setCropModalOpen(false);
-    setCrop({ x: 0, y: 0 });
-    setZoom(1);
-    croppedPixelsRef.current = null;
     pendingOriginalNameRef.current = "";
   };
 
@@ -282,48 +234,19 @@ export default function EmployerOnboardingStepTwoPage() {
 
     pendingOriginalNameRef.current = file.name;
     const url = URL.createObjectURL(file);
-    setCrop({ x: 0, y: 0 });
-    setZoom(1);
-    croppedPixelsRef.current = null;
     setCropImageSrc(url);
     setCropModalOpen(true);
   };
 
-  const handleCropApply = async () => {
-    if (!cropImageSrc || cropApplying) return;
-    const pixels = croppedPixelsRef.current;
-    if (!pixels) {
-      toast.error(t("common.errorUnexpected"));
-      return;
+  const handleCropConfirm = async (outFile: File) => {
+    if (logoUrl.startsWith("blob:")) {
+      URL.revokeObjectURL(logoUrl);
     }
-    setCropApplying(true);
-    try {
-      const blob = await imageUrlToCroppedJpegBlob(cropImageSrc, pixels);
-      const base =
-        pendingOriginalNameRef.current.replace(/\.[^.]+$/, "") || "logo";
-      const outFile = new File([blob], `${base}.jpg`, {
-        type: "image/jpeg",
-      });
-      if (logoUrl.startsWith("blob:")) {
-        URL.revokeObjectURL(logoUrl);
-      }
-      URL.revokeObjectURL(cropImageSrc);
-      setEmployerLogoFile(outFile);
-      const nextUrl = URL.createObjectURL(outFile);
-      setLogoUrl(nextUrl);
-      mergeEmployerDraft({ logoUrl: nextUrl });
-      toast.success(t("common.toastLogoOk"));
-      setCropImageSrc(null);
-      setCropModalOpen(false);
-      setCrop({ x: 0, y: 0 });
-      setZoom(1);
-      croppedPixelsRef.current = null;
-      pendingOriginalNameRef.current = "";
-    } catch {
-      toast.error(t("common.toastLogoFail"));
-    } finally {
-      setCropApplying(false);
-    }
+    setEmployerLogoFile(outFile);
+    const nextUrl = URL.createObjectURL(outFile);
+    setLogoUrl(nextUrl);
+    mergeEmployerDraft({ logoUrl: nextUrl });
+    toast.success(t("common.toastLogoOk"));
   };
 
   const handleComplete = async () => {
@@ -421,7 +344,7 @@ export default function EmployerOnboardingStepTwoPage() {
               alt={t("common.logoAlt")}
               width={120}
               height={40}
-              className="h-6 w-auto"
+              className="h-8 w-auto"
             />
           </div>
 
@@ -444,7 +367,7 @@ export default function EmployerOnboardingStepTwoPage() {
             <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">
               {t("employerStep2.title")}
             </h1>
-            <p className="mt-3 text-sm leading-7 text-slate-600">
+            <p className="mt-3 text-lg leading-7 text-slate-600">
               {t("employerStep2.subtitle")}
             </p>
           </div>
@@ -457,12 +380,12 @@ export default function EmployerOnboardingStepTwoPage() {
 
           <div className="mx-auto mt-8 grid w-full max-w-[760px] gap-6">
             <div className="onboarding-form-card rounded-2xl border border-slate-200 bg-white p-6">
-              <h2 className="text-base font-semibold text-slate-900">{t("employerStep2.companyDetails")}</h2>
+              <h2 className="text-lg font-semibold text-slate-900">{t("employerStep2.companyDetails")}</h2>
 
               <div className="mt-4 flex flex-col items-start gap-6">
                 <div className="flex w-full justify-center">
                   <div className="mt-4 flex flex-col items-center">
-                    <span className="text-sm font-medium text-slate-700">{t("employerStep2.companyLogo")}</span>
+                    <span className="text-md font-medium text-slate-700">{t("employerStep2.companyLogo")}</span>
                     <div className="relative group h-24 w-24">
                       <input
                         ref={fileInputRef}
@@ -517,7 +440,7 @@ export default function EmployerOnboardingStepTwoPage() {
                 </div>
 
                 <div className="grid w-full gap-4 sm:grid-cols-2">
-                  <label className="text-sm font-medium text-slate-700">
+                  <label className="text-md font-medium text-slate-700">
                     {t("employerStep2.companyName")}
                     <input
                       value={companyName}
@@ -525,7 +448,7 @@ export default function EmployerOnboardingStepTwoPage() {
                       className="mt-2 h-11 w-full rounded-xl bg-[#EFF3F8] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                     />
                   </label>
-                  <label className="text-sm font-medium text-slate-700">
+                  <label className="text-md font-medium text-slate-700">
                     {t("employerStep2.website")}
                     <input
                       value={website}
@@ -534,7 +457,7 @@ export default function EmployerOnboardingStepTwoPage() {
                       placeholder={tProfile("placeholderWebsite")}
                     />
                   </label>
-                  <label className="text-sm font-medium text-slate-700">
+                  <label className="text-md font-medium text-slate-700">
                     {t("employerStep2.industry")}
                     <AnimatedSelect
                       value={industry}
@@ -544,7 +467,7 @@ export default function EmployerOnboardingStepTwoPage() {
                       aria-label={tProfile("ariaIndustry")}
                     />
                   </label>
-                  <label className="text-sm font-medium text-slate-700">
+                  <label className="text-md font-medium text-slate-700">
                     {t("employerStep2.companySize")}
                     <AnimatedSelect
                       value={companySize}
@@ -556,7 +479,7 @@ export default function EmployerOnboardingStepTwoPage() {
                   </label>
                 </div>
                 <label className="block w-full text-sm font-medium text-slate-700">
-                  <span className="text-sm font-medium text-slate-700 mt-0.5">{t("employerStep2.companyDescription")}</span>
+                  <span className="text-md font-medium text-slate-700 mt-0.5">{t("employerStep2.companyDescription")}</span>
                   <textarea
                     value={companyDescription}
                     onChange={(e) => setCompanyDescription(e.target.value)}
@@ -602,8 +525,8 @@ export default function EmployerOnboardingStepTwoPage() {
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
             <div className="w-full space-y-2">
-              <p className="text-[26px] font-semibold">{t("employerStep2.asideTitle")}</p>
-              <p className="text-sm text-white/80">
+              <p className="text-[40px] font-semibold">{t("employerStep2.asideTitle")}</p>
+              <p className="text-lg text-white/80">
                 {t("employerStep2.asideBody")}
               </p>
             </div>
@@ -611,74 +534,20 @@ export default function EmployerOnboardingStepTwoPage() {
         </aside>
       </div>
 
-      {cropModalOpen && cropImageSrc ? (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) closeCropModal();
-          }}
-        >
-          <div
-            className="w-full max-w-lg rounded-2xl bg-white p-4 shadow-xl"
-            dir="rtl"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="employer-logo-crop-title"
-            onMouseDown={(e) => e.stopPropagation()}
-          >
-            <h2
-              id="employer-logo-crop-title"
-              className="text-base font-semibold text-slate-900"
-            >
-              {t("employerStep2.cropTitle")}
-            </h2>
-            <div className="relative mt-4 h-[min(55vh,300px)] w-full overflow-hidden rounded-xl bg-slate-900">
-              <Cropper
-                image={cropImageSrc}
-                crop={crop}
-                zoom={zoom}
-                aspect={1}
-                cropShape="round"
-                showGrid={false}
-                onCropChange={setCrop}
-                onZoomChange={setZoom}
-                onCropComplete={onCropComplete}
-              />
-            </div>
-            <label className="mt-4 flex items-center gap-3 text-sm text-slate-600">
-              <span className="shrink-0">{t("employerStep2.cropZoom")}</span>
-              <input
-                type="range"
-                min={1}
-                max={3}
-                step={0.02}
-                value={zoom}
-                onChange={(e) => setZoom(Number(e.target.value))}
-                className="h-2 w-full cursor-pointer accent-[#2146f5]"
-              />
-            </label>
-            <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={closeCropModal}
-                disabled={cropApplying}
-                className="inline-flex h-10 items-center justify-center rounded-full border border-slate-200 px-6 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {t("employerStep2.cropCancel")}
-              </button>
-              <button
-                type="button"
-                onClick={handleCropApply}
-                disabled={cropApplying}
-                className="inline-flex h-10 items-center justify-center rounded-full bg-[#2146f5] px-6 text-sm font-semibold text-white transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
-              >
-                {cropApplying ? t("common.uploading") : t("employerStep2.cropApply")}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <ImageCropDialog
+        open={cropModalOpen}
+        imageSrc={cropImageSrc}
+        sourceFileName={pendingOriginalNameRef.current}
+        onDismiss={closeCropModal}
+        onConfirm={handleCropConfirm}
+        title={t("common.cropAdjustLogo")}
+        zoomLabel={t("common.cropZoom")}
+        applyLabel={t("common.cropApply")}
+        cancelLabel={t("common.cropCancel")}
+        uploadingLabel={t("common.uploading")}
+        dir="rtl"
+        titleId="employer-logo-crop-title"
+      />
     </div>
   );
 }

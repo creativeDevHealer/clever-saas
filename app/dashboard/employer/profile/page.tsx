@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { ImageCropDialog } from "@/app/components/ImageCropDialog";
 import { ProfileSelect } from "@/app/components/ProfileSelect";
 import { EmployerProfileSkeleton } from "@/app/components/ProfilePageSkeleton";
 import EmployerDashboardShell from "../components/EmployerDashboardShell";
@@ -48,6 +49,7 @@ const EMPLOYER_PROFILE_CHECKLIST_EXPANDED_KEY = "clever-employer-profile-checkli
 
 export default function EmployerProfilePage() {
   const t = useTranslations("employerProfile");
+  const tOnb = useTranslations("onboarding.common");
   const locale = useLocale();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -78,6 +80,9 @@ export default function EmployerProfilePage() {
   const [subscriptionActive, setSubscriptionActive] = useState(false);
   const [profileChecklistExpanded, setProfileChecklistExpanded] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [cropModalOpen, setCropModalOpen] = useState(false);
+  const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
+  const pendingCropNameRef = useRef("");
   const companyRegistrationFileInputRef = useRef<HTMLInputElement>(null);
   const initialSnapshotRef = useRef<{
     companyName: string;
@@ -205,8 +210,20 @@ export default function EmployerProfilePage() {
     return () => { active = false; };
   }, [t]);
 
-  const handleLogoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const closeLogoCropModal = () => {
+    if (cropImageSrc) {
+      URL.revokeObjectURL(cropImageSrc);
+    }
+    setCropImageSrc(null);
+    setCropModalOpen(false);
+    pendingCropNameRef.current = "";
+  };
+
+  const handleLogoFileChosen = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
     if (!file) return;
 
     if (file.size > 5 * 1024 * 1024) {
@@ -214,6 +231,12 @@ export default function EmployerProfilePage() {
       return;
     }
 
+    pendingCropNameRef.current = file.name;
+    setCropImageSrc(URL.createObjectURL(file));
+    setCropModalOpen(true);
+  };
+
+  const uploadLogoFile = async (file: File) => {
     setUploadingLogo(true);
     try {
       const formData = new FormData();
@@ -234,9 +257,14 @@ export default function EmployerProfilePage() {
       toast.success(t("toastLogoUploadOk"));
     } catch {
       toast.error(t("toastLogoUploadFail"));
+      throw new Error("upload");
     } finally {
       setUploadingLogo(false);
     }
+  };
+
+  const handleCropConfirmLogo = async (file: File) => {
+    await uploadLogoFile(file);
   };
 
   const handleCompanyRegistrationFileSelection = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -514,7 +542,7 @@ export default function EmployerProfilePage() {
                 type="file"
                 accept="image/*"
                 className="hidden"
-                onChange={handleLogoUpload}
+                onChange={handleLogoFileChosen}
               />
               <div className="h-24 w-24 overflow-hidden rounded-full border-2 border-slate-200 bg-gradient-to-br from-slate-100 to-slate-200">
                 {uploadingLogo ? (
@@ -889,6 +917,21 @@ export default function EmployerProfilePage() {
           </button>
         </div>
       </div>
+
+      <ImageCropDialog
+        open={cropModalOpen}
+        imageSrc={cropImageSrc}
+        sourceFileName={pendingCropNameRef.current}
+        onDismiss={closeLogoCropModal}
+        onConfirm={handleCropConfirmLogo}
+        title={tOnb("cropAdjustLogo")}
+        zoomLabel={tOnb("cropZoom")}
+        applyLabel={tOnb("cropApply")}
+        cancelLabel={tOnb("cropCancel")}
+        uploadingLabel={tOnb("uploading")}
+        dir="rtl"
+        titleId="employer-profile-logo-crop-title"
+      />
     </EmployerDashboardShell>
   );
 }

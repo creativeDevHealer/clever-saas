@@ -3,16 +3,17 @@
 import { AlertCircle, Camera, X } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { ImageCropDialog } from "@/app/components/ImageCropDialog";
+import { useOnboardingFiles } from "@/app/onboarding/components/OnboardingFilesContext";
 import {
   mergeCandidateDraft,
   readCandidateDraft,
   readSignupDraft,
 } from "@/lib/onboarding-draft";
-import { useOnboardingFiles } from "@/app/onboarding/components/OnboardingFilesContext";
 
 function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -39,6 +40,9 @@ export default function CandidateOnboardingStepTwoPage() {
   const [email, setEmail] = useState("");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [cropModalOpen, setCropModalOpen] = useState(false);
+  const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
+  const pendingOriginalNameRef = useRef("");
 
   useEffect(() => {
     const draft = readCandidateDraft();
@@ -65,8 +69,20 @@ export default function CandidateOnboardingStepTwoPage() {
     }
   }, []);
 
+  const closeCropModal = () => {
+    if (cropImageSrc) {
+      URL.revokeObjectURL(cropImageSrc);
+    }
+    setCropImageSrc(null);
+    setCropModalOpen(false);
+    pendingOriginalNameRef.current = "";
+  };
+
   const handlePhotoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
     if (!file) return;
 
     if (file.size > 5 * 1024 * 1024) {
@@ -74,13 +90,20 @@ export default function CandidateOnboardingStepTwoPage() {
       return;
     }
 
+    pendingOriginalNameRef.current = file.name;
+    const url = URL.createObjectURL(file);
+    setCropImageSrc(url);
+    setCropModalOpen(true);
+  };
+
+  const handleCropConfirm = async (outFile: File) => {
     if (profilePictureUrl.startsWith("blob:")) {
       URL.revokeObjectURL(profilePictureUrl);
     }
-    setCandidateProfilePictureFile(file);
-    const url = URL.createObjectURL(file);
-    setProfilePictureUrl(url);
-    mergeCandidateDraft({ profilePictureUrl: url });
+    setCandidateProfilePictureFile(outFile);
+    const nextUrl = URL.createObjectURL(outFile);
+    setProfilePictureUrl(nextUrl);
+    mergeCandidateDraft({ profilePictureUrl: nextUrl });
     toast.success(t("common.toastPhotoOk"));
   };
 
@@ -326,6 +349,21 @@ export default function CandidateOnboardingStepTwoPage() {
           </div>
         </aside>
       </div>
+
+      <ImageCropDialog
+        open={cropModalOpen}
+        imageSrc={cropImageSrc}
+        sourceFileName={pendingOriginalNameRef.current}
+        onDismiss={closeCropModal}
+        onConfirm={handleCropConfirm}
+        title={t("common.cropAdjustImage")}
+        zoomLabel={t("common.cropZoom")}
+        applyLabel={t("common.cropApply")}
+        cancelLabel={t("common.cropCancel")}
+        uploadingLabel={t("common.uploading")}
+        dir="rtl"
+        titleId="candidate-onboarding-photo-crop-title"
+      />
     </div>
   );
 }

@@ -25,6 +25,7 @@ import { MonthYearPicker } from "@/app/components/MonthYearPicker";
 import { MultiSelect } from "@/app/components/MultiSelect";
 import { ProfileSelect } from "@/app/components/ProfileSelect";
 import { EmploymentHistoryTableHead, EmploymentHistoryTableRow } from "@/app/components/EmploymentHistoryTable";
+import { ImageCropDialog } from "@/app/components/ImageCropDialog";
 import { CandidateProfileSkeleton } from "@/app/components/ProfilePageSkeleton";
 import SalesAssessmentScoresBreakdown from "@/app/components/SalesAssessmentScoresBreakdown";
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
@@ -255,6 +256,7 @@ const PROFILE_CHECKLIST_EXPANDED_KEY = "clever-candidate-profile-checklist-expan
 export default function CandidateProfilePage() {
   const router = useRouter();
   const t = useTranslations("candidateProfile");
+  const tOnb = useTranslations("onboarding.common");
   const employmentHistoryValidationSchema = useMemo(() => buildEmploymentHistoryValidationSchema(t), [t]);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -295,6 +297,9 @@ export default function CandidateProfilePage() {
   const [profilePictureUrl, setProfilePictureUrl] = useState("");
   const [profileChecklistExpanded, setProfileChecklistExpanded] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [cropModalOpen, setCropModalOpen] = useState(false);
+  const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
+  const pendingCropNameRef = useRef("");
   const initialHistoryIdsRef = useRef<Set<string>>(new Set());
   const initialSnapshotRef = useRef<string | null>(null);
   const hasSetInitialSnapshotRef = useRef(false);
@@ -904,13 +909,31 @@ export default function CandidateProfilePage() {
     }
   };
 
-  const handleProfilePictureUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const closePhotoCropModal = () => {
+    if (cropImageSrc) {
+      URL.revokeObjectURL(cropImageSrc);
+    }
+    setCropImageSrc(null);
+    setCropModalOpen(false);
+    pendingCropNameRef.current = "";
+  };
+
+  const handleProfilePictureFileChosen = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
       toast.error(t("toastFileSize"));
       return;
     }
+    pendingCropNameRef.current = file.name;
+    setCropImageSrc(URL.createObjectURL(file));
+    setCropModalOpen(true);
+  };
+
+  const uploadProfilePictureFile = async (file: File) => {
     setUploadingPhoto(true);
     try {
       const formData = new FormData();
@@ -928,9 +951,14 @@ export default function CandidateProfilePage() {
       toast.success(t("toastPhotoOk"));
     } catch {
       toast.error(t("toastUploadFail"));
+      throw new Error("upload");
     } finally {
       setUploadingPhoto(false);
     }
+  };
+
+  const handleCropConfirmProfilePhoto = async (file: File) => {
+    await uploadProfilePictureFile(file);
   };
 
   if (loading) {
@@ -965,7 +993,7 @@ export default function CandidateProfilePage() {
                 type="file"
                 accept="image/*"
                 className="hidden"
-                onChange={handleProfilePictureUpload}
+                onChange={handleProfilePictureFileChosen}
               />
               <div className="h-24 w-24 overflow-hidden rounded-full border-2 border-slate-200 bg-gradient-to-br from-slate-100 to-slate-200">
                 {uploadingPhoto ? (
@@ -1806,6 +1834,21 @@ export default function CandidateProfilePage() {
           </button>
         </div>
       </div>
+
+      <ImageCropDialog
+        open={cropModalOpen}
+        imageSrc={cropImageSrc}
+        sourceFileName={pendingCropNameRef.current}
+        onDismiss={closePhotoCropModal}
+        onConfirm={handleCropConfirmProfilePhoto}
+        title={tOnb("cropAdjustImage")}
+        zoomLabel={tOnb("cropZoom")}
+        applyLabel={tOnb("cropApply")}
+        cancelLabel={tOnb("cropCancel")}
+        uploadingLabel={tOnb("uploading")}
+        dir="rtl"
+        titleId="candidate-profile-photo-crop-title"
+      />
     </CandidateDashboardShell>
   );
 }
