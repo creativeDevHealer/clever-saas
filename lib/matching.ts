@@ -17,7 +17,7 @@ export function getMatchThreshold() {
   if (!raw) return MATCH_THRESHOLD_DEFAULT;
   const parsed = Number(raw);
   if (!Number.isFinite(parsed)) return MATCH_THRESHOLD_DEFAULT;
-  return Math.max(0, Math.min(100, Math.round(parsed)));
+  return Math.max(MATCH_THRESHOLD_DEFAULT, Math.min(100, Math.round(parsed)));
 }
 
 function normalizeValue(value: string | null | undefined) {
@@ -90,13 +90,6 @@ const LANGUAGE_PENALTIES: Record<string, number> = {
   other: -100,
 };
 
-function penaltyForMissingLeadOrigin(option: string): number {
-  const p = LEAD_ORIGIN_PENALTIES[option];
-  if (p === undefined) return -100;
-  if (p === 0) return -100;
-  return p;
-}
-
 function deductLeadOrigin(candidate: string | null | undefined, job: string | null | undefined) {
   const jobReqs = normalizeList(job);
   if (!jobReqs.length) return 0;
@@ -104,7 +97,7 @@ function deductLeadOrigin(candidate: string | null | undefined, job: string | nu
   if (!candidateVals.length) return -100;
   const missing = jobReqs.filter((j) => !candidateVals.includes(j));
   if (!missing.length) return 0;
-  return missing.reduce((sum, m) => sum + penaltyForMissingLeadOrigin(m), 0);
+  return missing.reduce((sum, m) => sum + (LEAD_ORIGIN_PENALTIES[m] ?? -100), 0);
 }
 
 function deductProspectType(candidate: string | null | undefined, job: string | null | undefined) {
@@ -140,7 +133,7 @@ function deductEmploymentType(candidate: string | null | undefined, job: string 
   if (!left) return -100;
   if (left === "flexible" || right === "flexible") return 0;
   if (left === right) return 0;
-  return EMPLOYMENT_TYPE_PENALTIES[left] ?? -100;
+  return EMPLOYMENT_TYPE_PENALTIES[right] ?? -100;
 }
 
 function deductEmploymentScope(candidate: string | null | undefined, job: string | null | undefined) {
@@ -151,8 +144,7 @@ function deductEmploymentScope(candidate: string | null | undefined, job: string
   if (left.includes("flexible") || right.includes("flexible")) return 0;
   const overlap = left.filter((x) => right.includes(x));
   if (overlap.length) return 0;
-  const penalties = left.map((v) => EMPLOYMENT_SCOPE_PENALTIES[v] ?? -67);
-  return Math.min(...penalties);
+  return right.reduce((sum, req) => sum + (EMPLOYMENT_SCOPE_PENALTIES[req] ?? -67), 0);
 }
 
 function deductActivityChannels(candidate: string | null | undefined, job: string | null | undefined) {
@@ -178,7 +170,7 @@ function deductLanguages(candidate: string | null | undefined, job: string | nul
 function deductBaseSalary(candidateMin: number | null | undefined, employerOffer: number | null | undefined) {
   if (candidateMin == null || employerOffer == null) return 0;
   if (candidateMin <= 0) return 0;
-  if (employerOffer >= candidateMin) return 0;
+  if (employerOffer >= candidateMin * 0.8) return 0;
   return -100;
 }
 
@@ -188,7 +180,7 @@ function deductAverageSalary(
 ) {
   if (candidateMin == null || employerAvg == null) return 0;
   if (candidateMin <= 0) return 0;
-  if (employerAvg >= candidateMin) return 0;
+  if (employerAvg >= candidateMin * 0.8) return 0;
   return -100;
 }
 
@@ -223,9 +215,10 @@ function deductExperience(candidateBracket: string | null | undefined, jobRequir
     if (o != null) jobMinOrder = Math.max(jobMinOrder, o);
   }
   if (candidateOrder >= jobMinOrder) return 0;
-  const gap = jobMinOrder - candidateOrder;
-  if (gap <= 1) return -27;
-  if (gap === 2) return -48;
+  if (jobMinOrder <= 0) return 0;
+  if (jobMinOrder === 1) return -48;
+  if (jobMinOrder === 2) return -27;
+  if (jobMinOrder === 3) return -34;
   return -53;
 }
 
