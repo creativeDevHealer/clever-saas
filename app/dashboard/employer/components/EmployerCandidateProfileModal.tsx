@@ -3,13 +3,34 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Award, Loader2, MessageSquare, Undo2, UserX, X } from "lucide-react";
+import {
+  Activity,
+  Award,
+  BrainCircuit,
+  ClipboardCheck,
+  ExternalLink,
+  FileText,
+  Handshake,
+  Heart,
+  Loader2,
+  Megaphone,
+  MessageSquare,
+  ShieldCheck,
+  Undo2,
+  UserX,
+  X,
+  Zap,
+} from "lucide-react";
 import { toast } from "sonner";
 import { EmploymentHistoryTableHead, EmploymentHistoryTableRow } from "@/app/components/EmploymentHistoryTable";
 import { isPrivacyMaskString } from "@/lib/employer-candidate-privacy";
 import type { EmploymentHistoryDisplayEntry } from "@/lib/employment-history-display";
 import { parseMultiSelect } from "@/lib/matching-criteria";
 import { translateCriterionList, translateCriterionValue } from "@/lib/matching-criteria-labels";
+import {
+  PROFESSIONAL_SALES_MODEL_KEYS,
+  PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
+} from "@/lib/static-professional-sales-assessment";
 import EmployerMessageComposerModal from "./EmployerMessageComposerModal";
 import EmployerRejectCandidateModal from "./EmployerRejectCandidateModal";
 
@@ -23,10 +44,46 @@ function field(label: string, value: string | number | null | undefined, opts?: 
   if (value == null || value === "") return null;
   return (
     <div>
-      <p className="text-xs font-medium text-slate-500">{label}</p>
+      <p className="text-sm font-medium text-slate-500">{label}</p>
       <p className={`mt-1 text-sm text-slate-700 ${opts?.preWrap ? "whitespace-pre-wrap" : ""}`}>{String(value)}</p>
     </div>
   );
+}
+
+function fileNameFromUrl(url: string | null | undefined) {
+  if (!url) return "";
+  try {
+    const pathname = new URL(url).pathname;
+    const raw = pathname.split("/").pop() ?? "";
+    return decodeURIComponent(raw);
+  } catch {
+    return "";
+  }
+}
+
+function getAssessmentSkillIcon(key: (typeof PROFESSIONAL_SALES_MODEL_KEYS)[number]) {
+  switch (key) {
+    case "confidenceScore":
+      return <Megaphone className="h-3.5 w-3.5" aria-hidden />;
+    case "objectionHandlingScore":
+      return <ShieldCheck className="h-3.5 w-3.5" aria-hidden />;
+    case "proactivityScore":
+      return <Zap className="h-3.5 w-3.5" aria-hidden />;
+    case "resilienceScore":
+      return <Activity className="h-3.5 w-3.5" aria-hidden />;
+    case "communicationScore":
+      return <MessageSquare className="h-3.5 w-3.5" aria-hidden />;
+    case "processDisciplineScore":
+      return <ClipboardCheck className="h-3.5 w-3.5" aria-hidden />;
+    case "learningAgilityScore":
+      return <BrainCircuit className="h-3.5 w-3.5" aria-hidden />;
+    case "empathyScore":
+      return <Heart className="h-3.5 w-3.5" aria-hidden />;
+    case "assertivenessScore":
+      return <Handshake className="h-3.5 w-3.5" aria-hidden />;
+    default:
+      return <Award className="h-3.5 w-3.5" aria-hidden />;
+  }
 }
 
 export function CandidateProfileModalContent({
@@ -37,6 +94,7 @@ export function CandidateProfileModalContent({
   actions?: React.ReactNode;
 }) {
   const t = useTranslations("employerCandidateProfileModal");
+  const tAssessment = useTranslations("assessmentBreakdown");
   const tm = useTranslations("matchingCriteria");
   const locale = useLocale();
   const numberLocale = locale === "he" ? "he-IL" : "en-US";
@@ -63,7 +121,6 @@ export function CandidateProfileModalContent({
     translateCriterionValue(tm, "availability", String(raw ?? "").trim()) || raw || "";
 
   const fullName = candidate.fullName as string | undefined;
-  const lastName = candidate.lastName as string | null | undefined;
   const email = candidate.email as string | null | undefined;
   const phone = candidate.phone as string | null | undefined;
   const agentType = candidate.agentType as string | null | undefined;
@@ -85,6 +142,35 @@ export function CandidateProfileModalContent({
   const professionalSalesBlueBadge = Boolean(candidate.professionalSalesBlueBadge);
   const resumeUrl = candidate.resumeUrl as string | null | undefined;
   const coverLetterUrl = candidate.coverLetterUrl as string | null | undefined;
+  const otherFileUrl = candidate.otherFileUrl as string | null | undefined;
+  const about = candidate.about as string | null | undefined;
+  const achievements = candidate.achievements as string | null | undefined;
+  const assessmentStatus = candidate.assessmentStatus as "NOT_STARTED" | "PASSED" | "FAILED" | null | undefined;
+  const assessment = candidate.assessment as
+    | {
+      confidenceScore?: number | null;
+      objectionHandlingScore?: number | null;
+      proactivityScore?: number | null;
+      resilienceScore?: number | null;
+      communicationScore?: number | null;
+      processDisciplineScore?: number | null;
+      learningAgilityScore?: number | null;
+      empathyScore?: number | null;
+      assertivenessScore?: number | null;
+    }
+    | null
+    | undefined;
+  const assessmentScores = PROFESSIONAL_SALES_MODEL_KEYS
+    .map((key) => assessment?.[key])
+    .filter((value): value is number => typeof value === "number");
+  const assessmentAverage =
+    assessmentScores.length > 0
+      ? Math.round(assessmentScores.reduce((sum, value) => sum + value, 0) / assessmentScores.length)
+      : null;
+  const assessmentBreakdownItems = PROFESSIONAL_SALES_MODEL_KEYS
+    .map((key) => ({ key, value: assessment?.[key] }))
+    .filter((item): item is { key: (typeof PROFESSIONAL_SALES_MODEL_KEYS)[number]; value: number } => typeof item.value === "number");
+  const assessmentPassed = assessmentAverage != null && assessmentAverage >= PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT;
 
   return (
     <div className="space-y-5" dir="rtl">
@@ -130,7 +216,7 @@ export function CandidateProfileModalContent({
           {field(t("email"), email)}
           {phone ? (
             <div>
-              <p className="text-xs font-medium text-slate-500">{t("phone")}</p>
+              <p className="text-sm font-medium text-slate-500">{t("phone")}</p>
               <p
                 className={`mt-1 text-sm ${isPrivacyMaskString(phone) ? "text-slate-600" : "text-slate-700"}`}
               >
@@ -177,7 +263,7 @@ export function CandidateProfileModalContent({
             {field(t("program"), educationProgram)}
             {(educationStartYear != null || educationEndYear != null) && (
               <div>
-                <p className="text-xs font-medium text-slate-500">{t("years")}</p>
+                <p className="text-sm font-medium text-slate-500">{t("years")}</p>
                 <p className="mt-1 text-sm text-slate-700">
                   {educationStartYear ?? t("yearUnknown")} – {educationEndYear ?? t("present")}
                 </p>
@@ -209,20 +295,118 @@ export function CandidateProfileModalContent({
         </div>
       )}
 
-      {(resumeUrl || coverLetterUrl) && (
+      {(about || achievements || resumeUrl || coverLetterUrl || otherFileUrl || assessmentAverage != null) && (
+        <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-slate-50/60 p-4">
+          <h3 className="text-sm font-semibold text-slate-900 mb-3">{t("professionalProfile")}</h3>
+          <div className="space-y-4">
+            {(about || achievements) && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {field(t("about"), about, { preWrap: true })}
+                {field(t("achievements"), achievements, { preWrap: true })}
+              </div>
+            )}
+
+            <div className="rounded-xl border border-slate-200 bg-white p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-slate-500">{t("assessment")}</p>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${assessmentStatus === "PASSED"
+                    ? "bg-emerald-100 text-emerald-700"
+                    : assessmentStatus === "FAILED"
+                      ? "bg-rose-100 text-rose-700"
+                      : "bg-slate-100 text-slate-600"
+                    }`}
+                >
+                  {assessmentStatus === "PASSED"
+                    ? t("assessmentPassed")
+                    : assessmentStatus === "FAILED"
+                      ? t("assessmentFailed")
+                      : t("assessmentNotStarted")}
+                </span>
+              </div>
+              {assessmentAverage != null ? (
+                <div className="space-y-3">
+                  <div
+                    className={`rounded-xl border px-3 py-2 ${assessmentPassed
+                      ? "border-emerald-200 bg-emerald-50"
+                      : "border-amber-200 bg-amber-50"
+                      }`}
+                  >
+                    <p className="text-xs font-semibold text-slate-700">
+                      {tAssessment("overallResultTitle")}
+                    </p>
+                    <p className="mt-1 text-sm font-semibold text-slate-900">
+                      {assessmentPassed
+                        ? tAssessment("resultLinePassed", {
+                          avg: assessmentAverage,
+                          threshold: PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
+                        })
+                        : tAssessment("resultLineFailed", {
+                          avg: assessmentAverage,
+                          threshold: PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
+                        })}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-600">
+                      {tAssessment("instruction", { percent: PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT })}
+                    </p>
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {assessmentBreakdownItems.map((item) => (
+                      <div
+                        key={item.key}
+                        className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#2146f5]/10 text-[#2146f5]">
+                            {getAssessmentSkillIcon(item.key)}
+                          </span>
+                          <p className="text-sm font-medium text-slate-700">
+                            {tAssessment(`dimensions.${item.key}`)}
+                          </p>
+                        </div>
+                        <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm font-semibold text-slate-800">
+                          {item.value}%
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm text-slate-500">{t("assessmentUnavailable")}</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {(resumeUrl || coverLetterUrl || otherFileUrl) && (
         <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
           <h3 className="text-sm font-semibold text-slate-900 mb-3">{t("attachments")}</h3>
-          <div className="flex flex-wrap gap-2">
-            {resumeUrl ? (
-              <a href={resumeUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-[#2146f5] hover:underline">
-                {t("resume")}
-              </a>
-            ) : null}
-            {coverLetterUrl ? (
-              <a href={coverLetterUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-[#2146f5] hover:underline">
-                {t("coverLetter")}
-              </a>
-            ) : null}
+          <div className="grid gap-2">
+            {[
+              { key: "resume", label: t("resume"), url: resumeUrl },
+              { key: "cover", label: t("coverLetter"), url: coverLetterUrl },
+              { key: "other", label: t("otherFile"), url: otherFileUrl },
+            ]
+              .filter((item) => Boolean(item.url))
+              .map((item) => (
+                <a
+                  key={item.key}
+                  href={item.url as string}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 hover:border-[#2146f5]/40"
+                >
+                  <span className="flex min-w-0 items-center gap-2 text-sm text-slate-700">
+                    <FileText className="h-4 w-4 shrink-0 text-[#2146f5]" />
+                    <span className="truncate">
+                      {item.label}
+                      {fileNameFromUrl(item.url) ? ` - ${fileNameFromUrl(item.url)}` : ""}
+                    </span>
+                  </span>
+                  <ExternalLink className="h-4 w-4 shrink-0 text-slate-500" />
+                </a>
+              ))}
           </div>
         </div>
       )}

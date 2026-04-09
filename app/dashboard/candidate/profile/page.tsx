@@ -14,6 +14,7 @@ import {
   Circle,
   ExternalLink,
   FileText,
+  Upload,
   ListChecks,
   Loader2,
   FileEdit,
@@ -79,6 +80,8 @@ type HistoryEntry = {
   salesInteractionFormat: string;
   roleTitle: string;
 };
+
+type CandidateUploadKind = "resume" | "cover" | "other";
 
 const defaultCriteria: CriteriaState = {
   agentTypes: [],
@@ -301,6 +304,7 @@ export default function CandidateProfilePage() {
   const [resumeUrl, setResumeUrl] = useState("");
   const [coverLetterUrl, setCoverLetterUrl] = useState("");
   const [otherFileUrl, setOtherFileUrl] = useState("");
+  const [uploadingAttachmentKind, setUploadingAttachmentKind] = useState<CandidateUploadKind | null>(null);
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState("");
@@ -328,6 +332,9 @@ export default function CandidateProfilePage() {
   const [cropModalOpen, setCropModalOpen] = useState(false);
   const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
   const pendingCropNameRef = useRef("");
+  const resumeInputRef = useRef<HTMLInputElement>(null);
+  const coverInputRef = useRef<HTMLInputElement>(null);
+  const otherInputRef = useRef<HTMLInputElement>(null);
   const initialHistoryIdsRef = useRef<Set<string>>(new Set());
   const initialSnapshotRef = useRef<string | null>(null);
   const hasSetInitialSnapshotRef = useRef(false);
@@ -485,6 +492,11 @@ export default function CandidateProfilePage() {
       availability,
       candidateBenefitsPerks,
       currentEmployerAnonymous,
+      about,
+      achievements,
+      resumeUrl,
+      coverLetterUrl,
+      otherFileUrl,
       historyEntries: historyEntries.map(({ id, ...rest }) => rest),
     });
 
@@ -517,6 +529,11 @@ export default function CandidateProfilePage() {
     availability,
     candidateBenefitsPerks,
     currentEmployerAnonymous,
+    about,
+    achievements,
+    resumeUrl,
+    coverLetterUrl,
+    otherFileUrl,
     historyEntries,
   ]);
 
@@ -533,6 +550,11 @@ export default function CandidateProfilePage() {
     availability,
     candidateBenefitsPerks,
     currentEmployerAnonymous,
+    about,
+    achievements,
+    resumeUrl,
+    coverLetterUrl,
+    otherFileUrl,
     historyEntries,
   ]);
 
@@ -557,6 +579,11 @@ export default function CandidateProfilePage() {
     availability,
     candidateBenefitsPerks,
     currentEmployerAnonymous,
+    about,
+    achievements,
+    resumeUrl,
+    coverLetterUrl,
+    otherFileUrl,
     historyEntries,
   ]);
 
@@ -923,6 +950,11 @@ export default function CandidateProfilePage() {
           availability: availability || null,
           candidateBenefitsPerks: serializeMultiSelect(candidateBenefitsPerks) || null,
           currentEmployerAnonymous: stillHasCurrent && currentEmployerAnonymous,
+          about: about.trim() || null,
+          achievements: achievements.trim() || null,
+          resumeUrl: resumeUrl || null,
+          coverLetterUrl: coverLetterUrl || null,
+          otherFileUrl: otherFileUrl || null,
         }),
       });
 
@@ -998,6 +1030,39 @@ export default function CandidateProfilePage() {
 
   const handleCropConfirmProfilePhoto = async (file: File) => {
     await uploadProfilePictureFile(file);
+  };
+
+  const uploadAttachment = async (kind: CandidateUploadKind, file: File) => {
+    setUploadingAttachmentKind(kind);
+    try {
+      const formData = new FormData();
+      formData.set("kind", kind);
+      formData.set("file", file);
+      const response = await fetch("/api/uploads/candidate", { method: "POST", body: formData });
+      const payload = (await response.json()) as { error?: string; url?: string };
+      if (!response.ok || !payload.url) {
+        toast.error(payload.error ?? t("toastUploadFail"));
+        return;
+      }
+      if (kind === "resume") setResumeUrl(payload.url);
+      if (kind === "cover") setCoverLetterUrl(payload.url);
+      if (kind === "other") setOtherFileUrl(payload.url);
+    } finally {
+      setUploadingAttachmentKind(null);
+    }
+  };
+
+  const handleAttachmentSelected = (kind: CandidateUploadKind, event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+    void uploadAttachment(kind, file);
+  };
+
+  const openAttachmentPicker = (kind: CandidateUploadKind) => {
+    if (kind === "resume") resumeInputRef.current?.click();
+    if (kind === "cover") coverInputRef.current?.click();
+    if (kind === "other") otherInputRef.current?.click();
   };
 
   if (loading) {
@@ -1248,84 +1313,106 @@ export default function CandidateProfilePage() {
           </div>
         </section>
 
-        {about.trim().length > 0 || achievements.trim().length > 0 || resumeUrl || coverLetterUrl || otherFileUrl ? (
-          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="text-base font-semibold text-slate-900">{tOnb("candidateStep4.title")}</h2>
-            <p className="mt-1 text-sm text-slate-600">{tOnb("candidateStep4.subtitle")}</p>
-            <div className="mt-4 grid gap-4">
-              {about.trim().length > 0 ? (
-                <div className="rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3">
-                  <p className="text-xs font-medium text-slate-500">{tOnb("candidateStep4.about")}</p>
-                  <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{about}</p>
-                </div>
-              ) : null}
-              {achievements.trim().length > 0 ? (
-                <div className="rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3">
-                  <p className="text-xs font-medium text-slate-500">{tOnb("candidateStep4.achievements")}</p>
-                  <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{achievements}</p>
-                </div>
-              ) : null}
-              {resumeUrl || coverLetterUrl || otherFileUrl ? (
-                <div className="rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3">
-                  <p className="text-xs font-medium text-slate-500">{tOnb("candidateStep4.uploads")}</p>
-                  <div className="mt-3 grid gap-2">
-                    {resumeUrl ? (
-                      <a
-                        href={resumeUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm hover:border-[#2146f5]/40"
-                      >
-                        <span className="flex min-w-0 items-center gap-2 text-slate-700">
-                          <FileText className="h-4 w-4 shrink-0 text-[#2146f5]" />
-                          <span className="truncate">
-                            {tOnb("candidateStep4.uploadResume")}
-                            {fileNameFromUrl(resumeUrl) ? ` - ${fileNameFromUrl(resumeUrl)}` : ""}
-                          </span>
-                        </span>
-                        <ExternalLink className="h-4 w-4 shrink-0 text-slate-500" />
-                      </a>
-                    ) : null}
-                    {coverLetterUrl ? (
-                      <a
-                        href={coverLetterUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm hover:border-[#2146f5]/40"
-                      >
-                        <span className="flex min-w-0 items-center gap-2 text-slate-700">
-                          <FileText className="h-4 w-4 shrink-0 text-[#2146f5]" />
-                          <span className="truncate">
-                            {tOnb("candidateStep4.uploadCover")}
-                            {fileNameFromUrl(coverLetterUrl) ? ` - ${fileNameFromUrl(coverLetterUrl)}` : ""}
-                          </span>
-                        </span>
-                        <ExternalLink className="h-4 w-4 shrink-0 text-slate-500" />
-                      </a>
-                    ) : null}
-                    {otherFileUrl ? (
-                      <a
-                        href={otherFileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm hover:border-[#2146f5]/40"
-                      >
-                        <span className="flex min-w-0 items-center gap-2 text-slate-700">
-                          <FileText className="h-4 w-4 shrink-0 text-[#2146f5]" />
-                          <span className="truncate">
-                            {tOnb("candidateStep4.uploadOther")}
-                            {fileNameFromUrl(otherFileUrl) ? ` - ${fileNameFromUrl(otherFileUrl)}` : ""}
-                          </span>
-                        </span>
-                        <ExternalLink className="h-4 w-4 shrink-0 text-slate-500" />
-                      </a>
-                    ) : null}
-                  </div>
-                </div>
-              ) : null}
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <input
+            ref={resumeInputRef}
+            type="file"
+            accept=".pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+            className="hidden"
+            onChange={(event) => handleAttachmentSelected("resume", event)}
+          />
+          <input
+            ref={coverInputRef}
+            type="file"
+            accept=".pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+            className="hidden"
+            onChange={(event) => handleAttachmentSelected("cover", event)}
+          />
+          <input
+            ref={otherInputRef}
+            type="file"
+            accept=".pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+            className="hidden"
+            onChange={(event) => handleAttachmentSelected("other", event)}
+          />
+          <h2 className="text-base font-semibold text-slate-900">{tOnb("candidateStep4.title")}</h2>
+          <p className="mt-1 text-sm text-slate-600">{tOnb("candidateStep4.subtitle")}</p>
+          <div className="mt-4 grid gap-4">
+            <div className="rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3">
+              <p className="text-xs font-medium text-slate-500">{tOnb("candidateStep4.about")}</p>
+              <textarea
+                value={about}
+                onChange={(event) => setAbout(event.target.value)}
+                rows={3}
+                className="mt-2 w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-[#2146f5] focus:ring-2 focus:ring-[#2146f5]/20"
+                placeholder={tOnb("candidateStep4.placeholderAbout")}
+              />
             </div>
-          </section>
-        ) : null}
+            <div className="rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3">
+              <p className="text-xs font-medium text-slate-500">{tOnb("candidateStep4.achievements")}</p>
+              <textarea
+                value={achievements}
+                onChange={(event) => setAchievements(event.target.value)}
+                rows={3}
+                className="mt-2 w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-[#2146f5] focus:ring-2 focus:ring-[#2146f5]/20"
+                placeholder={tOnb("candidateStep4.placeholderAchievements")}
+              />
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3">
+              <p className="text-xs font-medium text-slate-500">{tOnb("candidateStep4.uploads")}</p>
+              <div className="mt-3 grid gap-2">
+                {([
+                  { kind: "resume" as const, label: tOnb("candidateStep4.uploadResume"), url: resumeUrl, setUrl: setResumeUrl },
+                  { kind: "cover" as const, label: tOnb("candidateStep4.uploadCover"), url: coverLetterUrl, setUrl: setCoverLetterUrl },
+                  { kind: "other" as const, label: tOnb("candidateStep4.uploadOther"), url: otherFileUrl, setUrl: setOtherFileUrl },
+                ]).map((item) => (
+                  <div key={item.kind} className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="min-w-0 text-sm font-medium text-slate-700">{item.label}</span>
+                      <button
+                        type="button"
+                        onClick={() => openAttachmentPicker(item.kind)}
+                        disabled={uploadingAttachmentKind === item.kind}
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {uploadingAttachmentKind === item.kind ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="h-3.5 w-3.5" />
+                        )}
+                        {t("uploadFile")}
+                      </button>
+                    </div>
+                    {item.url ? (
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex min-w-0 items-center gap-2 text-sm text-[#2146f5] hover:underline"
+                        >
+                          <FileText className="h-4 w-4 shrink-0" />
+                          <span className="truncate">{fileNameFromUrl(item.url) || item.label}</span>
+                          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => item.setUrl("")}
+                          className="inline-flex items-center gap-1 rounded-md border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          {t("removeFile")}
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="mt-2 text-xs text-slate-500">{t("uploadFileHelp")}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
 
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-3">

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { AlertCircle, Award, CheckCircle2, Lock } from "lucide-react";
 
 import SalesAssessmentScoresBreakdown from "@/app/components/SalesAssessmentScoresBreakdown";
@@ -80,6 +81,8 @@ export default function ProfessionalSalesAssessmentFlow({
   secondaryAction,
 }: ProfessionalSalesAssessmentFlowProps) {
   const router = useRouter();
+  const locale = useLocale();
+  const t = useTranslations("onboarding.assessmentPage");
   const [questions, setQuestions] = useState<Question[]>([]);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [scores, setScores] = useState<Scores | null>(null);
@@ -98,7 +101,7 @@ export default function ProfessionalSalesAssessmentFlow({
     setLoading(true);
     setError("");
     try {
-      const response = await fetch("/api/assessment", { cache: "no-store" });
+      const response = await fetch(`/api/assessment?locale=${locale}`, { cache: "no-store" });
       const payload = (await response.json()) as {
         error?: string;
         completed?: boolean;
@@ -114,7 +117,7 @@ export default function ProfessionalSalesAssessmentFlow({
         return;
       }
       if (!response.ok || !payload.questions) {
-        setError(payload.error ?? "Failed to load assessment.");
+        setError(payload.error ?? t("errorLoad"));
         return;
       }
       setQuestions(payload.questions);
@@ -149,11 +152,11 @@ export default function ProfessionalSalesAssessmentFlow({
         }
       }
     } catch {
-      setError("Unexpected network error while loading assessment.");
+      setError(t("errorNetworkLoad"));
     } finally {
       setLoading(false);
     }
-  }, [router]);
+  }, [locale, router, t]);
 
   useEffect(() => {
     void load();
@@ -185,11 +188,11 @@ export default function ProfessionalSalesAssessmentFlow({
   const submitAssessment = async () => {
     if (submitting || passed || cooldownActive) return;
     if (questions.length === 0) {
-      setError("Assessment questions are not available.");
+      setError(t("errorQuestionsUnavailable"));
       return;
     }
     if (answeredCount !== questions.length) {
-      setError("Please answer all questions before submitting.");
+      setError(t("errorAnswerAll"));
       return;
     }
     setSubmitting(true);
@@ -219,14 +222,14 @@ export default function ProfessionalSalesAssessmentFlow({
         return;
       }
       if (response.status === 409) {
-        setError(payload.error ?? "You cannot take the assessment right now.");
+        setError(payload.error ?? t("errorLocked"));
         if (payload.retakeAvailableAt) {
           setFailedCooldownUntil(payload.retakeAvailableAt);
         }
         return;
       }
       if (!response.ok) {
-        setError(payload.error ?? "Failed to submit assessment.");
+        setError(payload.error ?? t("errorSubmit"));
         return;
       }
       if (typeof payload.passingAveragePercent === "number") {
@@ -253,7 +256,7 @@ export default function ProfessionalSalesAssessmentFlow({
         setError("");
       }
     } catch {
-      setError("Unexpected network error while submitting assessment.");
+      setError(t("errorNetworkSubmit"));
     } finally {
       setSubmitting(false);
     }
@@ -270,11 +273,11 @@ export default function ProfessionalSalesAssessmentFlow({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="text-right">
             <h1 className="text-2xl font-semibold">
-              Professional Sales Assessment
+              {t("title")}
             </h1>
             <p className="mt-2 max-w-xl text-sm text-slate-600">
-              No single answer is “wrong”—choose what best matches how you usually act. <br />
-              Your Blue Badge is a profile incentive only and does not affect matching or ranking.
+              {t("subtitleLine1")} <br />
+              {t("subtitleLine2")}
             </p>
           </div>
         </div>
@@ -292,14 +295,14 @@ export default function ProfessionalSalesAssessmentFlow({
             <div className="mt-8 rounded-2xl border border-emerald-200 bg-white p-6">
               <div className="flex flex-wrap items-center justify-end gap-3 text-emerald-700">
                 <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden />
-                <span className="text-sm font-semibold">Assessment passed</span>
+                <span className="text-sm font-semibold">{t("statusPassed")}</span>
               </div>
               <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#2146f5]/25 bg-[#eef2ff] px-4 py-3">
                 <Award className="h-8 w-8 shrink-0 text-[#2146f5]" aria-hidden />
                 <div className="text-right">
-                  <p className="text-sm font-semibold text-slate-900">Blue Badge unlocked</p>
+                  <p className="text-sm font-semibold text-slate-900">{t("blueBadgeUnlocked")}</p>
                   <p className="text-xs text-slate-600">
-                    Shown on your profile as recognition only—no impact on job matching or visibility.
+                    {t("blueBadgeHint")}
                   </p>
                 </div>
               </div>
@@ -334,12 +337,10 @@ export default function ProfessionalSalesAssessmentFlow({
             <div className="mt-8 rounded-2xl border border-amber-200 bg-white p-6">
               <div className="flex flex-wrap items-center justify-end gap-3 text-amber-800">
                 <AlertCircle className="h-5 w-5 shrink-0" aria-hidden />
-                <span className="text-sm font-semibold">Assessment not passed</span>
+                <span className="text-sm font-semibold">{t("statusFailed")}</span>
               </div>
               <p className="mt-3 text-right text-sm leading-relaxed text-slate-600">
-                Your result is based on the average of nine sales-skill dimensions. Review each area below to see
-                strengths and gaps. When you are eligible to retake, aim to raise the overall average to at least{" "}
-                {passingAveragePercent}%.
+                {t("failedHint", { percent: passingAveragePercent })}
               </p>
               <SalesAssessmentScoresBreakdown
                 variant="failed"
@@ -349,12 +350,12 @@ export default function ProfessionalSalesAssessmentFlow({
               />
               {cooldownActive ? (
                 <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-right text-sm text-amber-900">
-                  <p className="font-semibold">Retake availability</p>
+                  <p className="font-semibold">{t("retakeAvailabilityTitle")}</p>
                   <p className="mt-1 text-amber-800">
-                    You can take the assessment again from{" "}
+                    {t("retakeAvailabilityBodyStart")}{" "}
                     {failedCooldownUntil
                       ? new Date(failedCooldownUntil).toLocaleString()
-                      : "the date shown on your profile"}
+                      : t("retakeAvailabilityFallback")}
                     .
                   </p>
                 </div>
@@ -382,10 +383,13 @@ export default function ProfessionalSalesAssessmentFlow({
         ) : cooldownActive && !passed && !scores ? (
           <div className="mt-8 flex flex-col items-center gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center">
             <Lock className="h-10 w-10 text-amber-700" aria-hidden />
-            <p className="text-sm font-semibold text-amber-900">Assessment temporarily locked</p>
+            <p className="text-sm font-semibold text-amber-900">{t("statusLocked")}</p>
             <p className="max-w-md text-sm text-amber-800">
-              After a failed attempt you can retake the assessment from{" "}
-              {failedCooldownUntil ? new Date(failedCooldownUntil).toLocaleString() : "the date shown on your profile"}.
+              {t("lockedHintStart")}{" "}
+              {failedCooldownUntil
+                ? new Date(failedCooldownUntil).toLocaleString()
+                : t("retakeAvailabilityFallback")}
+              .
             </p>
             <button
               type="button"
@@ -401,13 +405,13 @@ export default function ProfessionalSalesAssessmentFlow({
               <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4 text-right">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="text-sm text-slate-600">
-                    Question{" "}
+                    {t("questionLabel")}{" "}
                     <span className="font-semibold text-slate-900">
                       {stepIndex + 1} / {totalSteps}
                     </span>
                     <span className="mx-2 text-slate-300">·</span>
                     <span className="text-slate-500">
-                      Answered {answeredCount}/{totalSteps}
+                      {t("answeredLabel", { answered: answeredCount, total: totalSteps })}
                     </span>
                   </p>
                 </div>
@@ -417,7 +421,7 @@ export default function ProfessionalSalesAssessmentFlow({
                   aria-valuenow={stepIndex + 1}
                   aria-valuemin={1}
                   aria-valuemax={totalSteps}
-                  aria-label="Assessment progress"
+                  aria-label={t("progressAria")}
                 >
                   <div
                     className="h-full rounded-full bg-[#2146f5] transition-[width] duration-300 ease-out"
@@ -476,7 +480,7 @@ export default function ProfessionalSalesAssessmentFlow({
                   disabled={stepIndex <= 0}
                   className="inline-flex h-11 min-w-[7rem] items-center justify-center rounded-full border border-[#2146f5] px-8 text-sm font-semibold text-[#2146f5] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                 >
-                  Previous
+                  {t("previous")}
                 </button>
                 {isLastStep ? (
                   <button
@@ -485,7 +489,7 @@ export default function ProfessionalSalesAssessmentFlow({
                     disabled={submitting || cooldownActive || !currentAnswered}
                     className="inline-flex h-11 min-w-[7rem] items-center justify-center rounded-full bg-[#2146f5] px-8 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
                   >
-                    {submitting ? "Submitting..." : "Submit assessment"}
+                    {submitting ? t("submitting") : t("submit")}
                   </button>
                 ) : (
                   <button
@@ -494,7 +498,7 @@ export default function ProfessionalSalesAssessmentFlow({
                     disabled={!currentAnswered}
                     className="inline-flex h-11 min-w-[7rem] items-center justify-center rounded-full bg-[#2146f5] px-8 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
                   >
-                    Next
+                    {t("next")}
                   </button>
                 )}
               </div>

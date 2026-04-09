@@ -258,6 +258,8 @@ export function buildCandidateOnboardingPatchBody(
     employmentScope: serializeMultiSelect(draft.employmentScope) || null,
     baseSalaryExpectation: parseOptionalSalary(draft.baseSalary),
     totalSalaryExpectation: parseOptionalSalary(draft.totalSalary),
+    about: draft.about?.trim() || null,
+    achievements: draft.achievements?.trim() || null,
     ...(step4
       ? {
         currentEmployerAnonymous: step4.currentEmployerAnonymous,

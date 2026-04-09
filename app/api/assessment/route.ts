@@ -11,6 +11,7 @@ import {
 import {
   averageProfessionalSalesModelScores,
   getStaticProfessionalSalesQuestionsPayload,
+  getStaticProfessionalSalesQuestionsPayloadByLocale,
   PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
   scoreStaticProfessionalSalesAssessment,
 } from "@/lib/static-professional-sales-assessment";
@@ -67,6 +68,7 @@ export async function GET(request: Request) {
   }
 
   try {
+    const locale = new URL(request.url).searchParams.get("locale") ?? undefined;
     const existingAssessment = await prisma.candidateAssessment.findUnique({
       where: { candidateId: auth.user.candidate.id },
       select: {
@@ -109,7 +111,9 @@ export async function GET(request: Request) {
         existingAssessmentWithStatus?.retakeAvailableAt ??
         candidateWithAssessment.assessmentRetakeAvailableAt ??
         null,
-      questions: getStaticProfessionalSalesQuestionsPayload(),
+      questions: locale
+        ? getStaticProfessionalSalesQuestionsPayloadByLocale(locale)
+        : getStaticProfessionalSalesQuestionsPayload(),
       scores: scoresForResult,
       averageScore,
       passingAveragePercent: PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
@@ -140,7 +144,7 @@ export async function POST(request: Request) {
   try {
     const existing = await prisma.candidateAssessment.findUnique({
       where: { candidateId: auth.user.candidate.id },
-      select: { id: true, status: true, retakeAvailableAt: true } as any,
+      select: { id: true, status: true, retakeAvailableAt: true },
     });
     const existingWithStatus = existing as
       | (typeof existing & {
@@ -186,14 +190,14 @@ export async function POST(request: Request) {
           status,
           failedAt: passed ? null : now,
           retakeAvailableAt: nextRetakeAt,
-        } as any,
+        },
         update: {
           ...scoring.modelScores,
           rawAnswersJson: scoring.rawAnswersJson,
           status,
           failedAt: passed ? null : now,
           retakeAvailableAt: nextRetakeAt,
-        } as any,
+        },
       });
 
       await tx.candidateProfile.update({
@@ -206,7 +210,7 @@ export async function POST(request: Request) {
           onboardingStep: {
             set: 3,
           },
-        } as any,
+        },
       });
 
       return assessment;

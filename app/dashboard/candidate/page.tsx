@@ -520,7 +520,7 @@ export default function CandidateDashboardPage() {
             }
 
             const matchingJob = jobsPayload.jobs.find((j) => j.id === newJob.id);
-            if (!matchingJob || matchingJob.scorePercent < 50) {
+            if (!matchingJob) {
               return;
             }
 

@@ -17,7 +17,6 @@ import {
   validateMandatoryCriteria,
 } from "@/lib/job-posting";
 import { recalculateCandidateMatches } from "@/lib/match-service";
-import { getMatchThreshold } from "@/lib/matching";
 import { prisma } from "@/lib/prisma";
 import { createJobSchema } from "@/lib/validators";
 
@@ -143,7 +142,6 @@ export async function GET(request: Request) {
       );
 
       type CandidateJobItem = (typeof jobs)[number];
-      const threshold = getMatchThreshold();
       const mapped = jobs
         .filter((job: CandidateJobItem) => !rejectedJobIdSet.has(job.id))
         .map((job: CandidateJobItem) => {
@@ -175,7 +173,6 @@ export async function GET(request: Request) {
             applied: Boolean(job.applications[0]),
           };
         })
-        .filter((job: { scorePercent: number }) => job.scorePercent >= threshold)
         .sort((a: { scorePercent: number }, b: { scorePercent: number }) => b.scorePercent - a.scorePercent);
 
       return NextResponse.json({ jobs: mapped });

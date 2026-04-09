@@ -1,25 +1,25 @@
 export const MULTI_SELECT_SEPARATOR = ", ";
 
 export const EMPLOYMENT_TYPE_OPTIONS = [
-  { value: "employee", label: "Employee" },
-  { value: "freelancer", label: "Freelancer" },
-  { value: "flexible", label: "Flexible" },
+  { value: "employee", label: "Employee", i18nKey: "employmentType.employee" },
+  { value: "freelancer", label: "Freelancer", i18nKey: "employmentType.freelancer" },
+  { value: "flexible", label: "Flexible", i18nKey: "employmentType.flexible" },
 ];
 
 export const LANGUAGE_OPTIONS = [
-  { value: "hebrew", label: "Hebrew" },
-  { value: "english", label: "English" },
-  { value: "arabic", label: "Arabic" },
-  { value: "spanish", label: "Spanish" },
-  { value: "french", label: "French" },
-  { value: "russian", label: "Russian" },
+  { value: "hebrew", label: "Hebrew", i18nKey: "language.hebrew" },
+  { value: "english", label: "English", i18nKey: "language.english" },
+  { value: "arabic", label: "Arabic", i18nKey: "language.arabic" },
+  { value: "spanish", label: "Spanish", i18nKey: "language.spanish" },
+  { value: "french", label: "French", i18nKey: "language.french" },
+  { value: "russian", label: "Russian", i18nKey: "language.russian" },
 ];
 
 export const LEAD_ORIGIN_OPTIONS = [
-  { value: "inbound", label: "Inbound" },
-  { value: "outreach", label: "Outreach" },
-  { value: "prospecting", label: "Prospecting" },
-  { value: "retention", label: "Retention" },
+  { value: "inbound", label: "Inbound", i18nKey: "leadOrigin.inbound" },
+  { value: "outreach", label: "Outreach", i18nKey: "leadOrigin.outreach" },
+  { value: "prospecting", label: "Prospecting", i18nKey: "leadOrigin.prospecting" },
+  { value: "retention", label: "Retention", i18nKey: "leadOrigin.retention" },
 ];
 
 export const CUSTOMER_TYPE_OPTIONS = [
@@ -32,58 +32,58 @@ export const CUSTOMER_TYPE_OPTIONS = [
 ];
 
 export const SALES_INTERACTION_FORMAT_OPTIONS = [
-  { value: "phone", label: "Phone" },
-  { value: "frontline", label: "Frontline (In-person)" },
-  { value: "hybrid", label: "Hybrid (In-person + Phone)" },
-  { value: "field_sales", label: "Field Sales" },
-  { value: "retail_floor_sales", label: "Retail Floor Sales" },
-  { value: "sales_manager", label: "Sales Manager (Team/Department)" },
+  { value: "phone", label: "Phone", i18nKey: "salesFormat.phone" },
+  { value: "frontline", label: "Frontline (In-person)", i18nKey: "salesFormat.frontline" },
+  { value: "hybrid", label: "Hybrid (In-person + Phone)", i18nKey: "salesFormat.hybrid" },
+  { value: "field_sales", label: "Field Sales", i18nKey: "salesFormat.field_sales" },
+  { value: "retail_floor_sales", label: "Retail Floor Sales", i18nKey: "salesFormat.retail_floor_sales" },
+  { value: "sales_manager", label: "Sales Manager (Team/Department)", i18nKey: "salesFormat.sales_manager" },
 ];
 
 export const EMPLOYMENT_SCOPE_OPTIONS = [
-  { value: "full_time", label: "Full-time" },
-  { value: "part_time", label: "Part-time" },
-  { value: "shifts", label: "Shifts" },
-  { value: "flexible", label: "Flexible" },
+  { value: "full_time", label: "Full-time", i18nKey: "employmentScope.full_time" },
+  { value: "part_time", label: "Part-time", i18nKey: "employmentScope.part_time" },
+  { value: "shifts", label: "Shifts", i18nKey: "employmentScope.shifts" },
+  { value: "flexible", label: "Flexible", i18nKey: "employmentScope.flexible" },
 ];
 
 export const REQUIRED_EXPERIENCE_OPTIONS = [
-  { value: "no_experience", label: "No experience" },
-  { value: "up_to_1_year", label: "Up to 1 year of experience" },
-  { value: "up_to_2_years", label: "Up to 2 years of experience" },
-  { value: "up_to_3_years", label: "Up to 3 years of experience" },
-  { value: "more_than_3_years", label: "More than 3 years of experience" },
+  { value: "no_experience", label: "No experience", i18nKey: "requiredExperience.no_experience" },
+  { value: "up_to_1_year", label: "Up to 1 year of experience", i18nKey: "requiredExperience.up_to_1_year" },
+  { value: "up_to_2_years", label: "Up to 2 years of experience", i18nKey: "requiredExperience.up_to_2_years" },
+  { value: "up_to_3_years", label: "Up to 3 years of experience", i18nKey: "requiredExperience.up_to_3_years" },
+  { value: "more_than_3_years", label: "More than 3 years of experience", i18nKey: "requiredExperience.more_than_3_years" },
 ];
 
 export const JOB_REGION_OPTIONS = [
-  { value: "center", label: "Central Israel" },
-  { value: "north", label: "Northern Israel" },
-  { value: "south", label: "Southern Israel" },
-  { value: "jerusalem", label: "Jerusalem" },
-  { value: "home", label: "Work From Home" },
+  { value: "center", label: "Central Israel", i18nKey: "jobRegion.center" },
+  { value: "north", label: "Northern Israel", i18nKey: "jobRegion.north" },
+  { value: "south", label: "Southern Israel", i18nKey: "jobRegion.south" },
+  { value: "jerusalem", label: "Jerusalem", i18nKey: "jobRegion.jerusalem" },
+  { value: "home", label: "Work From Home", i18nKey: "jobRegion.home" },
 ];
 
 export const AVAILABILITY_OPTIONS = [
-  { value: "immediate", label: "Available immediately" },
-  { value: "within_1_week", label: "Available within 1 week" },
-  { value: "within_2_weeks", label: "Available within 2 weeks" },
+  { value: "immediate", label: "Available immediately", i18nKey: "availability.immediate" },
+  { value: "within_1_week", label: "Available within 1 week", i18nKey: "availability.within_1_week" },
+  { value: "within_2_weeks", label: "Available within 2 weeks", i18nKey: "availability.within_2_weeks" },
 ];
 
 export const CANDIDATE_BENEFITS_PERKS_OPTIONS = [
-  { value: "boutique_company", label: "Boutique company" },
-  { value: "small_company", label: "Small company" },
-  { value: "large_company", label: "Large company" },
-  { value: "startup", label: "Startup" },
-  { value: "established_company", label: "Established company" },
-  { value: "hybrid_work", label: "Hybrid work" },
-  { value: "remote_work", label: "Remote work" },
-  { value: "flexible_hours", label: "Flexible hours" },
-  { value: "training_fund", label: "Training fund" },
-  { value: "gym", label: "Gym" },
-  { value: "meal_card", label: "Meal card" },
-  { value: "parking", label: "Parking" },
-  { value: "relocation", label: "Relocation" },
-  { value: "team_events", label: "Team events" },
+  { value: "boutique_company", label: "Boutique company", i18nKey: "benefitsPerks.boutique_company" },
+  { value: "small_company", label: "Small company", i18nKey: "benefitsPerks.small_company" },
+  { value: "large_company", label: "Large company", i18nKey: "benefitsPerks.large_company" },
+  { value: "startup", label: "Startup", i18nKey: "benefitsPerks.startup" },
+  { value: "established_company", label: "Established company", i18nKey: "benefitsPerks.established_company" },
+  { value: "hybrid_work", label: "Hybrid work", i18nKey: "benefitsPerks.hybrid_work" },
+  { value: "remote_work", label: "Remote work", i18nKey: "benefitsPerks.remote_work" },
+  { value: "flexible_hours", label: "Flexible hours", i18nKey: "benefitsPerks.flexible_hours" },
+  { value: "training_fund", label: "Training fund", i18nKey: "benefitsPerks.training_fund" },
+  { value: "gym", label: "Gym", i18nKey: "benefitsPerks.gym" },
+  { value: "meal_card", label: "Meal card", i18nKey: "benefitsPerks.meal_card" },
+  { value: "parking", label: "Parking", i18nKey: "benefitsPerks.parking" },
+  { value: "relocation", label: "Relocation", i18nKey: "benefitsPerks.relocation" },
+  { value: "team_events", label: "Team events", i18nKey: "benefitsPerks.team_events" },
 ];
 
 export function parseMultiSelect(value: string | null | undefined) {

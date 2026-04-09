@@ -2,11 +2,12 @@
 
 import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 
 const DROPDOWN_OPEN_UP_THRESHOLD = 250;
 const ANIMATION_DURATION_MS = 200;
 
-export type MultiSelectOption = { value: string; label: string };
+export type MultiSelectOption = { value: string; label: string; i18nKey?: string };
 
 type MultiSelectProps = {
   value: string[];
@@ -27,45 +28,73 @@ export function MultiSelect({
   className = "",
   error = false,
 }: MultiSelectProps) {
+  const tm = useTranslations("matchingCriteria");
   const [isOpen, setIsOpen] = useState(false);
   const [openUp, setOpenUp] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
   const [shouldRender, setShouldRender] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const hideTimerRef = useRef<number | null>(null);
+  const optionLabel = (opt: MultiSelectOption) => {
+    if (!opt.i18nKey) return opt.label;
+    try {
+      return tm(opt.i18nKey as never);
+    } catch {
+      return opt.label;
+    }
+  };
   const selectedOptions = options.filter((opt) => value.includes(opt.value));
   const displayValue =
-    selectedOptions.length > 0 ? selectedOptions.map((opt) => opt.label).join(", ") : placeholder;
+    selectedOptions.length > 0 ? selectedOptions.map((opt) => optionLabel(opt)).join(", ") : placeholder;
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        if (hideTimerRef.current) {
+          window.clearTimeout(hideTimerRef.current);
+          hideTimerRef.current = null;
+        }
         setIsOpen(false);
+        setIsVisible(false);
+        hideTimerRef.current = window.setTimeout(() => {
+          setShouldRender(false);
+          hideTimerRef.current = null;
+        }, ANIMATION_DURATION_MS);
       }
     };
     if (isOpen) document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [isOpen]);
-
   useEffect(() => {
-    if (isOpen) {
-      setShouldRender(true);
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => setIsVisible(true));
-      });
-    } else {
-      setIsVisible(false);
-      const timer = setTimeout(() => setShouldRender(false), ANIMATION_DURATION_MS);
-      return () => clearTimeout(timer);
-    }
-  }, [isOpen]);
+    return () => {
+      if (hideTimerRef.current) {
+        window.clearTimeout(hideTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleToggle = () => {
+    if (hideTimerRef.current) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
     if (!isOpen && containerRef.current) {
       const rect = containerRef.current.getBoundingClientRect();
       const spaceBelow = typeof window !== "undefined" ? window.innerHeight - rect.bottom : 0;
       setOpenUp(spaceBelow < DROPDOWN_OPEN_UP_THRESHOLD);
+      setShouldRender(true);
+      setIsOpen(true);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => setIsVisible(true));
+      });
+      return;
     }
-    setIsOpen(!isOpen);
+    setIsOpen(false);
+    setIsVisible(false);
+    hideTimerRef.current = window.setTimeout(() => {
+      setShouldRender(false);
+      hideTimerRef.current = null;
+    }, ANIMATION_DURATION_MS);
   };
 
   const toggleOption = (optionValue: string) => {
@@ -113,7 +142,7 @@ export function MultiSelect({
                 onClick={() => toggleOption(option.value)}
                 className={`flex w-full items-center justify-between px-3 py-2.5 text-right text-sm cursor-pointer transition-colors ${selected ? "bg-[#F4F7FF] text-slate-900 font-medium" : "bg-white text-slate-700 hover:bg-slate-50"}`}
               >
-                <span>{option.label}</span>
+                <span>{optionLabel(option)}</span>
                 {selected ? <Check className="h-4 w-4 shrink-0 text-[#2146f5]" /> : null}
               </button>
             );

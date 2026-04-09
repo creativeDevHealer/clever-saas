@@ -38,15 +38,15 @@ const LEAD_ORIGIN_PENALTIES: Record<string, number> = {
   prospecting: -100,
   outreach: -100,
   inbound: 0,
-  retention: -38,
+  retention: -35,
 };
 
 const PROSPECT_TYPE_PENALTIES: Record<string, number> = {
-  b2c: -24,
-  b2b: -31,
-  b2e: -49,
-  b2g: -77,
-  b2t: -12,
+  b2c: -20,
+  b2b: -25,
+  b2e: -45,
+  b2g: -70,
+  b2t: -10,
 };
 
 const GEO_PENALTIES: Record<string, number> = {
@@ -59,25 +59,25 @@ const GEO_PENALTIES: Record<string, number> = {
 };
 
 const EMPLOYMENT_TYPE_PENALTIES: Record<string, number> = {
-  employee: -33,
-  freelancer: -63,
+  employee: -25,
+  freelancer: -58,
   flexible: 0,
 };
 
 const EMPLOYMENT_SCOPE_PENALTIES: Record<string, number> = {
   full_time: -67,
   part_time: -42,
-  shifts: -11,
+  shifts: -8,
   flexible: 0,
 };
 
 const ACTIVITY_CHANNEL_PENALTIES: Record<string, number> = {
-  frontline: -34,
-  hybrid: -37,
-  phone: -54,
-  retail_floor_sales: -23,
+  frontline: -30,
+  hybrid: -32,
+  phone: -50,
+  retail_floor_sales: -18,
   field_sales: -52,
-  sales_manager: -81,
+  sales_manager: -75,
 };
 
 const LANGUAGE_PENALTIES: Record<string, number> = {
@@ -104,10 +104,10 @@ function deductProspectType(candidate: string | null | undefined, job: string | 
   const jobReqs = normalizeList(job);
   if (!jobReqs.length) return 0;
   const candidateVals = normalizeList(candidate).filter((v) => v !== "none_unknown");
-  if (!candidateVals.length) return -49;
+  if (!candidateVals.length) return -45;
   const missing = jobReqs.filter((j) => !candidateVals.includes(j));
   if (!missing.length) return 0;
-  return missing.reduce((sum, m) => sum + (PROSPECT_TYPE_PENALTIES[m] ?? -49), 0);
+  return missing.reduce((sum, m) => sum + (PROSPECT_TYPE_PENALTIES[m] ?? -45), 0);
 }
 
 function geoAlias(value: string) {
@@ -154,7 +154,7 @@ function deductActivityChannels(candidate: string | null | undefined, job: strin
   if (!candidateVals.length) return -100;
   const missing = jobReqs.filter((j) => !candidateVals.includes(j));
   if (!missing.length) return 0;
-  return missing.reduce((sum, m) => sum + (ACTIVITY_CHANNEL_PENALTIES[m] ?? -81), 0);
+  return missing.reduce((sum, m) => sum + (ACTIVITY_CHANNEL_PENALTIES[m] ?? -75), 0);
 }
 
 function deductLanguages(candidate: string | null | undefined, job: string | null | undefined) {
@@ -216,10 +216,10 @@ function deductExperience(candidateBracket: string | null | undefined, jobRequir
   }
   if (candidateOrder >= jobMinOrder) return 0;
   if (jobMinOrder <= 0) return 0;
-  if (jobMinOrder === 1) return -48;
+  if (jobMinOrder === 1) return -42;
   if (jobMinOrder === 2) return -27;
   if (jobMinOrder === 3) return -34;
-  return -53;
+  return -48;
 }
 
 export function calculateMatchPercent({ candidate, job }: MatchInput) {
