@@ -36,6 +36,14 @@ const INDUSTRY_META = [
   { value: "Transportation & Logistics", key: "transportationLogistics" },
   { value: "Hospitality", key: "hospitality" },
   { value: "Construction", key: "construction" },
+  { value: "Training & Courses", key: "trainingsAndCourses" },
+  { value: "Sports & Lifestyle", key: "sportsAndLifestyle" },
+  { value: "Personal Development", key: "personalDevelopment" },
+  { value: "Digital Marketing", key: "digitalMarketing" },
+  { value: "Business Advisory", key: "businessAdvisory" },
+  { value: "Recruitment", key: "recruitment" },
+  { value: "IT & Computing", key: "computing" },
+  { value: "E-commerce", key: "ecommerce" },
   { value: "Other", key: "other" },
 ] as const;
 
@@ -361,7 +369,7 @@ export default function EmployerOnboardingStepTwoPage() {
           </div>
 
           <div className="onboarding-copy mx-auto mt-8 w-full max-w-[760px]">
-            <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">
+            <p className="text-md font-medium uppercase tracking-[0.2em] text-slate-500">
               {t("employerStep2.kicker")}
             </p>
             <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">
@@ -478,7 +486,7 @@ export default function EmployerOnboardingStepTwoPage() {
                     />
                   </label>
                 </div>
-                <label className="block w-full text-sm font-medium text-slate-700">
+                <label className="block w-full font-medium text-slate-700">
                   <span className="text-md font-medium text-slate-700 mt-0.5">{t("employerStep2.companyDescription")}</span>
                   <textarea
                     value={companyDescription}

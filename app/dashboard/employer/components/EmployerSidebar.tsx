@@ -426,8 +426,8 @@ export default function EmployerSidebar() {
         dir="rtl"
       >
         <div className="flex h-full flex-col">
-          <div className="flex h-16 items-center justify-between px-4">
-            <div className="flex flex-col items-center gap-2 mt-3">
+          <div className="flex h-16 items-start justify-between px-4 mt-4">
+            <div className="flex flex-col items-center gap-2">
               <Image
                 loading="eager"
                 src="/images/logo-white.svg"
@@ -436,7 +436,7 @@ export default function EmployerSidebar() {
                 height={40}
                 className="h-5 w-auto"
               />
-              <p className="text-[10px] text-white/60">{t("portalTitle")}</p>
+              <p className="text-sm text-white/60">{t("portalTitle")}</p>
             </div>
             <button
               className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer"

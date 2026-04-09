@@ -1105,6 +1105,14 @@
       "transportationLogistics": "תחבורה ולוגיסטיקה",
       "hospitality": "אירוח",
       "construction": "בנייה",
+      "trainingsAndCourses": "הדרכות וקורסים",
+      "sportsAndLifestyle": "ספורט ולייף סטייל",
+      "personalDevelopment": "התפתחות אישית",
+      "digitalMarketing": "שיווק דיגיטלי",
+      "businessAdvisory": "ליווי עסקי",
+      "recruitment": "השמה",
+      "computing": "מיחשוב",
+      "ecommerce": "חנויות אינטרנטיות",
       "other": "אחר"
     },
     "companySize": {

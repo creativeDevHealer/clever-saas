@@ -1105,6 +1105,14 @@
       "transportationLogistics": "Transportation & Logistics",
       "hospitality": "Hospitality",
       "construction": "Construction",
+      "trainingsAndCourses": "Training & Courses",
+      "sportsAndLifestyle": "Sports & Lifestyle",
+      "personalDevelopment": "Personal Development",
+      "digitalMarketing": "Digital Marketing",
+      "businessAdvisory": "Business Advisory",
+      "recruitment": "Recruitment",
+      "computing": "IT & Computing",
+      "ecommerce": "E-commerce",
       "other": "Other"
     },
     "companySize": {

@@ -33,6 +33,14 @@ const INDUSTRY_META = [
   { value: "Transportation & Logistics", key: "transportationLogistics" },
   { value: "Hospitality", key: "hospitality" },
   { value: "Construction", key: "construction" },
+  { value: "Training & Courses", key: "trainingsAndCourses" },
+  { value: "Sports & Lifestyle", key: "sportsAndLifestyle" },
+  { value: "Personal Development", key: "personalDevelopment" },
+  { value: "Digital Marketing", key: "digitalMarketing" },
+  { value: "Business Advisory", key: "businessAdvisory" },
+  { value: "Recruitment", key: "recruitment" },
+  { value: "IT & Computing", key: "computing" },
+  { value: "E-commerce", key: "ecommerce" },
   { value: "Other", key: "other" },
 ] as const;
 
