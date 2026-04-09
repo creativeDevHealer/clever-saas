@@ -85,11 +85,11 @@ export type EmployerSubscription = {
   expiresAt: string | null;
 };
 
-export const AGENT_LABELS: Record<EmployerAgentType, string> = {
-  phone: "Phone Sales",
-  frontline: "Frontline",
-  hybrid: "Hybrid",
-  field: "Field Sales",
-  retail_floor: "Retail floor",
-  manager: "Manager",
+export const AGENT_MSG_KEY: Record<EmployerAgentType, `agents.${EmployerAgentType}`> = {
+  phone: "agents.phone",
+  frontline: "agents.frontline",
+  hybrid: "agents.hybrid",
+  field: "agents.field",
+  retail_floor: "agents.retail_floor",
+  manager: "agents.manager",
 };

@@ -39,14 +39,6 @@ type EmploymentHistoryRow = {
 
 export const runtime = "nodejs";
 
-function getPublicCandidateName(fullName: string, hideIdentity: boolean) {
-  if (!hideIdentity) {
-    return fullName;
-  }
-  const firstName = fullName.trim().split(/\s+/)[0];
-  return firstName || "Anonymous";
-}
-
 export async function GET(request: Request, { params }: Params) {
   const context = createApiRequestContext(request, "/api/employer/candidates/[id]");
   const auth = await requireSession(["EMPLOYER"]);
@@ -174,7 +166,7 @@ export async function GET(request: Request, { params }: Params) {
         employmentType: candidate.employmentType,
         employmentScope: (candidate as any).employmentScope,
         languages: candidate.languages,
-        profilePictureUrl: candidate.profilePictureUrl,
+        profilePictureUrl: privacyRestricted ? null : (candidate.profilePictureUrl ?? null),
         resumeUrl: candidate.resumeUrl,
         coverLetterUrl: candidate.coverLetterUrl,
         introVideoUrl: candidate.introVideoUrl,

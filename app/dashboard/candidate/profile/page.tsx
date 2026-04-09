@@ -12,6 +12,8 @@ import {
   CheckCircle2,
   ChevronDown,
   Circle,
+  ExternalLink,
+  FileText,
   ListChecks,
   Loader2,
   FileEdit,
@@ -49,6 +51,7 @@ import {
   MAX_CANDIDATE_EMPLOYMENT_HISTORY,
   sortEmploymentHistoryDescending,
 } from "@/lib/employment-history";
+import { readCandidateDraft } from "@/lib/onboarding-draft";
 
 type CriteriaState = {
   agentTypes: string[];
@@ -253,11 +256,31 @@ const getRemainingMonthsDays = (now: Date, target: Date) => {
 
 const PROFILE_CHECKLIST_EXPANDED_KEY = "clever-candidate-profile-checklist-expanded";
 
+const fileNameFromUrl = (url: string) => {
+  try {
+    const pathname = new URL(url).pathname;
+    const raw = pathname.split("/").pop() ?? "";
+    return decodeURIComponent(raw);
+  } catch {
+    return "";
+  }
+};
+
 export default function CandidateProfilePage() {
   const router = useRouter();
   const t = useTranslations("candidateProfile");
-  const tOnb = useTranslations("onboarding.common");
+  const tm = useTranslations("matchingCriteria");
+  const tOnb = useTranslations("onboarding");
+  const tOnbCommon = useTranslations("onboarding.common");
   const employmentHistoryValidationSchema = useMemo(() => buildEmploymentHistoryValidationSchema(t), [t]);
+  const leadOriginOptions = useMemo(
+    () =>
+      LEAD_ORIGIN_OPTIONS.map((o) => ({
+        value: o.value,
+        label: tm(`leadOrigin.${o.value}` as never),
+      })),
+    [tm],
+  );
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
@@ -273,6 +296,11 @@ export default function CandidateProfilePage() {
   const [customerTypes, setCustomerTypes] = useState<string>("none_unknown");
   const [residenceCity, setResidenceCity] = useState("");
   const [availability, setAvailability] = useState("");
+  const [about, setAbout] = useState("");
+  const [achievements, setAchievements] = useState("");
+  const [resumeUrl, setResumeUrl] = useState("");
+  const [coverLetterUrl, setCoverLetterUrl] = useState("");
+  const [otherFileUrl, setOtherFileUrl] = useState("");
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState("");
@@ -569,6 +597,11 @@ export default function CandidateProfilePage() {
             assessmentScores?: Record<string, number> | null;
             assessmentAverageScore?: number | null;
             passingAveragePercent?: number;
+            about?: string | null;
+            achievements?: string | null;
+            resumeUrl?: string | null;
+            coverLetterUrl?: string | null;
+            otherFileUrl?: string | null;
           };
           user?: {
             firstName?: string | null;
@@ -625,6 +658,12 @@ export default function CandidateProfilePage() {
         setAssessmentAverageScore(
           typeof candidate.assessmentAverageScore === "number" ? candidate.assessmentAverageScore : null,
         );
+        const draft = readCandidateDraft();
+        setAbout(candidate.about ?? draft?.about ?? "");
+        setAchievements(candidate.achievements ?? draft?.achievements ?? "");
+        setResumeUrl(candidate.resumeUrl ?? "");
+        setCoverLetterUrl(candidate.coverLetterUrl ?? "");
+        setOtherFileUrl(candidate.otherFileUrl ?? "");
         if (typeof candidate.passingAveragePercent === "number") {
           setPassingAveragePercent(candidate.passingAveragePercent);
         }
@@ -1157,7 +1196,7 @@ export default function CandidateProfilePage() {
             <MultiSelect
               label={t("leadOrigin")}
               value={criteria.leadOrigins}
-              options={LEAD_ORIGIN_OPTIONS}
+              options={leadOriginOptions}
               onChange={(value) => setCriteria((prev) => ({ ...prev, leadOrigins: value }))}
               placeholder={t("leadOriginPh")}
             />
@@ -1208,6 +1247,85 @@ export default function CandidateProfilePage() {
             />
           </div>
         </section>
+
+        {about.trim().length > 0 || achievements.trim().length > 0 || resumeUrl || coverLetterUrl || otherFileUrl ? (
+          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 className="text-base font-semibold text-slate-900">{tOnb("candidateStep4.title")}</h2>
+            <p className="mt-1 text-sm text-slate-600">{tOnb("candidateStep4.subtitle")}</p>
+            <div className="mt-4 grid gap-4">
+              {about.trim().length > 0 ? (
+                <div className="rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3">
+                  <p className="text-xs font-medium text-slate-500">{tOnb("candidateStep4.about")}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{about}</p>
+                </div>
+              ) : null}
+              {achievements.trim().length > 0 ? (
+                <div className="rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3">
+                  <p className="text-xs font-medium text-slate-500">{tOnb("candidateStep4.achievements")}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{achievements}</p>
+                </div>
+              ) : null}
+              {resumeUrl || coverLetterUrl || otherFileUrl ? (
+                <div className="rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3">
+                  <p className="text-xs font-medium text-slate-500">{tOnb("candidateStep4.uploads")}</p>
+                  <div className="mt-3 grid gap-2">
+                    {resumeUrl ? (
+                      <a
+                        href={resumeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm hover:border-[#2146f5]/40"
+                      >
+                        <span className="flex min-w-0 items-center gap-2 text-slate-700">
+                          <FileText className="h-4 w-4 shrink-0 text-[#2146f5]" />
+                          <span className="truncate">
+                            {tOnb("candidateStep4.uploadResume")}
+                            {fileNameFromUrl(resumeUrl) ? ` - ${fileNameFromUrl(resumeUrl)}` : ""}
+                          </span>
+                        </span>
+                        <ExternalLink className="h-4 w-4 shrink-0 text-slate-500" />
+                      </a>
+                    ) : null}
+                    {coverLetterUrl ? (
+                      <a
+                        href={coverLetterUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm hover:border-[#2146f5]/40"
+                      >
+                        <span className="flex min-w-0 items-center gap-2 text-slate-700">
+                          <FileText className="h-4 w-4 shrink-0 text-[#2146f5]" />
+                          <span className="truncate">
+                            {tOnb("candidateStep4.uploadCover")}
+                            {fileNameFromUrl(coverLetterUrl) ? ` - ${fileNameFromUrl(coverLetterUrl)}` : ""}
+                          </span>
+                        </span>
+                        <ExternalLink className="h-4 w-4 shrink-0 text-slate-500" />
+                      </a>
+                    ) : null}
+                    {otherFileUrl ? (
+                      <a
+                        href={otherFileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm hover:border-[#2146f5]/40"
+                      >
+                        <span className="flex min-w-0 items-center gap-2 text-slate-700">
+                          <FileText className="h-4 w-4 shrink-0 text-[#2146f5]" />
+                          <span className="truncate">
+                            {tOnb("candidateStep4.uploadOther")}
+                            {fileNameFromUrl(otherFileUrl) ? ` - ${fileNameFromUrl(otherFileUrl)}` : ""}
+                          </span>
+                        </span>
+                        <ExternalLink className="h-4 w-4 shrink-0 text-slate-500" />
+                      </a>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
 
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1387,7 +1505,7 @@ export default function CandidateProfilePage() {
                         <MultiSelect
                           label={t("leadOriginField")}
                           value={parseMultiSelect(historyFormik.values.leadOrigin)}
-                          options={LEAD_ORIGIN_OPTIONS}
+                          options={leadOriginOptions}
                           onChange={(value) => {
                             void historyFormik.setFieldValue("leadOrigin", serializeMultiSelect(value), true);
                             void historyFormik.setFieldTouched("leadOrigin", true, false);
@@ -1841,11 +1959,11 @@ export default function CandidateProfilePage() {
         sourceFileName={pendingCropNameRef.current}
         onDismiss={closePhotoCropModal}
         onConfirm={handleCropConfirmProfilePhoto}
-        title={tOnb("cropAdjustImage")}
-        zoomLabel={tOnb("cropZoom")}
-        applyLabel={tOnb("cropApply")}
-        cancelLabel={tOnb("cropCancel")}
-        uploadingLabel={tOnb("uploading")}
+        title={tOnbCommon("cropAdjustImage")}
+        zoomLabel={tOnbCommon("cropZoom")}
+        applyLabel={tOnbCommon("cropApply")}
+        cancelLabel={tOnbCommon("cropCancel")}
+        uploadingLabel={tOnbCommon("uploading")}
         dir="rtl"
         titleId="candidate-profile-photo-crop-title"
       />

@@ -31,6 +31,8 @@ export const candidateOnboardingSchema = z.object({
   languages: z.string().optional().nullable(),
   candidateBenefitsPerks: z.string().optional().nullable(),
   currentEmployerAnonymous: z.boolean().optional(),
+  about: z.string().optional().nullable(),
+  achievements: z.string().optional().nullable(),
   firstName: z.string().optional().nullable(),
   lastName: z.string().optional().nullable(),
   phone: z.string().optional().nullable(),

@@ -13,7 +13,7 @@ import {
   User,
 } from "lucide-react";
 
-import { type EmployerAgentFilter, type EmployerAgentType, AGENT_LABELS } from "./ads-types";
+import { type EmployerAgentFilter, type EmployerAgentType, AGENT_MSG_KEY } from "./ads-types";
 import FilterSelect from "./FilterSelect";
 import {
   CUSTOMER_TYPE_OPTIONS,
@@ -90,6 +90,8 @@ export default function EmployerSearchToolbar({
   onShortlistedOnlyChange,
 }: EmployerSearchToolbarProps) {
   const t = useTranslations("employerSearch");
+  const tm = useTranslations("matchingCriteria");
+  const tAds = useTranslations("employerAds");
 
   const employmentTypeOptions = useMemo(
     () => [{ value: "all", label: t("optionAll") }, ...EMPLOYMENT_TYPE_OPTIONS],
@@ -108,8 +110,14 @@ export default function EmployerSearchToolbar({
     [t],
   );
   const leadTypeOptions = useMemo(
-    () => [{ value: "all", label: t("optionAll") }, ...LEAD_ORIGIN_OPTIONS],
-    [t],
+    () => [
+      { value: "all", label: t("optionAll") },
+      ...LEAD_ORIGIN_OPTIONS.map((o) => ({
+        value: o.value,
+        label: tm(`leadOrigin.${o.value}` as never),
+      })),
+    ],
+    [t, tm],
   );
   const experienceOptions = useMemo(
     () => [{ value: "all", label: t("optionAll") }, ...REQUIRED_EXPERIENCE_OPTIONS],
@@ -137,19 +145,7 @@ export default function EmployerSearchToolbar({
 
   return (
     <section className="space-y-4 px-6 py-4 text-slate-900">
-      <div className="flex flex-wrap items-center justify-end gap-2" dir="rtl">
-        <button
-          className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${allSelected
-            ? "border-slate-700 bg-slate-700 text-white"
-            : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
-            }`}
-          type="button"
-          onClick={() => onAgentFilterChange("all")}
-          aria-pressed={allSelected}
-        >
-          <span>{t("allAgents")}</span>
-          <LayoutGrid className="h-3.5 w-3.5" />
-        </button>
+      <div className="flex flex-wrap items-center gap-2">
         {agentButtons.map(({ key, Icon }) => {
           const selected = agentFilter === key;
           return (
@@ -163,11 +159,23 @@ export default function EmployerSearchToolbar({
               onClick={() => onAgentFilterChange(key)}
               aria-pressed={selected}
             >
-              <span>{AGENT_LABELS[key]}</span>
-              <Icon className="h-3.5 w-3.5" />
+              <span className="text-sm">{tAds(AGENT_MSG_KEY[key])}</span>
+              <Icon className="h-4 w-4" />
             </button>
           );
         })}
+        <button
+          className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${allSelected
+            ? "border-slate-700 bg-slate-700 text-white"
+            : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+            }`}
+          type="button"
+          onClick={() => onAgentFilterChange("all")}
+          aria-pressed={allSelected}
+        >
+          <span className="text-sm">{t("allAgents")}</span>
+          <LayoutGrid className="h-4 w-4" />
+        </button>
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-[#f3f4f6] p-3" dir="rtl">

@@ -1,9 +1,10 @@
 import { Car, Circle, PencilLine, RefreshCcw, Rocket, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import {
   type EmployerPosting,
   type EmployerPostingStatus,
-  AGENT_LABELS,
+  AGENT_MSG_KEY,
 } from "./ads-types";
 
 type EmployerAdsTableProps = {
@@ -138,6 +139,8 @@ export default function EmployerAdsTable({
   onClose,
   onOpenPurchase,
 }: EmployerAdsTableProps) {
+  const tAds = useTranslations("employerAds");
+
   return (
     <section className="px-6 py-6">
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-[0_18px_40px_rgba(15,23,42,0.05)]">
@@ -177,7 +180,7 @@ export default function EmployerAdsTable({
                   <td className="px-4 py-4 text-xs text-slate-700">
                     <div className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1">
                       <Car className="h-3.5 w-3.5 text-slate-500" />
-                      {AGENT_LABELS[posting.agentType]}
+                      {tAds(AGENT_MSG_KEY[posting.agentType])}
                     </div>
                   </td>
 

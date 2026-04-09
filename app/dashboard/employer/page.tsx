@@ -55,8 +55,7 @@ function mapStatus(value: string): EmployerPosting["status"] {
 function getInitials(name: string) {
   const chunks = name.trim().split(/\s+/).filter(Boolean);
   if (chunks.length === 0) return "?";
-  if (chunks.length === 1) return chunks[0].slice(0, 1).toUpperCase();
-  return `${chunks[0].slice(0, 1)}${chunks[chunks.length - 1].slice(0, 1)}`.toUpperCase();
+  return chunks[0].slice(0, 1).toUpperCase();
 }
 
 type JobApiItem = {
@@ -1040,7 +1039,7 @@ export default function EmployerDashboard() {
                     ))}
                   </ul>
                 ) : candidatesModalList.length === 0 ? (
-                  <p className="text-sm text-center text-slate-500 py-6">
+                  <p className="text-sm text-center text-slate-500 py-6" dir="rtl">
                     {candidatesModalSource === "matched"
                       ? tCand("emptyModalMatched")
                       : tCand("emptyModalApplied")}
@@ -1085,7 +1084,7 @@ export default function EmployerDashboard() {
                             <div className="min-w-0 flex-1 text-right">
                               <div className="flex items-start justify-between gap-3">
                                 <div className="min-w-0">
-                                  <div className="flex flex-wrap items-center justify-end gap-2">
+                                  <div className="flex flex-wrap items-center justify-start gap-2">
                                     <p className="truncate text-sm font-semibold text-slate-900">{c.candidateName}</p>
                                     {c.rejected ? (
                                       <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-800">

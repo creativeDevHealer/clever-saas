@@ -15,7 +15,6 @@ import {
   EMPLOYMENT_TYPE_OPTIONS,
   JOB_REGION_OPTIONS,
   LANGUAGE_OPTIONS,
-  LEAD_ORIGIN_OPTIONS,
   parseMultiSelect,
   REQUIRED_EXPERIENCE_OPTIONS,
   SALES_INTERACTION_FORMAT_OPTIONS,
@@ -116,10 +115,12 @@ function AppliedJobModalContent({
   job,
   optionLabel,
   t,
+  translateLeadOrigin,
 }: {
   job: Record<string, unknown>;
   optionLabel: (opts: Array<{ value: string; label: string }>, v: string) => string;
   t: (key: string) => string;
+  translateLeadOrigin: (v: string) => string;
 }) {
   const aj = (key: string) => t(`appliedJob.${key}`);
   const employer = job.employer as { companyName?: string | null; companyAnonymous?: boolean; industry?: string | null; user?: { fullName?: string } } | undefined;
@@ -178,7 +179,9 @@ function AppliedJobModalContent({
           {employmentType ? section(aj("employmentType"), optionLabel(EMPLOYMENT_TYPE_OPTIONS, employmentType)) : null}
           {employmentScope ? section(aj("employmentScope"), optionLabel(EMPLOYMENT_SCOPE_OPTIONS, employmentScope)) : null}
           {languagesRequired ? section(aj("languages"), parseMultiSelect(languagesRequired).map((v) => optionLabel(LANGUAGE_OPTIONS, v)).join(", ")) : null}
-          {leadOrigin ? section(aj("leadOrigin"), parseMultiSelect(leadOrigin).map((v) => optionLabel(LEAD_ORIGIN_OPTIONS, v)).join(", ")) : null}
+          {leadOrigin
+            ? section(aj("leadOrigin"), parseMultiSelect(leadOrigin).map((v) => translateLeadOrigin(v)).join(", "))
+            : null}
           {requiredExperience ? section(aj("requiredExperience"), optionLabel(REQUIRED_EXPERIENCE_OPTIONS, requiredExperience)) : null}
           {customerTypes ? section(aj("customerTypes"), parseMultiSelect(customerTypes).map((v) => optionLabel(CUSTOMER_TYPE_OPTIONS, v)).join(", ")) : null}
           {daysWorkingHoursRange
@@ -247,6 +250,12 @@ export default function CandidateMessagesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const t = useTranslations("candidateMessages");
+  const tm = useTranslations("matchingCriteria");
+  const translateLeadOrigin = useCallback(
+    (value: string) => tm(`leadOrigin.${value.trim().toLowerCase()}` as never),
+    [tm],
+  );
+
   const locale = useLocale();
   const [threads, setThreads] = useState<CandidateThread[]>([]);
   const [selectedId, setSelectedId] = useState("");
@@ -1086,7 +1095,12 @@ export default function CandidateMessagesPage() {
                   </div>
                 </div>
               ) : jobModalDetails ? (
-                <AppliedJobModalContent job={jobModalDetails} optionLabel={optionLabel} t={t} />
+                <AppliedJobModalContent
+                  job={jobModalDetails}
+                  optionLabel={optionLabel}
+                  t={t}
+                  translateLeadOrigin={translateLeadOrigin}
+                />
               ) : (
                 <p className="text-sm text-slate-500 py-6">{t("jobLoadError")}</p>
               )}

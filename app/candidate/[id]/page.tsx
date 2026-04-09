@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { ArrowLeft, Award } from "lucide-react";
 import {
@@ -10,7 +11,6 @@ import {
   EMPLOYMENT_TYPE_OPTIONS,
   JOB_REGION_OPTIONS,
   LANGUAGE_OPTIONS,
-  LEAD_ORIGIN_OPTIONS,
   SALES_INTERACTION_FORMAT_OPTIONS,
   parseMultiSelect,
 } from "@/lib/matching-criteria";
@@ -71,6 +71,7 @@ type CandidateDetails = {
 export default function CandidatePublicProfilePage() {
   const params = useParams();
   const router = useRouter();
+  const tm = useTranslations("matchingCriteria");
   const id = typeof params.id === "string" ? params.id : "";
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -329,7 +330,7 @@ export default function CandidatePublicProfilePage() {
                 <p className="text-xs font-medium text-slate-500">Lead Types</p>
                 <p className="mt-1 text-sm text-slate-900">
                   {parseMultiSelect(candidate.leadTypes)
-                    .map((val) => LEAD_ORIGIN_OPTIONS.find((o) => o.value === val)?.label ?? val)
+                    .map((val) => tm(`leadOrigin.${val.trim().toLowerCase()}` as never))
                     .join(", ") || "-"}
                 </p>
               </div>

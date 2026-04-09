@@ -35,8 +35,7 @@ export type EmployerThread = {
 function getInitials(name: string) {
   const chunks = name.trim().split(/\s+/).filter(Boolean);
   if (chunks.length === 0) return "U";
-  if (chunks.length === 1) return chunks[0].slice(0, 1).toUpperCase();
-  return `${chunks[0].slice(0, 1)}${chunks[chunks.length - 1].slice(0, 1)}`.toUpperCase();
+  return chunks[0].slice(0, 1).toUpperCase();
 }
 
 function getDateKey(iso: string): string {

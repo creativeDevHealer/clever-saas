@@ -18,7 +18,7 @@ import {
 function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-1">
-      <span className="text-sm font-medium text-slate-700 mt-0.5">{children}</span>
+      <span className="text-md font-medium text-slate-700 mt-0.5">{children}</span>
       <div className="flex h-5 w-5 items-center justify-center rounded-full bg-white">
         <AlertCircle className="h-4 w-4 text-slate-400" />
       </div>
@@ -150,7 +150,7 @@ export default function CandidateOnboardingStepTwoPage() {
               alt={t("common.logoAlt")}
               width={120}
               height={40}
-              className="h-6 w-auto"
+              className="h-8 w-auto"
             />
           </div>
 
@@ -172,13 +172,13 @@ export default function CandidateOnboardingStepTwoPage() {
           </div>
 
           <div className="onboarding-copy mx-auto mt-8 w-full max-w-[760px]">
-            <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">
+            <p className="text-md font-medium uppercase tracking-[0.2em] text-slate-500">
               {t("candidateStep2.kicker")}
             </p>
             <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">
               {t("candidateStep2.title")}
             </h1>
-            <p className="mt-3 text-sm leading-7 text-slate-600">
+            <p className="mt-3 text-lg leading-7 text-slate-600">
               {t("candidateStep2.subtitle")}
             </p>
           </div>
@@ -193,112 +193,112 @@ export default function CandidateOnboardingStepTwoPage() {
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_12px_35px_rgba(15,23,42,0.08)]">
               <div className="onboarding-form-card p-8">
                 <div className="space-y-6">
-                <div>
-                  <div className="flex justify-center items-center gap-2">
-                    <span className="text-sm font-medium text-slate-700 mt-0.5">{t("common.addProfilePhoto")}</span>
-                    {/* <span className="text-xs font-semibold text-slate-400">{t("common.optional")}</span> */}
-                  </div>
-                  <div className="mt-4 flex flex-col items-center">
-                    <div className="relative group h-24 w-24">
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={handlePhotoUpload}
-                      />
-                      <div className="h-24 w-24 overflow-hidden rounded-full border-2 border-purple-200 bg-gradient-to-br from-purple-100 to-purple-200">
-                        {profilePictureUrl ? (
-                          <img
-                            src={profilePictureUrl}
-                            alt={t("common.profilePhotoAlt")}
-                            className="h-full w-full object-cover"
-                            onError={(e) => {
-                              (e.target as HTMLImageElement).src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Crect fill='%23e9d5ff' width='96' height='96'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2394a3b8' font-size='12'%3EPhoto%3C/text%3E%3C/svg%3E";
-                            }}
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center">
-                            <span className="text-lg font-medium text-purple-300">{t("common.photo")}</span>
-                          </div>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="absolute -bottom-1 -left-1 flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-md transition-all hover:scale-110 hover:shadow-lg cursor-pointer"
-                      >
-                        <Camera className="h-4 w-4 text-[#2146f5]" />
-                      </button>
-                      {profilePictureUrl && (
+                  <div>
+                    <div className="flex justify-center items-center gap-2">
+                      <span className="text-md font-medium text-slate-700 mt-0.5">{t("common.addProfilePhoto")}</span>
+                      {/* <span className="text-xs font-semibold text-slate-400">{t("common.optional")}</span> */}
+                    </div>
+                    <div className="mt-4 flex flex-col items-center">
+                      <div className="relative group h-24 w-24">
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={handlePhotoUpload}
+                        />
+                        <div className="h-24 w-24 overflow-hidden rounded-full border-2 border-purple-200 bg-gradient-to-br from-purple-100 to-purple-200">
+                          {profilePictureUrl ? (
+                            <img
+                              src={profilePictureUrl}
+                              alt={t("common.profilePhotoAlt")}
+                              className="h-full w-full object-cover"
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Crect fill='%23e9d5ff' width='96' height='96'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2394a3b8' font-size='12'%3EPhoto%3C/text%3E%3C/svg%3E";
+                              }}
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center">
+                              <span className="text-lg font-medium text-purple-300">{t("common.photo")}</span>
+                            </div>
+                          )}
+                        </div>
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (profilePictureUrl.startsWith("blob:")) {
-                              URL.revokeObjectURL(profilePictureUrl);
-                            }
-                            setProfilePictureUrl("");
-                            setCandidateProfilePictureFile(null);
-                            mergeCandidateDraft({ profilePictureUrl: "" });
-                          }}
-                          className="absolute -top-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-slate-600 shadow-md transition-all hover:scale-110 hover:bg-slate-300"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="absolute -bottom-1 -left-1 flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-md transition-all hover:scale-110 hover:shadow-lg cursor-pointer"
                         >
-                          <X className="h-3 w-3" />
+                          <Camera className="h-4 w-4 text-[#2146f5]" />
                         </button>
-                      )}
+                        {profilePictureUrl && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (profilePictureUrl.startsWith("blob:")) {
+                                URL.revokeObjectURL(profilePictureUrl);
+                              }
+                              setProfilePictureUrl("");
+                              setCandidateProfilePictureFile(null);
+                              mergeCandidateDraft({ profilePictureUrl: "" });
+                            }}
+                            className="absolute -top-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-slate-600 shadow-md transition-all hover:scale-110 hover:bg-slate-300"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                      <p className="mt-3 text-xs text-slate-500">{t("common.photoFormats")}</p>
                     </div>
-                    <p className="mt-3 text-xs text-slate-500">{t("common.photoFormats")}</p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <RequiredFieldLabel>{t("candidateStep2.firstName")}</RequiredFieldLabel>
+                      <input
+                        value={firstName}
+                        onChange={(e) => setFirstName(e.target.value)}
+                        className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-md text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                        placeholder={t("candidateStep2.placeholderFirst")}
+                      />
+                    </div>
+
+                    <div>
+                      <RequiredFieldLabel>{t("candidateStep2.lastName")}</RequiredFieldLabel>
+                      <input
+                        value={lastName}
+                        onChange={(e) => setLastName(e.target.value)}
+                        className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-md text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                        placeholder={t("candidateStep2.placeholderLast")}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <RequiredFieldLabel>{t("candidateStep2.phone")}</RequiredFieldLabel>
+                      <input
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        dir="rtl"
+                        className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-md text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                        placeholder={t("candidateStep2.placeholderPhone")}
+                      />
+                    </div>
+
+                    <div>
+                      <RequiredFieldLabel>{t("candidateStep2.email")}</RequiredFieldLabel>
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-md text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                        placeholder={t("candidateStep2.placeholderEmail")}
+                      />
+                    </div>
                   </div>
                 </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <RequiredFieldLabel>{t("candidateStep2.firstName")}</RequiredFieldLabel>
-                    <input
-                      value={firstName}
-                      onChange={(e) => setFirstName(e.target.value)}
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      placeholder={t("candidateStep2.placeholderFirst")}
-                    />
-                  </div>
-
-                  <div>
-                    <RequiredFieldLabel>{t("candidateStep2.lastName")}</RequiredFieldLabel>
-                    <input
-                      value={lastName}
-                      onChange={(e) => setLastName(e.target.value)}
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      placeholder={t("candidateStep2.placeholderLast")}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <RequiredFieldLabel>{t("candidateStep2.phone")}</RequiredFieldLabel>
-                    <input
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      dir="rtl"
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      placeholder={t("candidateStep2.placeholderPhone")}
-                    />
-                  </div>
-
-                  <div>
-                    <RequiredFieldLabel>{t("candidateStep2.email")}</RequiredFieldLabel>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      placeholder={t("candidateStep2.placeholderEmail")}
-                    />
-                  </div>
-                </div>
-              </div>
               </div>
 
               <div className="onboarding-actions flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-8 pb-8 pt-6">
@@ -341,8 +341,8 @@ export default function CandidateOnboardingStepTwoPage() {
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
             <div className="w-full space-y-2">
-              <p className="text-[26px] font-semibold">{t("candidateStep2.asideTitle")}</p>
-              <p className="text-base text-white/80">
+              <p className="text-[40px] font-semibold">{t("candidateStep2.asideTitle")}</p>
+              <p className="text-lg text-white/80">
                 {t("candidateStep2.asideBody")}
               </p>
             </div>

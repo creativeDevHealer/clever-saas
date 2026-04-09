@@ -1,6 +1,7 @@
 import { MessageSquare, Phone, User } from "lucide-react";
+import { useTranslations } from "next-intl";
 
-import { type EmployerAgentType, AGENT_LABELS } from "./ads-types";
+import { type EmployerAgentType, AGENT_MSG_KEY } from "./ads-types";
 
 export type EmployerCandidateStage = "new" | "contacted" | "interview" | "hired";
 
@@ -41,6 +42,8 @@ export default function EmployerCandidatesTable({
   onAdvanceStage,
   onMessage,
 }: EmployerCandidatesTableProps) {
+  const tAds = useTranslations("employerAds");
+
   return (
     <section className="px-6 py-6">
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-[0_18px_45px_rgba(15,23,42,0.06)]">
@@ -76,7 +79,7 @@ export default function EmployerCandidatesTable({
                   <td className="px-4 py-4 text-right text-xs text-slate-600">
                     <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1">
                       <Phone className="h-3.5 w-3.5 text-slate-400" />
-                      {AGENT_LABELS[row.agentType]}
+                      {tAds(AGENT_MSG_KEY[row.agentType])}
                     </span>
                   </td>
                   <td className="px-4 py-4 text-center">

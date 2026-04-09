@@ -4,14 +4,13 @@ import { useEffect, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { CalendarDays, Circle, MapPin, Users, X } from "lucide-react";
 
-import { AGENT_LABELS, type EmployerPosting } from "./ads-types";
+import { AGENT_MSG_KEY, type EmployerPosting } from "./ads-types";
 import {
   CUSTOMER_TYPE_OPTIONS,
   EMPLOYMENT_SCOPE_OPTIONS,
   EMPLOYMENT_TYPE_OPTIONS,
   JOB_REGION_OPTIONS,
   LANGUAGE_OPTIONS,
-  LEAD_ORIGIN_OPTIONS,
   REQUIRED_EXPERIENCE_OPTIONS,
   SALES_INTERACTION_FORMAT_OPTIONS,
 } from "@/lib/matching-criteria";
@@ -44,12 +43,6 @@ const valueLabelMaps: Record<string, Record<string, string>> = {
   ),
   Languages: Object.fromEntries(
     LANGUAGE_OPTIONS.map((opt) => [String(opt.value).toLowerCase(), opt.label]),
-  ),
-  "Lead origin": Object.fromEntries(
-    LEAD_ORIGIN_OPTIONS.map((opt) => [String(opt.value).toLowerCase(), opt.label]),
-  ),
-  "Lead types": Object.fromEntries(
-    LEAD_ORIGIN_OPTIONS.map((opt) => [String(opt.value).toLowerCase(), opt.label]),
   ),
   "Customer types": Object.fromEntries(
     CUSTOMER_TYPE_OPTIONS.map((opt) => [String(opt.value).toLowerCase(), opt.label]),
@@ -130,13 +123,21 @@ function canonicalKey(value: string): string {
     .replace(/^_+|_+$/g, "");
 }
 
-function mapSingleValueToLabel(raw: string, label?: string): string {
+function mapSingleValueToLabel(
+  raw: string,
+  tAds: ReturnType<typeof useTranslations>,
+  tm: ReturnType<typeof useTranslations>,
+  label?: string,
+): string {
   const rawTrimmed = raw.trim();
   if (!rawTrimmed) return "";
   const normalizedKey = canonicalKey(rawTrimmed);
   if (label === "Agent type") {
-    const key = normalizedKey as keyof typeof AGENT_LABELS;
-    if (key in AGENT_LABELS) return AGENT_LABELS[key];
+    const key = normalizedKey as keyof typeof AGENT_MSG_KEY;
+    if (key in AGENT_MSG_KEY) return tAds(AGENT_MSG_KEY[key]);
+  }
+  if (label === "Lead origin" || label === "Lead types") {
+    return tm(`leadOrigin.${normalizedKey}` as never);
   }
   if (label && valueLabelMaps[label]) {
     return (
@@ -148,7 +149,12 @@ function mapSingleValueToLabel(raw: string, label?: string): string {
   return normalizeRawString(rawTrimmed);
 }
 
-function formatDisplayValue(value: unknown, label?: string): string {
+function formatDisplayValue(
+  value: unknown,
+  tAds: ReturnType<typeof useTranslations>,
+  tm: ReturnType<typeof useTranslations>,
+  label?: string,
+): string {
   if (value === null || value === undefined) return "";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "number") return String(value);
@@ -158,15 +164,15 @@ function formatDisplayValue(value: unknown, label?: string): string {
     if (normalized.includes(",")) {
       return normalized
         .split(",")
-        .map((part) => mapSingleValueToLabel(part, label))
+        .map((part) => mapSingleValueToLabel(part, tAds, tm, label))
         .filter((part) => part.length > 0)
         .join(", ");
     }
-    return mapSingleValueToLabel(normalized, label);
+    return mapSingleValueToLabel(normalized, tAds, tm, label);
   }
   if (Array.isArray(value)) {
     const parts = value
-      .map((item) => formatDisplayValue(item, label))
+      .map((item) => formatDisplayValue(item, tAds, tm, label))
       .filter((item) => item.length > 0);
     return parts.join(", ");
   }
@@ -177,22 +183,33 @@ function formatDisplayValue(value: unknown, label?: string): string {
   }
 }
 
-function hasDisplayValue(value: unknown, label?: string): boolean {
+function hasDisplayValue(
+  value: unknown,
+  tAds: ReturnType<typeof useTranslations>,
+  tm: ReturnType<typeof useTranslations>,
+  label?: string,
+): boolean {
   if (value === null || value === undefined) return false;
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
-    return formatDisplayValue(value, label).length > 0;
+    return formatDisplayValue(value, tAds, tm, label).length > 0;
   }
-  if (Array.isArray(value)) return value.some((item) => hasDisplayValue(item, label));
+  if (Array.isArray(value)) return value.some((item) => hasDisplayValue(item, tAds, tm, label));
   if (typeof value === "object") {
-    return Object.values(value as Record<string, unknown>).some((item) => hasDisplayValue(item, label));
+    return Object.values(value as Record<string, unknown>).some((item) => hasDisplayValue(item, tAds, tm, label));
   }
   return false;
 }
 
 type ViewField = { label: string; value: unknown; kind: "short" | "long" };
 
-function Field({ label, value, kind }: ViewField) {
-  if (!hasDisplayValue(value, label)) return null;
+function Field({
+  label,
+  value,
+  kind,
+  tAds,
+  tm,
+}: ViewField & { tAds: ReturnType<typeof useTranslations>; tm: ReturnType<typeof useTranslations> }) {
+  if (!hasDisplayValue(value, tAds, tm, label)) return null;
 
   return (
     <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
@@ -201,18 +218,28 @@ function Field({ label, value, kind }: ViewField) {
         className={`mt-1 break-words text-sm font-medium text-slate-800 ${kind === "long" ? "whitespace-pre-wrap" : ""
           }`}
       >
-        {formatDisplayValue(value, label)}
+        {formatDisplayValue(value, tAds, tm, label)}
       </p>
     </div>
   );
 }
 
-function FieldSection({ title, fields }: { title: string; fields: ViewField[] }) {
+function FieldSection({
+  title,
+  fields,
+  tAds,
+  tm,
+}: {
+  title: string;
+  fields: ViewField[];
+  tAds: ReturnType<typeof useTranslations>;
+  tm: ReturnType<typeof useTranslations>;
+}) {
   const visibleLongFields = fields.filter(
-    (field) => field.kind === "long" && hasDisplayValue(field.value, field.label),
+    (field) => field.kind === "long" && hasDisplayValue(field.value, tAds, tm, field.label),
   );
   const visibleShortFields = fields.filter(
-    (field) => field.kind === "short" && hasDisplayValue(field.value, field.label),
+    (field) => field.kind === "short" && hasDisplayValue(field.value, tAds, tm, field.label),
   );
 
   if (visibleLongFields.length === 0 && visibleShortFields.length === 0) return null;
@@ -224,14 +251,14 @@ function FieldSection({ title, fields }: { title: string; fields: ViewField[] })
         {visibleLongFields.length > 0 ? (
           <div className="grid grid-cols-1 gap-3">
             {visibleLongFields.map((field) => (
-              <Field key={field.label} {...field} />
+              <Field key={field.label} {...field} tAds={tAds} tm={tm} />
             ))}
           </div>
         ) : null}
         {visibleShortFields.length > 0 ? (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {visibleShortFields.map((field) => (
-              <Field key={field.label} {...field} />
+              <Field key={field.label} {...field} tAds={tAds} tm={tm} />
             ))}
           </div>
         ) : null}
@@ -247,6 +274,8 @@ export default function EmployerJobPostingViewModal({
   loading = false,
 }: EmployerJobPostingViewModalProps) {
   const t = useTranslations("employerJobView");
+  const tAds = useTranslations("employerAds");
+  const tm = useTranslations("matchingCriteria");
 
   const statusLabelMap = useMemo(
     (): Record<EmployerPosting["status"], string> => ({
@@ -272,13 +301,13 @@ export default function EmployerJobPostingViewModal({
     if (!posting?.optionalFieldsJson) return [] as Array<[string, unknown]>;
     try {
       const parsed = JSON.parse(posting.optionalFieldsJson) as Record<string, unknown>;
-      return Object.entries(parsed).filter(([, value]) => hasDisplayValue(value));
+      return Object.entries(parsed).filter(([, value]) => hasDisplayValue(value, tAds, tm));
     } catch {
-      return hasDisplayValue(posting.optionalFieldsJson)
+      return hasDisplayValue(posting.optionalFieldsJson, tAds, tm)
         ? [["optionalFieldsJson", posting.optionalFieldsJson]]
         : [];
     }
-  }, [posting?.optionalFieldsJson]);
+  }, [posting?.optionalFieldsJson, tAds, tm]);
 
   if (!open) return null;
 
@@ -373,6 +402,8 @@ export default function EmployerJobPostingViewModal({
             <>
               <FieldSection
                 title={t("sectionOverview")}
+                tAds={tAds}
+                tm={tm}
                 fields={[
                   { label: "Description", value: posting.description, kind: "long" },
                   { label: "Ad visibility", value: posting.adVisibility, kind: "short" },
@@ -383,6 +414,8 @@ export default function EmployerJobPostingViewModal({
 
               <FieldSection
                 title={t("sectionRole")}
+                tAds={tAds}
+                tm={tm}
                 fields={[
                   { label: "Key responsibilities", value: posting.keyResponsibilities, kind: "long" },
                   { label: "Minimum requirements", value: posting.minimumRequirements, kind: "long" },
@@ -398,6 +431,8 @@ export default function EmployerJobPostingViewModal({
 
               <FieldSection
                 title={t("sectionMarket")}
+                tAds={tAds}
+                tm={tm}
                 fields={[
                   { label: "Job region", value: posting.jobRegion, kind: "short" },
                   { label: "Work location / city", value: posting.workLocation ?? posting.city, kind: "short" },
@@ -413,6 +448,8 @@ export default function EmployerJobPostingViewModal({
 
               <FieldSection
                 title={t("sectionCompensation")}
+                tAds={tAds}
+                tm={tm}
                 fields={[
                   { label: "Base salary", value: formatSalary(posting.baseSalary), kind: "short" },
                   {
@@ -439,6 +476,8 @@ export default function EmployerJobPostingViewModal({
 
               <FieldSection
                 title={t("sectionMethodology")}
+                tAds={tAds}
+                tm={tm}
                 fields={[
                   { label: "Sales methodology", value: posting.salesMethodology, kind: "short" },
                   { label: "KPIs / measurements", value: posting.kpisMeasurements, kind: "short" },
@@ -452,6 +491,8 @@ export default function EmployerJobPostingViewModal({
               {optionalEntries.length > 0 ? (
                 <FieldSection
                   title={t("sectionOptionalJson")}
+                  tAds={tAds}
+                  tm={tm}
                   fields={optionalEntries.map(([key, value]) => ({ label: key, value, kind: "short" as const }))}
                 />
               ) : null}

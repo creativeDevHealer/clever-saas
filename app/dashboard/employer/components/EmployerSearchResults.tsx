@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { Briefcase, CircleDollarSign, MessageSquare, User } from "lucide-react";
 
-import { type EmployerAgentType, AGENT_LABELS } from "./ads-types";
+import { type EmployerAgentType, AGENT_MSG_KEY } from "./ads-types";
 import {
   CUSTOMER_TYPE_OPTIONS,
   REQUIRED_EXPERIENCE_OPTIONS,
@@ -42,6 +42,7 @@ export default function EmployerSearchResults({
   onReport,
 }: EmployerSearchResultsProps) {
   const t = useTranslations("employerSearch");
+  const tAds = useTranslations("employerAds");
   const locale = useLocale();
   const numberLocale = locale === "he" ? "he-IL" : "en-US";
 
@@ -83,7 +84,7 @@ export default function EmployerSearchResults({
                 <span className="rounded-full bg-[#E6F8F5] px-3 py-1 font-semibold text-[#0f8f7d]">
                   {t("fitLabel", { percent: candidate.fitPercent })}
                 </span>
-                <span>{AGENT_LABELS[candidate.agentType]}</span>
+                <span>{tAds(AGENT_MSG_KEY[candidate.agentType])}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1">

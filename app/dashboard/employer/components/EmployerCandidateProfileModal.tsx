@@ -16,8 +16,7 @@ import EmployerRejectCandidateModal from "./EmployerRejectCandidateModal";
 function getInitials(name: string) {
   const chunks = name.trim().split(/\s+/).filter(Boolean);
   if (chunks.length === 0) return "U";
-  if (chunks.length === 1) return chunks[0].slice(0, 1).toUpperCase();
-  return `${chunks[0].slice(0, 1)}${chunks[chunks.length - 1].slice(0, 1)}`.toUpperCase();
+  return chunks[0].slice(0, 1).toUpperCase();
 }
 
 function field(label: string, value: string | number | null | undefined, opts?: { preWrap?: boolean }) {
@@ -127,7 +126,7 @@ export function CandidateProfileModalContent({
 
       <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
         <h3 className="text-sm font-semibold text-slate-900 mb-3">{t("contact")}</h3>
-        <div className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           {field(t("email"), email)}
           {phone ? (
             <div>
@@ -139,6 +138,8 @@ export function CandidateProfileModalContent({
               </p>
             </div>
           ) : null}
+          {field(t("residenceCity"), residenceCity)}
+          {field(t("languages"), displayLanguages(languages))}
         </div>
       </div>
 
@@ -147,10 +148,8 @@ export function CandidateProfileModalContent({
         <div className="grid gap-3 sm:grid-cols-2">
           {field(t("agentType"), displaySalesFormats(agentType))}
           {field(t("jobRegion"), displayJobRegions(jobRegion))}
-          {field(t("residenceCity"), residenceCity)}
           {field(t("employmentType"), displayEmploymentTypes(employmentType))}
           {field(t("employmentScope"), displayEmploymentScopes(employmentScope))}
-          {field(t("languages"), displayLanguages(languages))}
           {field(t("leadTypes"), displayLeadOrigins(leadTypes))}
           {field(t("availability"), displayAvailability(availability))}
         </div>

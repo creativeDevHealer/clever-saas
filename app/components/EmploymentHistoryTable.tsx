@@ -81,6 +81,7 @@ export function EmploymentHistoryTableRow({
   actions?: ReactNode;
 }) {
   const t = useTranslations("employmentHistoryTable");
+  const tm = useTranslations("matchingCriteria");
   const formats = parseMultiSelect(entry.salesInteractionFormat ?? "");
   const leads = parseMultiSelect(entry.leadOrigin ?? "");
   const cust = parseMultiSelect(entry.customerTypes ?? "");
@@ -91,7 +92,7 @@ export function EmploymentHistoryTableRow({
     ? formats.map((value) => optionLabel(SALES_INTERACTION_FORMAT_OPTIONS, value)).join(", ")
     : "—";
   const leadText = leads.length
-    ? leads.map((value) => optionLabel(LEAD_ORIGIN_OPTIONS, value)).join(", ")
+    ? leads.map((value) => tm(`leadOrigin.${value.trim().toLowerCase()}` as never)).join(", ")
     : "—";
   const customerText = customerLabels.join(", ");
   const periodText = formatEmploymentPeriodMmYy(entry);

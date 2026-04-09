@@ -49,14 +49,14 @@ export default function FilterSelect({
 
   return (
     <div ref={containerRef} className={`relative text-right ${className}`} dir="rtl">
-      <p className="mb-2 flex items-center justify-end gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+      <p className="mb-2 flex items-center justify-end gap-1 text-[13px] font-semibold uppercase tracking-[0.08em] text-slate-500">
         {label}
         {LeadingIcon ? <LeadingIcon className="h-3.5 w-3.5" /> : null}
       </p>
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="flex h-11 w-full items-center justify-between rounded-[10px] border border-slate-300 bg-[#FCFCFD] px-3 text-sm text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)]"
+        className="flex h-11 w-full items-center justify-between rounded-[10px] border border-slate-300 bg-[#FCFCFD] px-3 text-sm text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] cursor-pointer"
         aria-expanded={open}
         aria-haspopup="listbox"
       >
@@ -80,11 +80,10 @@ export default function FilterSelect({
                   onChange(option.value);
                   setOpen(false);
                 }}
-                className={`flex w-full items-center justify-between px-3 py-2.5 text-sm ${
-                  selected
-                    ? "bg-[#F4F7FF] text-slate-900"
-                    : "bg-white text-slate-700 hover:bg-slate-50"
-                }`}
+                className={`flex w-full items-center justify-between px-3 py-2.5 text-sm ${selected
+                  ? "bg-[#F4F7FF] text-slate-900"
+                  : "bg-white text-slate-700 hover:bg-slate-50"
+                  }`}
                 role="option"
                 aria-selected={selected}
               >

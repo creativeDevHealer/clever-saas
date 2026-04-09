@@ -434,7 +434,7 @@ export default function EmployerSidebar() {
                 alt="clever."
                 width={120}
                 height={40}
-                className="h-5 w-auto"
+                className="h-7 w-auto"
               />
               <p className="text-sm text-white/60">{t("portalTitle")}</p>
             </div>
@@ -484,10 +484,10 @@ export default function EmployerSidebar() {
 
           <div className="border-t border-white/10 px-4 py-3 flex-shrink-0">
             <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3 text-right">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
+              <p className="text-[15px] font-semibold uppercase tracking-[0.14em] text-white/45">
                 {t("postingRules")}
               </p>
-              <div className="mt-3 space-y-2 text-xs text-white/65">
+              <div className="mt-3 space-y-2 text-sm text-white/65">
                 <p>{t("rule1")}</p>
                 <p>{t("rule2")}</p>
                 <p>{t("rule3")}</p>
@@ -498,12 +498,12 @@ export default function EmployerSidebar() {
           <div className="border-t border-white/10 px-4 py-3">
             <div className="flex items-center justify-between text-xs text-white/70">
               <div className="text-right">
-                <p className="text-white/60">{t("liveJobs")}</p>
-                <p className="text-sm font-semibold text-white">{liveJobs}</p>
+                <p className="text-sm text-white/60">{t("liveJobs")}</p>
+                <p className="text-lg font-semibold text-white">{liveJobs}</p>
               </div>
               <div className="text-right">
-                <p className="text-white/60">{t("remainingQuota")}</p>
-                <p className="text-sm font-semibold text-white">{remainingQuota}</p>
+                <p className="text-sm text-white/60">{t("remainingQuota")}</p>
+                <p className="text-lg font-semibold text-white">{remainingQuota}</p>
               </div>
             </div>
           </div>

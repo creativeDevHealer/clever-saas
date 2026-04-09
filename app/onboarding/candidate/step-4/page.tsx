@@ -296,7 +296,7 @@ export default function CandidateOnboardingStepFourPage() {
               alt={t("common.logoAlt")}
               width={120}
               height={40}
-              className="h-6 w-auto"
+              className="h-8 w-auto"
             />
           </div>
           <div className="mx-auto mt-8 w-full max-w-[700px]">
@@ -311,9 +311,9 @@ export default function CandidateOnboardingStepFourPage() {
             </div>
           </div>
           <div className="onboarding-copy mx-auto mt-8 w-full max-w-[700px]">
-            <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">{t("candidateStep4.kicker")}</p>
+            <p className="text-md font-medium uppercase tracking-[0.2em] text-slate-500">{t("candidateStep4.kicker")}</p>
             <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">{t("candidateStep4.title")}</h1>
-            <p className="mt-3 text-sm leading-7 text-slate-600">
+            <p className="mt-3 text-md leading-7 text-slate-600">
               {t("candidateStep4.subtitle")}
             </p>
           </div>
@@ -323,7 +323,7 @@ export default function CandidateOnboardingStepFourPage() {
             </div>
           ) : null}
           <div className="onboarding-form-card mx-auto mt-8 grid w-full max-w-[700px] gap-5">
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-md font-medium text-slate-700">
               {t("candidateStep4.about")}
               <textarea
                 rows={4}
@@ -333,7 +333,7 @@ export default function CandidateOnboardingStepFourPage() {
                 className="mt-2 min-h-[120px] w-full rounded-2xl bg-[#EFF3F8] px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30"
               />
             </label>
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-md font-medium text-slate-700">
               {t("candidateStep4.achievements")}
               <textarea
                 rows={4}
@@ -344,7 +344,7 @@ export default function CandidateOnboardingStepFourPage() {
               />
             </label>
             <div>
-              <div className="text-sm font-medium text-slate-700">{t("candidateStep4.uploads")}</div>
+              <div className="text-md font-medium text-slate-700">{t("candidateStep4.uploads")}</div>
               <div className="mt-3 grid gap-4 sm:grid-cols-3">
                 {uploadCards.map((card) => {
                   const uploaded = Boolean(uploads[card.id] || existingUploadUrls[card.id]);
@@ -436,8 +436,8 @@ export default function CandidateOnboardingStepFourPage() {
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
             <div className="w-full space-y-2">
-              <p className="text-[26px] font-semibold">{t("candidateStep4.asideTitle")}</p>
-              <p className="text-sm text-white/80">{t("candidateStep4.asideBody")}</p>
+              <p className="text-[40px] font-semibold">{t("candidateStep4.asideTitle")}</p>
+              <p className="text-lg text-white/80">{t("candidateStep4.asideBody")}</p>
             </div>
           </div>
         </aside>

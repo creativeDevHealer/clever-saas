@@ -99,19 +99,7 @@ export default function EmployerAdsToolbar({
 
   return (
     <section className="space-y-4 px-6 py-4 text-slate-900">
-      <div className="flex flex-wrap items-center justify-end gap-2" dir="rtl">
-        <button
-          className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${allSelected
-            ? "border-slate-700 bg-slate-700 text-white"
-            : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
-            }`}
-          type="button"
-          onClick={() => onAgentFilterChange("all")}
-          aria-pressed={allSelected}
-        >
-          <span>{t("allAgents")}</span>
-          <LayoutGrid className="h-3.5 w-3.5" />
-        </button>
+      <div className="flex flex-wrap items-center gap-2">
         {agentButtons.map(({ key, Icon }) => {
           const selected = agentFilter === key;
           return (
@@ -125,20 +113,32 @@ export default function EmployerAdsToolbar({
               onClick={() => onAgentFilterChange(key)}
               aria-pressed={selected}
             >
-              <span>{t(AGENT_MSG_KEY[key])}</span>
-              <Icon className="h-3.5 w-3.5" />
+              <span className="text-sm">{t(AGENT_MSG_KEY[key])}</span>
+              <Icon className="h-4 w-4" />
             </button>
           );
         })}
+        <button
+          className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${allSelected
+            ? "border-slate-700 bg-slate-700 text-white"
+            : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+            }`}
+          type="button"
+          onClick={() => onAgentFilterChange("all")}
+          aria-pressed={allSelected}
+        >
+          <span className="text-sm">{t("allAgents")}</span>
+          <LayoutGrid className="h-4 w-4" />
+        </button>
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-[#f3f4f6] p-3" dir="rtl">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
           <div className="text-right">
-            <p className="text-lg font-semibold text-slate-900">
+            <p className="text-xl font-semibold text-slate-900">
               {t("myJobPostings", { count: stats.total })}
             </p>
-            <p className="text-xs text-slate-500">
+            <p className="text-sm text-slate-500">
               {t("livePendingLine", { live: stats.live, pending: stats.pendingPayment })}
             </p>
           </div>
@@ -153,11 +153,11 @@ export default function EmployerAdsToolbar({
             </button>
             */}
             <button
-              className="inline-flex h-10 items-center justify-center gap-1 rounded-[10px] bg-[#2146f5] px-4 text-xs font-semibold text-white cursor-pointer"
+              className="inline-flex h-10 items-center justify-center gap-1 rounded-[10px] bg-[#2146f5] px-4 text-sm font-semibold text-white cursor-pointer"
               type="button"
               onClick={onCreateDraft}
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-5 w-5" />
               {t("createPosting")}
             </button>
           </div>
@@ -165,7 +165,7 @@ export default function EmployerAdsToolbar({
 
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3 xl:col-span-2">
-            <p className="mb-2 flex items-center justify-end gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+            <p className="mb-2 flex items-center justify-end gap-1 text-[13px] font-semibold uppercase tracking-[0.08em] text-slate-500">
               {t("searchLabel")}
               <Search className="h-3.5 w-3.5" />
             </p>
@@ -204,12 +204,12 @@ export default function EmployerAdsToolbar({
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold text-slate-900">
+            <p className="text-lg font-semibold text-slate-900">
               {t("subscriptionPlan", { plan: subscription.planName })}
             </p>
-            <p className="text-xs text-slate-600">{t("publishHint")}</p>
+            <p className="text-sm text-slate-600">{t("publishHint")}</p>
           </div>
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-2 text-sm">
             <span
               className={`rounded-full px-3 py-1 font-semibold ${subscription.active
                 ? "bg-[#E6F8F5] text-[#0f8f7d]"

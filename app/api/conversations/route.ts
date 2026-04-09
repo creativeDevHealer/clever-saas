@@ -106,7 +106,9 @@ export async function GET(request: Request) {
             userId: conversation.candidate.user.id,
             fullName: candidateFullName,
             email: conversation.candidate.user.email,
-            profilePictureUrl: conversation.candidate.profilePictureUrl ?? null,
+            profilePictureUrl: candidatePrivacyRestricted
+              ? null
+              : (conversation.candidate.profilePictureUrl ?? null),
           },
           employer: {
             id: conversation.employer.id,

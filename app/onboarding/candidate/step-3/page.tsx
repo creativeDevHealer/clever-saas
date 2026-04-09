@@ -17,7 +17,7 @@ import { mergeCandidateDraft, readCandidateDraft } from "@/lib/onboarding-draft"
 function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-1">
-      <span className="text-sm font-medium text-slate-700 mt-0.5">{children}</span>
+      <span className="text-md font-medium text-slate-700 mt-0.5">{children}</span>
       <div className="flex h-5 w-5 items-center justify-center rounded-full bg-white">
         <AlertCircle className="h-4 w-4 text-slate-400" />
       </div>
@@ -110,7 +110,7 @@ export default function CandidateOnboardingStepThreePage() {
               alt={t("common.logoAlt")}
               width={120}
               height={40}
-              className="h-6 w-auto"
+              className="h-8 w-auto"
             />
           </div>
           <div className="mx-auto mt-8 w-full max-w-[760px]">
@@ -130,9 +130,9 @@ export default function CandidateOnboardingStepThreePage() {
             </div>
           </div>
           <div className="onboarding-copy mx-auto mt-8 w-full max-w-[760px]">
-            <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">{t("candidateStep3.kicker")}</p>
+            <p className="text-md font-medium uppercase tracking-[0.2em] text-slate-500">{t("candidateStep3.kicker")}</p>
             <h1 className="mt-4 text-3xl font-semibold sm:text-4xl">{t("candidateStep3.title")}</h1>
-            <p className="mt-3 text-sm leading-7 text-slate-600">
+            <p className="mt-3 text-md leading-7 text-slate-600">
               {t("candidateStep3.subtitle")}
             </p>
           </div>
@@ -145,63 +145,63 @@ export default function CandidateOnboardingStepThreePage() {
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_12px_35px_rgba(15,23,42,0.08)]">
               <div className="onboarding-form-card p-8">
                 <div className="space-y-6">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <RequiredFieldLabel>{t("candidateStep3.jobRegion")}</RequiredFieldLabel>
-                    <MultiSelect
-                      className="mt-2"
-                      value={jobRegion}
-                      options={jobRegionOptions}
-                      onChange={(next) => {
-                        if (next.length <= 2) {
-                          setJobRegion(next);
-                        }
-                      }}
-                      placeholder={t("candidateStep3.placeholderRegions")}
-                    />
-                  </div>
-                  <div>
-                    <RequiredFieldLabel>{t("candidateStep3.salesAgentType")}</RequiredFieldLabel>
-                    <MultiSelect
-                      className="mt-2"
-                      value={agentTypes}
-                      options={salesFormatOptions}
-                      onChange={setAgentTypes}
-                      placeholder={t("candidateStep3.placeholderAgent")}
-                    />
-                  </div>
-                  <div>
-                    <RequiredFieldLabel>{t("candidateStep3.employmentScope")}</RequiredFieldLabel>
-                    <MultiSelect
-                      className="mt-2"
-                      value={employmentScope}
-                      options={employmentScopeOptions}
-                      onChange={setEmploymentScope}
-                      placeholder={t("candidateStep3.placeholderScope")}
-                    />
-                  </div>
-                  <div>
-                    <RequiredFieldLabel>{t("candidateStep3.baseSalaryMin")}</RequiredFieldLabel>
-                    <input
-                      type="number"
-                      value={baseSalary}
-                      onChange={(e) => setBaseSalary(e.target.value)}
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      placeholder={t("candidateStep3.placeholderSalary")}
-                    />
-                  </div>
-                  <div>
-                    <RequiredFieldLabel>{t("candidateStep3.totalCompMin")}</RequiredFieldLabel>
-                    <input
-                      type="number"
-                      value={totalSalary}
-                      onChange={(e) => setTotalSalary(e.target.value)}
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      placeholder={t("candidateStep3.placeholderTotal")}
-                    />
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <RequiredFieldLabel>{t("candidateStep3.jobRegion")}</RequiredFieldLabel>
+                      <MultiSelect
+                        className="mt-2"
+                        value={jobRegion}
+                        options={jobRegionOptions}
+                        onChange={(next) => {
+                          if (next.length <= 2) {
+                            setJobRegion(next);
+                          }
+                        }}
+                        placeholder={t("candidateStep3.placeholderRegions")}
+                      />
+                    </div>
+                    <div>
+                      <RequiredFieldLabel>{t("candidateStep3.salesAgentType")}</RequiredFieldLabel>
+                      <MultiSelect
+                        className="mt-2"
+                        value={agentTypes}
+                        options={salesFormatOptions}
+                        onChange={setAgentTypes}
+                        placeholder={t("candidateStep3.placeholderAgent")}
+                      />
+                    </div>
+                    <div>
+                      <RequiredFieldLabel>{t("candidateStep3.employmentScope")}</RequiredFieldLabel>
+                      <MultiSelect
+                        className="mt-2"
+                        value={employmentScope}
+                        options={employmentScopeOptions}
+                        onChange={setEmploymentScope}
+                        placeholder={t("candidateStep3.placeholderScope")}
+                      />
+                    </div>
+                    <div>
+                      <RequiredFieldLabel>{t("candidateStep3.baseSalaryMin")}</RequiredFieldLabel>
+                      <input
+                        type="number"
+                        value={baseSalary}
+                        onChange={(e) => setBaseSalary(e.target.value)}
+                        className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                        placeholder={t("candidateStep3.placeholderSalary")}
+                      />
+                    </div>
+                    <div>
+                      <RequiredFieldLabel>{t("candidateStep3.totalCompMin")}</RequiredFieldLabel>
+                      <input
+                        type="number"
+                        value={totalSalary}
+                        onChange={(e) => setTotalSalary(e.target.value)}
+                        className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                        placeholder={t("candidateStep3.placeholderTotal")}
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
               </div>
 
               <div className="onboarding-actions flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-8 pb-8 pt-6">
@@ -240,8 +240,8 @@ export default function CandidateOnboardingStepThreePage() {
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
             <div className="w-full space-y-2">
-              <p className="text-[26px] font-semibold">{t("candidateStep3.asideTitle")}</p>
-              <p className="text-base text-white/80">{t("candidateStep3.asideBody")}</p>
+              <p className="text-[40px] font-semibold">{t("candidateStep3.asideTitle")}</p>
+              <p className="text-lg text-white/80">{t("candidateStep3.asideBody")}</p>
             </div>
           </div>
         </aside>

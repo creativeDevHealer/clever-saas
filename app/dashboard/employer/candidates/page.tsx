@@ -56,6 +56,11 @@ function toApiStage(value: EmployerCandidateStage): PipelineStageApi {
 
 const stageOrder: EmployerCandidateStage[] = ["new", "contacted", "interview", "hired"];
 
+function getInitial(name: string) {
+  const first = name.trim().split(/\s+/).filter(Boolean)[0] ?? "";
+  return first ? first.slice(0, 1).toUpperCase() : "U";
+}
+
 export default function EmployerCandidatesPage() {
   const t = useTranslations("employerCandidates");
   const locale = useLocale();
@@ -539,8 +544,8 @@ export default function EmployerCandidatesPage() {
                 <div className="space-y-6" dir="rtl">
                   <div className="rounded-2xl border border-slate-200 bg-white p-6">
                     <div className="flex items-start gap-4">
-                      {candidateDetails.profilePictureUrl ? (
-                        <div className="h-16 w-16 rounded-full overflow-hidden border-2 border-slate-200 flex-shrink-0">
+                      <div className="h-16 w-16 rounded-full overflow-hidden border-2 border-slate-200 flex-shrink-0 bg-gradient-to-br from-[#f7b6d2] to-[#a9d7ff]">
+                        {candidateDetails.profilePictureUrl ? (
                           <img
                             src={candidateDetails.profilePictureUrl}
                             alt={candidateDetails.fullName}
@@ -548,10 +553,15 @@ export default function EmployerCandidatesPage() {
                             onError={(e) => {
                               const target = e.target as HTMLImageElement;
                               target.style.display = "none";
+                              target.nextElementSibling?.classList.remove("hidden");
+                              target.nextElementSibling?.classList.add("flex");
                             }}
                           />
+                        ) : null}
+                        <div className={`h-full w-full items-center justify-center text-xl font-semibold text-slate-700 ${candidateDetails.profilePictureUrl ? "hidden" : "flex"}`}>
+                          {getInitial(candidateDetails.fullName)}
                         </div>
-                      ) : null}
+                      </div>
                       <div className="flex-1 min-w-0">
                         <h3 className="text-lg font-semibold text-slate-900">{candidateDetails.fullName}</h3>
                         {candidateDetails.appliedFor ? (

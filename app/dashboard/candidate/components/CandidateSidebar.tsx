@@ -376,17 +376,17 @@ export default function CandidateSidebar() {
     <>
       <aside className="hidden md:block w-[230px] border-l border-white/10 bg-[#020617] text-white" dir="rtl">
         <div className="flex h-full flex-col">
-          <div className="flex h-16 items-center justify-between px-4">
-            <div className="flex flex-col items-center gap-2 mt-3">
+          <div className="flex h-16 items-start justify-between px-4 mt-4">
+            <div className="flex flex-col items-center gap-2">
               <Image
                 loading="eager"
                 src="/images/logo-white.svg"
                 alt="clever."
                 width={120}
                 height={40}
-                className="h-5 w-auto"
+                className="h-7 w-auto"
               />
-              <p className="text-[10px] text-white/60">{t("portalTitle")}</p>
+              <p className="text-sm text-white/60">{t("portalTitle")}</p>
             </div>
             <button
               className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer"
@@ -434,20 +434,20 @@ export default function CandidateSidebar() {
 
           <div className="px-4 pb-4">
             <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3 text-right">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
+              <p className="text-[15px] font-semibold uppercase tracking-[0.14em] text-white/45">
                 {t("requirements")}
               </p>
               <div className="mt-3 space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-white/65">{t("mandatoryCriteria")}</span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F8F5] px-2 py-0.5 font-semibold text-[#0f8f7d]">
+                  <span className="text-sm text-white/65">{t("mandatoryCriteria")}</span>
+                  <span className="text-sm inline-flex items-center gap-1 rounded-full bg-[#E6F8F5] px-2 py-0.5 font-semibold text-[#0f8f7d]">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     {t("criteriaProgress")}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-white/65">{t("salesAssessment")}</span>
-                  <span className="rounded-full bg-[#E8EEFF] px-2 py-0.5 font-semibold text-[#84A4FF]">
+                  <span className="text-sm text-white/65">{t("salesAssessment")}</span>
+                  <span className="text-sm rounded-full bg-[#E8EEFF] px-2 py-0.5 font-semibold text-[#84A4FF]">
                     {t("optional")}
                   </span>
                 </div>
