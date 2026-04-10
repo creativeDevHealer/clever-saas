@@ -31,11 +31,11 @@ export function formatEmploymentPeriodMmYy(entry: EmploymentHistoryDisplayEntry)
 export function formatAverageDealSizeDisplay(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return "—";
-  if (/₪/.test(trimmed)) return trimmed;
-  const normalized = trimmed.replace(/,/g, "").replace(/\s/g, "");
+  const withoutSymbol = trimmed.replace(/₪/g, "").trim();
+  const normalized = withoutSymbol.replace(/,/g, "").replace(/\s/g, "");
   const n = Number(normalized);
   if (Number.isFinite(n) && normalized !== "") {
-    return `${n.toLocaleString("en-US")}₪`;
+    return `₪ ${n.toLocaleString("en-US")}`;
   }
-  return `${trimmed}₪`;
+  return `₪ ${withoutSymbol}`;
 }

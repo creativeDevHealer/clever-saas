@@ -7,7 +7,7 @@ import {
   unauthorizedResponse,
 } from "@/lib/auth";
 import { serverErrorResponse } from "@/lib/api";
-import { buildEmployerMaskedIdentity } from "@/lib/employer-candidate-privacy";
+import { buildEmployerMaskedIdentity, redactEmailForEmployer } from "@/lib/employer-candidate-privacy";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -17,7 +17,7 @@ type CandidateRow = {
   candidateId: string;
   candidateUserId?: string;
   candidateName: string;
-  candidateEmail?: string;
+  candidateEmail?: string | null;
   agentType?: string | null;
   profilePictureUrl?: string | null;
   experienceMonths?: number | null;
@@ -200,7 +200,7 @@ export async function GET(request: Request) {
           candidateId: match.candidate.id,
           candidateUserId: match.candidate.user.id,
           candidateName,
-          candidateEmail: match.candidate.user.email,
+          candidateEmail: redactEmailForEmployer(match.candidate.user.email, privacyRestricted),
           agentType: match.candidate.agentType,
           profilePictureUrl: privacyRestricted ? null : (match.candidate.profilePictureUrl ?? null),
           experienceMonths,
@@ -438,7 +438,7 @@ export async function GET(request: Request) {
         candidateId: application.candidate.id,
         candidateUserId: application.candidateUser.id,
         candidateName,
-        candidateEmail: application.candidateUser.email,
+        candidateEmail: redactEmailForEmployer(application.candidateUser.email, privacyRestricted),
         agentType: application.candidate.agentType,
         profilePictureUrl: privacyRestricted ? null : (application.candidate.profilePictureUrl ?? null),
         experienceMonths,

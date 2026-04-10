@@ -103,6 +103,15 @@ export function redactPhoneForEmployer(
   return maskWithStars(phone);
 }
 
+export function redactEmailForEmployer(
+  email: string | null | undefined,
+  privacyRestricted: boolean,
+): string | null {
+  if (!privacyRestricted) return email ?? null;
+  if (!email?.trim()) return null;
+  return maskWithStars(email);
+}
+
 export function redactCurrentEmployerCompanyName(
   companyName: string,
   isCurrent: boolean,

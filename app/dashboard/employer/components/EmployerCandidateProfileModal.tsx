@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import {
   Activity,
@@ -31,6 +30,7 @@ import {
   PROFESSIONAL_SALES_MODEL_KEYS,
   PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
 } from "@/lib/static-professional-sales-assessment";
+import { getIsraeliCityDisplayLabel } from "@/lib/israeli-cities";
 import EmployerMessageComposerModal from "./EmployerMessageComposerModal";
 import EmployerRejectCandidateModal from "./EmployerRejectCandidateModal";
 
@@ -224,7 +224,7 @@ export function CandidateProfileModalContent({
               </p>
             </div>
           ) : null}
-          {field(t("residenceCity"), residenceCity)}
+          {field(t("residenceCity"), getIsraeliCityDisplayLabel(residenceCity, locale))}
           {field(t("languages"), displayLanguages(languages))}
         </div>
       </div>
@@ -246,10 +246,10 @@ export function CandidateProfileModalContent({
           <h3 className="text-sm font-semibold text-slate-900 mb-3">{t("salarySectionTitle")}</h3>
           <div className="grid gap-3 sm:grid-cols-2">
             {baseSalaryExpectation != null
-              ? field(t("baseSalaryExpectation"), baseSalaryExpectation.toLocaleString(numberLocale))
+              ? field(t("baseSalaryExpectation"), `₪ ${baseSalaryExpectation.toLocaleString(numberLocale)}`)
               : null}
             {totalSalaryExpectation != null
-              ? field(t("totalSalaryExpectation"), totalSalaryExpectation.toLocaleString(numberLocale))
+              ? field(t("totalSalaryExpectation"), `₪ ${totalSalaryExpectation.toLocaleString(numberLocale)}`)
               : null}
           </div>
         </div>
@@ -435,7 +435,6 @@ export function EmployerCandidateProfileModal({
   jobTitle = null,
   onRejectionRecorded,
 }: EmployerCandidateProfileModalProps) {
-  const router = useRouter();
   const t = useTranslations("employerCandidateProfileModal");
   const [profileModalData, setProfileModalData] = useState<Record<string, unknown> | null>(null);
   const [profileModalLoading, setProfileModalLoading] = useState(false);
@@ -501,15 +500,16 @@ export function EmployerCandidateProfileModal({
           toast.error(payload.error ?? t("toastSendFailed"));
           return;
         }
-        onClose();
-        router.push(`/dashboard/employer/messages?conversation=${payload.conversation.id}`);
+        setComposerOpen(false);
+        setProfileRefreshToken((tok) => tok + 1);
+        toast.success(t("toastMessageSentToCandidate", { candidateName }));
       } catch {
         toast.error(t("toastNetworkError"));
       } finally {
         setMessaging(false);
       }
     },
-    [candidateId, messaging, onClose, router, t],
+    [candidateId, messaging, t, candidateName],
   );
 
   const submitRejection = useCallback(

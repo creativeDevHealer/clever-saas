@@ -65,8 +65,8 @@ export default function CandidateSidebar() {
     () => [
       { id: "search", label: t("nav.search"), href: "/dashboard/candidate", Icon: Search },
       { id: "jobs", label: t("nav.jobs"), href: "/dashboard/candidate/jobs", Icon: Briefcase },
-      { id: "messages", label: t("nav.messages"), href: "/dashboard/candidate/messages", Icon: MessageSquare },
       { id: "profile", label: t("nav.profile"), href: "/dashboard/candidate/profile", Icon: User },
+      { id: "messages", label: t("nav.messages"), href: "/dashboard/candidate/messages", Icon: MessageSquare },
     ],
     [t],
   );

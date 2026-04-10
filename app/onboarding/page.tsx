@@ -113,7 +113,7 @@ export default function OnboardingStepOnePage() {
             })}
           </div>
 
-          <div className="onboarding-actions mx-auto mt-10 flex w-full max-w-[640px] items-center gap-4">
+          <div className="onboarding-actions mx-auto mt-10 flex w-full max-w-[640px] justify-end items-center gap-4">
             <button
               type="button"
               onClick={handleContinue}

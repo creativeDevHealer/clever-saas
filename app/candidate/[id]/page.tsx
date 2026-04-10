@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { ArrowLeft, Award } from "lucide-react";
 import {
@@ -15,6 +15,7 @@ import {
   parseMultiSelect,
 } from "@/lib/matching-criteria";
 import { isPrivacyMaskString } from "@/lib/employer-candidate-privacy";
+import { getIsraeliCityDisplayLabel } from "@/lib/israeli-cities";
 
 type CandidateDetails = {
   id: string;
@@ -71,6 +72,7 @@ type CandidateDetails = {
 export default function CandidatePublicProfilePage() {
   const params = useParams();
   const router = useRouter();
+  const locale = useLocale();
   const tm = useTranslations("matchingCriteria");
   const id = typeof params.id === "string" ? params.id : "";
   const [loading, setLoading] = useState(true);
@@ -270,7 +272,9 @@ export default function CandidatePublicProfilePage() {
             {candidate.residenceCity ? (
               <div>
                 <p className="text-xs font-medium text-slate-500">City of Residence</p>
-                <p className="mt-1 text-sm text-slate-900">{candidate.residenceCity}</p>
+                <p className="mt-1 text-sm text-slate-900">
+                  {getIsraeliCityDisplayLabel(candidate.residenceCity, locale)}
+                </p>
               </div>
             ) : null}
           </div>

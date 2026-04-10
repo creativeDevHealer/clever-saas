@@ -57,7 +57,7 @@ export default function CandidateDashboardPage() {
   const [favoritedJobIds, setFavoritedJobIds] = useState<Set<string>>(new Set());
   const [favoritingJobId, setFavoritingJobId] = useState<string | null>(null);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [sortValue, setSortValue] = useState<"newest" | "match" | "az">("newest");
+  const [sortValue, setSortValue] = useState<"newest" | "match" | "az">("match");
   const [jobDetailsModalOpen, setJobDetailsModalOpen] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [applyModalVisible, setApplyModalVisible] = useState(false);
@@ -89,7 +89,13 @@ export default function CandidateDashboardPage() {
       );
     }
     if (sortValue === "match") {
-      return [...list].sort((a, b) => (b.match ?? 0) - (a.match ?? 0));
+      return [...list].sort((a, b) => {
+        const diff = (b.match ?? 0) - (a.match ?? 0);
+        if (diff !== 0) return diff;
+        const aTs = a.postedAt ? new Date(a.postedAt).getTime() : 0;
+        const bTs = b.postedAt ? new Date(b.postedAt).getTime() : 0;
+        return bTs - aTs;
+      });
     }
     return [...list].sort((a, b) => {
       const aTs = a.postedAt ? new Date(a.postedAt).getTime() : 0;
@@ -835,7 +841,10 @@ export default function CandidateDashboardPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setTab("free")}
+                  onClick={() => {
+                    setTab("free");
+                    setSortValue((v) => (v === "match" ? "newest" : v));
+                  }}
                   className={`h-9 rounded-xl px-4 text-sm font-semibold transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 ${tab === "free"
                     ? "bg-slate-700 text-white shadow"
                     : "text-slate-700 hover:bg-slate-50"
@@ -880,12 +889,6 @@ export default function CandidateDashboardPage() {
 
           <section className="rounded-xl border border-slate-200 bg-white p-3">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={t("searchPlaceholder")}
-                className="h-8 min-w-0 rounded-lg border border-slate-200 px-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-              />
               <CandidateFilterSelect
                 size="compact"
                 value={sortValue}

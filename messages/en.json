@@ -47,7 +47,7 @@
     "nav": {
       "search": "Job Search",
       "jobs": "My Applications",
-      "messages": "Messages",
+      "messages": "Support Chat",
       "profile": "Profile"
     },
     "requirements": "Requirements",
@@ -71,7 +71,7 @@
       "ads": "My Job Postings",
       "candidates": "My Candidates",
       "search": "Candidate Search",
-      "messages": "Messages"
+      "messages": "Support Chat"
     },
     "postingRules": "Posting Rules",
     "rule1": "- 10 mandatory criteria per posting",
@@ -270,7 +270,7 @@
     "emptyFreeTitle": "No jobs found",
     "emptyFreeSubtitle": "Try adjusting filters or clearing your search.",
     "publicationDate": "Publication date",
-    "maxSalary": "Maximum Salary",
+    "maxSalary": "Total compensation",
     "baseSalary": "Base Salary",
     "anonymous": "Anonymous",
     "matchPercent": "{n}% Match",
@@ -547,6 +547,7 @@
     "rejectCandidateAria": "Reject candidate",
     "loadError": "Could not load candidate profile.",
     "toastSendFailed": "Failed to send message.",
+    "toastMessageSentToCandidate": "Message sent successfully to {candidateName}.",
     "toastNetworkError": "Unexpected network error while sending message.",
     "toastRejectFailed": "Could not record rejection.",
     "toastRejected": "Candidate rejected.",

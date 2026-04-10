@@ -57,9 +57,9 @@ export function EmploymentHistoryTableHead({
         <HeaderCell title={t("company")} subtitle={t("companySub")} />
         <HeaderCell title={t("product")} subtitle={t("productSub")} />
         <HeaderCell title={t("avgDeal")} />
-        <HeaderCell title={t("leads")} subtitle={t("leadsSub")} />
+        <HeaderCell title={t("leads")} />
         <HeaderCell title={t("customers")} subtitle={t("customersSub")} />
-        <HeaderCell title={t("interaction")} subtitle={t("interactionSub")} />
+        <HeaderCell title={t("interaction")} />
         <HeaderCell title={t("role")} subtitle={t("roleSub")} />
         {showActions ? (
           <th

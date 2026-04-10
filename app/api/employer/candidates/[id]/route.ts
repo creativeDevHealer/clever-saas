@@ -10,6 +10,7 @@ import {
 import {
   applyEmployerPrivacyToUserFields,
   redactCurrentEmployerCompanyName,
+  redactEmailForEmployer,
   redactPhoneForEmployer,
 } from "@/lib/employer-candidate-privacy";
 import { prisma } from "@/lib/prisma";
@@ -159,7 +160,7 @@ export async function GET(request: Request, { params }: Params) {
         fullName: visibleNames.fullName,
         firstName: visibleNames.firstName,
         lastName: visibleNames.lastName,
-        email: candidate.user.email,
+        email: redactEmailForEmployer(candidate.user.email, privacyRestricted),
         phone: redactPhoneForEmployer(candidate.user.phone, privacyRestricted),
         agentType: candidate.agentType,
         availability: candidate.availability,

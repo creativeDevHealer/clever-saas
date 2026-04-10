@@ -1,19 +1,26 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-import { useTranslations } from "next-intl";
-import { CalendarDays, Circle, MapPin, Users, X } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { CalendarDays, Circle, Users, X } from "lucide-react";
 
 import { AGENT_MSG_KEY, type EmployerPosting } from "./ads-types";
-import {
-  CUSTOMER_TYPE_OPTIONS,
-  EMPLOYMENT_SCOPE_OPTIONS,
-  EMPLOYMENT_TYPE_OPTIONS,
-  JOB_REGION_OPTIONS,
-  LANGUAGE_OPTIONS,
-  REQUIRED_EXPERIENCE_OPTIONS,
-  SALES_INTERACTION_FORMAT_OPTIONS,
-} from "@/lib/matching-criteria";
+import { translateCriterionList, translateCriterionValue } from "@/lib/matching-criteria-labels";
+
+const CRITERION_LIST_GROUP_BY_FIELD: Partial<Record<string, string>> = {
+  salesInteractionFormat: "salesFormat",
+  jobRegion: "jobRegion",
+  geographicFocus: "jobRegion",
+  languagesRequired: "language",
+  languages: "language",
+  customerTypes: "customerType",
+  leadOrigin: "leadOrigin",
+  leadTypes: "leadOrigin",
+  employmentType: "employmentType",
+  employmentScope: "employmentScope",
+  requiredExperience: "requiredExperience",
+  availability: "availability",
+};
 
 type EmployerJobPostingViewModalProps = {
   open: boolean;
@@ -22,84 +29,34 @@ type EmployerJobPostingViewModalProps = {
   loading?: boolean;
 };
 
-const valueLabelMaps: Record<string, Record<string, string>> = {
-  "Required experience": Object.fromEntries(
-    REQUIRED_EXPERIENCE_OPTIONS.map((opt) => [String(opt.value).toLowerCase(), opt.label]),
-  ),
-  "Sales interaction format": Object.fromEntries(
-    SALES_INTERACTION_FORMAT_OPTIONS.map((opt) => [String(opt.value).toLowerCase(), opt.label]),
-  ),
-  "Employment type": Object.fromEntries(
-    EMPLOYMENT_TYPE_OPTIONS.map((opt) => [String(opt.value).toLowerCase(), opt.label]),
-  ),
-  "Employment scope": Object.fromEntries(
-    EMPLOYMENT_SCOPE_OPTIONS.map((opt) => [String(opt.value).toLowerCase(), opt.label]),
-  ),
-  "Job region": Object.fromEntries(
-    JOB_REGION_OPTIONS.map((opt) => [String(opt.value).toLowerCase(), opt.label]),
-  ),
-  "Languages (required)": Object.fromEntries(
-    LANGUAGE_OPTIONS.map((opt) => [String(opt.value).toLowerCase(), opt.label]),
-  ),
-  Languages: Object.fromEntries(
-    LANGUAGE_OPTIONS.map((opt) => [String(opt.value).toLowerCase(), opt.label]),
-  ),
-  "Customer types": Object.fromEntries(
-    CUSTOMER_TYPE_OPTIONS.map((opt) => [String(opt.value).toLowerCase(), opt.label]),
-  ),
-  "Days / working hours": {
-    sunday_thursday: "Sunday–Thursday",
-    sunday_friday: "Sunday–Friday",
-    monday_friday: "Monday–Friday",
-    alternating_saturdays: "Alternating Saturdays",
-    alternating_fridays: "Alternating Fridays",
-    "9_18": "9-18",
-    "9_17": "9-17",
-    "10_18": "10-18",
-    "8_17": "8-17",
-    morning_shift: "Morning shift",
-    evening_shift: "Evening shift",
-    flexible_hours: "Flexible hours throughout the day",
-  },
-  "Sales methodology": {
-    empathetic: "Empathetic",
-    assertive: "Assertive",
-    flexible: "Flexible / No fixed method",
-  },
-  "KPIs / measurements": {
-    conversion_rate: "Conversion rate",
-    monthly_sales_targets: "Monthly sales targets",
-    daily_sales_targets: "Daily sales targets",
-    daily_call_volume: "Daily call volume",
-    average_call_duration: "Average call duration",
-    deal_cancellation_rate: "Deal cancellation rate",
-    number_of_meetings_scheduled: "Number of meetings scheduled",
-    number_of_meetings_completed: "Number of meetings completed (held)",
-    number_of_leads_in_pipeline: "Number of leads in pipeline",
-    number_of_quotes_proposals_sent: "Number of quotes/proposals sent",
-    customer_satisfaction: "Customer satisfaction",
-    other: "Other",
-  },
-  "Coaching routine / coach type": {
-    yes: "Yes",
-    no: "No",
-  },
-  "Training program available": {
-    yes: "Yes",
-    no: "No",
-  },
+type FormatCtx = {
+  tm: ReturnType<typeof useTranslations<"matchingCriteria">>;
+  tAds: ReturnType<typeof useTranslations<"employerAds">>;
+  tView: ReturnType<typeof useTranslations<"employerJobView">>;
+  tJobPosting: ReturnType<typeof useTranslations<"jobPostingEditor">>;
+  locale: string;
 };
 
-function formatDate(value: string | null): string {
+function safeTViewLabel(tView: FormatCtx["tView"], key: string): string {
+  try {
+    return tView(key as Parameters<typeof tView>[0]);
+  } catch {
+    return key;
+  }
+}
+
+function formatDate(value: string | null, locale: string): string {
   if (!value) return "-";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "-";
-  return new Intl.DateTimeFormat("en-GB").format(date);
+  const loc = locale === "he" ? "he-IL" : "en-GB";
+  return new Intl.DateTimeFormat(loc).format(date);
 }
 
-function formatSalary(value: number | null): string {
+function formatSalary(value: number | null, locale: string): string {
   if (!value) return "-";
-  return new Intl.NumberFormat("en-GB", {
+  const loc = locale === "he" ? "he-IL" : "en-GB";
+  return new Intl.NumberFormat(loc, {
     style: "currency",
     currency: "ILS",
     minimumFractionDigits: 0,
@@ -125,54 +82,147 @@ function canonicalKey(value: string): string {
 
 function mapSingleValueToLabel(
   raw: string,
-  tAds: ReturnType<typeof useTranslations>,
-  tm: ReturnType<typeof useTranslations>,
-  label?: string,
+  fieldKey: string,
+  ctx: FormatCtx,
 ): string {
   const rawTrimmed = raw.trim();
   if (!rawTrimmed) return "";
   const normalizedKey = canonicalKey(rawTrimmed);
-  if (label === "Agent type") {
+
+  if (fieldKey === "agentType") {
     const key = normalizedKey as keyof typeof AGENT_MSG_KEY;
-    if (key in AGENT_MSG_KEY) return tAds(AGENT_MSG_KEY[key]);
+    if (key in AGENT_MSG_KEY) return ctx.tAds(AGENT_MSG_KEY[key]);
   }
-  if (label === "Lead origin" || label === "Lead types") {
-    return tm(`leadOrigin.${normalizedKey}` as never);
+
+  if (fieldKey === "leadOrigin" || fieldKey === "leadTypes") {
+    return translateCriterionValue(ctx.tm, "leadOrigin", rawTrimmed);
   }
-  if (label && valueLabelMaps[label]) {
-    return (
-      valueLabelMaps[label][normalizedKey] ??
-      valueLabelMaps[label][rawTrimmed.toLowerCase()] ??
-      normalizeRawString(rawTrimmed)
-    );
+
+  if (fieldKey === "requiredExperience") {
+    return translateCriterionValue(ctx.tm, "requiredExperience", rawTrimmed);
   }
+  if (fieldKey === "salesInteractionFormat") {
+    return translateCriterionValue(ctx.tm, "salesFormat", rawTrimmed);
+  }
+  if (fieldKey === "employmentType") {
+    return translateCriterionValue(ctx.tm, "employmentType", rawTrimmed);
+  }
+  if (fieldKey === "employmentScope") {
+    return translateCriterionValue(ctx.tm, "employmentScope", rawTrimmed);
+  }
+  if (fieldKey === "jobRegion" || fieldKey === "geographicFocus") {
+    return translateCriterionValue(ctx.tm, "jobRegion", rawTrimmed);
+  }
+  if (fieldKey === "languagesRequired" || fieldKey === "languages") {
+    return translateCriterionValue(ctx.tm, "language", rawTrimmed);
+  }
+  if (fieldKey === "customerTypes") {
+    return translateCriterionValue(ctx.tm, "customerType", rawTrimmed);
+  }
+  if (fieldKey === "availability") {
+    return translateCriterionValue(ctx.tm, "availability", rawTrimmed);
+  }
+  if (fieldKey === "salesRepBenefitsPerks") {
+    return translateCriterionValue(ctx.tm, "benefitsPerks", rawTrimmed);
+  }
+
+  if (fieldKey === "adVisibility") {
+    if (rawTrimmed === "Public") return ctx.tJobPosting("adVisibilityPublic");
+    if (rawTrimmed === "Anonymous") return ctx.tJobPosting("adVisibilityAnonymous");
+    return rawTrimmed;
+  }
+
+  if (fieldKey === "daysWorkingHours") {
+    return safeTViewLabel(ctx.tView, `daysWorkingHours.${normalizedKey}`) || normalizeRawString(rawTrimmed);
+  }
+  if (fieldKey === "salesMethodology") {
+    return safeTViewLabel(ctx.tView, `salesMethodology.${normalizedKey}`) || normalizeRawString(rawTrimmed);
+  }
+  if (fieldKey === "kpisMeasurements") {
+    return safeTViewLabel(ctx.tView, `kpis.${normalizedKey}`) || normalizeRawString(rawTrimmed);
+  }
+  if (fieldKey === "coachingRoutineCoachType" || fieldKey === "trainingProgramAvailable") {
+    const k = normalizedKey.toLowerCase();
+    if (k === "yes" || k === "no") {
+      return fieldKey === "coachingRoutineCoachType"
+        ? safeTViewLabel(ctx.tView, `coaching.${k}`)
+        : safeTViewLabel(ctx.tView, `trainingProgram.${k}`);
+    }
+    return normalizeRawString(rawTrimmed);
+  }
+
   return normalizeRawString(rawTrimmed);
 }
 
-function formatDisplayValue(
-  value: unknown,
-  tAds: ReturnType<typeof useTranslations>,
-  tm: ReturnType<typeof useTranslations>,
-  label?: string,
-): string {
+function formatDisplayValue(value: unknown, fieldKey: string, ctx: FormatCtx): string {
   if (value === null || value === undefined) return "";
-  if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (typeof value === "number") return String(value);
+  if (fieldKey === "optionalJsonRaw") {
+    if (typeof value === "boolean") return value ? ctx.tView("yes") : ctx.tView("no");
+    if (typeof value === "number") return String(value);
+    if (typeof value === "string") return value;
+    if (Array.isArray(value)) {
+      return value.map((v) => formatDisplayValue(v, "optionalJsonRaw", ctx)).join(", ");
+    }
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return "";
+    }
+  }
+  if (typeof value === "boolean") {
+    return value ? ctx.tView("yes") : ctx.tView("no");
+  }
+  if (typeof value === "number") {
+    if (
+      fieldKey === "baseSalary" ||
+      fieldKey === "averageTotalCompensation" ||
+      fieldKey === "maximumTotalCompensation" ||
+      fieldKey === "totalSalary"
+    ) {
+      return formatSalary(value, ctx.locale);
+    }
+    return String(value);
+  }
   if (typeof value === "string") {
+    if (fieldKey === "createdAt") {
+      return formatDate(value, ctx.locale);
+    }
+    if (fieldKey === "salesRepBenefitsPerks") {
+      return translateCriterionList(ctx.tm, "benefitsPerks", value);
+    }
+    const listGroup = CRITERION_LIST_GROUP_BY_FIELD[fieldKey];
+    if (listGroup) {
+      return translateCriterionList(ctx.tm, listGroup, value);
+    }
+    if (fieldKey === "missingCriteria") {
+      const parts = value
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (!parts.length) return "";
+      return parts.map((key) => safeTViewLabel(ctx.tView, `labels.${key}`)).join(", ");
+    }
     const normalized = normalizeRawString(value);
     if (!normalized || normalized === "-") return "";
     if (normalized.includes(",")) {
       return normalized
         .split(",")
-        .map((part) => mapSingleValueToLabel(part, tAds, tm, label))
+        .map((part) => mapSingleValueToLabel(part, fieldKey, ctx))
         .filter((part) => part.length > 0)
         .join(", ");
     }
-    return mapSingleValueToLabel(normalized, tAds, tm, label);
+    return mapSingleValueToLabel(normalized, fieldKey, ctx);
   }
   if (Array.isArray(value)) {
+    if (fieldKey === "missingCriteria") {
+      return [...value]
+        .map((v) => String(v).trim())
+        .filter(Boolean)
+        .map((key) => safeTViewLabel(ctx.tView, `labels.${key}`))
+        .join(", ");
+    }
     const parts = value
-      .map((item) => formatDisplayValue(item, tAds, tm, label))
+      .map((item) => formatDisplayValue(item, fieldKey, ctx))
       .filter((item) => item.length > 0);
     return parts.join(", ");
   }
@@ -183,33 +233,38 @@ function formatDisplayValue(
   }
 }
 
-function hasDisplayValue(
-  value: unknown,
-  tAds: ReturnType<typeof useTranslations>,
-  tm: ReturnType<typeof useTranslations>,
-  label?: string,
-): boolean {
+function hasDisplayValue(value: unknown, fieldKey: string, ctx: FormatCtx): boolean {
   if (value === null || value === undefined) return false;
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
-    return formatDisplayValue(value, tAds, tm, label).length > 0;
+    return formatDisplayValue(value, fieldKey, ctx).length > 0;
   }
-  if (Array.isArray(value)) return value.some((item) => hasDisplayValue(item, tAds, tm, label));
+  if (Array.isArray(value)) return value.some((item) => hasDisplayValue(item, fieldKey, ctx));
   if (typeof value === "object") {
-    return Object.values(value as Record<string, unknown>).some((item) => hasDisplayValue(item, tAds, tm, label));
+    return Object.values(value as Record<string, unknown>).some((item) =>
+      hasDisplayValue(item, fieldKey, ctx),
+    );
   }
   return false;
 }
 
-type ViewField = { label: string; value: unknown; kind: "short" | "long" };
+type ViewField = {
+  fieldKey: string;
+  value: unknown;
+  kind: "short" | "long";
+  displayLabel?: string;
+};
 
 function Field({
-  label,
+  fieldKey,
+  displayLabel,
   value,
   kind,
-  tAds,
-  tm,
-}: ViewField & { tAds: ReturnType<typeof useTranslations>; tm: ReturnType<typeof useTranslations> }) {
-  if (!hasDisplayValue(value, tAds, tm, label)) return null;
+  tView,
+  ctx,
+}: ViewField & { tView: ReturnType<typeof useTranslations<"employerJobView">>; ctx: FormatCtx }) {
+  if (!hasDisplayValue(value, fieldKey, ctx)) return null;
+
+  const label = displayLabel ?? safeTViewLabel(tView, `labels.${fieldKey}`);
 
   return (
     <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
@@ -218,7 +273,7 @@ function Field({
         className={`mt-1 break-words text-sm font-medium text-slate-800 ${kind === "long" ? "whitespace-pre-wrap" : ""
           }`}
       >
-        {formatDisplayValue(value, tAds, tm, label)}
+        {formatDisplayValue(value, fieldKey, ctx)}
       </p>
     </div>
   );
@@ -227,19 +282,19 @@ function Field({
 function FieldSection({
   title,
   fields,
-  tAds,
-  tm,
+  tView,
+  ctx,
 }: {
   title: string;
   fields: ViewField[];
-  tAds: ReturnType<typeof useTranslations>;
-  tm: ReturnType<typeof useTranslations>;
+  tView: ReturnType<typeof useTranslations<"employerJobView">>;
+  ctx: FormatCtx;
 }) {
   const visibleLongFields = fields.filter(
-    (field) => field.kind === "long" && hasDisplayValue(field.value, tAds, tm, field.label),
+    (field) => field.kind === "long" && hasDisplayValue(field.value, field.fieldKey, ctx),
   );
   const visibleShortFields = fields.filter(
-    (field) => field.kind === "short" && hasDisplayValue(field.value, tAds, tm, field.label),
+    (field) => field.kind === "short" && hasDisplayValue(field.value, field.fieldKey, ctx),
   );
 
   if (visibleLongFields.length === 0 && visibleShortFields.length === 0) return null;
@@ -251,14 +306,14 @@ function FieldSection({
         {visibleLongFields.length > 0 ? (
           <div className="grid grid-cols-1 gap-3">
             {visibleLongFields.map((field) => (
-              <Field key={field.label} {...field} tAds={tAds} tm={tm} />
+              <Field key={field.displayLabel ?? field.fieldKey} {...field} tView={tView} ctx={ctx} />
             ))}
           </div>
         ) : null}
         {visibleShortFields.length > 0 ? (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {visibleShortFields.map((field) => (
-              <Field key={field.label} {...field} tAds={tAds} tm={tm} />
+              <Field key={field.displayLabel ?? field.fieldKey} {...field} tView={tView} ctx={ctx} />
             ))}
           </div>
         ) : null}
@@ -273,19 +328,26 @@ export default function EmployerJobPostingViewModal({
   onClose,
   loading = false,
 }: EmployerJobPostingViewModalProps) {
-  const t = useTranslations("employerJobView");
+  const tView = useTranslations("employerJobView");
   const tAds = useTranslations("employerAds");
   const tm = useTranslations("matchingCriteria");
+  const tJobPosting = useTranslations("jobPostingEditor");
+  const locale = useLocale();
+
+  const ctx = useMemo<FormatCtx>(
+    () => ({ tm, tAds, tView, tJobPosting, locale }),
+    [tm, tAds, tView, tJobPosting, locale],
+  );
 
   const statusLabelMap = useMemo(
     (): Record<EmployerPosting["status"], string> => ({
-      draft: t("statusDraft"),
-      pending_payment: t("statusPending"),
-      live: t("statusLive"),
-      closed: t("statusClosed"),
-      expired: t("statusExpired"),
+      draft: tView("statusDraft"),
+      pending_payment: tView("statusPending"),
+      live: tView("statusLive"),
+      closed: tView("statusClosed"),
+      expired: tView("statusExpired"),
     }),
-    [t],
+    [tView],
   );
 
   useEffect(() => {
@@ -301,13 +363,15 @@ export default function EmployerJobPostingViewModal({
     if (!posting?.optionalFieldsJson) return [] as Array<[string, unknown]>;
     try {
       const parsed = JSON.parse(posting.optionalFieldsJson) as Record<string, unknown>;
-      return Object.entries(parsed).filter(([, value]) => hasDisplayValue(value, tAds, tm));
+      return Object.entries(parsed).filter(([, value]) =>
+        hasDisplayValue(value, "optionalJsonRaw", ctx),
+      );
     } catch {
-      return hasDisplayValue(posting.optionalFieldsJson, tAds, tm)
+      return hasDisplayValue(posting.optionalFieldsJson, "optionalJsonRaw", ctx)
         ? [["optionalFieldsJson", posting.optionalFieldsJson]]
         : [];
     }
-  }, [posting?.optionalFieldsJson, tAds, tm]);
+  }, [posting?.optionalFieldsJson, ctx]);
 
   if (!open) return null;
 
@@ -345,12 +409,12 @@ export default function EmployerJobPostingViewModal({
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF3FF] px-3 py-1 font-semibold text-[#4B62D6]">
                     <Users className="h-3.5 w-3.5" />
                     {posting.applicants === 1
-                      ? t("applicantOne", { count: posting.applicants })
-                      : t("applicants", { count: posting.applicants })}
+                      ? tView("applicantOne", { count: posting.applicants })
+                      : tView("applicants", { count: posting.applicants })}
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 font-semibold text-slate-600">
                     <CalendarDays className="h-3.5 w-3.5" />
-                    {t("published", { date: formatDate(posting.publishedAt) })}
+                    {tView("published", { date: formatDate(posting.publishedAt, locale) })}
                   </span>
                 </>
               ) : null}
@@ -360,7 +424,7 @@ export default function EmployerJobPostingViewModal({
             type="button"
             onClick={onClose}
             className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
-            aria-label={t("close")}
+            aria-label={tView("close")}
           >
             <X className="h-5 w-5" />
           </button>
@@ -397,103 +461,100 @@ export default function EmployerJobPostingViewModal({
               </div>
             </div>
           ) : !posting ? (
-            <p className="py-10 text-center text-sm text-slate-600">{t("loadError")}</p>
+            <p className="py-10 text-center text-sm text-slate-600">{tView("loadError")}</p>
           ) : (
             <>
               <FieldSection
-                title={t("sectionOverview")}
-                tAds={tAds}
-                tm={tm}
+                title={tView("sectionOverview")}
+                tView={tView}
+                ctx={ctx}
                 fields={[
-                  { label: "Description", value: posting.description, kind: "long" },
-                  { label: "Ad visibility", value: posting.adVisibility, kind: "short" },
-                  { label: "Created at", value: formatDate(posting.createdAt), kind: "short" },
-                  { label: "Missing criteria", value: posting.missingMandatoryCriteria.join(", "), kind: "short" },
+                  { fieldKey: "description", value: posting.description, kind: "long" },
+                  { fieldKey: "adVisibility", value: posting.adVisibility, kind: "short" },
+                  { fieldKey: "createdAt", value: posting.createdAt, kind: "short" },
+                  { fieldKey: "missingCriteria", value: posting.missingMandatoryCriteria, kind: "short" },
                 ]}
               />
 
               <FieldSection
-                title={t("sectionRole")}
-                tAds={tAds}
-                tm={tm}
+                title={tView("sectionRole")}
+                tView={tView}
+                ctx={ctx}
                 fields={[
-                  { label: "Key responsibilities", value: posting.keyResponsibilities, kind: "long" },
-                  { label: "Minimum requirements", value: posting.minimumRequirements, kind: "long" },
-                  { label: "Required experience", value: posting.requiredExperience, kind: "short" },
-                  { label: "Agent type", value: posting.rawAgentType ?? posting.agentType, kind: "short" },
-                  { label: "Sales interaction format", value: posting.salesInteractionFormat, kind: "short" },
-                  { label: "Employment type", value: posting.employmentType, kind: "short" },
-                  { label: "Employment scope", value: posting.employmentScope, kind: "short" },
-                  { label: "Days / working hours", value: posting.daysWorkingHoursRange, kind: "short" },
-                  { label: "Availability", value: posting.availability, kind: "short" },
+                  { fieldKey: "keyResponsibilities", value: posting.keyResponsibilities, kind: "long" },
+                  { fieldKey: "minimumRequirements", value: posting.minimumRequirements, kind: "long" },
+                  { fieldKey: "requiredExperience", value: posting.requiredExperience, kind: "short" },
+                  { fieldKey: "agentType", value: posting.rawAgentType ?? posting.agentType, kind: "short" },
+                  { fieldKey: "salesInteractionFormat", value: posting.salesInteractionFormat, kind: "short" },
+                  { fieldKey: "employmentType", value: posting.employmentType, kind: "short" },
+                  { fieldKey: "employmentScope", value: posting.employmentScope, kind: "short" },
+                  { fieldKey: "daysWorkingHours", value: posting.daysWorkingHoursRange, kind: "short" },
+                  { fieldKey: "availability", value: posting.availability, kind: "short" },
                 ]}
               />
 
               <FieldSection
-                title={t("sectionMarket")}
-                tAds={tAds}
-                tm={tm}
+                title={tView("sectionMarket")}
+                tView={tView}
+                ctx={ctx}
                 fields={[
-                  { label: "Job region", value: posting.jobRegion, kind: "short" },
-                  { label: "Work location / city", value: posting.workLocation ?? posting.city, kind: "short" },
-                  { label: "Geographic focus", value: posting.geographicFocus, kind: "short" },
-                  { label: "Languages (required)", value: posting.languagesRequired, kind: "short" },
-                  { label: "Languages", value: posting.languages, kind: "short" },
-                  { label: "Customer types", value: posting.customerTypes, kind: "short" },
-                  { label: "Lead origin", value: posting.leadOrigin, kind: "short" },
-                  { label: "Lead types", value: posting.leadTypes, kind: "short" },
-                  { label: "Products / services sold", value: posting.productsServicesSold, kind: "short" },
+                  { fieldKey: "jobRegion", value: posting.jobRegion, kind: "short" },
+                  { fieldKey: "workLocation", value: posting.workLocation ?? posting.city, kind: "short" },
+                  { fieldKey: "geographicFocus", value: posting.geographicFocus, kind: "short" },
+                  { fieldKey: "languagesRequired", value: posting.languagesRequired, kind: "short" },
+                  { fieldKey: "languages", value: posting.languages, kind: "short" },
+                  { fieldKey: "customerTypes", value: posting.customerTypes, kind: "short" },
+                  { fieldKey: "leadOrigin", value: posting.leadOrigin, kind: "short" },
+                  { fieldKey: "leadTypes", value: posting.leadTypes, kind: "short" },
+                  { fieldKey: "productsServicesSold", value: posting.productsServicesSold, kind: "short" },
                 ]}
               />
 
               <FieldSection
-                title={t("sectionCompensation")}
-                tAds={tAds}
-                tm={tm}
+                title={tView("sectionCompensation")}
+                tView={tView}
+                ctx={ctx}
                 fields={[
-                  { label: "Base salary", value: formatSalary(posting.baseSalary), kind: "short" },
-                  {
-                    label: "Average total compensation",
-                    value: formatSalary(posting.averageTotalCompensation),
-                    kind: "short",
-                  },
-                  {
-                    label: "Maximum total compensation",
-                    value: formatSalary(posting.maximumTotalCompensation),
-                    kind: "short",
-                  },
-                  { label: "Total salary", value: formatSalary(posting.totalSalary), kind: "short" },
-                  { label: "Average deal size", value: posting.averageDealSize, kind: "short" },
-                  { label: "Average tenure (sales reps)", value: posting.averageTenureSalesReps, kind: "short" },
-                  { label: "Sales department size", value: posting.salesDepartmentSize, kind: "short" },
-                  { label: "Sales department tenure", value: posting.salesDepartmentTenure, kind: "short" },
-                  { label: "Sales manager tenure", value: posting.salesManagerTenure, kind: "short" },
-                  { label: "Company tenure", value: posting.companyTenure, kind: "short" },
-                  { label: "Training program available", value: posting.trainingProgramAvailable, kind: "short" },
-                  { label: "Training duration", value: posting.trainingProgramDuration, kind: "short" },
+                  { fieldKey: "baseSalary", value: posting.baseSalary, kind: "short" },
+                  { fieldKey: "averageTotalCompensation", value: posting.averageTotalCompensation, kind: "short" },
+                  { fieldKey: "maximumTotalCompensation", value: posting.maximumTotalCompensation, kind: "short" },
+                  { fieldKey: "totalSalary", value: posting.totalSalary, kind: "short" },
+                  { fieldKey: "averageDealSize", value: posting.averageDealSize, kind: "short" },
+                  { fieldKey: "averageTenureSalesReps", value: posting.averageTenureSalesReps, kind: "short" },
+                  { fieldKey: "salesDepartmentSize", value: posting.salesDepartmentSize, kind: "short" },
+                  { fieldKey: "salesDepartmentTenure", value: posting.salesDepartmentTenure, kind: "short" },
+                  { fieldKey: "salesManagerTenure", value: posting.salesManagerTenure, kind: "short" },
+                  { fieldKey: "companyTenure", value: posting.companyTenure, kind: "short" },
+                  { fieldKey: "trainingProgramAvailable", value: posting.trainingProgramAvailable, kind: "short" },
+                  { fieldKey: "trainingDuration", value: posting.trainingProgramDuration, kind: "short" },
                 ]}
               />
 
               <FieldSection
-                title={t("sectionMethodology")}
-                tAds={tAds}
-                tm={tm}
+                title={tView("sectionMethodology")}
+                tView={tView}
+                ctx={ctx}
                 fields={[
-                  { label: "Sales methodology", value: posting.salesMethodology, kind: "short" },
-                  { label: "KPIs / measurements", value: posting.kpisMeasurements, kind: "short" },
-                  { label: "Sales rep benefits / perks", value: posting.salesRepBenefitsPerks, kind: "long" },
-                  { label: "Coaching routine / coach type", value: posting.coachingRoutineCoachType, kind: "short" },
-                  { label: "Position scope", value: posting.positionScope, kind: "short" },
-                  { label: "Interaction type", value: posting.interactionType, kind: "short" },
+                  { fieldKey: "salesMethodology", value: posting.salesMethodology, kind: "short" },
+                  { fieldKey: "kpisMeasurements", value: posting.kpisMeasurements, kind: "short" },
+                  { fieldKey: "salesRepBenefitsPerks", value: posting.salesRepBenefitsPerks, kind: "long" },
+                  { fieldKey: "coachingRoutineCoachType", value: posting.coachingRoutineCoachType, kind: "short" },
+                  { fieldKey: "positionScope", value: posting.positionScope, kind: "short" },
+                  { fieldKey: "interactionType", value: posting.interactionType, kind: "short" },
                 ]}
               />
 
               {optionalEntries.length > 0 ? (
                 <FieldSection
-                  title={t("sectionOptionalJson")}
-                  tAds={tAds}
-                  tm={tm}
-                  fields={optionalEntries.map(([key, value]) => ({ label: key, value, kind: "short" as const }))}
+                  title={tView("sectionOptionalJson")}
+                  tView={tView}
+                  ctx={ctx}
+                  fields={optionalEntries.map(([key, value]) => ({
+                    fieldKey: "optionalJsonRaw",
+                    displayLabel: key,
+                    value,
+                    kind: "short" as const,
+                  }))}
                 />
               ) : null}
             </>
@@ -503,4 +564,3 @@ export default function EmployerJobPostingViewModal({
     </div>
   );
 }
-

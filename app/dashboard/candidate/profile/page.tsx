@@ -2,7 +2,7 @@
 
 import { useFormik } from "formik";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import * as Yup from "yup";
 import {
@@ -33,7 +33,7 @@ import { CandidateProfileSkeleton } from "@/app/components/ProfilePageSkeleton";
 import SalesAssessmentScoresBreakdown from "@/app/components/SalesAssessmentScoresBreakdown";
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
 import { PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT } from "@/lib/static-professional-sales-assessment";
-import { ISRAELI_CITIES } from "@/lib/israeli-cities";
+import { getIsraeliCityAutocompleteOptions } from "@/lib/israeli-cities";
 import {
   AVAILABILITY_OPTIONS,
   CANDIDATE_BENEFITS_PERKS_OPTIONS,
@@ -271,6 +271,7 @@ const fileNameFromUrl = (url: string) => {
 
 export default function CandidateProfilePage() {
   const router = useRouter();
+  const locale = useLocale();
   const t = useTranslations("candidateProfile");
   const tm = useTranslations("matchingCriteria");
   const tOnb = useTranslations("onboarding");
@@ -283,6 +284,10 @@ export default function CandidateProfilePage() {
         label: tm(`leadOrigin.${o.value}` as never),
       })),
     [tm],
+  );
+  const cityAutocompleteOptions = useMemo(
+    () => getIsraeliCityAutocompleteOptions(locale),
+    [locale],
   );
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -1195,11 +1200,11 @@ export default function CandidateProfilePage() {
               {t("city")}
               <Autocomplete
                 value={residenceCity}
-                options={ISRAELI_CITIES}
+                options={cityAutocompleteOptions}
                 onChange={setResidenceCity}
                 placeholder={t("citySearchPlaceholder")}
                 aria-label={t("city")}
-                dir="rtl"
+                dir={locale === "he" ? "rtl" : "ltr"}
               />
             </label>
           </div>

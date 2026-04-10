@@ -86,14 +86,9 @@ function getLanguageLabel(value: string): string {
 }
 
 function formatSalary(amount: number | null, locale: string): string {
-  if (!amount) return "-";
+  if (amount == null) return "-";
   const intlLocale = locale === "he" ? "he-IL" : "en-GB";
-  return new Intl.NumberFormat(intlLocale, {
-    style: "currency",
-    currency: "ILS",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount);
+  return `₪ ${Math.round(amount).toLocaleString(intlLocale)}`;
 }
 
 function JobCardSkeleton() {
@@ -328,9 +323,9 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
       <div className="border-t border-slate-200 my-4" />
 
       {/* Salary information with icons */}
-      {(posting.averageTotalCompensation || posting.baseSalary) && (
+      {(posting.averageTotalCompensation != null || posting.baseSalary != null) && (
         <div className="flex items-center gap-4 mb-4">
-          {posting.averageTotalCompensation && (
+          {posting.averageTotalCompensation != null && (
             <div className="flex items-center gap-1.5">
               <FileUp className="h-4 w-4 text-slate-500" />
               <div>
@@ -341,7 +336,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
               </div>
             </div>
           )}
-          {posting.baseSalary && (
+          {posting.baseSalary != null && (
             <div className="flex items-center gap-1.5">
               <Wallet className="h-4 w-4 text-slate-500" />
               <div>

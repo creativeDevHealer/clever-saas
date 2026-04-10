@@ -5,7 +5,12 @@ import { Check, ChevronDown } from "lucide-react";
 
 const DROPDOWN_OPEN_UP_THRESHOLD = 250;
 
-export type AutocompleteOption = { value: string; label: string };
+export type AutocompleteOption = {
+  value: string;
+  label: string;
+  /** Extra strings used for filtering and exact commit (e.g. alternate languages). */
+  searchAliases?: string[];
+};
 
 type AutocompleteProps = {
   value: string;
@@ -24,14 +29,18 @@ function normalize(s: string) {
   return s.trim().toLowerCase();
 }
 
+function optionMatchesQuery(o: AutocompleteOption, q: string): boolean {
+  if (!q) return true;
+  if (normalize(o.label).includes(q) || normalize(o.value).includes(q)) return true;
+  const aliases = o.searchAliases;
+  if (!aliases?.length) return false;
+  return aliases.some((a) => normalize(a).includes(q));
+}
+
 function filterOptions(options: AutocompleteOption[], query: string): AutocompleteOption[] {
   const q = normalize(query);
   if (!q) return options;
-  return options.filter(
-    (o) =>
-      normalize(o.label).includes(q) ||
-      normalize(o.value).includes(q)
-  );
+  return options.filter((o) => optionMatchesQuery(o, q));
 }
 
 export function Autocomplete({
@@ -90,11 +99,12 @@ export function Autocomplete({
       setInputValue("");
       return;
     }
-    const exact = options.find(
-      (o) =>
-        normalize(o.label) === normalize(trimmed) ||
-        normalize(o.value) === normalize(trimmed)
-    );
+    const exact = options.find((o) => {
+      if (normalize(o.label) === normalize(trimmed) || normalize(o.value) === normalize(trimmed)) {
+        return true;
+      }
+      return o.searchAliases?.some((a) => normalize(a) === normalize(trimmed)) ?? false;
+    });
     if (exact) {
       onChange(exact.value);
       setInputValue(exact.label);
