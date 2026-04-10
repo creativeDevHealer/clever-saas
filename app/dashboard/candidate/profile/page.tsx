@@ -1275,7 +1275,7 @@ export default function CandidateProfilePage() {
 
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">{t("compensationSection")}</h2>
-          <p className="mt-1 text-sm text-slate-600">{t("compensationHint")}</p>
+          {/* <p className="mt-1 text-sm text-slate-600">{t("compensationHint")}</p> */}
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">
               {t("baseSalaryMin")}
