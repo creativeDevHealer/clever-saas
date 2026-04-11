@@ -4,10 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Briefcase, CircleDollarSign, MessageSquare, User } from "lucide-react";
 
 import { type EmployerAgentType, AGENT_MSG_KEY } from "./ads-types";
-import {
-  CUSTOMER_TYPE_OPTIONS,
-  REQUIRED_EXPERIENCE_OPTIONS,
-} from "@/lib/matching-criteria";
+import { REQUIRED_EXPERIENCE_OPTIONS } from "@/lib/matching-criteria";
 
 export type SearchCandidateCard = {
   id: string;
@@ -43,6 +40,7 @@ export default function EmployerSearchResults({
 }: EmployerSearchResultsProps) {
   const t = useTranslations("employerSearch");
   const tAds = useTranslations("employerAds");
+  const tm = useTranslations("matchingCriteria");
   const locale = useLocale();
   const numberLocale = locale === "he" ? "he-IL" : "en-US";
 
@@ -103,7 +101,7 @@ export default function EmployerSearchResults({
                       key={`${candidate.id}-${value}`}
                       className="rounded-full bg-[#F6F8FC] px-3 py-1 font-semibold text-slate-700"
                     >
-                      {optionLabel(CUSTOMER_TYPE_OPTIONS, value)}
+                      {tm(`customerType.${String(value).trim().toLowerCase()}` as never)}
                     </span>
                   ))}
                 </div>

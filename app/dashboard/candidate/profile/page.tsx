@@ -1645,6 +1645,7 @@ export default function CandidateProfilePage() {
                               void historyFormik.setFieldTouched("startMonth", true, false);
                               void historyFormik.setFieldTouched("startYear", true, false);
                             }}
+                            placeholder={t("selectMonthYear")}
                             aria-label={t("employmentStart")}
                             error={
                               !!(historyFormik.errors.startMonth &&
@@ -1726,7 +1727,7 @@ export default function CandidateProfilePage() {
                       </label>
                     </div>
                   </div>
-                  <div className="flex shrink-0 flex-wrap items-center justify-start gap-3 border-t border-slate-200 px-5 py-4">
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-slate-200 px-5 py-4">
                     <button
                       type="button"
                       onClick={closeHistoryModal}

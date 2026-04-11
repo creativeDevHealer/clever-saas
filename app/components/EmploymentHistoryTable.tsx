@@ -2,21 +2,12 @@
 
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import {
-  CUSTOMER_TYPE_OPTIONS,
-  LEAD_ORIGIN_OPTIONS,
-  SALES_INTERACTION_FORMAT_OPTIONS,
-  parseMultiSelect,
-} from "@/lib/matching-criteria";
+import { parseMultiSelect } from "@/lib/matching-criteria";
 import {
   formatAverageDealSizeDisplay,
   formatEmploymentPeriodMmYy,
   type EmploymentHistoryDisplayEntry,
 } from "@/lib/employment-history-display";
-
-function optionLabel(options: { value: string; label: string }[], value: string) {
-  return options.find((o) => o.value === value)?.label ?? value;
-}
 
 const cellBorder = "border-e border-slate-200 last:border-e-0";
 
@@ -86,10 +77,10 @@ export function EmploymentHistoryTableRow({
   const leads = parseMultiSelect(entry.leadOrigin ?? "");
   const cust = parseMultiSelect(entry.customerTypes ?? "");
   const customerLabels = cust.length
-    ? cust.map((value) => optionLabel(CUSTOMER_TYPE_OPTIONS, value))
+    ? cust.map((value) => tm(`customerType.${value.trim().toLowerCase()}` as never))
     : [t("noneUnknown")];
   const formatText = formats.length
-    ? formats.map((value) => optionLabel(SALES_INTERACTION_FORMAT_OPTIONS, value)).join(", ")
+    ? formats.map((value) => tm(`salesFormat.${value.trim().toLowerCase()}` as never)).join(", ")
     : "—";
   const leadText = leads.length
     ? leads.map((value) => tm(`leadOrigin.${value.trim().toLowerCase()}` as never)).join(", ")

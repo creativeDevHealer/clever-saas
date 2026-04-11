@@ -124,8 +124,14 @@ export default function EmployerSearchToolbar({
     [t],
   );
   const customerTypeOptions = useMemo(
-    () => [{ value: "all", label: t("optionAll") }, ...CUSTOMER_TYPE_OPTIONS],
-    [t],
+    () => [
+      { value: "all", label: t("optionAll") },
+      ...CUSTOMER_TYPE_OPTIONS.map((o) => ({
+        value: o.value,
+        label: tm(`customerType.${o.value}` as never),
+      })),
+    ],
+    [t, tm],
   );
 
   const allSelected = agentFilter === "all";

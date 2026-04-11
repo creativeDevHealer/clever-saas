@@ -279,6 +279,7 @@
     "applyJob": "Apply Job",
     "viewDetailsTitle": "View full job details",
     "viewDetailsAria": "View job details",
+    "openJobCardAria": "Open full job details for {title}",
     "favoriteRemoveTitle": "Remove this job from your saved favorites",
     "favoriteAddTitle": "Save this job to your favorites list",
     "favoriteRemoveAria": "Remove from favorites",
@@ -887,6 +888,12 @@
     "errorNetworkMessages": "Unexpected network error while loading thread messages.",
     "errorSendMessage": "Failed to send message.",
     "errorNetworkSend": "Unexpected network error while sending message."
+  },
+  "monthYearPicker": {
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "selectYear": "Select year",
+    "yearList": "Year"
   },
   "employmentHistoryTable": {
     "period": "Period",

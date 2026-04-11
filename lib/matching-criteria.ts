@@ -23,12 +23,12 @@ export const LEAD_ORIGIN_OPTIONS = [
 ];
 
 export const CUSTOMER_TYPE_OPTIONS = [
-  { value: "b2c", label: "B2C" },
-  { value: "b2b", label: "B2B" },
-  { value: "b2e", label: "B2E" },
-  { value: "b2g", label: "B2G" },
-  { value: "b2t", label: "B2T" },
-  { value: "none_unknown", label: "None/Unknown" },
+  { value: "b2c", label: "B2C", i18nKey: "customerType.b2c" },
+  { value: "b2b", label: "B2B", i18nKey: "customerType.b2b" },
+  { value: "b2e", label: "B2E", i18nKey: "customerType.b2e" },
+  { value: "b2g", label: "B2G", i18nKey: "customerType.b2g" },
+  { value: "b2t", label: "B2T", i18nKey: "customerType.b2t" },
+  { value: "none_unknown", label: "None/Unknown", i18nKey: "customerType.none_unknown" },
 ];
 
 export const SALES_INTERACTION_FORMAT_OPTIONS = [

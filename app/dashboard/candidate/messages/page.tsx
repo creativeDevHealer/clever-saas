@@ -10,7 +10,6 @@ import { getSupabaseClient } from "@/lib/supabase-client";
 
 import { formatJobPostingFieldDisplayValue } from "@/lib/job-posting-field-labels";
 import {
-  CUSTOMER_TYPE_OPTIONS,
   EMPLOYMENT_SCOPE_OPTIONS,
   EMPLOYMENT_TYPE_OPTIONS,
   JOB_REGION_OPTIONS,
@@ -116,11 +115,13 @@ function AppliedJobModalContent({
   optionLabel,
   t,
   translateLeadOrigin,
+  translateCustomerType,
 }: {
   job: Record<string, unknown>;
   optionLabel: (opts: Array<{ value: string; label: string }>, v: string) => string;
   t: (key: string) => string;
   translateLeadOrigin: (v: string) => string;
+  translateCustomerType: (v: string) => string;
 }) {
   const aj = (key: string) => t(`appliedJob.${key}`);
   const employer = job.employer as { companyName?: string | null; companyAnonymous?: boolean; industry?: string | null; user?: { fullName?: string } } | undefined;
@@ -183,7 +184,12 @@ function AppliedJobModalContent({
             ? section(aj("leadOrigin"), parseMultiSelect(leadOrigin).map((v) => translateLeadOrigin(v)).join(", "))
             : null}
           {requiredExperience ? section(aj("requiredExperience"), optionLabel(REQUIRED_EXPERIENCE_OPTIONS, requiredExperience)) : null}
-          {customerTypes ? section(aj("customerTypes"), parseMultiSelect(customerTypes).map((v) => optionLabel(CUSTOMER_TYPE_OPTIONS, v)).join(", ")) : null}
+          {customerTypes
+            ? section(
+              aj("customerTypes"),
+              parseMultiSelect(customerTypes).map((v) => translateCustomerType(v)).join(", "),
+            )
+            : null}
           {daysWorkingHoursRange
             ? section(
               aj("daysWorkingHours"),
@@ -253,6 +259,10 @@ export default function CandidateMessagesPage() {
   const tm = useTranslations("matchingCriteria");
   const translateLeadOrigin = useCallback(
     (value: string) => tm(`leadOrigin.${value.trim().toLowerCase()}` as never),
+    [tm],
+  );
+  const translateCustomerType = useCallback(
+    (value: string) => tm(`customerType.${value.trim().toLowerCase()}` as never),
     [tm],
   );
 
@@ -1100,6 +1110,7 @@ export default function CandidateMessagesPage() {
                   optionLabel={optionLabel}
                   t={t}
                   translateLeadOrigin={translateLeadOrigin}
+                  translateCustomerType={translateCustomerType}
                 />
               ) : (
                 <p className="text-sm text-slate-500 py-6">{t("jobLoadError")}</p>

@@ -53,7 +53,7 @@
     "requirements": "דרישות",
     "mandatoryCriteria": "קריטריונים חובה",
     "criteriaProgress": "10/10",
-    "salesAssessment": "הערכת מכירות",
+    "salesAssessment": "אבחון מכירות",
     "optional": "אופציונלי",
     "profileEdit": "עריכת פרופיל",
     "signOut": "התנתקות",
@@ -128,11 +128,11 @@
       "retention": "ריטנשן (שימור)"
     },
     "customerType": {
-      "b2c": "B2C",
-      "b2b": "B2B",
-      "b2e": "B2E",
-      "b2g": "B2G",
-      "b2t": "B2T",
+      "b2c": "לקוחות פרטיים",
+      "b2b": "לקוחות עסקיים",
+      "b2e": "לארגונים ועובדים",
+      "b2g": "למגזר ציבורי וממשלתי",
+      "b2t": "לצוותים ומחלקות ארגוניות",
       "none_unknown": "ללא / לא ידוע"
     },
     "salesFormat": {
@@ -279,6 +279,7 @@
     "applyJob": "הגש מועמדות",
     "viewDetailsTitle": "צפה בכל פרטי המשרה",
     "viewDetailsAria": "צפייה בפרטי משרה",
+    "openJobCardAria": "פתיחת כל פרטי המשרה: {title}",
     "favoriteRemoveTitle": "הסר משרה זו מהמועדפים",
     "favoriteAddTitle": "שמור משרה זו לרשימת המועדפים",
     "favoriteRemoveAria": "הסר מהמועדפים",
@@ -887,6 +888,12 @@
     "errorNetworkMessages": "שגיאת רשת בטעינת ההודעות בשיחה.",
     "errorSendMessage": "שליחת ההודעה נכשלה.",
     "errorNetworkSend": "שגיאת רשת בשליחת ההודעה."
+  },
+  "monthYearPicker": {
+    "previousYear": "שנה קודמת",
+    "nextYear": "שנה הבאה",
+    "selectYear": "בחירת שנה",
+    "yearList": "שנה"
   },
   "employmentHistoryTable": {
     "period": "תקופה",

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
+import { enUS, he } from "date-fns/locale";
+import { useLocale, useTranslations } from "next-intl";
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 
 const POPOVER_MIN_VIEWPORT_SPACE = 340;
@@ -34,6 +36,11 @@ export function MonthYearPicker({
   className = "",
   error = false,
 }: MonthYearPickerProps) {
+  const locale = useLocale();
+  const tPicker = useTranslations("monthYearPicker");
+  const dateFnsLocale = locale === "he" ? he : enUS;
+  const popoverDir = locale === "he" ? "rtl" : "ltr";
+
   const containerRef = useRef<HTMLDivElement>(null);
   const yearMenuRef = useRef<HTMLDivElement>(null);
   const yearListRef = useRef<HTMLDivElement>(null);
@@ -56,7 +63,7 @@ export function MonthYearPicker({
     parsedYear >= MIN_YEAR;
 
   const displayValue = hasValid
-    ? format(new Date(parsedYear, parsedMonth - 1, 1), "MMMM yyyy")
+    ? format(new Date(parsedYear, parsedMonth - 1, 1), "MMMM yyyy", { locale: dateFnsLocale })
     : placeholder;
 
   const yearOptions = useMemo(() => {
@@ -69,9 +76,9 @@ export function MonthYearPicker({
     () =>
       Array.from({ length: 12 }, (_, i) => ({
         month: i + 1,
-        short: format(new Date(2000, i, 1), "MMM"),
+        short: format(new Date(2000, i, 1), "MMM", { locale: dateFnsLocale }),
       })),
-    []
+    [dateFnsLocale],
   );
 
   const closeDropdown = useCallback(() => {
@@ -181,7 +188,7 @@ export function MonthYearPicker({
         </button>
         {shouldRender && (
           <div
-            dir="ltr"
+            dir={popoverDir}
             role="dialog"
             aria-label={ariaLabel ?? label}
             className={`absolute left-0 right-0 z-50 w-full min-w-[min(100%,20rem)] rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_12px_40px_rgba(15,23,42,0.12)] ring-1 ring-slate-900/5 transition-all duration-200 ${openUp ? "bottom-full mb-1" : "top-full mt-1"} ${isVisible ? "translate-y-0 opacity-100" : openUp ? "translate-y-2 opacity-0" : "-translate-y-2 opacity-0"}`}
@@ -191,7 +198,7 @@ export function MonthYearPicker({
                 type="button"
                 className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
                 onClick={() => setViewYear((y) => clampYear(y - 1, maxYear))}
-                aria-label="Previous year"
+                aria-label={tPicker("previousYear")}
               >
                 <ChevronLeft className="h-4 w-4 pointer-events-none" />
               </button>
@@ -202,11 +209,11 @@ export function MonthYearPicker({
                   onClick={() => setYearMenuOpen((open) => !open)}
                   aria-expanded={yearMenuOpen}
                   aria-haspopup="listbox"
-                  aria-label="Select year"
+                  aria-label={tPicker("selectYear")}
                 >
                   <span className="min-w-0 text-left tabular-nums">{viewYear}</span>
                   <ChevronDown
-                    className={`absolute end-3 top-1/2h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 pointer-events-none ${yearMenuOpen ? "rotate-180" : ""}`}
+                    className={`absolute end-3 top-1/2 h-4 w-4 shrink-0 -translate-y-1/2 text-slate-500 transition-transform duration-200 pointer-events-none ${yearMenuOpen ? "rotate-180" : ""}`}
                     aria-hidden
                   />
                 </button>
@@ -214,7 +221,7 @@ export function MonthYearPicker({
                   <div
                     ref={yearListRef}
                     role="listbox"
-                    aria-label="Year"
+                    aria-label={tPicker("yearList")}
                     className="absolute left-0 right-0 z-[60] mt-1 max-h-40 overflow-y-auto overflow-x-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-[0_10px_30px_rgba(15,23,42,0.15)] ring-1 ring-slate-900/5"
                   >
                     {yearOptions.map((y) => {
@@ -247,7 +254,7 @@ export function MonthYearPicker({
                 type="button"
                 className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
                 onClick={() => setViewYear((y) => clampYear(y + 1, maxYear))}
-                aria-label="Next year"
+                aria-label={tPicker("nextYear")}
               >
                 <ChevronRight className="h-4 w-4 pointer-events-none" />
               </button>

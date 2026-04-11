@@ -111,6 +111,15 @@ export default function CandidateDashboardPage() {
         (a.title ?? "").localeCompare(b.title ?? "", undefined, { sensitivity: "base" }),
       );
     }
+    if (sortValue === "match") {
+      return [...list].sort((a, b) => {
+        const diff = (b.match ?? 0) - (a.match ?? 0);
+        if (diff !== 0) return diff;
+        const aTs = a.postedAt ? new Date(a.postedAt).getTime() : 0;
+        const bTs = b.postedAt ? new Date(b.postedAt).getTime() : 0;
+        return bTs - aTs;
+      });
+    }
     return [...list].sort((a, b) => {
       const aTs = a.postedAt ? new Date(a.postedAt).getTime() : 0;
       const bTs = b.postedAt ? new Date(b.postedAt).getTime() : 0;
