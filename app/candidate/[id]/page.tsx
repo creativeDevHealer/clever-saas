@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { ArrowLeft, Award } from "lucide-react";
@@ -72,9 +72,11 @@ type CandidateDetails = {
 export default function CandidatePublicProfilePage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const locale = useLocale();
   const tm = useTranslations("matchingCriteria");
   const id = typeof params.id === "string" ? params.id : "";
+  const jobId = searchParams.get("jobId")?.trim() ?? "";
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [candidate, setCandidate] = useState<CandidateDetails | null>(null);
@@ -91,7 +93,8 @@ export default function CandidatePublicProfilePage() {
       setLoading(true);
       setError("");
       try {
-        const response = await fetch(`/api/employer/candidates/${id}`, {
+        const qs = jobId ? `?jobId=${encodeURIComponent(jobId)}` : "";
+        const response = await fetch(`/api/employer/candidates/${id}${qs}`, {
           cache: "no-store",
         });
         const payload = (await response.json()) as { error?: string; candidate?: CandidateDetails };
@@ -119,7 +122,7 @@ export default function CandidatePublicProfilePage() {
     return () => {
       active = false;
     };
-  }, [id, router]);
+  }, [id, router, jobId]);
 
   if (loading) {
     return (
@@ -467,7 +470,7 @@ export default function CandidatePublicProfilePage() {
                 <p className="mt-1 text-sm text-slate-900">{candidate.assessment.proactivityScore ?? "-"}</p>
               </div>
               <div>
-                <p className="text-xs font-medium text-slate-500">Resilience</p>
+                <p className="text-xs font-medium text-slate-500">Mental resilience</p>
                 <p className="mt-1 text-sm text-slate-900">{candidate.assessment.resilienceScore ?? "-"}</p>
               </div>
             </div>

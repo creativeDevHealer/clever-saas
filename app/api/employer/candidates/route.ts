@@ -171,18 +171,31 @@ export async function GET(request: Request) {
         orderBy: [{ scorePercent: "desc" }, { updatedAt: "desc" }],
       });
 
+      const matchCandidateIds = matches.map((m: (typeof matches)[number]) => m.candidate.id);
+      const appliedRowsForJob = matchCandidateIds.length
+        ? await prisma.application.findMany({
+          where: {
+            employerId: auth.user.employer.id,
+            jobId: job.id,
+            candidateId: { in: matchCandidateIds },
+          },
+          select: { candidateId: true },
+        })
+        : [];
+      const appliedCandidateIds = new Set(
+        appliedRowsForJob.map((r: { candidateId: string }) => r.candidateId),
+      );
+
       type MatchRow = (typeof matches)[number];
       const rows: CandidateRow[] = matches.map((match: MatchRow) => {
-        const privacyRestricted = Boolean(
-          (match.candidate as { currentEmployerAnonymous?: boolean }).currentEmployerAnonymous,
-        );
-        const candidateName = privacyRestricted
-          ? buildEmployerMaskedIdentity({
+        const identityRevealed = appliedCandidateIds.has(match.candidate.id);
+        const candidateName = identityRevealed
+          ? match.candidate.user.fullName
+          : buildEmployerMaskedIdentity({
             fullName: match.candidate.user.fullName,
             firstName: match.candidate.user.firstName,
             lastName: match.candidate.user.lastName,
-          }).fullName
-          : match.candidate.user.fullName;
+          }).fullName;
 
         const experienceMonths = computeExperienceMonths(
           (match.candidate as {
@@ -200,9 +213,9 @@ export async function GET(request: Request) {
           candidateId: match.candidate.id,
           candidateUserId: match.candidate.user.id,
           candidateName,
-          candidateEmail: redactEmailForEmployer(match.candidate.user.email, privacyRestricted),
+          candidateEmail: redactEmailForEmployer(match.candidate.user.email, !identityRevealed),
           agentType: match.candidate.agentType,
-          profilePictureUrl: privacyRestricted ? null : (match.candidate.profilePictureUrl ?? null),
+          profilePictureUrl: match.candidate.profilePictureUrl ?? null,
           experienceMonths,
           totalSalaryExpectation: match.candidate.totalSalaryExpectation ?? null,
           jobId: job.id,
@@ -420,16 +433,7 @@ export async function GET(request: Request) {
       const conversationKey = `${application.candidateId}:${application.jobId}`;
       const hasConversation = conversationKeysWithMessages.has(conversationKey);
 
-      const privacyRestricted = Boolean(
-        (application.candidate as { currentEmployerAnonymous?: boolean }).currentEmployerAnonymous,
-      );
-      const candidateName = privacyRestricted
-        ? buildEmployerMaskedIdentity({
-          fullName: application.candidateUser.fullName,
-          firstName: application.candidateUser.firstName,
-          lastName: application.candidateUser.lastName,
-        }).fullName
-        : application.candidateUser.fullName;
+      const candidateName = application.candidateUser.fullName;
 
       const experienceMonths = computeExperienceMonths(historyByCandidate.get(application.candidateId) ?? []);
 
@@ -438,9 +442,9 @@ export async function GET(request: Request) {
         candidateId: application.candidate.id,
         candidateUserId: application.candidateUser.id,
         candidateName,
-        candidateEmail: redactEmailForEmployer(application.candidateUser.email, privacyRestricted),
+        candidateEmail: application.candidateUser.email,
         agentType: application.candidate.agentType,
-        profilePictureUrl: privacyRestricted ? null : (application.candidate.profilePictureUrl ?? null),
+        profilePictureUrl: application.candidate.profilePictureUrl ?? null,
         experienceMonths,
         totalSalaryExpectation: application.candidate.totalSalaryExpectation ?? null,
         jobId: application.job.id,

@@ -98,15 +98,17 @@ export async function GET(request: Request) {
     const scoresRow = existingAssessmentWithStatus
       ? assessmentScoresPayload(existingAssessmentWithStatus)
       : null;
-    const scoresForResult =
-      status === "PASSED" || status === "FAILED" ? scoresRow : null;
+    const scoresForResult = scoresRow;
     const averageScore =
       scoresForResult != null ? averageProfessionalSalesModelScores(scoresForResult) : null;
+    const blueBadgeEarned =
+      averageScore != null && averageScore >= PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT;
 
     return NextResponse.json({
-      completed: status === "PASSED",
-      status,
-      failedAt: existingAssessmentWithStatus?.failedAt ?? candidateWithAssessment.assessmentFailedAt ?? null,
+      completed: scoresRow != null,
+      status: scoresRow != null ? "PASSED" : status,
+      blueBadgeEarned,
+      failedAt: null,
       retakeAvailableAt:
         existingAssessmentWithStatus?.retakeAvailableAt ??
         candidateWithAssessment.assessmentRetakeAvailableAt ??
@@ -144,7 +146,20 @@ export async function POST(request: Request) {
   try {
     const existing = await prisma.candidateAssessment.findUnique({
       where: { candidateId: auth.user.candidate.id },
-      select: { id: true, status: true, retakeAvailableAt: true },
+      select: {
+        id: true,
+        status: true,
+        retakeAvailableAt: true,
+        confidenceScore: true,
+        objectionHandlingScore: true,
+        proactivityScore: true,
+        resilienceScore: true,
+        communicationScore: true,
+        processDisciplineScore: true,
+        learningAgilityScore: true,
+        empathyScore: true,
+        assertivenessScore: true,
+      },
     });
     const existingWithStatus = existing as
       | (typeof existing & {
@@ -153,20 +168,28 @@ export async function POST(request: Request) {
       })
       | null;
 
-    if (existingWithStatus?.status === "PASSED") {
+    const existingScores =
+      existingWithStatus
+        ? assessmentScoresPayload(existingWithStatus)
+        : null;
+    const existingAverage =
+      existingScores != null ? averageProfessionalSalesModelScores(existingScores) : null;
+    const existingBlueBadgeEarned =
+      existingAverage != null && existingAverage >= PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT;
+
+    if (existingWithStatus && existingBlueBadgeEarned) {
       return NextResponse.json(
         { error: "Assessment is already completed and cannot be retaken." },
         { status: 409 },
       );
     }
     if (
-      existingWithStatus?.status === "FAILED" &&
-      existingWithStatus.retakeAvailableAt &&
+      existingWithStatus?.retakeAvailableAt &&
       existingWithStatus.retakeAvailableAt > new Date()
     ) {
       return NextResponse.json(
         {
-          error: "Assessment retake is locked for 3 months after a failed attempt.",
+          error: "Assessment retake is locked for 3 months after an attempt without blue badge.",
           retakeAvailableAt: existingWithStatus.retakeAvailableAt,
         },
         { status: 409 },
@@ -176,9 +199,9 @@ export async function POST(request: Request) {
     const scoring = scoreStaticProfessionalSalesAssessment(parsed.data.answers);
     const now = new Date();
     const averageScore = averageProfessionalSalesModelScores(scoring.modelScores);
-    const passed = averageScore >= PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT;
-    const nextRetakeAt = passed ? null : addMonths(now, 3);
-    const status = passed ? "PASSED" : "FAILED";
+    const blueBadgeEarned = averageScore >= PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT;
+    const nextRetakeAt = blueBadgeEarned ? null : addMonths(now, 3);
+    const status: AssessmentStatus = "PASSED";
 
     const created = await prisma.$transaction(async (tx) => {
       const assessment = await tx.candidateAssessment.upsert({
@@ -188,14 +211,14 @@ export async function POST(request: Request) {
           ...scoring.modelScores,
           rawAnswersJson: scoring.rawAnswersJson,
           status,
-          failedAt: passed ? null : now,
+          failedAt: null,
           retakeAvailableAt: nextRetakeAt,
         },
         update: {
           ...scoring.modelScores,
           rawAnswersJson: scoring.rawAnswersJson,
           status,
-          failedAt: passed ? null : now,
+          failedAt: null,
           retakeAvailableAt: nextRetakeAt,
         },
       });
@@ -203,9 +226,9 @@ export async function POST(request: Request) {
       await tx.candidateProfile.update({
         where: { id: auth.user.candidate!.id },
         data: {
-          assessmentCompletedAt: passed ? now : null,
+          assessmentCompletedAt: now,
           assessmentStatus: status,
-          assessmentFailedAt: passed ? null : now,
+          assessmentFailedAt: null,
           assessmentRetakeAvailableAt: nextRetakeAt,
           onboardingStep: {
             set: 3,
@@ -223,12 +246,14 @@ export async function POST(request: Request) {
 
     const postScores = assessmentScoresPayload(createdWithStatus);
     const postAverage = averageProfessionalSalesModelScores(postScores);
+    const postBlueBadgeEarned = postAverage >= PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT;
 
     return NextResponse.json(
       {
-        completed: createdWithStatus.status === "PASSED",
-        status: createdWithStatus.status ?? "NOT_STARTED",
-        failedAt: createdWithStatus.failedAt ?? null,
+        completed: true,
+        status: "PASSED",
+        blueBadgeEarned: postBlueBadgeEarned,
+        failedAt: null,
         retakeAvailableAt: createdWithStatus.retakeAvailableAt ?? null,
         scores: postScores,
         averageScore: postAverage,

@@ -319,11 +319,9 @@ export default function CandidateProfilePage() {
   const [deleteHistoryConfirmId, setDeleteHistoryConfirmId] = useState<string | null>(null);
   const [deleteHistoryConfirmVisible, setDeleteHistoryConfirmVisible] = useState(false);
   const [currentEmployerAnonymous, setCurrentEmployerAnonymous] = useState(false);
-  const [assessmentStatus, setAssessmentStatus] = useState<"NOT_STARTED" | "PASSED" | "FAILED">(
-    "NOT_STARTED",
-  );
-  const [assessmentFailedAt, setAssessmentFailedAt] = useState<string | null>(null);
+  const [assessmentStatus, setAssessmentStatus] = useState<"NOT_STARTED" | "PASSED">("NOT_STARTED");
   const [assessmentRetakeAvailableAt, setAssessmentRetakeAvailableAt] = useState<string | null>(null);
+  const [assessmentBlueBadgeEarned, setAssessmentBlueBadgeEarned] = useState(false);
   const [assessmentScores, setAssessmentScores] = useState<Record<string, number> | null>(null);
   const [assessmentAverageScore, setAssessmentAverageScore] = useState<number | null>(null);
   const [passingAveragePercent, setPassingAveragePercent] = useState(
@@ -410,23 +408,11 @@ export default function CandidateProfilePage() {
     [historyEntries],
   );
   const assessmentNextAvailableAt = useMemo(() => {
-    if (assessmentStatus !== "FAILED") {
-      return null;
-    }
-    if (assessmentRetakeAvailableAt) {
-      const availableDate = new Date(assessmentRetakeAvailableAt);
-      if (!Number.isNaN(availableDate.getTime())) {
-        return availableDate;
-      }
-    }
-    if (assessmentFailedAt) {
-      const failedDate = new Date(assessmentFailedAt);
-      if (!Number.isNaN(failedDate.getTime())) {
-        return addMonths(failedDate, 3);
-      }
-    }
-    return null;
-  }, [assessmentStatus, assessmentFailedAt, assessmentRetakeAvailableAt]);
+    if (!assessmentRetakeAvailableAt) return null;
+    const availableDate = new Date(assessmentRetakeAvailableAt);
+    if (Number.isNaN(availableDate.getTime())) return null;
+    return availableDate;
+  }, [assessmentRetakeAvailableAt]);
   const assessmentCooldownActive = useMemo(() => {
     if (!assessmentNextAvailableAt) {
       return false;
@@ -441,15 +427,14 @@ export default function CandidateProfilePage() {
     return t("cooldownRemaining", { months: remaining.months, days: remaining.days });
   }, [assessmentCooldownActive, assessmentNextAvailableAt, t]);
   const assessmentStatusBadge = useMemo(() => {
-    switch (assessmentStatus) {
-      case "PASSED":
-        return { label: t("passed"), className: "border-emerald-200 bg-emerald-50 text-emerald-800" };
-      case "FAILED":
-        return { label: t("failed"), className: "border-rose-200 bg-rose-50 text-rose-800" };
-      default:
-        return { label: t("notStarted"), className: "border-slate-200 bg-white text-slate-700" };
+    if (assessmentStatus !== "PASSED") {
+      return { label: t("notStarted"), className: "border-slate-200 bg-white text-slate-700" };
     }
-  }, [assessmentStatus, t]);
+    if (assessmentBlueBadgeEarned) {
+      return { label: t("blueBadgeEarned"), className: "border-emerald-200 bg-emerald-50 text-emerald-800" };
+    }
+    return { label: t("completed"), className: "border-amber-200 bg-amber-50 text-amber-900" };
+  }, [assessmentStatus, assessmentBlueBadgeEarned, t]);
   const mandatoryEightCriteriaComplete = useMemo(
     () =>
       isCandidateMandatoryCoreComplete({
@@ -623,8 +608,7 @@ export default function CandidateProfilePage() {
             candidateBenefitsPerks?: string | null;
             currentEmployerAnonymous?: boolean | null;
             onboardingCompleted?: boolean | null;
-            assessmentStatus?: "NOT_STARTED" | "PASSED" | "FAILED" | null;
-            assessmentFailedAt?: string | null;
+            assessmentStatus?: "NOT_STARTED" | "PASSED" | null;
             assessmentRetakeAvailableAt?: string | null;
             assessmentScores?: Record<string, number> | null;
             assessmentAverageScore?: number | null;
@@ -683,13 +667,18 @@ export default function CandidateProfilePage() {
         setCandidateBenefitsPerks(parseMultiSelect(benefitsPerks));
         setCurrentEmployerAnonymous(Boolean(candidate.currentEmployerAnonymous));
         setOnboardingCompleted(Boolean(candidate.onboardingCompleted));
-        setAssessmentStatus(candidate.assessmentStatus ?? "NOT_STARTED");
-        setAssessmentFailedAt(candidate.assessmentFailedAt ?? null);
+        setAssessmentStatus(candidate.assessmentScores ? "PASSED" : "NOT_STARTED");
         setAssessmentRetakeAvailableAt(candidate.assessmentRetakeAvailableAt ?? null);
         setAssessmentScores(candidate.assessmentScores ?? null);
         setAssessmentAverageScore(
           typeof candidate.assessmentAverageScore === "number" ? candidate.assessmentAverageScore : null,
         );
+        const avg = typeof candidate.assessmentAverageScore === "number" ? candidate.assessmentAverageScore : null;
+        const threshold =
+          typeof candidate.passingAveragePercent === "number"
+            ? candidate.passingAveragePercent
+            : PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT;
+        setAssessmentBlueBadgeEarned(avg != null && avg >= threshold);
         const draft = readCandidateDraft();
         setAbout(candidate.about ?? draft?.about ?? "");
         setAchievements(candidate.achievements ?? draft?.achievements ?? "");
@@ -1867,7 +1856,7 @@ export default function CandidateProfilePage() {
                 </p>
               </div>
             </div>
-            {assessmentStatus !== "PASSED" ? (
+            {!assessmentBlueBadgeEarned ? (
               <button
                 type="button"
                 disabled={assessmentCooldownActive}
@@ -1891,9 +1880,7 @@ export default function CandidateProfilePage() {
                 : t("availabilityEvery3")}
             </div>
           </div>
-          {assessmentScores != null &&
-            assessmentAverageScore != null &&
-            (assessmentStatus === "PASSED" || assessmentStatus === "FAILED") ? (
+          {assessmentScores != null && assessmentAverageScore != null ? (
             <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
               <button
                 type="button"
@@ -1929,7 +1916,7 @@ export default function CandidateProfilePage() {
                       {t("breakdownHint", { percent: passingAveragePercent })}
                     </p>
                     <SalesAssessmentScoresBreakdown
-                      variant={assessmentStatus === "PASSED" ? "passed" : "failed"}
+                      variant={assessmentBlueBadgeEarned ? "badge_earned" : "badge_not_earned"}
                       scores={assessmentScores}
                       averageScore={assessmentAverageScore}
                       passingAveragePercent={passingAveragePercent}

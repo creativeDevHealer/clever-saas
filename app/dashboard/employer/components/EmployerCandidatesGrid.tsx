@@ -71,7 +71,7 @@ type EmployerCandidatesGridProps = {
   loading?: boolean;
   onAdvanceStage: (id: string) => void;
   onMessage: (id: string) => void;
-  onViewDetails: (candidateId: string) => void;
+  onViewDetails: (candidateId: string, jobId: string) => void;
   onViewJob: (jobId: string) => void;
   processingMessageId?: string | null;
 };
@@ -137,7 +137,7 @@ function CandidateCard({
   };
   onAdvanceStage: (id: string) => void;
   onMessage: (id: string) => void;
-  onViewDetails: (candidateId: string) => void;
+  onViewDetails: (candidateId: string, jobId: string) => void;
   onViewJob: (jobId: string) => void;
   processingMessageId?: string | null;
 }) {
@@ -217,7 +217,7 @@ function CandidateCard({
           <div className="relative group/btn">
             <button
               type="button"
-              onClick={() => onViewDetails(candidate.candidateId!)}
+              onClick={() => onViewDetails(candidate.candidateId!, candidate.jobId ?? "")}
               disabled={isProcessing}
               className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing ? "opacity-50 cursor-not-allowed" : "hover:bg-slate-50 cursor-pointer"
                 }`}

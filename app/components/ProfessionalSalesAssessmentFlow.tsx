@@ -90,8 +90,8 @@ export default function ProfessionalSalesAssessmentFlow({
   const [passingAveragePercent, setPassingAveragePercent] = useState(
     PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
   );
-  const [passed, setPassed] = useState(false);
-  const [failedCooldownUntil, setFailedCooldownUntil] = useState<string | null>(null);
+  const [blueBadgeEarned, setBlueBadgeEarned] = useState(false);
+  const [cooldownUntil, setCooldownUntil] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -111,6 +111,7 @@ export default function ProfessionalSalesAssessmentFlow({
         averageScore?: number | null;
         passingAveragePercent?: number;
         retakeAvailableAt?: string | null;
+        blueBadgeEarned?: boolean;
       };
       if (response.status === 401) {
         router.push("/");
@@ -125,31 +126,19 @@ export default function ProfessionalSalesAssessmentFlow({
         setPassingAveragePercent(payload.passingAveragePercent);
       }
       if (payload.completed && payload.scores) {
-        setPassed(true);
+        setBlueBadgeEarned(Boolean(payload.blueBadgeEarned));
         setScores(payload.scores);
         setAverageScore(
           typeof payload.averageScore === "number" ? payload.averageScore : null,
         );
-      } else if (payload.status === "FAILED" && payload.scores) {
         const until = payload.retakeAvailableAt ? new Date(payload.retakeAvailableAt) : null;
         const inCooldown = until != null && until.getTime() > Date.now();
-        setPassed(false);
-        if (inCooldown) {
-          setScores(payload.scores);
-          setAverageScore(
-            typeof payload.averageScore === "number" ? payload.averageScore : null,
-          );
-          setFailedCooldownUntil(payload.retakeAvailableAt ?? null);
-        } else {
-          setScores(null);
-          setAverageScore(null);
-          setFailedCooldownUntil(null);
-        }
-      } else if (payload.status === "FAILED" && payload.retakeAvailableAt) {
-        const until = new Date(payload.retakeAvailableAt);
-        if (until.getTime() > Date.now()) {
-          setFailedCooldownUntil(payload.retakeAvailableAt);
-        }
+        setCooldownUntil(inCooldown ? (payload.retakeAvailableAt ?? null) : null);
+      } else {
+        setBlueBadgeEarned(false);
+        setScores(null);
+        setAverageScore(null);
+        setCooldownUntil(null);
       }
     } catch {
       setError(t("errorNetworkLoad"));
@@ -174,7 +163,7 @@ export default function ProfessionalSalesAssessmentFlow({
     currentQuestion != null && answers[currentQuestion.questionId] != null;
   const progressPercent = totalSteps > 0 ? ((stepIndex + 1) / totalSteps) * 100 : 0;
   const cooldownActive = Boolean(
-    failedCooldownUntil && new Date(failedCooldownUntil).getTime() > Date.now(),
+    cooldownUntil && new Date(cooldownUntil).getTime() > Date.now(),
   );
 
   const effectiveAverage = useMemo(() => {
@@ -183,10 +172,10 @@ export default function ProfessionalSalesAssessmentFlow({
     return averageProfessionalSalesModelScores(scores as ProfessionalSalesModelScores);
   }, [averageScore, scores]);
 
-  const showFailedResults = Boolean(!passed && scores && cooldownActive);
+  const showResults = Boolean(scores);
 
   const submitAssessment = async () => {
-    if (submitting || passed || cooldownActive) return;
+    if (submitting || blueBadgeEarned || cooldownActive) return;
     if (questions.length === 0) {
       setError(t("errorQuestionsUnavailable"));
       return;
@@ -216,6 +205,7 @@ export default function ProfessionalSalesAssessmentFlow({
         averageScore?: number | null;
         passingAveragePercent?: number;
         retakeAvailableAt?: string | null;
+        blueBadgeEarned?: boolean;
       };
       if (response.status === 401) {
         router.push("/");
@@ -224,7 +214,7 @@ export default function ProfessionalSalesAssessmentFlow({
       if (response.status === 409) {
         setError(payload.error ?? t("errorLocked"));
         if (payload.retakeAvailableAt) {
-          setFailedCooldownUntil(payload.retakeAvailableAt);
+          setCooldownUntil(payload.retakeAvailableAt);
         }
         return;
       }
@@ -235,25 +225,16 @@ export default function ProfessionalSalesAssessmentFlow({
       if (typeof payload.passingAveragePercent === "number") {
         setPassingAveragePercent(payload.passingAveragePercent);
       }
-      if (payload.status === "PASSED" && payload.scores) {
-        setPassed(true);
+      if (payload.scores) {
+        setBlueBadgeEarned(Boolean(payload.blueBadgeEarned));
         setScores(payload.scores);
         setAverageScore(
           typeof payload.averageScore === "number" ? payload.averageScore : null,
         );
-        setFailedCooldownUntil(null);
+        const until = payload.retakeAvailableAt ? new Date(payload.retakeAvailableAt) : null;
+        const inCooldown = until != null && until.getTime() > Date.now();
+        setCooldownUntil(inCooldown ? (payload.retakeAvailableAt ?? null) : null);
         return;
-      }
-      if (payload.status === "FAILED" && payload.scores) {
-        setPassed(false);
-        setScores(payload.scores);
-        setAverageScore(
-          typeof payload.averageScore === "number" ? payload.averageScore : null,
-        );
-        if (payload.retakeAvailableAt) {
-          setFailedCooldownUntil(payload.retakeAvailableAt);
-        }
-        setError("");
       }
     } catch {
       setError(t("errorNetworkSubmit"));
@@ -277,7 +258,7 @@ export default function ProfessionalSalesAssessmentFlow({
             </h1>
             <p className="mt-2 max-w-xl text-sm text-slate-600">
               {t("subtitleLine1")} <br />
-              {t("subtitleLine2")}
+              {/* {t("subtitleLine2")} */}
             </p>
           </div>
         </div>
@@ -290,71 +271,41 @@ export default function ProfessionalSalesAssessmentFlow({
 
         {loading ? (
           <AssessmentLoadingSkeleton />
-        ) : passed && scores && effectiveAverage != null ? (
+        ) : showResults && scores && effectiveAverage != null ? (
           <>
-            <div className="mt-8 rounded-2xl border border-emerald-200 bg-white p-6">
-              <div className="flex flex-wrap items-center justify-end gap-3 text-emerald-700">
-                <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden />
-                <span className="text-sm font-semibold">{t("statusPassed")}</span>
+            <div className={`mt-8 rounded-2xl border bg-white p-6 ${blueBadgeEarned ? "border-emerald-200" : "border-amber-200"}`}>
+              <div className={`flex flex-wrap items-center justify-end gap-3 ${blueBadgeEarned ? "text-emerald-700" : "text-amber-800"}`}>
+                {blueBadgeEarned ? (
+                  <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden />
+                ) : (
+                  <AlertCircle className="h-5 w-5 shrink-0" aria-hidden />
+                )}
+                <span className="text-sm font-semibold">
+                  {blueBadgeEarned ? t("statusCompleted") : t("statusCompleted")}
+                </span>
               </div>
-              <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#2146f5]/25 bg-[#eef2ff] px-4 py-3">
-                <Award className="h-8 w-8 shrink-0 text-[#2146f5]" aria-hidden />
-                <div className="text-right">
-                  <p className="text-sm font-semibold text-slate-900">{t("blueBadgeUnlocked")}</p>
-                  <p className="text-xs text-slate-600">
-                    {t("blueBadgeHint")}
-                  </p>
+              {blueBadgeEarned ? (
+                <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#2146f5]/25 bg-[#eef2ff] px-4 py-3">
+                  <Award className="h-8 w-8 shrink-0 text-[#2146f5]" aria-hidden />
+                  <div className="text-right">
+                    <p className="text-sm font-semibold text-slate-900">{t("blueBadgeUnlocked")}</p>
+                    <p className="text-xs text-slate-600">{t("blueBadgeHint")}</p>
+                  </div>
                 </div>
-              </div>
-              <SalesAssessmentScoresBreakdown
-                variant="passed"
-                scores={scores}
-                averageScore={effectiveAverage}
-                passingAveragePercent={passingAveragePercent}
-              />
-            </div>
-            <div className="mt-8 flex flex-wrap items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => router.push(backHref)}
-                className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer"
-              >
-                {backLabel}
-              </button>
-              {secondaryAction ? (
-                <button
-                  type="button"
-                  onClick={() => router.push(secondaryAction.href)}
-                  className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5]"
-                >
-                  {secondaryAction.label}
-                </button>
               ) : null}
-            </div>
-          </>
-        ) : showFailedResults && scores && effectiveAverage != null ? (
-          <>
-            <div className="mt-8 rounded-2xl border border-amber-200 bg-white p-6">
-              <div className="flex flex-wrap items-center justify-end gap-3 text-amber-800">
-                <AlertCircle className="h-5 w-5 shrink-0" aria-hidden />
-                <span className="text-sm font-semibold">{t("statusFailed")}</span>
-              </div>
-              <p className="mt-3 text-right text-sm leading-relaxed text-slate-600">
-                {t("failedHint", { percent: passingAveragePercent })}
-              </p>
               <SalesAssessmentScoresBreakdown
-                variant="failed"
+                variant={blueBadgeEarned ? "badge_earned" : "badge_not_earned"}
                 scores={scores}
                 averageScore={effectiveAverage}
                 passingAveragePercent={passingAveragePercent}
               />
-              {cooldownActive ? (
+              {!blueBadgeEarned && cooldownActive ? (
                 <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-right text-sm text-amber-900">
                   <p className="font-semibold">{t("retakeAvailabilityTitle")}</p>
                   <p className="mt-1 text-amber-800">
                     {t("retakeAvailabilityBodyStart")}{" "}
-                    {failedCooldownUntil
-                      ? new Date(failedCooldownUntil).toLocaleString()
+                    {cooldownUntil
+                      ? new Date(cooldownUntil).toLocaleString()
                       : t("retakeAvailabilityFallback")}
                     .
                   </p>
@@ -380,14 +331,14 @@ export default function ProfessionalSalesAssessmentFlow({
               ) : null}
             </div>
           </>
-        ) : cooldownActive && !passed && !scores ? (
+        ) : cooldownActive && !scores ? (
           <div className="mt-8 flex flex-col items-center gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center">
             <Lock className="h-10 w-10 text-amber-700" aria-hidden />
             <p className="text-sm font-semibold text-amber-900">{t("statusLocked")}</p>
             <p className="max-w-md text-sm text-amber-800">
               {t("lockedHintStart")}{" "}
-              {failedCooldownUntil
-                ? new Date(failedCooldownUntil).toLocaleString()
+              {cooldownUntil
+                ? new Date(cooldownUntil).toLocaleString()
                 : t("retakeAvailabilityFallback")}
               .
             </p>

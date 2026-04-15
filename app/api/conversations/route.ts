@@ -8,7 +8,7 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
-import { buildEmployerMaskedIdentity } from "@/lib/employer-candidate-privacy";
+import { buildEmployerMaskedIdentity, redactEmailForEmployer } from "@/lib/employer-candidate-privacy";
 import {
   countUnreadMessagesForCandidate,
   countUnreadMessagesForEmployer,
@@ -60,6 +60,31 @@ export async function GET(request: Request) {
       orderBy: { updatedAt: "desc" },
     });
 
+    const employerId = auth.user.role === UserRole.EMPLOYER ? auth.user.employer?.id : undefined;
+    const applicationPairs =
+      employerId != null
+        ? conversations.filter((c) => c.jobId != null).map((c) => ({
+          candidateId: c.candidateId,
+          jobId: c.jobId as string,
+        }))
+        : [];
+    const applicationHits =
+      employerId != null && applicationPairs.length > 0
+        ? await prisma.application.findMany({
+          where: {
+            employerId,
+            OR: applicationPairs.map((p) => ({
+              candidateId: p.candidateId,
+              jobId: p.jobId,
+            })),
+          },
+          select: { candidateId: true, jobId: true },
+        })
+        : [];
+    const revealedApplicationKeys = new Set(
+      applicationHits.map((a) => `${a.candidateId}:${a.jobId}`),
+    );
+
     const withUnread = await Promise.all(
       conversations.map(async (conversation) => {
         const row = conversation as unknown as {
@@ -87,28 +112,32 @@ export async function GET(request: Request) {
           auth.user.role === UserRole.CANDIDATE &&
           (conversation.job?.adVisibility === "Anonymous" ||
             conversation.employer.companyAnonymous === true);
-        const candidatePrivacyRestricted =
+        const identityRevealedEmployer =
           auth.user.role === UserRole.EMPLOYER &&
-          Boolean(
-            (conversation.candidate as { currentEmployerAnonymous?: boolean }).currentEmployerAnonymous,
-          );
-        const candidateFullName = candidatePrivacyRestricted
-          ? buildEmployerMaskedIdentity({
-            fullName: conversation.candidate.user.fullName,
-            firstName: conversation.candidate.user.firstName,
-            lastName: conversation.candidate.user.lastName,
-          }).fullName
-          : conversation.candidate.user.fullName;
+          conversation.jobId != null &&
+          revealedApplicationKeys.has(`${conversation.candidateId}:${conversation.jobId}`);
+        const candidateFullName =
+          auth.user.role === UserRole.EMPLOYER && !identityRevealedEmployer
+            ? buildEmployerMaskedIdentity({
+              fullName: conversation.candidate.user.fullName,
+              firstName: conversation.candidate.user.firstName,
+              lastName: conversation.candidate.user.lastName,
+            }).fullName
+            : conversation.candidate.user.fullName;
         return {
           id: conversation.id,
           candidate: {
             id: conversation.candidate.id,
             userId: conversation.candidate.user.id,
             fullName: candidateFullName,
-            email: conversation.candidate.user.email,
-            profilePictureUrl: candidatePrivacyRestricted
-              ? null
-              : (conversation.candidate.profilePictureUrl ?? null),
+            email:
+              auth.user.role === UserRole.EMPLOYER
+                ? redactEmailForEmployer(
+                  conversation.candidate.user.email,
+                  !identityRevealedEmployer,
+                )
+                : conversation.candidate.user.email,
+            profilePictureUrl: conversation.candidate.profilePictureUrl ?? null,
           },
           employer: {
             id: conversation.employer.id,

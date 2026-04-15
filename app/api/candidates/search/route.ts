@@ -7,7 +7,7 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
-import { buildEmployerMaskedIdentity } from "@/lib/employer-candidate-privacy";
+import { buildEmployerMaskedIdentity, redactEmailForEmployer } from "@/lib/employer-candidate-privacy";
 import { computeCustomerTypes, computeExperienceBracket } from "@/lib/experience";
 import { prisma } from "@/lib/prisma";
 import { candidateSearchQuerySchema } from "@/lib/validators";
@@ -63,14 +63,6 @@ function buildContainsCondition(
   return {
     [field]: { contains: normalized, mode: "insensitive" as const },
   } as any;
-}
-
-function getPublicCandidateName(fullName: string, hideIdentity: boolean) {
-  if (!hideIdentity) {
-    return fullName;
-  }
-  const firstName = fullName.trim().split(/\s+/)[0];
-  return firstName || "Anonymous";
 }
 
 export async function GET(request: Request) {
@@ -273,21 +265,16 @@ export async function GET(request: Request) {
         }));
         const experienceBracket = computeExperienceBracket(history);
         const customerTypes = computeCustomerTypes(history);
-        const privacyRestricted = Boolean(
-          (candidate as { currentEmployerAnonymous?: boolean }).currentEmployerAnonymous,
-        );
-        const fullName = privacyRestricted
-          ? buildEmployerMaskedIdentity({
-            fullName: candidate.user.fullName,
-            firstName: candidate.user.firstName,
-            lastName: candidate.user.lastName,
-          }).fullName
-          : getPublicCandidateName(candidate.user.fullName, false);
+        const fullName = buildEmployerMaskedIdentity({
+          fullName: candidate.user.fullName,
+          firstName: candidate.user.firstName,
+          lastName: candidate.user.lastName,
+        }).fullName;
         return {
           id: candidate.id,
           userId: candidate.user.id,
           fullName,
-          email: candidate.user.email,
+          email: redactEmailForEmployer(candidate.user.email, true),
           agentType: candidate.agentType,
           availability: candidate.availability,
           baseSalaryExpectation: candidate.baseSalaryExpectation,

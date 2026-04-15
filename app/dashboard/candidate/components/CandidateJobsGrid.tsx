@@ -422,7 +422,7 @@ export default function CandidateJobsGrid({
       <section className="flex flex-col h-full rounded-xl border border-slate-200 bg-white overflow-hidden">
         <div className="flex-shrink-0 border-b border-slate-200 px-5 py-4">
           {showProfileCompletionPrompt ? (
-            <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+            <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-md font-medium text-amber-800">
               {t("profilePrompt")}
             </p>
           ) : null}
@@ -447,7 +447,7 @@ export default function CandidateJobsGrid({
       <section className="flex flex-col h-full rounded-xl border border-slate-200 bg-white overflow-hidden">
         <div className="flex-shrink-0 border-b border-slate-200 px-5 py-4">
           {showProfileCompletionPrompt ? (
-            <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+            <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-md font-medium text-amber-800">
               {t("profilePrompt")}
             </p>
           ) : null}
@@ -468,7 +468,7 @@ export default function CandidateJobsGrid({
     <section className="flex flex-col h-full rounded-xl border border-slate-200 bg-white overflow-hidden">
       <div className="flex-shrink-0 border-b border-slate-200 px-5 py-4">
         {showProfileCompletionPrompt ? (
-          <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+          <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-md font-medium text-amber-800">
             {t("profilePrompt")}
           </p>
         ) : null}

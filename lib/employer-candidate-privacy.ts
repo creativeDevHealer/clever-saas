@@ -1,8 +1,3 @@
-/**
- * When a candidate enables "current employer anonymous", employers see masked values
- * (asterisks matching the length of the hidden text).
- */
-
 export type EmployerVisibleUserNames = {
   fullName: string;
   firstName: string | null;

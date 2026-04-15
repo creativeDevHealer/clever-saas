@@ -63,24 +63,24 @@ function fileNameFromUrl(url: string | null | undefined) {
 
 function getAssessmentSkillIcon(key: (typeof PROFESSIONAL_SALES_MODEL_KEYS)[number]) {
   switch (key) {
+    case "empathyScore":
+      return <Heart className="h-3.5 w-3.5" aria-hidden />;
     case "confidenceScore":
       return <Megaphone className="h-3.5 w-3.5" aria-hidden />;
+    case "resilienceScore":
+      return <Activity className="h-3.5 w-3.5" aria-hidden />;
     case "objectionHandlingScore":
       return <ShieldCheck className="h-3.5 w-3.5" aria-hidden />;
     case "proactivityScore":
       return <Zap className="h-3.5 w-3.5" aria-hidden />;
-    case "resilienceScore":
-      return <Activity className="h-3.5 w-3.5" aria-hidden />;
-    case "communicationScore":
-      return <MessageSquare className="h-3.5 w-3.5" aria-hidden />;
-    case "processDisciplineScore":
-      return <ClipboardCheck className="h-3.5 w-3.5" aria-hidden />;
-    case "learningAgilityScore":
-      return <BrainCircuit className="h-3.5 w-3.5" aria-hidden />;
-    case "empathyScore":
-      return <Heart className="h-3.5 w-3.5" aria-hidden />;
     case "assertivenessScore":
       return <Handshake className="h-3.5 w-3.5" aria-hidden />;
+    case "learningAgilityScore":
+      return <BrainCircuit className="h-3.5 w-3.5" aria-hidden />;
+    case "processDisciplineScore":
+      return <ClipboardCheck className="h-3.5 w-3.5" aria-hidden />;
+    case "communicationScore":
+      return <MessageSquare className="h-3.5 w-3.5" aria-hidden />;
     default:
       return <Award className="h-3.5 w-3.5" aria-hidden />;
   }
@@ -170,7 +170,7 @@ export function CandidateProfileModalContent({
   const assessmentBreakdownItems = PROFESSIONAL_SALES_MODEL_KEYS
     .map((key) => ({ key, value: assessment?.[key] }))
     .filter((item): item is { key: (typeof PROFESSIONAL_SALES_MODEL_KEYS)[number]; value: number } => typeof item.value === "number");
-  const assessmentPassed = assessmentAverage != null && assessmentAverage >= PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT;
+  const blueBadgeEarned = assessmentAverage != null && assessmentAverage >= PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT;
 
   return (
     <div className="space-y-5" dir="rtl">
@@ -310,24 +310,24 @@ export function CandidateProfileModalContent({
               <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-slate-500">{t("assessment")}</p>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${assessmentStatus === "PASSED"
-                    ? "bg-emerald-100 text-emerald-700"
-                    : assessmentStatus === "FAILED"
-                      ? "bg-rose-100 text-rose-700"
-                      : "bg-slate-100 text-slate-600"
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${assessmentAverage == null
+                    ? "bg-slate-100 text-slate-600"
+                    : blueBadgeEarned
+                      ? "bg-emerald-100 text-emerald-700"
+                      : "bg-amber-100 text-amber-800"
                     }`}
                 >
-                  {assessmentStatus === "PASSED"
-                    ? t("assessmentPassed")
-                    : assessmentStatus === "FAILED"
-                      ? t("assessmentFailed")
-                      : t("assessmentNotStarted")}
+                  {assessmentAverage == null
+                    ? t("assessmentNotStarted")
+                    : blueBadgeEarned
+                      ? t("assessmentBlueBadgeEarned")
+                      : t("assessmentCompleted")}
                 </span>
               </div>
               {assessmentAverage != null ? (
                 <div className="space-y-3">
                   <div
-                    className={`rounded-xl border px-3 py-2 ${assessmentPassed
+                    className={`rounded-xl border px-3 py-2 ${blueBadgeEarned
                       ? "border-emerald-200 bg-emerald-50"
                       : "border-amber-200 bg-amber-50"
                       }`}
@@ -336,12 +336,12 @@ export function CandidateProfileModalContent({
                       {tAssessment("overallResultTitle")}
                     </p>
                     <p className="mt-1 text-sm font-semibold text-slate-900">
-                      {assessmentPassed
-                        ? tAssessment("resultLinePassed", {
+                      {blueBadgeEarned
+                        ? tAssessment("resultLineBadgeEarned", {
                           avg: assessmentAverage,
                           threshold: PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
                         })
-                        : tAssessment("resultLineFailed", {
+                        : tAssessment("resultLineBadgeNotEarned", {
                           avg: assessmentAverage,
                           threshold: PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
                         })}
@@ -452,7 +452,11 @@ export function EmployerCandidateProfileModal({
     }
     let active = true;
     setProfileModalLoading(true);
-    fetch(`/api/employer/candidates/${candidateId}`, { cache: "no-store" })
+    const qs =
+      jobId != null && jobId !== ""
+        ? `?jobId=${encodeURIComponent(jobId)}`
+        : "";
+    fetch(`/api/employer/candidates/${candidateId}${qs}`, { cache: "no-store" })
       .then((res) => res.json())
       .then((payload: { error?: string; candidate?: Record<string, unknown> }) => {
         if (!active) return;
@@ -466,7 +470,7 @@ export function EmployerCandidateProfileModal({
     return () => {
       active = false;
     };
-  }, [open, candidateId, profileRefreshToken]);
+  }, [open, candidateId, jobId, profileRefreshToken]);
 
   const candidateName =
     (profileModalData?.fullName as string | undefined) ??

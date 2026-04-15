@@ -17,7 +17,7 @@ export type SalesAssessmentScores = Record<string, number>;
 const SCORE_BAR_COLOR = "#8CD4E1";
 
 type SalesAssessmentScoresBreakdownProps = {
-  variant: "passed" | "failed";
+  variant: "badge_earned" | "badge_not_earned";
   scores: SalesAssessmentScores;
   averageScore: number;
   passingAveragePercent?: number;
@@ -190,7 +190,7 @@ export default function SalesAssessmentScoresBreakdown({
   return (
     <div className={`space-y-4 text-right ${className ?? "mt-5"}`} dir="rtl">
       <div
-        className={`rounded-xl border px-4 py-3 ${variant === "passed"
+        className={`rounded-xl border px-4 py-3 ${variant === "badge_earned"
           ? "border-emerald-200 bg-emerald-50/80"
           : "border-amber-200 bg-amber-50/80"
           }`}
@@ -199,12 +199,12 @@ export default function SalesAssessmentScoresBreakdown({
           {t("overallResultTitle")}
         </p>
         <p className="mt-1 text-lg font-semibold text-slate-900">
-          {variant === "passed"
-            ? t("resultLinePassed", {
+          {variant === "badge_earned"
+            ? t("resultLineBadgeEarned", {
                 avg: roundedAvg,
                 threshold: passingAveragePercent,
               })
-            : t("resultLineFailed", {
+            : t("resultLineBadgeNotEarned", {
                 avg: roundedAvg,
                 threshold: passingAveragePercent,
               })}

@@ -8,7 +8,7 @@ import {
   unauthorizedResponse,
 } from "@/lib/auth";
 import {
-  applyEmployerPrivacyToUserFields,
+  buildEmployerMaskedIdentity,
   redactCurrentEmployerCompanyName,
   redactEmailForEmployer,
   redactPhoneForEmployer,
@@ -56,6 +56,7 @@ export async function GET(request: Request, { params }: Params) {
 
   try {
     const { id } = await params;
+    const jobIdParam = new URL(request.url).searchParams.get("jobId")?.trim() ?? "";
 
     const candidate = await prisma.candidateProfile.findUnique({
       where: { id },
@@ -93,41 +94,50 @@ export async function GET(request: Request, { params }: Params) {
       return NextResponse.json({ error: "Candidate not found" }, { status: 404 });
     }
 
-    const privacyRestricted = Boolean(
+    const currentEmployerAnonymous = Boolean(
       (candidate as { currentEmployerAnonymous?: boolean }).currentEmployerAnonymous,
     );
 
-    const visibleNames = applyEmployerPrivacyToUserFields(
-      {
-        fullName: candidate.user.fullName,
-        firstName: candidate.user.firstName,
-        lastName: candidate.user.lastName,
-      },
-      privacyRestricted,
-    );
-
-    const application = await prisma.application.findFirst({
-      where: {
-        candidateId: candidate.id,
-        employerId: auth.user.employer.id,
-      },
-      include: {
-        job: {
-          select: {
-            id: true,
-            title: true,
+    const applicationForContext = jobIdParam
+      ? await prisma.application.findFirst({
+        where: {
+          candidateId: candidate.id,
+          employerId: auth.user.employer.id,
+          jobId: jobIdParam,
+        },
+        include: {
+          job: {
+            select: {
+              id: true,
+              title: true,
+            },
           },
         },
-      },
-      orderBy: { updatedAt: "desc" },
-    });
+      })
+      : null;
 
-    const match = application
+    const identityRevealed = applicationForContext != null;
+
+    const userSlice = {
+      fullName: candidate.user.fullName,
+      firstName: candidate.user.firstName,
+      lastName: candidate.user.lastName,
+    };
+
+    const visibleNames = identityRevealed
+      ? {
+        fullName: candidate.user.fullName,
+        firstName: candidate.user.firstName ?? null,
+        lastName: candidate.user.lastName ?? null,
+      }
+      : buildEmployerMaskedIdentity(userSlice);
+
+    const match = jobIdParam
       ? await prisma.candidateJobMatch.findUnique({
         where: {
           candidateId_jobId: {
             candidateId: candidate.id,
-            jobId: application.job.id,
+            jobId: jobIdParam,
           },
         },
       })
@@ -160,8 +170,8 @@ export async function GET(request: Request, { params }: Params) {
         fullName: visibleNames.fullName,
         firstName: visibleNames.firstName,
         lastName: visibleNames.lastName,
-        email: redactEmailForEmployer(candidate.user.email, privacyRestricted),
-        phone: redactPhoneForEmployer(candidate.user.phone, privacyRestricted),
+        email: redactEmailForEmployer(candidate.user.email, !identityRevealed),
+        phone: redactPhoneForEmployer(candidate.user.phone, !identityRevealed),
         agentType: candidate.agentType,
         availability: candidate.availability,
         leadTypes: candidate.leadTypes,
@@ -172,7 +182,7 @@ export async function GET(request: Request, { params }: Params) {
         employmentType: candidate.employmentType,
         employmentScope: candidate.employmentScope,
         languages: candidate.languages,
-        profilePictureUrl: privacyRestricted ? null : (candidate.profilePictureUrl ?? null),
+        profilePictureUrl: candidate.profilePictureUrl ?? null,
         resumeUrl: candidate.resumeUrl,
         coverLetterUrl: candidate.coverLetterUrl,
         introVideoUrl: candidate.introVideoUrl,
@@ -194,13 +204,13 @@ export async function GET(request: Request, { params }: Params) {
           companyName: redactCurrentEmployerCompanyName(
             entry.companyName,
             entry.isCurrent,
-            privacyRestricted,
+            currentEmployerAnonymous,
           ),
         })),
         assessment: candidate.assessment,
         fitPercent: match?.scorePercent ?? 0,
-        applicationNote: application?.note ?? null,
-        appliedFor: application?.job.title ?? null,
+        applicationNote: applicationForContext?.note ?? null,
+        appliedFor: applicationForContext?.job.title ?? null,
         professionalSalesBlueBadge: candidate.assessmentStatus === "PASSED",
         hasConversation,
         rejectedJobIds,

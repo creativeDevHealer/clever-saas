@@ -366,14 +366,15 @@ export default function EmployerCandidatesPage() {
     })();
   };
 
-  const viewCandidateDetails = async (candidateId: string) => {
+  const viewCandidateDetails = async (candidateId: string, jobId: string) => {
     setSelectedCandidateId(candidateId);
     setDetailsModalOpen(true);
     setLoadingDetails(true);
     setError("");
 
     try {
-      const response = await fetch(`/api/employer/candidates/${candidateId}`, {
+      const qs = jobId ? `?jobId=${encodeURIComponent(jobId)}` : "";
+      const response = await fetch(`/api/employer/candidates/${candidateId}${qs}`, {
         cache: "no-store",
       });
 
