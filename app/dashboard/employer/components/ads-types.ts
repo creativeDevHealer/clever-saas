@@ -77,6 +77,42 @@ export type EmployerPosting = {
   editorMode?: "regular" | "advanced" | null;
 };
 
+export type EmployerJobPostingPayload = {
+  title: string;
+  description: string | null;
+  requiredExperience: string | null;
+  adVisibility: string | null;
+  adDuration: number | null;
+  minimumRequirements: string | null;
+  jobRegion: string | null;
+  salesInteractionFormat: string | null;
+  employmentScope: string | null;
+  languagesRequired: string | null;
+  employmentType: string | null;
+  customerTypes: string | null;
+  leadOrigin: string | null;
+  baseSalary: number | null;
+  averageTotalCompensation: number | null;
+  keyResponsibilities: string | null;
+  workLocation: string | null;
+  daysWorkingHoursRange: string | null;
+  productsServicesSold: string | null;
+  averageTenureSalesReps: string | null;
+  averageDealSize: number | null;
+  maximumTotalCompensation: number | null;
+  trainingProgramAvailable: string | null;
+  trainingProgramDuration: string | null;
+  salesDepartmentTenure: string | null;
+  salesDepartmentSize: string | null;
+  salesManagerTenure: string | null;
+  companyTenure: string | null;
+  salesMethodology: string | null;
+  salesRepBenefitsPerks: string | null;
+  kpisMeasurements: string | null;
+  coachingRoutineCoachType: string | null;
+  editorMode?: "REGULAR" | "ADVANCED";
+};
+
 export type EmployerSubscription = {
   active: boolean;
   planName: string;

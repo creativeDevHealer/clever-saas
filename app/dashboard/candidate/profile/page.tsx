@@ -1,6 +1,7 @@
 "use client";
 
 import { useFormik } from "formik";
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -28,9 +29,7 @@ import { MonthYearPicker } from "@/app/components/MonthYearPicker";
 import { MultiSelect } from "@/app/components/MultiSelect";
 import { ProfileSelect } from "@/app/components/ProfileSelect";
 import { EmploymentHistoryTableHead, EmploymentHistoryTableRow } from "@/app/components/EmploymentHistoryTable";
-import { ImageCropDialog } from "@/app/components/ImageCropDialog";
 import { CandidateProfileSkeleton } from "@/app/components/ProfilePageSkeleton";
-import SalesAssessmentScoresBreakdown from "@/app/components/SalesAssessmentScoresBreakdown";
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
 import { PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT } from "@/lib/static-professional-sales-assessment";
 import { getIsraeliCityAutocompleteOptions } from "@/lib/israeli-cities";
@@ -53,6 +52,23 @@ import {
   sortEmploymentHistoryDescending,
 } from "@/lib/employment-history";
 import { readCandidateDraft } from "@/lib/onboarding-draft";
+
+const ImageCropDialog = dynamic(
+  () => import("@/app/components/ImageCropDialog").then((m) => m.ImageCropDialog),
+  { ssr: false },
+);
+
+const SalesAssessmentScoresBreakdown = dynamic(
+  () => import("@/app/components/SalesAssessmentScoresBreakdown"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="mt-3 flex justify-center py-6">
+        <Loader2 className="h-6 w-6 animate-spin text-slate-400" aria-hidden />
+      </div>
+    ),
+  },
+);
 
 type CriteriaState = {
   agentTypes: string[];
@@ -1915,13 +1931,15 @@ export default function CandidateProfilePage() {
                     <p className="text-xs text-slate-600">
                       {t("breakdownHint", { percent: passingAveragePercent })}
                     </p>
-                    <SalesAssessmentScoresBreakdown
-                      variant={assessmentBlueBadgeEarned ? "badge_earned" : "badge_not_earned"}
-                      scores={assessmentScores}
-                      averageScore={assessmentAverageScore}
-                      passingAveragePercent={passingAveragePercent}
-                      className="mt-3"
-                    />
+                    {assessmentBreakdownOpen ? (
+                      <SalesAssessmentScoresBreakdown
+                        variant={assessmentBlueBadgeEarned ? "badge_earned" : "badge_not_earned"}
+                        scores={assessmentScores}
+                        averageScore={assessmentAverageScore}
+                        passingAveragePercent={passingAveragePercent}
+                        className="mt-3"
+                      />
+                    ) : null}
                   </div>
                 </div>
               </div>
@@ -2033,20 +2051,22 @@ export default function CandidateProfilePage() {
         </div>
       </div>
 
-      <ImageCropDialog
-        open={cropModalOpen}
-        imageSrc={cropImageSrc}
-        sourceFileName={pendingCropNameRef.current}
-        onDismiss={closePhotoCropModal}
-        onConfirm={handleCropConfirmProfilePhoto}
-        title={tOnbCommon("cropAdjustImage")}
-        zoomLabel={tOnbCommon("cropZoom")}
-        applyLabel={tOnbCommon("cropApply")}
-        cancelLabel={tOnbCommon("cropCancel")}
-        uploadingLabel={tOnbCommon("uploading")}
-        dir="rtl"
-        titleId="candidate-profile-photo-crop-title"
-      />
+      {cropModalOpen ? (
+        <ImageCropDialog
+          open={cropModalOpen}
+          imageSrc={cropImageSrc}
+          sourceFileName={pendingCropNameRef.current}
+          onDismiss={closePhotoCropModal}
+          onConfirm={handleCropConfirmProfilePhoto}
+          title={tOnbCommon("cropAdjustImage")}
+          zoomLabel={tOnbCommon("cropZoom")}
+          applyLabel={tOnbCommon("cropApply")}
+          cancelLabel={tOnbCommon("cropCancel")}
+          uploadingLabel={tOnbCommon("uploading")}
+          dir="rtl"
+          titleId="candidate-profile-photo-crop-title"
+        />
+      ) : null}
     </CandidateDashboardShell>
   );
 }

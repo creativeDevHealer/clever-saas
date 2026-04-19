@@ -1,15 +1,33 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import EmployerDashboardShell from "../components/EmployerDashboardShell";
-import { EmployerCandidateProfileModal } from "../components/EmployerCandidateProfileModal";
 import EmployerMessagesPanel, { type EmployerThread } from "../components/EmployerMessagesPanel";
 import EmployerMessagesToolbar from "../components/EmployerMessagesToolbar";
 import type { ThreadMessage } from "../components/EmployerMessagesPanel";
+
+const EmployerCandidateProfileModal = dynamic(
+  () =>
+    import("../components/EmployerCandidateProfileModal").then((m) => m.EmployerCandidateProfileModal),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        className="fixed inset-0 z-[65] flex items-center justify-center bg-slate-900/50 p-4"
+        role="status"
+        aria-live="polite"
+      >
+        <Loader2 className="h-10 w-10 animate-spin text-slate-600" aria-hidden />
+      </div>
+    ),
+  },
+);
 
 function mergeServerWithPendingMessages(
   fromServer: ThreadMessage[],
@@ -496,13 +514,15 @@ export default function EmployerMessagesPage() {
         scrollToBottomTrigger={scrollToBottomTrigger}
       />
 
-      <EmployerCandidateProfileModal
-        open={profileModalOpen}
-        onClose={closeProfileModal}
-        candidateId={profileModalCandidateId}
-        jobId={profileModalJobId}
-        jobTitle={profileModalJobTitle}
-      />
+      {profileModalOpen && profileModalCandidateId ? (
+        <EmployerCandidateProfileModal
+          open={profileModalOpen}
+          onClose={closeProfileModal}
+          candidateId={profileModalCandidateId}
+          jobId={profileModalJobId}
+          jobTitle={profileModalJobTitle}
+        />
+      ) : null}
     </EmployerDashboardShell>
   );
 }

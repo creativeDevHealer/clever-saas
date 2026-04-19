@@ -6,16 +6,6 @@ import "./globals.css";
 const discoveryFont = localFont({
   src: [
     {
-      path: "../public/fonts/Discovery_Fs-Thin.ttf",
-      weight: "100",
-      style: "normal",
-    },
-    {
-      path: "../public/fonts/Discovery_Fs-Ultralight.ttf",
-      weight: "200",
-      style: "normal",
-    },
-    {
       path: "../public/fonts/Discovery_Fs-Light.ttf",
       weight: "300",
       style: "normal",
@@ -38,11 +28,6 @@ const discoveryFont = localFont({
     {
       path: "../public/fonts/Discovery_Fs-Bold.ttf",
       weight: "700",
-      style: "normal",
-    },
-    {
-      path: "../public/fonts/Discovery_Fs-Black.ttf",
-      weight: "900",
       style: "normal",
     },
   ],

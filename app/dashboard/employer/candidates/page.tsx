@@ -1,5 +1,7 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -10,10 +12,26 @@ import {
 import EmployerCandidatesGrid from "../components/EmployerCandidatesGrid";
 import EmployerCandidatesToolbar from "../components/EmployerCandidatesToolbar";
 import EmployerDashboardShell from "../components/EmployerDashboardShell";
-import { EmployerCandidateProfileModal } from "../components/EmployerCandidateProfileModal";
 import EmployerMessageComposerModal from "../components/EmployerMessageComposerModal";
 import EmployerJobPostingViewModal from "../components/EmployerJobPostingViewModal";
 import { type EmployerAgentFilter, type EmployerAgentType } from "../components/ads-types";
+
+const EmployerCandidateProfileModal = dynamic(
+  () =>
+    import("../components/EmployerCandidateProfileModal").then((m) => m.EmployerCandidateProfileModal),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        className="fixed inset-0 z-[65] flex items-center justify-center bg-slate-900/50 p-4"
+        role="status"
+        aria-live="polite"
+      >
+        <Loader2 className="h-10 w-10 animate-spin text-slate-600" aria-hidden />
+      </div>
+    ),
+  },
+);
 
 type CandidateSort = "match" | "recent" | "name";
 type CandidateStageFilter = "all" | "new" | "contacted" | "interview" | "hired";
@@ -458,15 +476,17 @@ export default function EmployerCandidatesPage() {
         onClose={closeViewPosting}
       />
 
-      <EmployerCandidateProfileModal
-        open={publicProfileModalOpen}
-        onClose={closePublicProfileModal}
-        candidateId={publicProfileModalCandidateId}
-        overlayZClass="z-[60]"
-        jobId={rows.find((r) => r.candidateId === publicProfileModalCandidateId)?.jobId ?? null}
-        jobTitle={rows.find((r) => r.candidateId === publicProfileModalCandidateId)?.postedFor ?? null}
-        onRejectionRecorded={fetchRows}
-      />
+      {publicProfileModalOpen && publicProfileModalCandidateId ? (
+        <EmployerCandidateProfileModal
+          open={publicProfileModalOpen}
+          onClose={closePublicProfileModal}
+          candidateId={publicProfileModalCandidateId}
+          overlayZClass="z-[60]"
+          jobId={rows.find((r) => r.candidateId === publicProfileModalCandidateId)?.jobId ?? null}
+          jobTitle={rows.find((r) => r.candidateId === publicProfileModalCandidateId)?.postedFor ?? null}
+          onRejectionRecorded={fetchRows}
+        />
+      ) : null}
     </EmployerDashboardShell>
   );
 }

@@ -7,7 +7,15 @@ const withBundleAnalyzer = bundleAnalyzer({
 
 const nextConfig: NextConfig = {
   experimental: {
-    optimizePackageImports: ["lucide-react"],
+    optimizePackageImports: [
+      "lucide-react",
+      "@supabase/supabase-js",
+      "sonner",
+      "formik",
+      "yup",
+      "emoji-picker-react",
+      "react-easy-crop",
+    ],
   },
   serverExternalPackages: ["@prisma/client", "prisma"],
 };

@@ -2,6 +2,7 @@
 
 import { ExternalLink, Loader2, MessageSquare, Rocket, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -11,19 +12,49 @@ import { getSupabaseClient } from "@/lib/supabase-client";
 import EmployerAdsGrid from "./components/EmployerAdsGrid";
 import EmployerAdsToolbar from "./components/EmployerAdsToolbar";
 import EmployerDashboardShell from "./components/EmployerDashboardShell";
-import { EmployerCandidateProfileModal } from "./components/EmployerCandidateProfileModal";
 import EmployerMessageComposerModal from "./components/EmployerMessageComposerModal";
-import EmployerJobPostingEditor, {
-  type EmployerJobPostingPayload,
-} from "./components/EmployerJobPostingEditor";
 import EmployerJobPostingViewModal from "./components/EmployerJobPostingViewModal";
 import {
   type EmployerAdsSort,
   type EmployerAgentFilter,
   type EmployerAgentType,
+  type EmployerJobPostingPayload,
   type EmployerPosting,
   type EmployerSubscription,
 } from "./components/ads-types";
+
+const EmployerJobPostingEditor = dynamic(
+  () => import("./components/EmployerJobPostingEditor"),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0b102c]/55 p-4"
+        role="status"
+        aria-live="polite"
+      >
+        <Loader2 className="h-10 w-10 animate-spin text-white" aria-hidden />
+      </div>
+    ),
+  },
+);
+
+const EmployerCandidateProfileModal = dynamic(
+  () =>
+    import("./components/EmployerCandidateProfileModal").then((m) => m.EmployerCandidateProfileModal),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        className="fixed inset-0 z-[65] flex items-center justify-center bg-slate-900/50 p-4"
+        role="status"
+        aria-live="polite"
+      >
+        <Loader2 className="h-10 w-10 animate-spin text-slate-600" aria-hidden />
+      </div>
+    ),
+  },
+);
 
 const fallbackSubscription: EmployerSubscription = {
   active: false,
@@ -944,17 +975,19 @@ export default function EmployerDashboard() {
         />
       </EmployerDashboardShell>
 
-      <EmployerJobPostingEditor
-        key={`${editorMode}-${editingPostingId ?? "new"}`}
-        open={editorOpen}
-        mode={editorMode}
-        initialPosting={editorMode === "edit" ? currentEditingPosting : null}
-        submitting={submitting}
-        error={editorError}
-        onClose={closeEditor}
-        onSubmit={savePosting}
-        onPublish={handlePublish}
-      />
+      {editorOpen ? (
+        <EmployerJobPostingEditor
+          key={`${editorMode}-${editingPostingId ?? "new"}`}
+          open={editorOpen}
+          mode={editorMode}
+          initialPosting={editorMode === "edit" ? currentEditingPosting : null}
+          submitting={submitting}
+          error={editorError}
+          onClose={closeEditor}
+          onSubmit={savePosting}
+          onPublish={handlePublish}
+        />
+      ) : null}
 
       {candidatesModalOpen && (
         <div
@@ -1184,15 +1217,17 @@ export default function EmployerDashboard() {
         </div>
       )}
 
-      <EmployerCandidateProfileModal
-        open={candidateProfileModalOpen}
-        onClose={closeCandidateProfileModal}
-        candidateId={candidateProfileModalCandidateId}
-        overlayZClass="z-[60]"
-        jobId={candidatesModalJobId}
-        jobTitle={candidatesModalJobTitle}
-        onRejectionRecorded={() => setCandidatesModalRefresh((n) => n + 1)}
-      />
+      {candidateProfileModalOpen && candidateProfileModalCandidateId ? (
+        <EmployerCandidateProfileModal
+          open={candidateProfileModalOpen}
+          onClose={closeCandidateProfileModal}
+          candidateId={candidateProfileModalCandidateId}
+          overlayZClass="z-[60]"
+          jobId={candidatesModalJobId}
+          jobTitle={candidatesModalJobTitle}
+          onRejectionRecorded={() => setCandidatesModalRefresh((n) => n + 1)}
+        />
+      ) : null}
 
       <EmployerJobPostingViewModal
         open={Boolean(currentViewingPosting)}
