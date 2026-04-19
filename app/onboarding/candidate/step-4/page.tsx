@@ -382,7 +382,7 @@ export default function CandidateOnboardingStepFourPage() {
               </div>
             </div>
           </div>
-          <div className="onboarding-actions mx-auto mt-10 flex w-full max-w-[700px] flex-wrap items-center gap-4">
+          <div className="onboarding-actions mx-auto mt-10 flex w-full max-w-[700px] flex-wrap justify-end items-center gap-4">
             <button
               type="button"
               onClick={handleContinue}

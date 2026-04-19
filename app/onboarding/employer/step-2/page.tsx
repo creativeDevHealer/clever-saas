@@ -498,7 +498,7 @@ export default function EmployerOnboardingStepTwoPage() {
             </div>
           </div>
 
-          <div className="onboarding-actions mx-auto mt-10 flex w-full max-w-[760px] items-center gap-4">
+          <div className="onboarding-actions mx-auto mt-10 flex w-full max-w-[760px] justify-end items-center gap-4">
             <button
               type="button"
               onClick={handleComplete}

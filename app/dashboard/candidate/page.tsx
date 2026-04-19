@@ -877,7 +877,7 @@ export default function CandidateDashboardPage() {
                 {t("statsHigh")}
               </p>
               <p className="mt-2 text-2xl font-semibold">
-                {jobs.filter((job) => job.match >= 88).length}
+                {jobs.filter((job) => job.match >= 70).length}
               </p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4">

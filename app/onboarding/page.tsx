@@ -52,7 +52,7 @@ export default function OnboardingStepOnePage() {
     <div className="onboarding-shell min-h-screen bg-[#F7F8FB] text-slate-900">
       <div className="flex min-h-screen flex-col lg:flex-row" dir="rtl">
         <section className="onboarding-main-col flex flex-1 flex-col px-8 py-10 sm:px-14 lg:px-16">
-          <div className="flex items-center justify-start">
+          <div className="flex items-center justify-end">
             <Image
               loading="eager"
               src="/images/logo-black.svg"
