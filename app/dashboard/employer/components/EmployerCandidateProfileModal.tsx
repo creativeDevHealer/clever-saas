@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -40,12 +41,33 @@ function getInitials(name: string) {
   return chunks[0].slice(0, 1).toUpperCase();
 }
 
-function field(label: string, value: string | number | null | undefined, opts?: { preWrap?: boolean }) {
+function ilsAmountDisplay(amount: number, numberLocale: string): ReactNode {
+  return (
+    <span
+      className="inline-flex flex-row flex-nowrap items-baseline gap-1 tabular-nums"
+      dir="ltr"
+    >
+      <span>₪</span>
+      <span>{amount.toLocaleString(numberLocale)}</span>
+    </span>
+  );
+}
+
+function field(
+  label: string,
+  value: string | number | ReactNode | null | undefined,
+  opts?: { preWrap?: boolean },
+) {
   if (value == null || value === "") return null;
+  const isPrimitive = typeof value === "string" || typeof value === "number";
+  if (isPrimitive && String(value) === "") return null;
+  const inner = isPrimitive ? String(value) : value;
   return (
     <div>
       <p className="text-sm font-medium text-slate-500">{label}</p>
-      <p className={`mt-1 text-sm text-slate-700 ${opts?.preWrap ? "whitespace-pre-wrap" : ""}`}>{String(value)}</p>
+      <p className={`mt-1 text-sm text-slate-700 ${isPrimitive && opts?.preWrap ? "whitespace-pre-wrap" : ""}`}>
+        {inner}
+      </p>
     </div>
   );
 }
@@ -246,10 +268,10 @@ export function CandidateProfileModalContent({
           <h3 className="text-sm font-semibold text-slate-900 mb-3">{t("salarySectionTitle")}</h3>
           <div className="grid gap-3 sm:grid-cols-2">
             {baseSalaryExpectation != null
-              ? field(t("baseSalaryExpectation"), `₪ ${baseSalaryExpectation.toLocaleString(numberLocale)}`)
+              ? field(t("baseSalaryExpectation"), ilsAmountDisplay(baseSalaryExpectation, numberLocale))
               : null}
             {totalSalaryExpectation != null
-              ? field(t("totalSalaryExpectation"), `₪ ${totalSalaryExpectation.toLocaleString(numberLocale)}`)
+              ? field(t("totalSalaryExpectation"), ilsAmountDisplay(totalSalaryExpectation, numberLocale))
               : null}
           </div>
         </div>

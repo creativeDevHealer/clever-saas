@@ -1,11 +1,12 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { parseMultiSelect } from "@/lib/matching-criteria";
 import {
-  formatAverageDealSizeDisplay,
+  formatAverageDealSizeFreeform,
   formatEmploymentPeriodMmYy,
+  parseAverageDealSizeNumber,
   type EmploymentHistoryDisplayEntry,
 } from "@/lib/employment-history-display";
 
@@ -73,6 +74,8 @@ export function EmploymentHistoryTableRow({
 }) {
   const t = useTranslations("employmentHistoryTable");
   const tm = useTranslations("matchingCriteria");
+  const locale = useLocale();
+  const numberLocale = locale === "he" ? "he-IL" : "en-US";
   const formats = parseMultiSelect(entry.salesInteractionFormat ?? "");
   const leads = parseMultiSelect(entry.leadOrigin ?? "");
   const cust = parseMultiSelect(entry.customerTypes ?? "");
@@ -87,7 +90,18 @@ export function EmploymentHistoryTableRow({
     : "—";
   const customerText = customerLabels.join(", ");
   const periodText = formatEmploymentPeriodMmYy(entry);
-  const dealText = formatAverageDealSizeDisplay(entry.averageDealSize ?? "");
+  const dealNumeric = parseAverageDealSizeNumber(entry.averageDealSize ?? "");
+  const dealFreeform = formatAverageDealSizeFreeform(entry.averageDealSize ?? "");
+
+  const ilsCell = (amountText: string) => (
+    <span
+      className={`inline-flex flex-row flex-nowrap items-baseline justify-center gap-1 tabular-nums ${nowrapCellInner}`}
+      dir="ltr"
+    >
+      <span>₪</span>
+      <span>{amountText}</span>
+    </span>
+  );
 
   const cell = (content: React.ReactNode) => (
     <td
@@ -102,7 +116,13 @@ export function EmploymentHistoryTableRow({
       {cell(<span className={`tabular-nums ${nowrapCellInner}`}>{periodText}</span>)}
       {cell(<span className={nowrapCellInner}>{entry.companyName || "—"}</span>)}
       {cell(<span className={nowrapCellInner}>{entry.companySells || "—"}</span>)}
-      {cell(<span className={`tabular-nums ${nowrapCellInner}`}>{dealText}</span>)}
+      {cell(
+        dealNumeric != null
+          ? ilsCell(dealNumeric.toLocaleString(numberLocale))
+          : dealFreeform
+            ? ilsCell(dealFreeform)
+            : "—",
+      )}
       {cell(<span className={nowrapCellInner}>{leadText}</span>)}
       {cell(<span className={nowrapCellInner}>{customerText}</span>)}
       {cell(<span className={nowrapCellInner}>{formatText}</span>)}

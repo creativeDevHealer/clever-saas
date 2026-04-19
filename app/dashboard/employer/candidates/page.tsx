@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { X } from "lucide-react";
 import {
   type EmployerCandidateRow,
   type EmployerCandidateStage,
@@ -56,11 +55,6 @@ function toApiStage(value: EmployerCandidateStage): PipelineStageApi {
 
 const stageOrder: EmployerCandidateStage[] = ["new", "contacted", "interview", "hired"];
 
-function getInitial(name: string) {
-  const first = name.trim().split(/\s+/).filter(Boolean)[0] ?? "";
-  return first ? first.slice(0, 1).toUpperCase() : "U";
-}
-
 export default function EmployerCandidatesPage() {
   const t = useTranslations("employerCandidates");
   const locale = useLocale();
@@ -73,10 +67,6 @@ export default function EmployerCandidatesPage() {
   const [sortValue, setSortValue] = useState<CandidateSort>("match");
   const [stageFilter, setStageFilter] = useState<CandidateStageFilter>("all");
   const [agentFilter, setAgentFilter] = useState<EmployerAgentFilter>("all");
-  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
-  const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null);
-  const [candidateDetails, setCandidateDetails] = useState<any>(null);
-  const [loadingDetails, setLoadingDetails] = useState(false);
   const [processingMessageId, setProcessingMessageId] = useState<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [composerRowId, setComposerRowId] = useState<string | null>(null);
@@ -366,40 +356,9 @@ export default function EmployerCandidatesPage() {
     })();
   };
 
-  const viewCandidateDetails = async (candidateId: string, jobId: string) => {
-    setSelectedCandidateId(candidateId);
-    setDetailsModalOpen(true);
-    setLoadingDetails(true);
-    setError("");
-
-    try {
-      const qs = jobId ? `?jobId=${encodeURIComponent(jobId)}` : "";
-      const response = await fetch(`/api/employer/candidates/${candidateId}${qs}`, {
-        cache: "no-store",
-      });
-
-      const payload = (await response.json()) as {
-        error?: string;
-        candidate?: any;
-      };
-
-      if (response.status === 401) {
-        window.location.href = "/";
-        return;
-      }
-
-      if (!response.ok || !payload.candidate) {
-        setError(payload.error ?? t("errorDetailsLoad"));
-        return;
-      }
-
-      setCandidateDetails(payload.candidate);
-    } catch {
-      setError(t("errorNetworkDetails"));
-    } finally {
-      setLoadingDetails(false);
-    }
-  };
+  const openCandidateProfileFromCard = useCallback((candidateId: string) => {
+    openPublicProfileModal(candidateId);
+  }, [openPublicProfileModal]);
 
   const messageCandidate = (id: string) => {
     if (updating || processingMessageId) return;
@@ -438,7 +397,7 @@ export default function EmployerCandidatesPage() {
         loading={loading}
         onAdvanceStage={advanceStage}
         onMessage={messageCandidate}
-        onViewDetails={viewCandidateDetails}
+        onViewDetails={openCandidateProfileFromCard}
         onViewJob={openViewPosting}
         processingMessageId={processingMessageId}
       />
@@ -498,150 +457,6 @@ export default function EmployerCandidatesPage() {
         loading={viewPostingLoading}
         onClose={closeViewPosting}
       />
-
-      {detailsModalOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b102c]/55 p-4">
-          <div className="flex h-full max-h-[90vh] w-full max-w-4xl flex-col rounded-[32px] bg-white text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)] overflow-hidden">
-            <div
-              className="flex items-start justify-between gap-4 border-b border-slate-200 p-6 flex-shrink-0"
-              dir="rtl"
-            >
-              <div className="flex-1 text-right">
-                <h2 className="text-xl font-semibold">{t("detailModalTitle")}</h2>
-                {loadingDetails ? (
-                  <div className="mt-1 h-4 w-32 rounded bg-slate-200 animate-pulse" />
-                ) : (
-                  <p className="mt-1 text-sm text-slate-600">
-                    {candidateDetails?.fullName ?? ""}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setDetailsModalOpen(false);
-                  setSelectedCandidateId(null);
-                  setCandidateDetails(null);
-                }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer flex-shrink-0"
-                aria-label={t("ariaCloseModal")}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-6 min-h-0">
-              {loadingDetails ? (
-                <div
-                  className="rounded-2xl border border-slate-200 bg-white p-6 animate-pulse"
-                  dir="rtl"
-                >
-                  <div className="h-6 w-40 rounded bg-slate-200 mb-3" />
-                  <div className="h-4 w-56 rounded bg-slate-200 mb-4" />
-                  <div className="h-2 w-full max-w-[200px] rounded bg-slate-200 mb-2" />
-                  <div className="h-4 w-20 rounded bg-slate-200" />
-                </div>
-              ) : candidateDetails ? (
-                <div className="space-y-6" dir="rtl">
-                  <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                    <div className="flex items-start gap-4">
-                      <div className="h-16 w-16 rounded-full overflow-hidden border-2 border-slate-200 flex-shrink-0 bg-gradient-to-br from-[#f7b6d2] to-[#a9d7ff]">
-                        {candidateDetails.profilePictureUrl ? (
-                          <img
-                            src={candidateDetails.profilePictureUrl}
-                            alt={candidateDetails.fullName}
-                            className="h-full w-full object-cover"
-                            onError={(e) => {
-                              const target = e.target as HTMLImageElement;
-                              target.style.display = "none";
-                              target.nextElementSibling?.classList.remove("hidden");
-                              target.nextElementSibling?.classList.add("flex");
-                            }}
-                          />
-                        ) : null}
-                        <div className={`h-full w-full items-center justify-center text-xl font-semibold text-slate-700 ${candidateDetails.profilePictureUrl ? "hidden" : "flex"}`}>
-                          {getInitial(candidateDetails.fullName)}
-                        </div>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h3 className="text-lg font-semibold text-slate-900">{candidateDetails.fullName}</h3>
-                        {candidateDetails.appliedFor ? (
-                          <p className="mt-1 text-sm text-slate-600">
-                            {t("appliedFor", { job: candidateDetails.appliedFor })}
-                          </p>
-                        ) : null}
-                        {candidateDetails.fitPercent != null ? (
-                          <div className="mt-4">
-                            <div className="relative h-2 w-full max-w-[400px] overflow-visible">
-                              <div
-                                className="absolute left-0 top-0 h-full bg-[#FF98BD] rounded-full"
-                                style={{ width: "calc(33.33% - 2px)" }}
-                              />
-                              <div
-                                className="absolute left-0 top-0 h-full bg-[#FFB561] rounded-full"
-                                style={{
-                                  left: "calc(33.33% + 2px)",
-                                  width: "calc(33.33% - 4px)",
-                                }}
-                              />
-                              <div
-                                className="absolute left-0 top-0 h-full bg-[#02A391] rounded-full"
-                                style={{
-                                  left: "calc(66.66% + 2px)",
-                                  width: "calc(33.34% - 2px)",
-                                }}
-                              />
-                              <div
-                                className="absolute top-1/2 -translate-y-1/2 h-4 w-4 rounded-full bg-white border-2 shadow-md z-10"
-                                style={{
-                                  left: `calc(${Math.max(0, Math.min(100, candidateDetails.fitPercent))}% - 8px)`,
-                                  borderColor:
-                                    candidateDetails.fitPercent <= 33.33
-                                      ? "#FF98BD"
-                                      : candidateDetails.fitPercent <= 66.66
-                                        ? "#FFB561"
-                                        : "#02A391",
-                                }}
-                              />
-                            </div>
-                            <p className="mt-1.5 text-sm font-semibold text-slate-700">
-                              {t("matchLabel", { percent: candidateDetails.fitPercent })}
-                            </p>
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
-                  </div>
-
-                  {candidateDetails.applicationNote ? (
-                    <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                      <h3 className="text-base font-semibold text-slate-900 mb-4">{t("applicationNoteTitle")}</h3>
-                      <p className="text-sm text-slate-700 whitespace-pre-wrap">{candidateDetails.applicationNote}</p>
-                    </div>
-                  ) : null}
-
-                  <div className="flex justify-start">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const id = (candidateDetails?.id as string | undefined) ?? selectedCandidateId ?? null;
-                        if (!id) {
-                          setError(t("errorMissingPublicProfileId"));
-                          return;
-                        }
-                        openPublicProfileModal(id);
-                      }}
-                      className="inline-flex items-center justify-center rounded-full bg-[#2146f5] px-6 py-3 text-sm font-semibold text-white hover:bg-[#1a3bda] transition-colors cursor-pointer"
-                    >
-                      {t("viewPublicProfile")}
-                    </button>
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      ) : null}
 
       <EmployerCandidateProfileModal
         open={publicProfileModalOpen}

@@ -531,6 +531,8 @@
     "assessmentPassed": "Passed",
     "assessmentFailed": "Failed",
     "assessmentNotStarted": "Not started",
+    "assessmentBlueBadgeEarned": "Blue badge earned",
+    "assessmentCompleted": "Completed",
     "attachments": "Attachments",
     "resume": "Resume",
     "coverLetter": "Cover letter",

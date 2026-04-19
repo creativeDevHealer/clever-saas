@@ -128,12 +128,12 @@
       "retention": "ריטנשן (שימור)"
     },
     "customerType": {
-      "b2c": "לקוחות פרטיים",
-      "b2b": "לקוחות עסקיים",
-      "b2e": "לארגונים ועובדים",
-      "b2g": "למגזר ציבורי וממשלתי",
-      "b2t": "לצוותים ומחלקות ארגוניות",
-      "none_unknown": "ללא / לא ידוע"
+      "b2c": "לקוחות פרטיים B2C",
+      "b2b": "לקוחות עסקיים B2B",
+      "b2e": "לארגונים ועובדים B2E",
+      "b2g": "למגזר ציבורי וממשלתי B2G",
+      "b2t": "לתיירים B2T",
+      "none_unknown": "אחר"
     },
     "salesFormat": {
       "phone": "טלפון",
@@ -525,12 +525,14 @@
     "professionalProfile": "פרופיל מקצועי",
     "about": "על המועמד",
     "achievements": "הישגים מרכזיים",
-    "assessment": "הערכה מקצועית",
+    "assessment": "אבחון מכירות מקצועי",
     "assessmentAverage": "ציון ממוצע",
-    "assessmentUnavailable": "תוצאות ההערכה עדיין אינן זמינות.",
+    "assessmentUnavailable": "תוצאות אבחון המכירות המקצועי עדיין אינן זמינות",
     "assessmentPassed": "עבר",
     "assessmentFailed": "לא עבר",
-    "assessmentNotStarted": "לא התחיל",
+    "assessmentNotStarted": "טרם אובחן",
+    "assessmentBlueBadgeEarned": "תג כחול",
+    "assessmentCompleted": "הושלם",
     "attachments": "קבצים מצורפים",
     "resume": "קורות חיים",
     "coverLetter": "מכתב מקדים",

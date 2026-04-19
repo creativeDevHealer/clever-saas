@@ -28,14 +28,18 @@ export function formatEmploymentPeriodMmYy(entry: EmploymentHistoryDisplayEntry)
   return `${start} – ${end}`;
 }
 
-export function formatAverageDealSizeDisplay(raw: string): string {
+export function parseAverageDealSizeNumber(raw: string): number | null {
   const trimmed = raw.trim();
-  if (!trimmed) return "—";
+  if (!trimmed) return null;
   const withoutSymbol = trimmed.replace(/₪/g, "").trim();
   const normalized = withoutSymbol.replace(/,/g, "").replace(/\s/g, "");
   const n = Number(normalized);
   if (Number.isFinite(n) && normalized !== "") {
-    return `₪ ${n.toLocaleString("en-US")}`;
+    return n;
   }
-  return `₪ ${withoutSymbol}`;
+  return null;
+}
+
+export function formatAverageDealSizeFreeform(raw: string): string {
+  return raw.trim().replace(/₪/g, "").trim();
 }
