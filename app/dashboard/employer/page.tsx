@@ -1,10 +1,9 @@
 "use client";
 
-import { ExternalLink, Loader2, MessageSquare, Rocket, Trash2, X } from "lucide-react";
+import { ExternalLink, Loader2, Mail, Rocket, Trash2, UserPlus, UserX, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
@@ -12,7 +11,6 @@ import { getSupabaseClient } from "@/lib/supabase-client";
 import EmployerAdsGrid from "./components/EmployerAdsGrid";
 import EmployerAdsToolbar from "./components/EmployerAdsToolbar";
 import EmployerDashboardShell from "./components/EmployerDashboardShell";
-import EmployerMessageComposerModal from "./components/EmployerMessageComposerModal";
 import EmployerJobPostingViewModal from "./components/EmployerJobPostingViewModal";
 import {
   type EmployerAdsSort,
@@ -87,6 +85,14 @@ function getInitials(name: string) {
   const chunks = name.trim().split(/\s+/).filter(Boolean);
   if (chunks.length === 0) return "?";
   return chunks[0].slice(0, 1).toUpperCase();
+}
+
+function WhatsAppIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden className={className}>
+      <path d="M13.601 2.326A7.854 7.854 0 0 0 8.034.0C3.615.0 0 3.615 0 8.034c0 1.404.365 2.773 1.058 3.98L0 16l4.102-1.075a7.987 7.987 0 0 0 3.932 1.01h.003c4.418 0 8.033-3.615 8.034-8.033a7.964 7.964 0 0 0-2.47-5.576zM8.037 14.56a6.544 6.544 0 0 1-3.337-.916l-.24-.144-2.433.638.65-2.374-.157-.245a6.54 6.54 0 0 1-1.007-3.502c.002-3.61 2.94-6.548 6.55-6.548a6.53 6.53 0 0 1 4.63 1.914 6.533 6.533 0 0 1 1.92 4.633c-.003 3.61-2.94 6.547-6.55 6.547zm3.59-4.898c-.197-.099-1.17-.578-1.352-.643-.182-.066-.315-.099-.447.099-.132.197-.512.643-.628.775-.116.132-.231.149-.428.05-.197-.1-.833-.307-1.587-.98-.586-.522-.98-1.166-1.095-1.364-.116-.197-.012-.304.087-.403.09-.089.197-.231.296-.347.099-.116.132-.198.198-.33.066-.132.033-.248-.017-.347-.05-.099-.446-1.077-.611-1.475-.161-.387-.325-.335-.446-.341-.116-.006-.248-.007-.38-.007a.73.73 0 0 0-.528.248c-.182.198-.694.677-.694 1.651 0 .975.71 1.917.809 2.05.099.132 1.395 2.13 3.383 2.987.472.204.84.326 1.127.417.474.151.906.13 1.247.079.38-.056 1.17-.479 1.336-.941.165-.463.165-.86.116-.942-.05-.083-.182-.132-.38-.231z" />
+    </svg>
+  );
 }
 
 type JobApiItem = {
@@ -217,7 +223,6 @@ function mapPostingFromApi(job: JobApiItem): EmployerPosting {
 
 export default function EmployerDashboard() {
   const tCand = useTranslations("employerCandidates");
-  const router = useRouter();
   const [postings, setPostings] = useState<EmployerPosting[]>([]);
   const [subscription, setSubscription] = useState<EmployerSubscription>(fallbackSubscription);
   const [loading, setLoading] = useState(true);
@@ -252,15 +257,13 @@ export default function EmployerDashboard() {
       profilePictureUrl?: string | null;
       experienceMonths?: number | null;
       totalSalaryExpectation?: number | null;
-      hasConversation?: boolean;
+      candidateEmail?: string | null;
+      candidatePhone?: string | null;
       rejected?: boolean;
     }>
   >([]);
   const [candidatesModalRefresh, setCandidatesModalRefresh] = useState(0);
   const [candidatesModalLoading, setCandidatesModalLoading] = useState(false);
-  const [messagingCandidateId, setMessagingCandidateId] = useState<string | null>(null);
-  const [composerOpen, setComposerOpen] = useState(false);
-  const [composerCandidate, setComposerCandidate] = useState<{ id: string; name: string } | null>(null);
   const [candidateProfileModalOpen, setCandidateProfileModalOpen] = useState(false);
   const [candidateProfileModalCandidateId, setCandidateProfileModalCandidateId] = useState<string | null>(null);
   const [viewPostingId, setViewPostingId] = useState<string | null>(null);
@@ -309,52 +312,6 @@ export default function EmployerDashboard() {
       maximumFractionDigits: 0,
     }).format(amount);
   };
-
-  const openMessageComposer = useCallback(
-    (candidateId: string, candidateName: string) => {
-      if (messagingCandidateId) return;
-      setComposerCandidate({ id: candidateId, name: candidateName });
-      setComposerOpen(true);
-    },
-    [messagingCandidateId],
-  );
-
-  const sendComposerMessage = useCallback(
-    async (message: string) => {
-      if (!composerCandidate?.id || messagingCandidateId) return;
-
-      setMessagingCandidateId(composerCandidate.id);
-      try {
-        const response = await fetch("/api/conversations", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            candidateId: composerCandidate.id,
-            jobId: candidatesModalJobId ?? null,
-            initialMessage: message,
-          }),
-        });
-        const payload = (await response.json()) as { error?: string; conversation?: { id: string } };
-
-        if (response.status === 401) {
-          window.location.href = "/";
-          return;
-        }
-
-        if (!response.ok || !payload.conversation?.id) {
-          toast.error(payload.error ?? "Failed to send message.");
-          return;
-        }
-
-        router.push(`/dashboard/employer/messages?conversation=${payload.conversation.id}`);
-      } catch {
-        toast.error("Unexpected network error while sending message.");
-      } finally {
-        setMessagingCandidateId(null);
-      }
-    },
-    [candidatesModalJobId, composerCandidate, messagingCandidateId, router],
-  );
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -499,7 +456,8 @@ export default function EmployerDashboard() {
           profilePictureUrl?: string | null;
           experienceMonths?: number | null;
           totalSalaryExpectation?: number | null;
-          hasConversation?: boolean;
+          candidateEmail?: string | null;
+          candidatePhone?: string | null;
           rejected?: boolean;
         }>;
       }) => {
@@ -1056,18 +1014,32 @@ export default function EmployerDashboard() {
                     {[1, 2, 3].map((i) => (
                       <li
                         key={i}
-                        className="flex items-center gap-8 rounded-xl border border-slate-100 bg-slate-50/50 px-4 py-3 animate-pulse"
+                        dir="rtl"
+                        className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.08)] animate-pulse"
                       >
-                        <div className="h-11 w-11 shrink-0 rounded-full bg-slate-200" />
-                        <div className="min-w-0 flex-1 space-y-2">
-                          <div className="h-4 w-32 rounded bg-slate-200" />
-                          <div className="relative h-2 w-full max-w-[140px] overflow-visible">
-                            <div className="absolute left-0 top-0 h-full w-1/3 rounded-full bg-slate-200" />
-                            <div className="absolute left-1/3 top-0 h-full w-1/3 rounded-full bg-slate-200" />
-                            <div className="absolute left-2/3 top-0 h-full w-1/3 rounded-full bg-slate-200" />
+                        <div className="absolute inset-0 bg-gradient-to-l from-slate-50/70 via-white to-white" aria-hidden />
+                        <div className="relative flex items-start gap-3 px-4 pt-4 pb-3">
+                          <div className="h-11 w-11 shrink-0 rounded-full border border-slate-200 bg-slate-200 shadow-sm" />
+                          <div className="min-w-0 flex-1">
+                            <div className="h-4 w-36 rounded bg-slate-200" />
+                            <div className="mt-2 flex flex-wrap justify-end gap-1.5">
+                              <span className="h-5 w-24 rounded-full border border-slate-200 bg-slate-200" />
+                              <span className="h-5 w-28 rounded-full border border-slate-200 bg-slate-200" />
+                            </div>
+                            {candidatesModalSource === "applied" ? (
+                              <div className="mt-2 h-3 w-32 rounded bg-slate-200" />
+                            ) : null}
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <div className="h-9 w-9 rounded-full border border-slate-200 bg-slate-200" />
+                            <div className="h-9 w-9 rounded-full border border-slate-200 bg-slate-200" />
+                            <div className="h-9 w-9 rounded-full border border-slate-200 bg-slate-200" />
                           </div>
                         </div>
-                        <div className="h-9 w-9 shrink-0 rounded-full bg-slate-200" />
+                        <div className="relative px-4 pb-4">
+                          <div className="h-2 w-full rounded-full bg-slate-200" />
+                          <div className="mt-2 h-3 w-20 rounded bg-slate-200" />
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -1135,28 +1107,15 @@ export default function EmployerDashboard() {
                                       })}
                                     </span>
                                   </div>
+                                  {candidatesModalSource === "applied" ? (
+                                    <p className="mt-1 text-xs text-slate-600">
+                                      {tCand("candidatePhoneLabel")}: {c.candidatePhone?.trim() ? c.candidatePhone : "—"}
+                                    </p>
+                                  ) : null}
                                 </div>
 
                                 <div className="flex shrink-0 flex-col items-end gap-2">
                                   <div className="flex items-center gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={() => openMessageComposer(c.candidateId, c.candidateName)}
-                                      disabled={messagingCandidateId === c.candidateId || Boolean(c.hasConversation)}
-                                      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-                                      aria-label={tCand("ariaMessageCandidate")}
-                                      title={
-                                        c.hasConversation
-                                          ? tCand("titleAlreadyMessaged")
-                                          : tCand("ariaMessageCandidate")
-                                      }
-                                    >
-                                      {messagingCandidateId === c.candidateId ? (
-                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                      ) : (
-                                        <MessageSquare className="h-4 w-4" />
-                                      )}
-                                    </button>
                                     <button
                                       type="button"
                                       onClick={() => openCandidateProfileModal(c.candidateId)}
@@ -1166,6 +1125,49 @@ export default function EmployerDashboard() {
                                     >
                                       <ExternalLink className="h-4 w-4" />
                                     </button>
+                                    {candidatesModalSource === "matched" ? (
+                                      <>
+                                        <button
+                                          type="button"
+                                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm cursor-pointer"
+                                          aria-label={tCand("actionInviteToApply")}
+                                          title={tCand("actionInviteToApply")}
+                                        >
+                                          <UserPlus className="h-4 w-4" />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          aria-pressed={Boolean(c.rejected)}
+                                          className={`inline-flex h-9 w-9 items-center justify-center rounded-full border shadow-sm cursor-pointer ${c.rejected
+                                            ? "border-rose-300 bg-rose-50 text-rose-700"
+                                            : "border-slate-200 bg-white text-slate-700"
+                                            }`}
+                                          aria-label={tCand("actionMarkNotRelevant")}
+                                          title={tCand("actionMarkNotRelevant")}
+                                        >
+                                          <UserX className="h-4 w-4" />
+                                        </button>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <button
+                                          type="button"
+                                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm cursor-pointer"
+                                          aria-label={tCand("actionSendEmail")}
+                                          title={tCand("actionSendEmail")}
+                                        >
+                                          <Mail className="h-4 w-4" />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm cursor-pointer"
+                                          aria-label={tCand("actionWhatsApp")}
+                                          title={tCand("actionWhatsApp")}
+                                        >
+                                            <WhatsAppIcon className="h-4 w-4" />
+                                        </button>
+                                      </>
+                                    )}
                                   </div>
                                 </div>
                               </div>
@@ -1373,15 +1375,6 @@ export default function EmployerDashboard() {
         </div>
       ) : null}
 
-      <EmployerMessageComposerModal
-        open={composerOpen}
-        onClose={() => {
-          setComposerOpen(false);
-          setComposerCandidate(null);
-        }}
-        candidateName={composerCandidate?.name ?? tCand("candidateFallbackName")}
-        onSend={sendComposerMessage}
-      />
     </>
   );
 }

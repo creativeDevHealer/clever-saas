@@ -18,6 +18,7 @@ type CandidateRow = {
   candidateUserId?: string;
   candidateName: string;
   candidateEmail?: string | null;
+  candidatePhone?: string | null;
   agentType?: string | null;
   profilePictureUrl?: string | null;
   experienceMonths?: number | null;
@@ -313,7 +314,7 @@ export async function GET(request: Request) {
       include: {
         candidate: true,
         candidateUser: {
-          select: { fullName: true, firstName: true, lastName: true, email: true, id: true },
+          select: { fullName: true, firstName: true, lastName: true, email: true, id: true, phone: true },
         },
         job: {
           select: { title: true, id: true },
@@ -443,6 +444,7 @@ export async function GET(request: Request) {
         candidateUserId: application.candidateUser.id,
         candidateName,
         candidateEmail: application.candidateUser.email,
+        candidatePhone: application.candidateUser.phone,
         agentType: application.candidate.agentType,
         profilePictureUrl: application.candidate.profilePictureUrl ?? null,
         experienceMonths,
