@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { CheckCircle2, Circle, ListChecks, X } from "lucide-react";
 
@@ -50,16 +50,34 @@ const EMPLOYER_LABEL_KEYS: Record<string, string> = {
   paymentSubscription: "checklistPaymentSubscription",
 };
 
+// Each item maps to a profile page URL plus an in-page hash that matches an
+// `id="profile-…"` anchor on the destination page. Clicking the item navigates
+// there and the profile page scrolls to the anchor on hashchange.
+const CANDIDATE_ITEM_HREFS: Record<string, string> = {
+  mandatory: "/dashboard/candidate/profile#profile-mandatory",
+  experience: "/dashboard/candidate/profile#profile-experience",
+  assessment: "/dashboard/candidate/profile#profile-assessment",
+};
+
+const EMPLOYER_ITEM_HREFS: Record<string, string> = {
+  companyProfile: "/dashboard/employer/profile#profile-company",
+  businessBilling: "/dashboard/employer/profile#profile-billing",
+  companyRegistration: "/dashboard/employer/profile#profile-registration",
+  paymentSubscription: "/dashboard/employer/profile#profile-billing",
+};
+
 const STORAGE_KEY_CANDIDATE = "clever-candidate-shell-checklist-expanded";
 const STORAGE_KEY_EMPLOYER = "clever-employer-shell-checklist-expanded";
 
 export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props) {
   const pathname = usePathname() ?? "";
+  const router = useRouter();
   const tCandidate = useTranslations("candidateProfile");
   const tEmployer = useTranslations("employerProfile");
 
   const storageKey = role === "CANDIDATE" ? STORAGE_KEY_CANDIDATE : STORAGE_KEY_EMPLOYER;
   const labelKeys = role === "CANDIDATE" ? CANDIDATE_LABEL_KEYS : EMPLOYER_LABEL_KEYS;
+  const itemHrefs = role === "CANDIDATE" ? CANDIDATE_ITEM_HREFS : EMPLOYER_ITEM_HREFS;
   const t = role === "CANDIDATE" ? tCandidate : tEmployer;
 
   const [payload, setPayload] = useState<Payload | null>(null);
@@ -114,6 +132,9 @@ export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props
   if (payload.completed === payload.total) return null;
 
   const remaining = payload.total - payload.completed;
+  const progressPercent = payload.total > 0
+    ? Math.round((payload.completed / payload.total) * 100)
+    : 0;
 
   const setExpandedPersisted = (value: boolean) => {
     setExpanded(value);
@@ -122,6 +143,12 @@ export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props
     } catch {
       /* ignore */
     }
+  };
+
+  const handleItemClick = (key: ItemKey) => {
+    const href = itemHrefs[key];
+    if (!href) return;
+    router.push(href);
   };
 
   return (
@@ -161,22 +188,42 @@ export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props
             <X className="h-4 w-4" aria-hidden />
           </button>
         </div>
+
+        <div
+          className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-200"
+          role="progressbar"
+          aria-valuenow={progressPercent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={t("checklistTitle")}
+        >
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-[#2146f5] to-[#4f6dff] transition-[width] duration-500 ease-out"
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
+        <p className="mt-1 text-[11px] font-medium text-slate-500">{progressPercent}%</p>
+
         <div className="mt-4 space-y-2">
           {payload.items.map((item, index) => {
             const labelKey = labelKeys[item.key];
             const label = labelKey ? t(labelKey) : item.key;
+            const clickable = Boolean(itemHrefs[item.key]);
             return (
-              <div
+              <button
                 key={item.key}
-                className={`flex items-center justify-between rounded-xl border px-3 py-2.5 transition-colors ${
+                type="button"
+                onClick={() => handleItemClick(item.key)}
+                disabled={!clickable}
+                className={`group flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-right transition-colors ${
                   item.completed
-                    ? "border-emerald-200 bg-emerald-50/80"
-                    : "border-slate-200 bg-slate-50/90"
-                }`}
+                    ? "border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100/80"
+                    : "border-slate-200 bg-slate-50/90 hover:border-[#2146f5]/40 hover:bg-white"
+                } ${clickable ? "cursor-pointer" : "cursor-default"} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40`}
               >
                 <p
                   className={`text-sm ${
-                    item.completed ? "font-semibold text-slate-900" : "text-slate-600"
+                    item.completed ? "font-semibold text-slate-900" : "text-slate-600 group-hover:text-slate-900"
                   }`}
                 >
                   {index + 1}. {label}
@@ -184,9 +231,9 @@ export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props
                 {item.completed ? (
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                 ) : (
-                  <Circle className="h-4 w-4 shrink-0 text-slate-400" />
+                  <Circle className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-[#2146f5]" />
                 )}
-              </div>
+              </button>
             );
           })}
         </div>

@@ -126,6 +126,25 @@ export default function EmployerProfilePage() {
     }
   }, []);
 
+  // Scroll to the requested checklist section when a hash is present. Runs
+  // after content mounts (when `loading` flips false) so the target section
+  // exists in the DOM.
+  useEffect(() => {
+    if (loading) return;
+    const scrollToHash = () => {
+      const hash = window.location.hash.replace("#", "");
+      if (!hash) return;
+      const el = document.getElementById(hash);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    const timer = window.setTimeout(scrollToHash, 50);
+    window.addEventListener("hashchange", scrollToHash);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("hashchange", scrollToHash);
+    };
+  }, [loading]);
+
   useEffect(() => {
     let active = true;
 
@@ -489,21 +508,25 @@ export default function EmployerProfilePage() {
         id: "companyProfile",
         label: t("checklistCompanyProfile"),
         completed: employerOnboardingCompleted || allRequiredComplete,
+        target: "profile-company",
       },
       {
         id: "businessBilling",
         label: t("checklistBusinessBilling"),
         completed: employerBusinessBillingCompleted,
+        target: "profile-billing",
       },
       {
         id: "companyRegistration",
         label: t("checklistCompanyRegistration"),
         completed: companyRegistrationStatus === "VERIFIED",
+        target: "profile-registration",
       },
       {
         id: "paymentSubscription",
         label: t("checklistPaymentSubscription"),
         completed: subscriptionActive,
+        target: "profile-billing",
       },
     ],
     [
@@ -539,7 +562,7 @@ export default function EmployerProfilePage() {
           </div>
         ) : null}
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <section id="profile-company" className="scroll-mt-6 rounded-xl border border-slate-200 bg-white p-5">
           <h2 className="text-base font-semibold text-slate-900">{t("companySectionTitle")}</h2>
           <p className="mt-1 text-sm text-slate-600">{t("companySectionHint")}</p>
 
@@ -651,7 +674,7 @@ export default function EmployerProfilePage() {
           </label>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <section id="profile-billing" className="scroll-mt-6 rounded-xl border border-slate-200 bg-white p-5">
           <h2 className="text-base font-semibold text-slate-900">{t("billingSectionTitle")}</h2>
           <p className="mt-1 text-sm text-slate-600">{t("billingSectionHint")}</p>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
@@ -703,7 +726,7 @@ export default function EmployerProfilePage() {
             </label>
           </div>
         </section>
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.04)]">
+        <section id="profile-registration" className="scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.04)]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold text-slate-900">{t("registrationSectionTitle")}</h2>
@@ -877,24 +900,53 @@ export default function EmployerProfilePage() {
                 <span className="sr-only">{t("checklistHideSr")}</span>
               </button>
             </div>
+            <div
+              className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-200"
+              role="progressbar"
+              aria-valuenow={employerChecklistItems.length > 0
+                ? Math.round((employerChecklistCompletedCount / employerChecklistItems.length) * 100)
+                : 0}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={t("checklistTitle")}
+            >
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#2146f5] to-[#4f6dff] transition-[width] duration-500 ease-out"
+                style={{
+                  width: `${employerChecklistItems.length > 0
+                    ? Math.round((employerChecklistCompletedCount / employerChecklistItems.length) * 100)
+                    : 0}%`,
+                }}
+              />
+            </div>
+            <p className="mt-1 text-[11px] font-medium text-slate-500">
+              {employerChecklistItems.length > 0
+                ? Math.round((employerChecklistCompletedCount / employerChecklistItems.length) * 100)
+                : 0}%
+            </p>
             <div id="employer-profile-checklist-panel" className="mt-4 space-y-2">
               {employerChecklistItems.map((item, index) => (
-                <div
+                <button
                   key={item.id}
-                  className={`flex items-center justify-between rounded-xl border px-3 py-2.5 transition-colors ${item.completed
-                    ? "border-emerald-200 bg-emerald-50/80"
-                    : "border-slate-200 bg-slate-50/90"
+                  type="button"
+                  onClick={() => {
+                    const el = document.getElementById(item.target);
+                    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                  className={`group flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-right transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40 ${item.completed
+                    ? "border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100/80"
+                    : "border-slate-200 bg-slate-50/90 hover:border-[#2146f5]/40 hover:bg-white"
                     }`}
                 >
-                  <p className={`text-sm ${item.completed ? "font-semibold text-slate-900" : "text-slate-600"}`}>
+                  <p className={`text-sm ${item.completed ? "font-semibold text-slate-900" : "text-slate-600 group-hover:text-slate-900"}`}>
                     {index + 1}. {item.label}
                   </p>
                   {item.completed ? (
                     <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                   ) : (
-                    <Circle className="h-4 w-4 shrink-0 text-slate-400" />
+                    <Circle className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-[#2146f5]" />
                   )}
-                </div>
+                </button>
               ))}
             </div>
           </div>

@@ -3,7 +3,6 @@
 import { useTranslations } from "next-intl";
 import {
   CheckCircle,
-  Eye,
   FileEdit,
   FileUp,
   Loader2,
@@ -227,14 +226,6 @@ function JobCard({
       className="relative flex h-full min-w-0 cursor-pointer flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_24px_48px_rgba(15,23,42,0.12)]"
     >
       <div className="flex items-start justify-between mb-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex flex-col gap-0.5 min-w-0">
-            <span className="text-xs text-slate-600">
-              {t("publicationDate")} {formatPostedAt(job.postedAt)}
-            </span>
-          </div>
-          <div className="h-2 w-2 rounded-full bg-teal-500 flex-shrink-0" />
-        </div>
         <div className="flex items-center gap-1 flex-shrink-0">
           {!hideEmployer && job.iconUrl ? (
             <div className="h-12 w-12 rounded-full overflow-hidden border-2 border-slate-200 flex-shrink-0">
@@ -259,38 +250,32 @@ function JobCard({
               aria-hidden
             />
           )}
-          <div className="flex items-center gap-0.5 flex-shrink-0">
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                onViewDetails(job.id);
-              }}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 cursor-pointer"
-              title={t("viewDetailsTitle")}
-              aria-label={t("viewDetailsAria")}
-            >
-              <Eye className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                onFavorite(job.id);
-              }}
-              disabled={favoritingJobId === job.id}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              title={job.favorited ? t("favoriteRemoveTitle") : t("favoriteAddTitle")}
-              aria-label={job.favorited ? t("favoriteRemoveAria") : t("favoriteAddAria")}
-            >
-              {favoritingJobId === job.id ? (
-                <Loader2 className="h-5 w-5 animate-spin text-slate-500" />
-              ) : (
-                <Star
-                  className={`h-4 w-4 ${job.favorited ? "fill-[#F5B942] text-[#F5B942]" : "text-slate-500"}`}
-                />
-              )}
-            </button>
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onFavorite(job.id);
+            }}
+            disabled={favoritingJobId === job.id}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            title={job.favorited ? t("favoriteRemoveTitle") : t("favoriteAddTitle")}
+            aria-label={job.favorited ? t("favoriteRemoveAria") : t("favoriteAddAria")}
+          >
+            {favoritingJobId === job.id ? (
+              <Loader2 className="h-5 w-5 animate-spin text-slate-500" />
+            ) : (
+              <Star
+                className={`h-4 w-4 ${job.favorited ? "fill-[#F5B942] text-[#F5B942]" : "text-slate-500"}`}
+              />
+            )}
+          </button>
+        </div>
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="h-2 w-2 rounded-full bg-teal-500 flex-shrink-0" />
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <span className="text-xs text-slate-600">
+              {t("publicationDate")} {formatPostedAt(job.postedAt)}
+            </span>
           </div>
         </div>
       </div>
