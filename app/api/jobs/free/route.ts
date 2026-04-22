@@ -10,7 +10,6 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
-import { recalculateCandidateMatches } from "@/lib/match-service";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -35,8 +34,6 @@ export async function GET(request: Request) {
     if (!auth.user.candidate) {
       return NextResponse.json({ error: "Candidate profile missing" }, { status: 404 });
     }
-
-    await recalculateCandidateMatches(prisma, auth.user.candidate.id);
 
     const q = searchParams.get("q")?.toLowerCase().trim() ?? "";
     const salesInteractionFormat = searchParams.get("salesInteractionFormat")?.trim() ?? "";

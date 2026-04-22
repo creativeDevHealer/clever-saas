@@ -12,6 +12,8 @@ import EmployerMessagesPanel, { type EmployerThread } from "../components/Employ
 import EmployerMessagesToolbar from "../components/EmployerMessagesToolbar";
 import type { ThreadMessage } from "../components/EmployerMessagesPanel";
 
+const CONVERSATIONS_PAGE_SIZE = 20;
+
 const EmployerCandidateProfileModal = dynamic(
   () =>
     import("../components/EmployerCandidateProfileModal").then((m) => m.EmployerCandidateProfileModal),
@@ -55,6 +57,9 @@ export default function EmployerMessagesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [threads, setThreads] = useState<EmployerThread[]>([]);
+  const [threadsPage, setThreadsPage] = useState(1);
+  const [threadsHasMore, setThreadsHasMore] = useState(false);
+  const [loadingMoreThreads, setLoadingMoreThreads] = useState(false);
   const [activeThreadId, setActiveThreadId] = useState("");
   const [loading, setLoading] = useState(true);
   const [messagesLoading, setMessagesLoading] = useState(false);
@@ -74,16 +79,26 @@ export default function EmployerMessagesPage() {
   const [profileModalJobTitle, setProfileModalJobTitle] = useState<string | null>(null);
   const [scrollToBottomTrigger, setScrollToBottomTrigger] = useState(0);
 
-  const fetchThreads = useCallback(async (opts?: { quiet?: boolean }) => {
-    if (!opts?.quiet) {
+  const fetchThreads = useCallback(async (
+    pageNum: number,
+    append: boolean,
+    opts?: { quiet?: boolean },
+  ) => {
+    if (append) {
+      setLoadingMoreThreads(true);
+    } else if (!opts?.quiet) {
       setLoading(true);
     }
     setError("");
 
     try {
-      const response = await fetch("/api/conversations", { cache: "no-store" });
+      const response = await fetch(
+        `/api/conversations?page=${pageNum}&pageSize=${CONVERSATIONS_PAGE_SIZE}`,
+        { cache: "no-store" },
+      );
       const payload = (await response.json()) as {
         error?: string;
+        hasMore?: boolean;
         conversations?: Array<{
           id: string;
           candidate: { id: string; fullName: string; profilePictureUrl?: string | null };
@@ -127,30 +142,40 @@ export default function EmployerMessagesPage() {
         messages: [],
       }));
 
-      setThreads(mapped);
+      setThreads((prev) => (append ? [...prev, ...mapped] : mapped));
+      setThreadsHasMore(Boolean(payload.hasMore));
+      setThreadsPage(pageNum);
       threadsLoadedRef.current = true;
 
-      // Check URL for conversation ID on initial load
-      const conversationIdFromUrl = new URLSearchParams(window.location.search).get("conversation");
-      if (conversationIdFromUrl && mapped.some((thread) => thread.id === conversationIdFromUrl)) {
-        setActiveThreadId(conversationIdFromUrl);
-      } else {
-        const firstId = mapped[0]?.id ?? "";
-        if (firstId && !conversationIdFromUrl) {
-          router.replace(`/dashboard/employer/messages?conversation=${firstId}`, { scroll: false });
-        }
-        if (firstId) {
-          setActiveThreadId(firstId);
+      if (!append) {
+        // Check URL for conversation ID on initial load
+        const conversationIdFromUrl = new URLSearchParams(window.location.search).get("conversation");
+        if (conversationIdFromUrl && mapped.some((thread) => thread.id === conversationIdFromUrl)) {
+          setActiveThreadId(conversationIdFromUrl);
+        } else {
+          const firstId = mapped[0]?.id ?? "";
+          if (firstId && !conversationIdFromUrl) {
+            router.replace(`/dashboard/employer/messages?conversation=${firstId}`, { scroll: false });
+          }
+          if (firstId) {
+            setActiveThreadId(firstId);
+          }
         }
       }
     } catch {
       setError(t("errorNetworkLoadThreads"));
     } finally {
-      if (!opts?.quiet) {
+      if (append) {
+        setLoadingMoreThreads(false);
+      } else if (!opts?.quiet) {
         setLoading(false);
       }
     }
   }, [router, locale, t]);
+
+  const handleLoadMoreThreads = useCallback(() => {
+    void fetchThreads(threadsPage + 1, true);
+  }, [fetchThreads, threadsPage]);
 
   const loadMessages = useCallback(async (conversationId: string, showLoading = true) => {
     if (!conversationId) {
@@ -241,7 +266,7 @@ export default function EmployerMessagesPage() {
   }, []);
 
   useEffect(() => {
-    void fetchThreads();
+    void fetchThreads(1, false);
   }, [fetchThreads]);
 
   useEffect(() => {
@@ -258,7 +283,7 @@ export default function EmployerMessagesPage() {
           filter: `employerId=eq.${employerId}`,
         },
         () => {
-          void fetchThreads({ quiet: true });
+          void fetchThreads(1, false, { quiet: true });
         },
       )
       .subscribe();
@@ -512,6 +537,9 @@ export default function EmployerMessagesPage() {
         threadsLoading={loading}
         messagesLoading={messagesLoading}
         scrollToBottomTrigger={scrollToBottomTrigger}
+        threadsHasMore={threadsHasMore}
+        loadingMoreThreads={loadingMoreThreads}
+        onLoadMoreThreads={handleLoadMoreThreads}
       />
 
       {profileModalOpen && profileModalCandidateId ? (

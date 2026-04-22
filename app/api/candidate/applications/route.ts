@@ -8,6 +8,7 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
+import { buildPageResult, parsePagination } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -27,7 +28,10 @@ export async function GET(request: Request) {
   }
 
   try {
-    const applications = await prisma.application.findMany({
+    const { searchParams } = new URL(request.url);
+    const params = parsePagination(searchParams, { defaultPageSize: 20, maxPageSize: 100 });
+
+    const rows = await prisma.application.findMany({
       where: {
         candidateId: auth.user.candidate.id,
       },
@@ -53,10 +57,16 @@ export async function GET(request: Request) {
         },
       },
       orderBy: { updatedAt: "desc" },
+      skip: params.skip,
+      take: params.take,
     });
+    const page = buildPageResult(rows, params);
 
     return NextResponse.json({
-      applications: applications.map((application) => {
+      page: page.page,
+      pageSize: page.pageSize,
+      hasMore: page.hasMore,
+      applications: page.items.map((application) => {
         const hidden =
           application.job.adVisibility === "Anonymous" ||
           application.job.employer.companyAnonymous === true;

@@ -98,23 +98,52 @@ export async function GET(request: Request, { params }: Params) {
       (candidate as { currentEmployerAnonymous?: boolean }).currentEmployerAnonymous,
     );
 
-    const applicationForContext = jobIdParam
-      ? await prisma.application.findFirst({
-        where: {
-          candidateId: candidate.id,
-          employerId: auth.user.employer.id,
-          jobId: jobIdParam,
-        },
-        include: {
-          job: {
-            select: {
-              id: true,
-              title: true,
+    const [applicationForContext, match, employerMessage, rejectionRows] = await Promise.all([
+      jobIdParam
+        ? prisma.application.findFirst({
+          where: {
+            candidateId: candidate.id,
+            employerId: auth.user.employer.id,
+            jobId: jobIdParam,
+          },
+          include: {
+            job: {
+              select: {
+                id: true,
+                title: true,
+              },
             },
           },
+        })
+        : Promise.resolve(null),
+      jobIdParam
+        ? prisma.candidateJobMatch.findUnique({
+          where: {
+            candidateId_jobId: {
+              candidateId: candidate.id,
+              jobId: jobIdParam,
+            },
+          },
+        })
+        : Promise.resolve(null),
+      prisma.message.findFirst({
+        where: {
+          senderId: auth.user.id,
+          conversation: {
+            employerId: auth.user.employer.id,
+            candidateId: candidate.id,
+          },
         },
-      })
-      : null;
+        select: { id: true },
+      }),
+      prisma.employerCandidateJobRejection.findMany({
+        where: {
+          employerId: auth.user.employer.id,
+          candidateId: candidate.id,
+        },
+        select: { jobId: true },
+      }),
+    ]);
 
     const identityRevealed = applicationForContext != null;
 
@@ -132,36 +161,7 @@ export async function GET(request: Request, { params }: Params) {
       }
       : buildEmployerMaskedIdentity(userSlice);
 
-    const match = jobIdParam
-      ? await prisma.candidateJobMatch.findUnique({
-        where: {
-          candidateId_jobId: {
-            candidateId: candidate.id,
-            jobId: jobIdParam,
-          },
-        },
-      })
-      : null;
-
-    const employerMessage = await prisma.message.findFirst({
-      where: {
-        senderId: auth.user.id,
-        conversation: {
-          employerId: auth.user.employer.id,
-          candidateId: candidate.id,
-        },
-      },
-      select: { id: true },
-    });
     const hasConversation = employerMessage != null;
-
-    const rejectionRows = await prisma.employerCandidateJobRejection.findMany({
-      where: {
-        employerId: auth.user.employer.id,
-        candidateId: candidate.id,
-      },
-      select: { jobId: true },
-    });
     const rejectedJobIds = rejectionRows.map((r: { jobId: string }) => r.jobId);
 
     return NextResponse.json({

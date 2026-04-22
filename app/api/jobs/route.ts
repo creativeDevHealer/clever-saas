@@ -16,7 +16,6 @@ import {
   normalizeNullableString,
   validateMandatoryCriteria,
 } from "@/lib/job-posting";
-import { recalculateCandidateMatches } from "@/lib/match-service";
 import { prisma } from "@/lib/prisma";
 import { createJobSchema } from "@/lib/validators";
 
@@ -40,8 +39,6 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: "Candidate profile missing" }, { status: 404 });
       }
 
-      await recalculateCandidateMatches(prisma, auth.user.candidate.id);
-
       const q = searchParams.get("q")?.toLowerCase().trim() ?? "";
       const salesInteractionFormat = searchParams.get("salesInteractionFormat")?.trim() ?? "";
       const employmentType = searchParams.get("employmentType")?.trim() ?? "";
@@ -55,88 +52,89 @@ export async function GET(request: Request) {
       const minSalary = Number(searchParams.get("minSalary") ?? "");
       const maxSalary = Number(searchParams.get("maxSalary") ?? "");
 
-      const jobs = await prisma.jobPosting.findMany({
-        where: {
-          status: "LIVE",
-          AND: [
-            q
-              ? {
-                OR: [
-                  { title: { contains: q, mode: "insensitive" } },
-                  { description: { contains: q, mode: "insensitive" } },
-                  { jobRegion: { contains: q, mode: "insensitive" } },
-                  { workLocation: { contains: q, mode: "insensitive" } },
-                ],
-              }
-              : {},
-            salesInteractionFormat
-              ? { salesInteractionFormat: { contains: salesInteractionFormat, mode: "insensitive" } }
-              : {},
-            employmentType
-              ? { employmentType: { contains: employmentType, mode: "insensitive" } }
-              : {},
-            jobRegion
-              ? { jobRegion: { contains: jobRegion, mode: "insensitive" } }
-              : {},
-            languagesRequired
-              ? { languagesRequired: { contains: languagesRequired, mode: "insensitive" } }
-              : {},
-            employmentScope
-              ? { employmentScope: { contains: employmentScope, mode: "insensitive" } }
-              : {},
-            leadOrigin
-              ? { leadOrigin: { contains: leadOrigin, mode: "insensitive" } }
-              : {},
-            requiredExperience
-              ? { requiredExperience: { contains: requiredExperience, mode: "insensitive" } }
-              : {},
-            customerTypes
-              ? { customerTypes: { contains: customerTypes, mode: "insensitive" } }
-              : {},
-            workLocation
-              ? { workLocation: { contains: workLocation, mode: "insensitive" } }
-              : {},
-            Number.isFinite(minSalary) && minSalary > 0
-              ? {
-                OR: [
-                  { baseSalary: { gte: Math.round(minSalary) } },
-                  { averageTotalCompensation: { gte: Math.round(minSalary) } },
-                ],
-              }
-              : {},
-            Number.isFinite(maxSalary) && maxSalary > 0
-              ? {
-                OR: [
-                  { baseSalary: { lte: Math.round(maxSalary) } },
-                  { averageTotalCompensation: { lte: Math.round(maxSalary) } },
-                ],
-              }
-              : {},
-          ],
-        },
-        include: {
-          matches: {
-            where: { candidateId: auth.user.candidate.id },
-            take: 1,
+      const [jobs, rejectedForCandidate] = await Promise.all([
+        prisma.jobPosting.findMany({
+          where: {
+            status: "LIVE",
+            AND: [
+              q
+                ? {
+                  OR: [
+                    { title: { contains: q, mode: "insensitive" } },
+                    { description: { contains: q, mode: "insensitive" } },
+                    { jobRegion: { contains: q, mode: "insensitive" } },
+                    { workLocation: { contains: q, mode: "insensitive" } },
+                  ],
+                }
+                : {},
+              salesInteractionFormat
+                ? { salesInteractionFormat: { contains: salesInteractionFormat, mode: "insensitive" } }
+                : {},
+              employmentType
+                ? { employmentType: { contains: employmentType, mode: "insensitive" } }
+                : {},
+              jobRegion
+                ? { jobRegion: { contains: jobRegion, mode: "insensitive" } }
+                : {},
+              languagesRequired
+                ? { languagesRequired: { contains: languagesRequired, mode: "insensitive" } }
+                : {},
+              employmentScope
+                ? { employmentScope: { contains: employmentScope, mode: "insensitive" } }
+                : {},
+              leadOrigin
+                ? { leadOrigin: { contains: leadOrigin, mode: "insensitive" } }
+                : {},
+              requiredExperience
+                ? { requiredExperience: { contains: requiredExperience, mode: "insensitive" } }
+                : {},
+              customerTypes
+                ? { customerTypes: { contains: customerTypes, mode: "insensitive" } }
+                : {},
+              workLocation
+                ? { workLocation: { contains: workLocation, mode: "insensitive" } }
+                : {},
+              Number.isFinite(minSalary) && minSalary > 0
+                ? {
+                  OR: [
+                    { baseSalary: { gte: Math.round(minSalary) } },
+                    { averageTotalCompensation: { gte: Math.round(minSalary) } },
+                  ],
+                }
+                : {},
+              Number.isFinite(maxSalary) && maxSalary > 0
+                ? {
+                  OR: [
+                    { baseSalary: { lte: Math.round(maxSalary) } },
+                    { averageTotalCompensation: { lte: Math.round(maxSalary) } },
+                  ],
+                }
+                : {},
+            ],
           },
-          applications: {
-            where: { candidateId: auth.user.candidate.id },
-            take: 1,
-          },
-          employer: {
-            include: {
-              user: {
-                select: { fullName: true },
+          include: {
+            matches: {
+              where: { candidateId: auth.user.candidate.id },
+              take: 1,
+            },
+            applications: {
+              where: { candidateId: auth.user.candidate.id },
+              take: 1,
+            },
+            employer: {
+              include: {
+                user: {
+                  select: { fullName: true },
+                },
               },
             },
           },
-        },
-      });
-
-      const rejectedForCandidate = await prisma.employerCandidateJobRejection.findMany({
-        where: { candidateId: auth.user.candidate.id },
-        select: { jobId: true },
-      });
+        }),
+        prisma.employerCandidateJobRejection.findMany({
+          where: { candidateId: auth.user.candidate.id },
+          select: { jobId: true },
+        }),
+      ]);
       const rejectedJobIdSet = new Set(
         rejectedForCandidate.map((r: { jobId: string }) => r.jobId),
       );
@@ -206,12 +204,23 @@ export async function GET(request: Request) {
             : undefined,
         },
         include: {
-          applications: true,
-          matches: true,
+          _count: { select: { applications: true } },
           employer: { select: { logoUrl: true } },
         },
         orderBy: { createdAt: "desc" },
       });
+
+      const jobIds = jobs.map((j) => j.id);
+      const matchAverages = jobIds.length
+        ? await prisma.candidateJobMatch.groupBy({
+          by: ["jobId"],
+          where: { jobId: { in: jobIds } },
+          _avg: { scorePercent: true },
+        })
+        : [];
+      const avgByJobId = new Map<string, number>(
+        matchAverages.map((m) => [m.jobId, Math.round(m._avg.scorePercent ?? 0)]),
+      );
 
       type JobWithRelations = (typeof jobs)[number];
       return NextResponse.json({
@@ -219,13 +228,8 @@ export async function GET(request: Request) {
           const criteria = validateMandatoryCriteria(job);
           return {
             ...job,
-            applicantsCount: job.applications.length,
-            averageMatch: job.matches.length
-              ? Math.round(
-                job.matches.reduce((acc: number, item: JobWithRelations["matches"][number]) => acc + item.scorePercent, 0) /
-                job.matches.length,
-              )
-              : 0,
+            applicantsCount: job._count.applications,
+            averageMatch: avgByJobId.get(job.id) ?? 0,
             mandatoryCriteriaCount: criteria.missing.length === 0 ? 10 : 10 - criteria.missing.length,
             missingMandatoryCriteria: criteria.missing,
           };

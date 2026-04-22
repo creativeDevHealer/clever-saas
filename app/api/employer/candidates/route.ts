@@ -173,18 +173,47 @@ export async function GET(request: Request) {
       });
 
       const matchCandidateIds = matches.map((m: (typeof matches)[number]) => m.candidate.id);
-      const appliedRowsForJob = matchCandidateIds.length
-        ? await prisma.application.findMany({
-          where: {
-            employerId: auth.user.employer.id,
-            jobId: job.id,
-            candidateId: { in: matchCandidateIds },
-          },
-          select: { candidateId: true },
-        })
-        : [];
+      const [appliedRowsForJob, rejectionRowsMatched, conversations] = await Promise.all([
+        matchCandidateIds.length
+          ? prisma.application.findMany({
+            where: {
+              employerId: auth.user.employer.id,
+              jobId: job.id,
+              candidateId: { in: matchCandidateIds },
+            },
+            select: { candidateId: true },
+          })
+          : Promise.resolve([] as Array<{ candidateId: string }>),
+        matchCandidateIds.length
+          ? prisma.employerCandidateJobRejection.findMany({
+            where: {
+              employerId: auth.user.employer.id,
+              jobId: job.id,
+              candidateId: { in: matchCandidateIds },
+            },
+            select: { candidateId: true },
+          })
+          : Promise.resolve([] as Array<{ candidateId: string }>),
+        matchCandidateIds.length
+          ? prisma.conversation.findMany({
+            where: {
+              employerId: auth.user.employer.id,
+              jobId: job.id,
+              candidateId: { in: matchCandidateIds },
+            },
+            select: {
+              id: true,
+              candidateId: true,
+              jobId: true,
+            },
+          })
+          : Promise.resolve([] as Array<{ id: string; candidateId: string; jobId: string | null }>),
+      ]);
       const appliedCandidateIds = new Set(
         appliedRowsForJob.map((r: { candidateId: string }) => r.candidateId),
+      );
+      const rejectedMatchedIds = new Set(
+        rejectionRowsMatched.map((r: { candidateId: string }) => r.candidateId),
       );
 
       type MatchRow = (typeof matches)[number];
@@ -227,34 +256,9 @@ export async function GET(request: Request) {
         };
       });
 
-      const candidateIds = rows.map((row) => row.candidateId);
-      const rejectionRowsMatched = await prisma.employerCandidateJobRejection.findMany({
-        where: {
-          employerId: auth.user.employer.id,
-          jobId: job.id,
-          candidateId: { in: candidateIds },
-        },
-        select: { candidateId: true },
-      });
-      const rejectedMatchedIds = new Set(
-        rejectionRowsMatched.map((r: { candidateId: string }) => r.candidateId),
-      );
       for (const row of rows) {
         row.rejected = rejectedMatchedIds.has(row.candidateId);
       }
-
-      const conversations = await prisma.conversation.findMany({
-        where: {
-          employerId: auth.user.employer.id,
-          jobId: job.id,
-          candidateId: { in: candidateIds },
-        },
-        select: {
-          id: true,
-          candidateId: true,
-          jobId: true,
-        },
-      });
 
       if (conversations.length > 0) {
         type ConversationItem = (typeof conversations)[number];
@@ -327,7 +331,7 @@ export async function GET(request: Request) {
     const candidateIds = Array.from(new Set(applications.map((application: ApplicationItem) => application.candidateId)));
     const jobIds = Array.from(new Set(applications.map((application: ApplicationItem) => application.jobId)));
 
-    const [matches, favorites, conversations, histories] = await Promise.all([
+    const [matches, favorites, conversations, histories, rejectionList] = await Promise.all([
       prisma.candidateJobMatch.findMany({
         where: {
           candidateId: { in: candidateIds },
@@ -364,6 +368,14 @@ export async function GET(request: Request) {
           endYear: true,
           isCurrent: true,
         },
+      }),
+      prisma.employerCandidateJobRejection.findMany({
+        where: {
+          employerId: auth.user.employer.id,
+          candidateId: { in: candidateIds },
+          jobId: { in: jobIds },
+        },
+        select: { candidateId: true, jobId: true },
       }),
     ]);
 
@@ -417,14 +429,6 @@ export async function GET(request: Request) {
       historyByCandidate.set(entry.candidateId, list);
     }
 
-    const rejectionList = await prisma.employerCandidateJobRejection.findMany({
-      where: {
-        employerId: auth.user.employer.id,
-        candidateId: { in: candidateIds },
-        jobId: { in: jobIds },
-      },
-      select: { candidateId: true, jobId: true },
-    });
     const rejectedPairKeys = new Set(
       rejectionList.map((r: { candidateId: string; jobId: string }) => `${r.candidateId}:${r.jobId}`),
     );

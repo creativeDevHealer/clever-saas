@@ -5,10 +5,9 @@ import { serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import { forbiddenResponse, requireSession, unauthorizedResponse } from "@/lib/auth";
 import {
-  countUnreadMessagesForCandidate,
-  countUnreadMessagesForEmployer,
+  getUnreadSummaryForCandidate,
+  getUnreadSummaryForEmployer,
 } from "@/lib/messaging-read-state";
-import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
@@ -30,23 +29,7 @@ export async function GET(request: Request) {
       if (!candidateId) {
         return NextResponse.json({ unreadThreads: 0, unreadMessages: 0, hasUnread: false });
       }
-      const conversations = await prisma.conversation.findMany({
-        where: { candidateId },
-      });
-      let unreadMessages = 0;
-      let unreadThreads = 0;
-      for (const c of conversations) {
-        const row = c as unknown as {
-          id: string;
-          candidateLastReadAt: Date | null;
-        };
-        const n = await countUnreadMessagesForCandidate({
-          id: row.id,
-          candidateLastReadAt: row.candidateLastReadAt,
-        });
-        unreadMessages += n;
-        if (n > 0) unreadThreads += 1;
-      }
+      const { unreadMessages, unreadThreads } = await getUnreadSummaryForCandidate(candidateId);
       return NextResponse.json({
         unreadThreads,
         unreadMessages,
@@ -59,23 +42,7 @@ export async function GET(request: Request) {
       if (!employerId) {
         return NextResponse.json({ unreadThreads: 0, unreadMessages: 0, hasUnread: false });
       }
-      const conversations = await prisma.conversation.findMany({
-        where: { employerId },
-      });
-      let unreadMessages = 0;
-      let unreadThreads = 0;
-      for (const c of conversations) {
-        const row = c as unknown as {
-          id: string;
-          employerLastReadAt: Date | null;
-        };
-        const n = await countUnreadMessagesForEmployer({
-          id: row.id,
-          employerLastReadAt: row.employerLastReadAt,
-        });
-        unreadMessages += n;
-        if (n > 0) unreadThreads += 1;
-      }
+      const { unreadMessages, unreadThreads } = await getUnreadSummaryForEmployer(employerId);
       return NextResponse.json({
         unreadThreads,
         unreadMessages,

@@ -17,7 +17,7 @@ export async function POST(request: Request) {
 
   const ip = getClientIp(request);
   const rateKey = `contact:${ip}`;
-  const rateCheck = consumeRateLimit(rateKey, 10, 10 * 60 * 1000);
+  const rateCheck = await consumeRateLimit(rateKey, 10, 10 * 60 * 1000);
   if (!rateCheck.allowed) {
     return jsonError(
       context,

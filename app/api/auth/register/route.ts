@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   const context = createApiRequestContext(request, "/api/auth/register");
   const ip = getClientIp(request);
   const rateKey = `auth:register:${ip}`;
-  const rateCheck = consumeRateLimit(rateKey, 20, 10 * 60 * 1000);
+  const rateCheck = await consumeRateLimit(rateKey, 20, 10 * 60 * 1000);
   if (!rateCheck.allowed) {
     return jsonError(context, 429, "Too many registration attempts. Try again later.");
   }

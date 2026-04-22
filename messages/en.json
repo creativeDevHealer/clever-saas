@@ -105,7 +105,9 @@
     "profileIncompleteToast": "You have not completed all 10 mandatory criteria yet. Please complete your profile.",
     "newJobPublished": "A new job is published. Please check inbox and refresh the page.",
     "promptReportWhy": "Why are you reporting this job?",
-    "promptReportDetails": "Additional details (optional)"
+    "promptReportDetails": "Additional details (optional)",
+    "loadMore": "Load more",
+    "loadingMore": "Loading..."
   },
   "matchingCriteria": {
     "employmentType": {

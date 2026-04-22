@@ -8,6 +8,7 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
+import { buildPageResult, parsePagination } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -27,13 +28,28 @@ export async function GET(request: Request) {
   }
 
   try {
-    const notifications = await prisma.notification.findMany({
-      where: { userId: auth.user.id },
-      orderBy: { createdAt: "desc" },
-      take: 100,
-    });
+    const { searchParams } = new URL(request.url);
+    const params = parsePagination(searchParams, { defaultPageSize: 50, maxPageSize: 100 });
+    const [rows, unreadCount] = await Promise.all([
+      prisma.notification.findMany({
+        where: { userId: auth.user.id },
+        orderBy: { createdAt: "desc" },
+        skip: params.skip,
+        take: params.take,
+      }),
+      prisma.notification.count({
+        where: { userId: auth.user.id, readAt: null },
+      }),
+    ]);
+    const page = buildPageResult(rows, params);
 
-    return NextResponse.json({ notifications });
+    return NextResponse.json({
+      notifications: page.items,
+      page: page.page,
+      pageSize: page.pageSize,
+      hasMore: page.hasMore,
+      unreadCount,
+    });
   } catch (error) {
     logApiError(context, error);
     return serverErrorResponse();

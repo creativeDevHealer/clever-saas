@@ -40,7 +40,7 @@ export async function POST(request: Request) {
   const context = createApiRequestContext(request, "/api/auth/login");
   const ip = getClientIp(request);
   const rateKey = `auth:login:${ip}`;
-  const rateCheck = consumeRateLimit(rateKey, 40, 10 * 60 * 1000);
+  const rateCheck = await consumeRateLimit(rateKey, 40, 10 * 60 * 1000);
   if (!rateCheck.allowed) {
     return jsonError(context, 429, "Too many login attempts. Try again later.");
   }

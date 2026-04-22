@@ -9,6 +9,7 @@ import {
 } from "@/lib/auth";
 import { buildEmployerMaskedIdentity, redactEmailForEmployer } from "@/lib/employer-candidate-privacy";
 import { computeCustomerTypes, computeExperienceBracket } from "@/lib/experience";
+import { buildPageResult, parsePagination } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
 import { candidateSearchQuerySchema } from "@/lib/validators";
 
@@ -168,7 +169,9 @@ export async function GET(request: Request) {
       });
     }
 
-    const candidates = await prisma.candidateProfile.findMany({
+    const paginationParams = parsePagination(searchParams, { defaultPageSize: 20, maxPageSize: 100 });
+
+    const candidatesRaw = await prisma.candidateProfile.findMany({
       where: {
         onboardingCompleted: true,
         baseSalaryExpectation:
@@ -212,7 +215,11 @@ export async function GET(request: Request) {
         },
       },
       orderBy: { updatedAt: "desc" },
+      skip: paginationParams.skip,
+      take: paginationParams.take,
     });
+    const candidatesPage = buildPageResult(candidatesRaw, paginationParams);
+    const candidates = candidatesPage.items;
 
     type CandidateItem = (typeof candidates)[number];
     const candidateIds = candidates.map((c: CandidateItem) => c.id);
@@ -254,6 +261,9 @@ export async function GET(request: Request) {
     }
 
     return NextResponse.json({
+      page: candidatesPage.page,
+      pageSize: candidatesPage.pageSize,
+      hasMore: candidatesPage.hasMore,
       candidates: candidates.map((candidate) => {
         const history = candidate.employmentHistory.map((e) => ({
           startMonth: e.startMonth,

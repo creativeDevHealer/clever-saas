@@ -43,7 +43,7 @@ export async function POST(request: Request, { params }: Params) {
   const { jobId, reason } = parsed.data;
 
   try {
-    const [candidate, job] = await Promise.all([
+    const [candidate, job, existing] = await Promise.all([
       prisma.candidateProfile.findUnique({
         where: { id: candidateId },
         include: { user: { select: { id: true } } },
@@ -51,6 +51,15 @@ export async function POST(request: Request, { params }: Params) {
       prisma.jobPosting.findFirst({
         where: { id: jobId, employerId: auth.user.employer.id },
         select: { id: true, title: true, employerId: true },
+      }),
+      prisma.employerCandidateJobRejection.findUnique({
+        where: {
+          employerId_candidateId_jobId: {
+            employerId: auth.user.employer.id,
+            candidateId,
+            jobId,
+          },
+        },
       }),
     ]);
 
@@ -60,16 +69,6 @@ export async function POST(request: Request, { params }: Params) {
     if (!job) {
       return NextResponse.json({ error: "Job not found" }, { status: 404 });
     }
-
-    const existing = await prisma.employerCandidateJobRejection.findUnique({
-      where: {
-        employerId_candidateId_jobId: {
-          employerId: auth.user.employer.id,
-          candidateId,
-          jobId,
-        },
-      },
-    });
     if (existing) {
       return NextResponse.json({ error: "Candidate is already rejected for this job" }, { status: 409 });
     }

@@ -299,6 +299,7 @@ model CandidateJobMatch {
   job           JobPosting        @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
   @@unique([candidateId, jobId])
+  @@index([jobId, scorePercent(sort: Desc)])
 }
 
 model CandidateJobFavorite {
@@ -397,6 +398,8 @@ model Message {
   createdAt       DateTime      @default(now())
   conversation    Conversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender          User          @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
 }
 
 model Notification {
@@ -408,6 +411,8 @@ model Notification {
   readAt      DateTime?
   createdAt   DateTime         @default(now())
   user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
 }
 
 model Report {

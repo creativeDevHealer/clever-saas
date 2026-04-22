@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
+import LoadMoreButton from "../../components/LoadMoreButton";
 import CandidateApplicationsGrid from "../components/CandidateApplicationsGrid";
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
 import CandidateFilterSelect from "../components/CandidateFilterSelect";
 import CandidateJobDetailsModal from "../components/CandidateJobDetailsModal";
+
+const PAGE_SIZE = 20;
 
 type ApplicationStatus = "new" | "contacted" | "interview" | "hired";
 
@@ -27,6 +30,9 @@ export default function CandidateJobsPage() {
   const t = useTranslations("candidateApplications");
   const locale = useLocale();
   const [applications, setApplications] = useState<JobApplication[]>([]);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [statusFilter, setStatusFilter] = useState<ApplicationStatus | "all">("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -40,16 +46,22 @@ export default function CandidateJobsPage() {
   const [selectedNoteApplicationId, setSelectedNoteApplicationId] = useState<string | null>(null);
   const [jobDetailsJobId, setJobDetailsJobId] = useState<string | null>(null);
 
-  const fetchApplications = useCallback(async () => {
-    setLoading(true);
+  const fetchApplications = useCallback(async (pageNum: number, append: boolean) => {
+    if (append) {
+      setLoadingMore(true);
+    } else {
+      setLoading(true);
+    }
     setError("");
 
     try {
-      const response = await fetch("/api/candidate/applications", {
-        cache: "no-store",
-      });
+      const response = await fetch(
+        `/api/candidate/applications?page=${pageNum}&pageSize=${PAGE_SIZE}`,
+        { cache: "no-store" },
+      );
       const payload = (await response.json()) as {
         error?: string;
+        hasMore?: boolean;
         applications?: Array<{
           id: string;
           fitPercent: number;
@@ -83,30 +95,37 @@ export default function CandidateJobsPage() {
         dateStyle: "short",
       });
 
-      setApplications(
-        payload.applications.map((application) => ({
-          id: application.id,
-          jobId: application.job.id,
-          title: application.job.title,
-          company: application.employer.name,
-          employerAnonymous: Boolean(application.employer.employerAnonymous),
-          matchPercent: application.fitPercent,
-          status: application.stage.toLowerCase() as ApplicationStatus,
-          updatedAt: formatter.format(new Date(application.updatedAt)),
-          bookmarked: application.bookmarked,
-          note: application.note,
-        })),
-      );
+      const mapped = payload.applications.map((application) => ({
+        id: application.id,
+        jobId: application.job.id,
+        title: application.job.title,
+        company: application.employer.name,
+        employerAnonymous: Boolean(application.employer.employerAnonymous),
+        matchPercent: application.fitPercent,
+        status: application.stage.toLowerCase() as ApplicationStatus,
+        updatedAt: formatter.format(new Date(application.updatedAt)),
+        bookmarked: application.bookmarked,
+        note: application.note,
+      }));
+
+      setApplications((prev) => (append ? [...prev, ...mapped] : mapped));
+      setHasMore(Boolean(payload.hasMore));
+      setPage(pageNum);
     } catch {
       setError(t("errorNetwork"));
     } finally {
       setLoading(false);
+      setLoadingMore(false);
     }
   }, [locale, t]);
 
   useEffect(() => {
-    void fetchApplications();
+    void fetchApplications(1, false);
   }, [fetchApplications]);
+
+  const handleLoadMore = useCallback(() => {
+    void fetchApplications(page + 1, true);
+  }, [fetchApplications, page]);
 
   const statusFilterOptions = useMemo(
     () => [
@@ -293,6 +312,12 @@ export default function CandidateJobsPage() {
           onViewJobDetails={(jobId) => setJobDetailsJobId(jobId)}
           withdrawingId={withdrawingId}
           bookmarkingId={bookmarkingId}
+        />
+
+        <LoadMoreButton
+          onClick={handleLoadMore}
+          loading={loadingMore}
+          hasMore={hasMore}
         />
 
         <CandidateJobDetailsModal

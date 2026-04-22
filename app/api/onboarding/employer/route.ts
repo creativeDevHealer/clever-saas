@@ -5,6 +5,7 @@ import { parseBody, serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, jsonError, logApiError } from "@/lib/api-logger";
 import {
   forbiddenResponse,
+  invalidateSessionCache,
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
@@ -27,9 +28,18 @@ export async function GET(request: Request) {
     return jsonError(context, 404, "Employer profile not found");
   }
 
+  const employer = await prisma.employerProfile.findUnique({
+    where: { id: auth.user.employer.id },
+    include: { subscription: true },
+  });
+
+  if (!employer) {
+    return jsonError(context, 404, "Employer profile not found");
+  }
+
   return NextResponse.json({
-    employer: auth.user.employer,
-    subscription: auth.user.employer.subscription,
+    employer,
+    subscription: employer.subscription,
   });
 }
 
@@ -80,6 +90,8 @@ export async function PATCH(request: Request) {
         },
       });
     }
+
+    invalidateSessionCache(auth.user.id);
 
     return NextResponse.json({
       employer,

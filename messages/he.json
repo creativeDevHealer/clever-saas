@@ -105,7 +105,9 @@
     "profileIncompleteToast": "עדיין לא השלמת את 10 קריטריוני החובה. נא להשלים את הפרופיל.",
     "newJobPublished": "פורסמה משרה חדשה. נא לבדוק את תיבת הדואר ולרענן את הדף.",
     "promptReportWhy": "מדוע אתה מדווח על משרה זו?",
-    "promptReportDetails": "פרטים נוספים (אופציונלי)"
+    "promptReportDetails": "פרטים נוספים (אופציונלי)",
+    "loadMore": "טען עוד",
+    "loadingMore": "טוען..."
   },
   "matchingCriteria": {
     "employmentType": {

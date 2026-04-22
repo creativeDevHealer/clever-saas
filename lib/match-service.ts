@@ -28,27 +28,21 @@ export async function recalculateCandidateMatches(
     where: { status: JobStatus.LIVE },
   });
 
-  if (!liveJobs.length) return;
-
-  for (const job of liveJobs) {
-    const scorePercent = calculateMatchPercent({ candidate, job });
-    await prisma.candidateJobMatch.upsert({
-      where: {
-        candidateId_jobId: {
-          candidateId,
-          jobId: job.id,
-        },
-      },
-      update: {
-        scorePercent,
-      },
-      create: {
-        candidateId,
-        jobId: job.id,
-        scorePercent,
-      },
-    });
+  if (!liveJobs.length) {
+    await prisma.candidateJobMatch.deleteMany({ where: { candidateId } });
+    return;
   }
+
+  const rows = liveJobs.map((job) => ({
+    candidateId,
+    jobId: job.id,
+    scorePercent: calculateMatchPercent({ candidate, job }),
+  }));
+
+  await prisma.$transaction([
+    prisma.candidateJobMatch.deleteMany({ where: { candidateId } }),
+    prisma.candidateJobMatch.createMany({ data: rows }),
+  ]);
 }
 
 export async function recalculateJobMatches(
@@ -64,13 +58,15 @@ export async function recalculateJobMatches(
     where: { onboardingCompleted: true },
   });
 
+  if (!candidates.length) {
+    await prisma.candidateJobMatch.deleteMany({ where: { jobId } });
+    return;
+  }
+
   const candidateIds = candidates.map((c) => c.id);
-  const allHistory =
-    candidateIds.length > 0
-      ? await prisma.employmentHistory.findMany({
-          where: { candidateId: { in: candidateIds } },
-        })
-      : [];
+  const allHistory = await prisma.employmentHistory.findMany({
+    where: { candidateId: { in: candidateIds } },
+  });
   const historyByCandidate = new Map<string, typeof allHistory>();
   for (const h of allHistory) {
     const list = historyByCandidate.get(h.candidateId) ?? [];
@@ -78,31 +74,22 @@ export async function recalculateJobMatches(
     historyByCandidate.set(h.candidateId, list);
   }
 
+  const rows: { candidateId: string; jobId: string; scorePercent: number }[] = [];
   for (const row of candidates) {
     const history = historyByCandidate.get(row.id) ?? [];
     const experienceBracket = computeExperienceBracket(history);
     const customerTypes = computeCustomerTypes(history);
     const candidate = { ...row, experienceBracket, customerTypes };
-    if (!isCandidateMatchingEligible(candidate)) {
-      continue;
-    }
-    const scorePercent = calculateMatchPercent({ candidate, job });
-    await prisma.candidateJobMatch.upsert({
-      where: {
-        candidateId_jobId: {
-          candidateId: candidate.id,
-          jobId: job.id,
-        },
-      },
-      update: {
-        scorePercent,
-      },
-      create: {
-        candidateId: candidate.id,
-        jobId: job.id,
-        scorePercent,
-      },
+    if (!isCandidateMatchingEligible(candidate)) continue;
+    rows.push({
+      candidateId: candidate.id,
+      jobId: job.id,
+      scorePercent: calculateMatchPercent({ candidate, job }),
     });
   }
-}
 
+  await prisma.$transaction([
+    prisma.candidateJobMatch.deleteMany({ where: { jobId } }),
+    ...(rows.length ? [prisma.candidateJobMatch.createMany({ data: rows })] : []),
+  ]);
+}

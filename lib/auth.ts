@@ -1,17 +1,105 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { jwtVerify, SignJWT } from "jose";
+import type { SubscriptionType } from "@prisma/client";
 import type { UserRole } from "./user-role";
 
 import { prisma } from "./prisma";
 
 const COOKIE_NAME = "clever_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
+const SESSION_CACHE_TTL_MS = 30_000;
 
 type SessionPayload = {
   uid: string;
   role: UserRole | null;
 };
+
+export type SessionUser = {
+  id: string;
+  email: string;
+  role: UserRole | null;
+  fullName: string;
+  phone: string | null;
+  candidate: {
+    id: string;
+    onboardingCompleted: boolean;
+    onboardingStep: number;
+  } | null;
+  employer: {
+    id: string;
+    onboardingCompleted: boolean;
+    subscription: {
+      active: boolean;
+      planType: SubscriptionType;
+    } | null;
+  } | null;
+};
+
+type CacheEntry = {
+  expiresAt: number;
+  promise: Promise<SessionUser | null>;
+};
+
+// Persist across HMR reloads in dev to avoid cache thrash on file edits.
+const globalForCache = globalThis as unknown as { __cleverSessionCache?: Map<string, CacheEntry> };
+const sessionCache: Map<string, CacheEntry> =
+  globalForCache.__cleverSessionCache ?? new Map<string, CacheEntry>();
+if (process.env.NODE_ENV !== "production") {
+  globalForCache.__cleverSessionCache = sessionCache;
+}
+
+function fetchSessionUser(uid: string): Promise<SessionUser | null> {
+  const now = Date.now();
+  const cached = sessionCache.get(uid);
+  if (cached && cached.expiresAt > now) {
+    return cached.promise;
+  }
+
+  const promise = prisma.user
+    .findUnique({
+      where: { id: uid },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        fullName: true,
+        phone: true,
+        candidate: {
+          select: {
+            id: true,
+            onboardingCompleted: true,
+            onboardingStep: true,
+          },
+        },
+        employer: {
+          select: {
+            id: true,
+            onboardingCompleted: true,
+            subscription: {
+              select: {
+                active: true,
+                planType: true,
+              },
+            },
+          },
+        },
+      },
+    })
+    .then((u) => (u as SessionUser | null))
+    .catch((err) => {
+      // Don't cache failures.
+      sessionCache.delete(uid);
+      throw err;
+    });
+
+  sessionCache.set(uid, { expiresAt: now + SESSION_CACHE_TTL_MS, promise });
+  return promise;
+}
+
+export function invalidateSessionCache(uid: string): void {
+  sessionCache.delete(uid);
+}
 
 function getSecret() {
   const value = process.env.AUTH_SECRET;
@@ -84,18 +172,7 @@ export async function requireSession(allowedRoles?: UserRole[]) {
     }
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.uid },
-    include: {
-      candidate: true,
-      employer: {
-        include: {
-          subscription: true,
-        },
-      },
-    },
-  });
-
+  const user = await fetchSessionUser(session.uid);
   if (!user) {
     return { error: "UNAUTHORIZED" as const };
   }

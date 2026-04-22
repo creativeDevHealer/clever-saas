@@ -5,6 +5,7 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
@@ -19,6 +20,18 @@ export async function GET() {
 
   const { user } = auth;
 
+  const [candidate, employer] = await Promise.all([
+    user.candidate
+      ? prisma.candidateProfile.findUnique({ where: { id: user.candidate.id } })
+      : Promise.resolve(null),
+    user.employer
+      ? prisma.employerProfile.findUnique({
+        where: { id: user.employer.id },
+        include: { subscription: true },
+      })
+      : Promise.resolve(null),
+  ]);
+
   return NextResponse.json({
     user: {
       id: user.id,
@@ -27,7 +40,7 @@ export async function GET() {
       email: user.email,
       phone: user.phone,
     },
-    candidate: user.candidate,
-    employer: user.employer,
+    candidate,
+    employer,
   });
 }

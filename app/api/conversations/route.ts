@@ -10,9 +10,10 @@ import {
 } from "@/lib/auth";
 import { buildEmployerMaskedIdentity, redactEmailForEmployer } from "@/lib/employer-candidate-privacy";
 import {
-  countUnreadMessagesForCandidate,
-  countUnreadMessagesForEmployer,
+  getUnreadCountsByConversationForCandidate,
+  getUnreadCountsByConversationForEmployer,
 } from "@/lib/messaging-read-state";
+import { buildPageResult, parsePagination } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
 import { createConversationSchema } from "@/lib/validators";
 
@@ -31,11 +32,16 @@ export async function GET(request: Request) {
   }
 
   try {
-    const conversations = await prisma.conversation.findMany({
+    const candidateId = auth.user.candidate?.id;
+    const employerId = auth.user.role === UserRole.EMPLOYER ? auth.user.employer?.id : undefined;
+    const { searchParams } = new URL(request.url);
+    const params = parsePagination(searchParams, { defaultPageSize: 20, maxPageSize: 100 });
+
+    const conversationsPromise = prisma.conversation.findMany({
       where:
         auth.user.role === UserRole.EMPLOYER
           ? { employerId: auth.user.employer?.id }
-          : { candidateId: auth.user.candidate?.id },
+          : { candidateId },
       include: {
         candidate: {
           include: {
@@ -58,9 +64,21 @@ export async function GET(request: Request) {
         },
       },
       orderBy: { updatedAt: "desc" },
+      skip: params.skip,
+      take: params.take,
     });
 
-    const employerId = auth.user.role === UserRole.EMPLOYER ? auth.user.employer?.id : undefined;
+    const unreadMapPromise: Promise<Map<string, number>> =
+      auth.user.role === UserRole.CANDIDATE && candidateId
+        ? getUnreadCountsByConversationForCandidate(candidateId)
+        : employerId
+          ? getUnreadCountsByConversationForEmployer(employerId)
+          : Promise.resolve(new Map());
+
+    const conversationsRaw = await conversationsPromise;
+    const conversationsPage = buildPageResult(conversationsRaw, params);
+    const conversations = conversationsPage.items;
+
     const applicationPairs =
       employerId != null
         ? conversations.filter((c) => c.jobId != null).map((c) => ({
@@ -68,9 +86,9 @@ export async function GET(request: Request) {
           jobId: c.jobId as string,
         }))
         : [];
-    const applicationHits =
+    const applicationHitsPromise =
       employerId != null && applicationPairs.length > 0
-        ? await prisma.application.findMany({
+        ? prisma.application.findMany({
           where: {
             employerId,
             OR: applicationPairs.map((p) => ({
@@ -80,34 +98,23 @@ export async function GET(request: Request) {
           },
           select: { candidateId: true, jobId: true },
         })
-        : [];
+        : Promise.resolve([]);
+
+    const [applicationHits, unreadMap] = await Promise.all([
+      applicationHitsPromise,
+      unreadMapPromise,
+    ]);
+
     const revealedApplicationKeys = new Set(
       applicationHits.map((a) => `${a.candidateId}:${a.jobId}`),
     );
 
-    const withUnread = await Promise.all(
-      conversations.map(async (conversation) => {
-        const row = conversation as unknown as {
-          id: string;
-          candidateLastReadAt: Date | null;
-          employerLastReadAt: Date | null;
-        };
-        const unreadCount =
-          auth.user.role === UserRole.CANDIDATE
-            ? await countUnreadMessagesForCandidate({
-                id: row.id,
-                candidateLastReadAt: row.candidateLastReadAt,
-              })
-            : await countUnreadMessagesForEmployer({
-                id: row.id,
-                employerLastReadAt: row.employerLastReadAt,
-              });
-        return { conversation, unreadCount };
-      }),
-    );
-
     return NextResponse.json({
-      conversations: withUnread.map(({ conversation, unreadCount }) => {
+      page: conversationsPage.page,
+      pageSize: conversationsPage.pageSize,
+      hasMore: conversationsPage.hasMore,
+      conversations: conversations.map((conversation) => {
+        const unreadCount = unreadMap.get(conversation.id) ?? 0;
         const identityHidden =
           auth.user.role === UserRole.CANDIDATE &&
           (conversation.job?.adVisibility === "Anonymous" ||

@@ -18,8 +18,11 @@ import {
   REQUIRED_EXPERIENCE_OPTIONS,
   SALES_INTERACTION_FORMAT_OPTIONS,
 } from "@/lib/matching-criteria";
+import LoadMoreButton from "../../components/LoadMoreButton";
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
 import CandidateMessagesToolbar from "../components/CandidateMessagesToolbar";
+
+const CONVERSATIONS_PAGE_SIZE = 20;
 
 const EmojiPicker = dynamic(
   () => import("emoji-picker-react").then((mod) => mod.default),
@@ -268,6 +271,9 @@ export default function CandidateMessagesPage() {
 
   const locale = useLocale();
   const [threads, setThreads] = useState<CandidateThread[]>([]);
+  const [conversationsPage, setConversationsPage] = useState(1);
+  const [conversationsHasMore, setConversationsHasMore] = useState(false);
+  const [loadingMoreConversations, setLoadingMoreConversations] = useState(false);
   const [selectedId, setSelectedId] = useState("");
   const [messages, setMessages] = useState<CandidateMessage[]>([]);
   const [threadsLoading, setThreadsLoading] = useState(true);
@@ -324,16 +330,26 @@ export default function CandidateMessagesPage() {
     })();
   }, []);
 
-  const fetchConversations = useCallback(async (opts?: { quiet?: boolean }) => {
-    if (!opts?.quiet) {
+  const fetchConversations = useCallback(async (
+    pageNum: number,
+    append: boolean,
+    opts?: { quiet?: boolean },
+  ) => {
+    if (append) {
+      setLoadingMoreConversations(true);
+    } else if (!opts?.quiet) {
       setThreadsLoading(true);
     }
     setError("");
 
     try {
-      const response = await fetch("/api/conversations", { cache: "no-store" });
+      const response = await fetch(
+        `/api/conversations?page=${pageNum}&pageSize=${CONVERSATIONS_PAGE_SIZE}`,
+        { cache: "no-store" },
+      );
       const payload = (await response.json()) as {
         error?: string;
+        hasMore?: boolean;
         conversations?: Array<{
           id: string;
           employer: {
@@ -387,32 +403,42 @@ export default function CandidateMessagesPage() {
         };
       });
 
-      setThreads(mapped);
+      setThreads((prev) => (append ? [...prev, ...mapped] : mapped));
+      setConversationsHasMore(Boolean(payload.hasMore));
+      setConversationsPage(pageNum);
 
-      // Check URL for conversation ID on initial load
-      const conversationIdFromUrl = new URLSearchParams(window.location.search).get("conversation");
-      if (conversationIdFromUrl && mapped.some((thread) => thread.id === conversationIdFromUrl)) {
-        setSelectedId(conversationIdFromUrl);
-      } else {
-        const firstId = mapped[0]?.id ?? "";
-        if (firstId && !conversationIdFromUrl) {
-          router.replace(`/dashboard/candidate/messages?conversation=${firstId}`, { scroll: false });
+      if (!append) {
+        // Check URL for conversation ID on initial load
+        const conversationIdFromUrl = new URLSearchParams(window.location.search).get("conversation");
+        if (conversationIdFromUrl && mapped.some((thread) => thread.id === conversationIdFromUrl)) {
+          setSelectedId(conversationIdFromUrl);
+        } else {
+          const firstId = mapped[0]?.id ?? "";
+          if (firstId && !conversationIdFromUrl) {
+            router.replace(`/dashboard/candidate/messages?conversation=${firstId}`, { scroll: false });
+          }
+          if (firstId) {
+            setSelectedId(firstId);
+          }
         }
-        if (firstId) {
-          setSelectedId(firstId);
+        if (mapped.length === 0) {
+          setMessages([]);
         }
-      }
-      if (mapped.length === 0) {
-        setMessages([]);
       }
     } catch {
       setError(t("errorNetworkConversations"));
     } finally {
-      if (!opts?.quiet) {
+      if (append) {
+        setLoadingMoreConversations(false);
+      } else if (!opts?.quiet) {
         setThreadsLoading(false);
       }
     }
-  }, [locale, t]);
+  }, [locale, router, t]);
+
+  const handleLoadMoreConversations = useCallback(() => {
+    void fetchConversations(conversationsPage + 1, true);
+  }, [fetchConversations, conversationsPage]);
 
   const loadMessages = useCallback(async (conversationId: string, showLoading = true) => {
     if (!conversationId) {
@@ -488,7 +514,7 @@ export default function CandidateMessagesPage() {
   }, [locale, t]);
 
   useEffect(() => {
-    void fetchConversations();
+    void fetchConversations(1, false);
   }, [fetchConversations]);
 
   useEffect(() => {
@@ -505,7 +531,7 @@ export default function CandidateMessagesPage() {
           filter: `candidateId=eq.${candidateId}`,
         },
         () => {
-          void fetchConversations({ quiet: true });
+          void fetchConversations(1, false, { quiet: true });
         },
       )
       .subscribe();
@@ -791,7 +817,8 @@ export default function CandidateMessagesPage() {
                     ))}
                   </>
                 ) : (
-                  visibleThreads.map((thread) => (
+                  <>
+                  {visibleThreads.map((thread) => (
                     <button
                       key={thread.id}
                       type="button"
@@ -827,7 +854,15 @@ export default function CandidateMessagesPage() {
                         )}
                       </div>
                     </button>
-                  ))
+                  ))}
+                  {!search.trim() ? (
+                    <LoadMoreButton
+                      onClick={handleLoadMoreConversations}
+                      loading={loadingMoreConversations}
+                      hasMore={conversationsHasMore}
+                    />
+                  ) : null}
+                  </>
                 )}
               </div>
             </aside>

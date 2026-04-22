@@ -5,6 +5,7 @@ import { parseBody, serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, jsonError, logApiError } from "@/lib/api-logger";
 import {
   forbiddenResponse,
+  invalidateSessionCache,
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
@@ -35,16 +36,43 @@ export async function GET(request: Request) {
   }
 
   try {
-    const user = await prisma.user.findUnique({
-      where: { id: auth.user.id },
-      select: {
-        firstName: true,
-        lastName: true,
-        fullName: true,
-        phone: true,
-        email: true,
-      },
-    } as any);
+    const [user, candidate, entries, assessmentRow] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: auth.user.id },
+        select: {
+          firstName: true,
+          lastName: true,
+          fullName: true,
+          phone: true,
+          email: true,
+        },
+      } as any),
+      prisma.candidateProfile.findUnique({
+        where: { id: auth.user.candidate.id },
+      }),
+      prisma.employmentHistory.findMany({
+        where: { candidateId: auth.user.candidate.id },
+      }),
+      prisma.candidateAssessment.findUnique({
+        where: { candidateId: auth.user.candidate.id },
+        select: {
+          confidenceScore: true,
+          objectionHandlingScore: true,
+          proactivityScore: true,
+          resilienceScore: true,
+          communicationScore: true,
+          processDisciplineScore: true,
+          learningAgilityScore: true,
+          empathyScore: true,
+          assertivenessScore: true,
+          status: true,
+        },
+      }),
+    ]);
+
+    if (!candidate) {
+      return jsonError(context, 404, "Candidate profile not found");
+    }
 
     const parseNameFromFullName = (fullName: string) => {
       const parts = fullName.trim().split(/\s+/);
@@ -65,10 +93,6 @@ export async function GET(request: Request) {
         ? { firstName: userFirstName ?? "", lastName: userLastName ?? "" }
         : parseNameFromFullName(userFullName);
 
-    const candidate = auth.user.candidate;
-    const entries = await prisma.employmentHistory.findMany({
-      where: { candidateId: candidate.id },
-    });
     const history = entries.map((e) => ({
       startMonth: e.startMonth,
       startYear: e.startYear,
@@ -79,22 +103,6 @@ export async function GET(request: Request) {
     }));
     const experienceBracket = computeExperienceBracket(history);
     const customerTypes = computeCustomerTypes(history);
-
-    const assessmentRow = await prisma.candidateAssessment.findUnique({
-      where: { candidateId: candidate.id },
-      select: {
-        confidenceScore: true,
-        objectionHandlingScore: true,
-        proactivityScore: true,
-        resilienceScore: true,
-        communicationScore: true,
-        processDisciplineScore: true,
-        learningAgilityScore: true,
-        empathyScore: true,
-        assertivenessScore: true,
-        status: true,
-      },
-    });
 
     const assessmentScores: ProfessionalSalesModelScores | null =
       assessmentRow && (assessmentRow.status === "PASSED" || assessmentRow.status === "FAILED")
@@ -211,8 +219,9 @@ export async function PATCH(request: Request) {
     const [, updated] = await Promise.all(updatePromises);
 
     await recalculateCandidateMatches(prisma, auth.user.candidate.id);
+    invalidateSessionCache(auth.user.id);
 
-    return NextResponse.json({ candidate: updated as typeof auth.user.candidate });
+    return NextResponse.json({ candidate: updated });
   } catch (error) {
     logApiError(context, error);
     return serverErrorResponse();

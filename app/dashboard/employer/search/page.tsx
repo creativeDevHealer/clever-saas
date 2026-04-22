@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 
+import LoadMoreButton from "../../components/LoadMoreButton";
 import EmployerDashboardShell from "../components/EmployerDashboardShell";
 import EmployerSearchResults, {
   type SearchCandidateCard,
@@ -11,6 +12,8 @@ import EmployerSearchResults, {
 import EmployerMessageComposerModal from "../components/EmployerMessageComposerModal";
 import EmployerSearchToolbar from "../components/EmployerSearchToolbar";
 import { parseMultiSelect } from "@/lib/matching-criteria";
+
+const PAGE_SIZE = 20;
 import { type EmployerAgentFilter, type EmployerAgentType } from "../components/ads-types";
 
 function mapAgentType(value: string | null | undefined): EmployerAgentType {
@@ -66,6 +69,9 @@ export default function EmployerSearchPage() {
   const [maxSalary, setMaxSalary] = useState("");
   const [shortlistedOnly, setShortlistedOnly] = useState(false);
   const [candidates, setCandidates] = useState<SearchCandidateCard[]>([]);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -73,8 +79,12 @@ export default function EmployerSearchPage() {
   const [composerOpen, setComposerOpen] = useState(false);
   const [composerCandidateId, setComposerCandidateId] = useState<string | null>(null);
 
-  const fetchCandidates = useCallback(async () => {
-    setLoading(true);
+  const fetchCandidates = useCallback(async (pageNum: number, append: boolean) => {
+    if (append) {
+      setLoadingMore(true);
+    } else {
+      setLoading(true);
+    }
     setError("");
 
     try {
@@ -115,12 +125,15 @@ export default function EmployerSearchPage() {
       if (shortlistedOnly) {
         params.set("shortlisted", "1");
       }
+      params.set("page", String(pageNum));
+      params.set("pageSize", String(PAGE_SIZE));
 
       const response = await fetch(`/api/candidates/search?${params.toString()}`, {
         cache: "no-store",
       });
       const payload = (await response.json()) as {
         error?: string;
+        hasMore?: boolean;
         candidates?: Array<{
           id: string;
           fullName: string;
@@ -148,32 +161,35 @@ export default function EmployerSearchPage() {
 
       if (!response.ok || !payload.candidates) {
         setError(payload.error ?? tCand("searchErrorLoad"));
-        setCandidates([]);
+        if (!append) setCandidates([]);
         return;
       }
 
-      setCandidates(
-        payload.candidates.map((candidate) => ({
-          id: candidate.id,
-          fullName: candidate.fullName,
-          headline: candidate.agentType || tCand("searchHeadlineFallback"),
-          bio: candidate.about || tCand("searchBioFallback"),
-          salaryExpectation:
-            candidate.totalSalaryExpectation ?? candidate.baseSalaryExpectation ?? 0,
-          experienceBracket: candidate.experienceBracket ?? "no_experience",
-          customerTypes: parseMultiSelect(candidate.customerTypes ?? "none_unknown"),
-          availability: candidate.availability ?? null,
-          agentType: mapAgentType(candidate.agentType),
-          fitPercent: deriveFitPercent(candidate.assessment),
-          shortlisted: Boolean(candidate.shortlisted),
-          hasConversation: Boolean((candidate as any).hasConversation),
-        })),
-      );
+      const mapped = payload.candidates.map((candidate) => ({
+        id: candidate.id,
+        fullName: candidate.fullName,
+        headline: candidate.agentType || tCand("searchHeadlineFallback"),
+        bio: candidate.about || tCand("searchBioFallback"),
+        salaryExpectation:
+          candidate.totalSalaryExpectation ?? candidate.baseSalaryExpectation ?? 0,
+        experienceBracket: candidate.experienceBracket ?? "no_experience",
+        customerTypes: parseMultiSelect(candidate.customerTypes ?? "none_unknown"),
+        availability: candidate.availability ?? null,
+        agentType: mapAgentType(candidate.agentType),
+        fitPercent: deriveFitPercent(candidate.assessment),
+        shortlisted: Boolean(candidate.shortlisted),
+        hasConversation: Boolean((candidate as any).hasConversation),
+      }));
+
+      setCandidates((prev) => (append ? [...prev, ...mapped] : mapped));
+      setHasMore(Boolean(payload.hasMore));
+      setPage(pageNum);
     } catch {
       setError(tCand("searchErrorNetwork"));
-      setCandidates([]);
+      if (!append) setCandidates([]);
     } finally {
       setLoading(false);
+      setLoadingMore(false);
     }
   }, [
     agentFilter,
@@ -192,8 +208,12 @@ export default function EmployerSearchPage() {
   ]);
 
   useEffect(() => {
-    void fetchCandidates();
+    void fetchCandidates(1, false);
   }, [fetchCandidates]);
+
+  const handleLoadMore = useCallback(() => {
+    void fetchCandidates(page + 1, true);
+  }, [fetchCandidates, page]);
 
   const filteredCandidates = useMemo(() => candidates, [candidates]);
 
@@ -356,6 +376,13 @@ export default function EmployerSearchPage() {
           onReport={reportCandidate}
         />
       )}
+
+      <LoadMoreButton
+        onClick={handleLoadMore}
+        loading={loadingMore}
+        hasMore={hasMore}
+      />
+
 
       <EmployerMessageComposerModal
         open={composerOpen}

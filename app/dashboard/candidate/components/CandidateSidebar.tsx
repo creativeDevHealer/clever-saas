@@ -27,6 +27,9 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
 import { LanguageToggle } from "../../components/LanguageToggle";
+import LoadMoreButton from "../../components/LoadMoreButton";
+
+const NOTIFICATIONS_PAGE_SIZE = 20;
 
 type SidebarNotification = {
   id: string;
@@ -84,6 +87,9 @@ export default function CandidateSidebar() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifications, setNotifications] = useState<SidebarNotification[]>([]);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationsPage, setNotificationsPage] = useState(1);
+  const [notificationsHasMore, setNotificationsHasMore] = useState(false);
+  const [loadingMoreNotifications, setLoadingMoreNotifications] = useState(false);
   const [processingNotificationId, setProcessingNotificationId] = useState<string | null>(null);
   const [profileName, setProfileName] = useState("Candidate");
   const [profileEmail, setProfileEmail] = useState("candidate@clever.co");
@@ -119,7 +125,10 @@ export default function CandidateSidebar() {
         }
       }
 
-      const notificationsResponse = await fetch("/api/notifications", { cache: "no-store" });
+      const notificationsResponse = await fetch(
+        `/api/notifications?page=1&pageSize=${NOTIFICATIONS_PAGE_SIZE}`,
+        { cache: "no-store" },
+      );
       if (notificationsResponse.ok) {
         const payload = (await notificationsResponse.json()) as {
           notifications?: Array<{
@@ -130,10 +139,13 @@ export default function CandidateSidebar() {
             readAt: string | null;
             type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY" | "REJECTION";
           }>;
+          unreadCount?: number;
+          hasMore?: boolean;
         };
         const notificationsList = payload.notifications ?? [];
-        setUnreadNotifications(notificationsList.filter((item) => !item.readAt).length);
+        setUnreadNotifications(payload.unreadCount ?? notificationsList.filter((item) => !item.readAt).length);
         setNotifications(notificationsList);
+        setNotificationsHasMore(Boolean(payload.hasMore));
       }
     })();
   }, []);
@@ -268,12 +280,21 @@ export default function CandidateSidebar() {
     };
   }, [userId, tCommon]);
 
-  const loadNotifications = async () => {
-    setNotificationsLoading(true);
+  const loadNotifications = useCallback(async (pageNum: number, append: boolean) => {
+    if (append) {
+      setLoadingMoreNotifications(true);
+    } else {
+      setNotificationsLoading(true);
+    }
     try {
-      const response = await fetch("/api/notifications", { cache: "no-store" });
+      const response = await fetch(
+        `/api/notifications?page=${pageNum}&pageSize=${NOTIFICATIONS_PAGE_SIZE}`,
+        { cache: "no-store" },
+      );
       const payload = (await response.json()) as {
         notifications?: SidebarNotification[];
+        hasMore?: boolean;
+        unreadCount?: number;
       };
 
       if (response.status === 401) {
@@ -285,12 +306,23 @@ export default function CandidateSidebar() {
         return;
       }
 
-      setNotifications(payload.notifications);
-      setUnreadNotifications(payload.notifications.filter((item) => !item.readAt).length);
+      setNotifications((prev) =>
+        append ? [...prev, ...(payload.notifications ?? [])] : payload.notifications ?? [],
+      );
+      setNotificationsHasMore(Boolean(payload.hasMore));
+      setNotificationsPage(pageNum);
+      if (!append && typeof payload.unreadCount === "number") {
+        setUnreadNotifications(payload.unreadCount);
+      }
     } finally {
       setNotificationsLoading(false);
+      setLoadingMoreNotifications(false);
     }
-  };
+  }, []);
+
+  const handleLoadMoreNotifications = useCallback(() => {
+    void loadNotifications(notificationsPage + 1, true);
+  }, [loadNotifications, notificationsPage]);
 
   useEffect(() => {
     if (notificationsOpen) {
@@ -312,7 +344,7 @@ export default function CandidateSidebar() {
     setNotificationsOpen((prev) => {
       const next = !prev;
       if (next) {
-        void loadNotifications();
+        void loadNotifications(1, false);
       }
       return next;
     });
@@ -651,6 +683,15 @@ export default function CandidateSidebar() {
                       </div>
                     );
                   })}
+
+                {!notificationsLoading ? (
+                  <LoadMoreButton
+                    onClick={handleLoadMoreNotifications}
+                    loading={loadingMoreNotifications}
+                    hasMore={notificationsHasMore}
+                    className="flex justify-center py-3"
+                  />
+                ) : null}
               </div>
             </div>
           </aside>

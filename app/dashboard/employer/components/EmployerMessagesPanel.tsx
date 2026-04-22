@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { ArrowLeft, ChevronDown, ChevronRight, Search, Smile, User } from "lucide-react";
 
+import LoadMoreButton from "../../components/LoadMoreButton";
+
 const EmojiPicker = dynamic(
   () => import("emoji-picker-react").then((mod) => mod.default),
   { ssr: false },
@@ -74,6 +76,9 @@ type EmployerMessagesPanelProps = {
   threadsLoading?: boolean;
   messagesLoading?: boolean;
   scrollToBottomTrigger?: number;
+  threadsHasMore?: boolean;
+  loadingMoreThreads?: boolean;
+  onLoadMoreThreads?: () => void;
 };
 
 export default function EmployerMessagesPanel({
@@ -90,6 +95,9 @@ export default function EmployerMessagesPanel({
   threadsLoading = false,
   messagesLoading = false,
   scrollToBottomTrigger = 0,
+  threadsHasMore = false,
+  loadingMoreThreads = false,
+  onLoadMoreThreads,
 }: EmployerMessagesPanelProps) {
   const t = useTranslations("employerMessages");
   const locale = useLocale();
@@ -215,7 +223,8 @@ export default function EmployerMessagesPanel({
                 ))}
               </>
             ) : (
-              threads.map((thread) => (
+              <>
+              {threads.map((thread) => (
                 <button
                   key={thread.id}
                   type="button"
@@ -249,7 +258,16 @@ export default function EmployerMessagesPanel({
                     )}
                   </div>
                 </button>
-              ))
+              ))}
+              {!threadSearch.trim() && onLoadMoreThreads ? (
+                <LoadMoreButton
+                  onClick={onLoadMoreThreads}
+                  loading={loadingMoreThreads}
+                  hasMore={threadsHasMore}
+                  className="flex justify-center py-4"
+                />
+              ) : null}
+              </>
             )}
           </div>
         </aside>

@@ -30,83 +30,83 @@ export async function POST(request: Request) {
   try {
     const now = new Date();
 
-    const jobsToExpire = await prisma.jobPosting.findMany({
-      where: {
-        status: JobStatus.LIVE,
-        expiresAt: { lte: now },
+    const [jobsToExpire, subscriptionsToExpire] = await Promise.all([
+      prisma.jobPosting.findMany({
+        where: {
+          status: JobStatus.LIVE,
+          expiresAt: { lte: now },
+        },
+        select: {
+          id: true,
+          title: true,
+          employer: { select: { userId: true } },
+          applications: {
+            select: { candidateUserId: true },
+            distinct: ["candidateUserId"],
+          },
+        },
+        take: 500,
+      }),
+      prisma.employerSubscription.findMany({
+        where: {
+          active: true,
+          expiresAt: { lte: now },
+        },
+        select: {
+          employerId: true,
+          employer: { select: { userId: true } },
+        },
+        take: 500,
+      }),
+    ]);
+
+    const jobNotifications = jobsToExpire.flatMap((job) => [
+      {
+        userId: job.employer.userId,
+        type: NotificationType.EXPIRY,
+        title: "Job posting expired",
+        body: `"${job.title}" expired and is no longer live.`,
       },
-      select: {
-        id: true,
-        title: true,
-        employer: {
-          select: { userId: true },
-        },
-        applications: {
-          select: { candidateUserId: true },
-          distinct: ["candidateUserId"],
-        },
-      },
-      take: 500,
-    });
+      ...job.applications.map((application) => ({
+        userId: application.candidateUserId,
+        type: NotificationType.EXPIRY,
+        title: "Job posting expired",
+        body: `A job you applied to expired: "${job.title}".`,
+      })),
+    ]);
 
-    for (const job of jobsToExpire) {
-      await prisma.jobPosting.update({
-        where: { id: job.id },
-        data: {
-          status: JobStatus.EXPIRED,
-        },
-      });
+    const subscriptionNotifications = subscriptionsToExpire.map((subscription) => ({
+      userId: subscription.employer.userId,
+      type: NotificationType.EXPIRY,
+      title: "Subscription expired",
+      body: "Your posting subscription expired. Renew to publish new jobs.",
+    }));
 
-      const notifications = [
-        {
-          userId: job.employer.userId,
-          type: NotificationType.EXPIRY,
-          title: "Job posting expired",
-          body: `"${job.title}" expired and is no longer live.`,
-        },
-        ...job.applications.map((application) => ({
-          userId: application.candidateUserId,
-          type: NotificationType.EXPIRY,
-          title: "Job posting expired",
-          body: `A job you applied to expired: "${job.title}".`,
-        })),
-      ];
+    const jobIds = jobsToExpire.map((j) => j.id);
+    const subscriptionEmployerIds = subscriptionsToExpire.map((s) => s.employerId);
+    const allNotifications = [...jobNotifications, ...subscriptionNotifications];
 
-      await prisma.notification.createMany({ data: notifications });
-    }
-
-    const subscriptionsToExpire = await prisma.employerSubscription.findMany({
-      where: {
-        active: true,
-        expiresAt: { lte: now },
-      },
-      select: {
-        employerId: true,
-        employer: {
-          select: { userId: true },
-        },
-      },
-      take: 500,
-    });
-
-    for (const subscription of subscriptionsToExpire) {
-      await prisma.employerSubscription.update({
-        where: { employerId: subscription.employerId },
-        data: {
-          active: false,
-          tokensRemaining: 0,
-        },
-      });
-
-      await prisma.notification.create({
-        data: {
-          userId: subscription.employer.userId,
-          type: NotificationType.EXPIRY,
-          title: "Subscription expired",
-          body: "Your posting subscription expired. Renew to publish new jobs.",
-        },
-      });
-    }
+    await prisma.$transaction([
+      ...(jobIds.length
+        ? [
+          prisma.jobPosting.updateMany({
+            where: { id: { in: jobIds } },
+            data: { status: JobStatus.EXPIRED },
+          }),
+        ]
+        : []),
+      ...(subscriptionEmployerIds.length
+        ? [
+          prisma.employerSubscription.updateMany({
+            where: { employerId: { in: subscriptionEmployerIds } },
+            data: { active: false, tokensRemaining: 0 },
+          }),
+        ]
+        : []),
+      ...(allNotifications.length
+        ? [prisma.notification.createMany({ data: allNotifications })]
+        : []),
+    ]);
 
     logApiInfo(context, "lifecycle processed", {
       expiredJobs: jobsToExpire.length,

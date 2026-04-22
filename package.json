@@ -17,7 +17,9 @@
   "dependencies": {
     "@prisma/client": "^6.16.3",
     "@supabase/supabase-js": "^2.98.0",
+    "@upstash/redis": "^1.34.9",
     "apexcharts": "^5.10.4",
+    "babel-plugin-react-compiler": "^0.0.0-experimental-a1856f3-20260421",
     "bcryptjs": "^3.0.3",
     "date-fns": "^4.1.0",
     "emoji-picker-react": "^4.18.0",

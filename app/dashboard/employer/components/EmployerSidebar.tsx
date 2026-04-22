@@ -27,6 +27,9 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
 import { LanguageToggle } from "../../components/LanguageToggle";
+import LoadMoreButton from "../../components/LoadMoreButton";
+
+const NOTIFICATIONS_PAGE_SIZE = 20;
 
 type SidebarNotification = {
   id: string;
@@ -98,6 +101,10 @@ export default function EmployerSidebar() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifications, setNotifications] = useState<SidebarNotification[]>([]);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationsPage, setNotificationsPage] = useState(1);
+  const [notificationsHasMore, setNotificationsHasMore] = useState(false);
+  const [loadingMoreNotifications, setLoadingMoreNotifications] = useState(false);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [processingNotificationId, setProcessingNotificationId] = useState<string | null>(null);
   const [profileName, setProfileName] = useState("Employer");
   const [profileEmail, setProfileEmail] = useState("employer@clever.co");
@@ -219,13 +226,13 @@ export default function EmployerSidebar() {
 
   useEffect(() => {
     if (userId) {
-      void loadNotifications();
+      void loadNotifications(1, false);
     }
   }, [userId]);
 
   useEffect(() => {
     if (notificationsOpen && userId) {
-      void loadNotifications();
+      void loadNotifications(1, false);
     }
   }, [notificationsOpen, userId]);
 
@@ -302,12 +309,21 @@ export default function EmployerSidebar() {
 
   const profileInitials = useMemo(() => getInitials(profileName), [profileName]);
 
-  const loadNotifications = async () => {
-    setNotificationsLoading(true);
+  const loadNotifications = useCallback(async (pageNum: number, append: boolean) => {
+    if (append) {
+      setLoadingMoreNotifications(true);
+    } else {
+      setNotificationsLoading(true);
+    }
     try {
-      const response = await fetch("/api/notifications", { cache: "no-store" });
+      const response = await fetch(
+        `/api/notifications?page=${pageNum}&pageSize=${NOTIFICATIONS_PAGE_SIZE}`,
+        { cache: "no-store" },
+      );
       const payload = (await response.json()) as {
         notifications?: SidebarNotification[];
+        hasMore?: boolean;
+        unreadCount?: number;
       };
 
       if (response.status === 401) {
@@ -319,11 +335,23 @@ export default function EmployerSidebar() {
         return;
       }
 
-      setNotifications(payload.notifications);
+      setNotifications((prev) =>
+        append ? [...prev, ...(payload.notifications ?? [])] : payload.notifications ?? [],
+      );
+      setNotificationsHasMore(Boolean(payload.hasMore));
+      setNotificationsPage(pageNum);
+      if (!append && typeof payload.unreadCount === "number") {
+        setUnreadNotifications(payload.unreadCount);
+      }
     } finally {
       setNotificationsLoading(false);
+      setLoadingMoreNotifications(false);
     }
-  };
+  }, []);
+
+  const handleLoadMoreNotifications = useCallback(() => {
+    void loadNotifications(notificationsPage + 1, true);
+  }, [loadNotifications, notificationsPage]);
 
   useEffect(() => {
     if (notificationsOpen) {
@@ -346,7 +374,7 @@ export default function EmployerSidebar() {
     setNotificationsOpen((prev) => {
       const next = !prev;
       if (next) {
-        void loadNotifications();
+        void loadNotifications(1, false);
       }
       return next;
     });
@@ -367,6 +395,7 @@ export default function EmployerSidebar() {
     setNotifications((prev) =>
       prev.map((item) => (item.id === id ? { ...item, readAt: new Date().toISOString() } : item)),
     );
+    setUnreadNotifications((prev) => Math.max(0, prev - 1));
   };
 
   const toggleNotificationRead = async (id: string, isRead: boolean) => {
@@ -384,6 +413,7 @@ export default function EmployerSidebar() {
         setNotifications((prev) =>
           prev.map((item) => (item.id === id ? { ...item, readAt: null } : item)),
         );
+        setUnreadNotifications((prev) => prev + 1);
       } else {
         await markNotificationRead(id);
       }
@@ -417,7 +447,7 @@ export default function EmployerSidebar() {
     router.refresh();
   };
 
-  const unreadNotifications = notifications.filter((item) => !item.readAt).length;
+  // unreadNotifications is populated from the API's unreadCount (state above).
 
   return (
     <>
@@ -703,6 +733,15 @@ export default function EmployerSidebar() {
                       </div>
                     );
                   })}
+
+                {!notificationsLoading ? (
+                  <LoadMoreButton
+                    onClick={handleLoadMoreNotifications}
+                    loading={loadingMoreNotifications}
+                    hasMore={notificationsHasMore}
+                    className="flex justify-center py-3"
+                  />
+                ) : null}
               </div>
             </div>
           </aside>
