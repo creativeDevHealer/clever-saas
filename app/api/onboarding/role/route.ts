@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
-import { createApiRequestContext, jsonError, logApiError } from "@/lib/api-logger";
-import { requireSession, setSessionCookie, unauthorizedResponse } from "@/lib/auth";
+import { createApiRequestContext, logApiError } from "@/lib/api-logger";
+import { invalidateSessionCache, requireSession, unauthorizedResponse } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -29,16 +29,11 @@ export async function POST(request: Request) {
   const { role } = parsed.data;
 
   if (user.role !== null && user.role === role) {
-    const response = NextResponse.json({ success: true });
-    await setSessionCookie(response, {
-      uid: user.id,
-      role: user.role,
-    });
-    return response;
+    return NextResponse.json({ success: true });
   }
 
   try {
-    const updatedUser = await prisma.user.update({
+    await prisma.user.update({
       where: { id: user.id },
       data: {
         role,
@@ -70,18 +65,10 @@ export async function POST(request: Request) {
             }
             : undefined,
       },
-      select: {
-        id: true,
-        role: true,
-      },
     });
 
-    const response = NextResponse.json({ success: true });
-    await setSessionCookie(response, {
-      uid: updatedUser.id,
-      role: updatedUser.role!,
-    });
-    return response;
+    if (user.authUserId) invalidateSessionCache(user.authUserId);
+    return NextResponse.json({ success: true });
   } catch (error) {
     logApiError(context, error);
     return serverErrorResponse();

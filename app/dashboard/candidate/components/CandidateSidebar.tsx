@@ -230,7 +230,7 @@ export default function CandidateSidebar() {
           table: "Notification",
           filter: `userId=eq.${userId}`,
         },
-        (payload) => {
+        (payload: any) => {
           if (!payload.new) {
             return;
           }

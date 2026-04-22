@@ -251,7 +251,7 @@ export default function EmployerSidebar() {
           table: "Notification",
           filter: `userId=eq.${userId}`,
         },
-        (payload) => {
+        (payload: any) => {
           if (!payload.new) {
             return;
           }

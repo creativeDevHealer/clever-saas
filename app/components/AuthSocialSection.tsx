@@ -1,6 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { Loader2 } from "lucide-react";
+
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 const GoogleIcon = () => (
   <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden="true">
@@ -25,29 +29,46 @@ const GoogleIcon = () => (
 
 type AuthSocialSectionProps = {
   title: string;
-  googleHref?: string;
 };
 
-export default function AuthSocialSection({
-  title,
-  googleHref,
-}: AuthSocialSectionProps) {
+export default function AuthSocialSection({ title }: AuthSocialSectionProps) {
   const t = useTranslations("authModal");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleGoogle = async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const redirectTo = `${window.location.origin}/api/auth/callback`;
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo },
+      });
+      if (oauthError) {
+        setError(oauthError.message);
+        setLoading(false);
+      }
+      // On success the browser is redirected to Google — nothing else to do.
+    } catch {
+      setError(t("errorNetwork"));
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="mt-8 flex flex-col gap-4">
-      <a
-        className="flex h-14 w-full items-center justify-center gap-3 rounded-full border border-slate-200 text-sm font-medium text-slate-700"
-        href={googleHref ?? "#"}
-        onClick={(event) => {
-          if (!googleHref) {
-            event.preventDefault();
-          }
-        }}
+      <button
+        type="button"
+        onClick={handleGoogle}
+        disabled={loading}
+        className="flex h-14 w-full items-center justify-center gap-3 rounded-full border border-slate-200 text-sm font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
       >
-        <GoogleIcon />
+        {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <GoogleIcon />}
         <span>{t("continueWithGoogle")}</span>
-      </a>
+      </button>
+      {error ? <p className="text-xs font-medium text-red-500 text-center">{error}</p> : null}
       <p className="text-center text-base font-semibold text-slate-700">{title}</p>
     </div>
   );

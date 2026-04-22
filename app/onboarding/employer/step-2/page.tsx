@@ -216,7 +216,40 @@ export default function EmployerOnboardingStepTwoPage() {
         setCompanyDescription(d.companyDescription ?? "");
         setLogoUrl(d.logoUrl ?? "");
       }
+      return;
     }
+    // Google OAuth signups have no local drafts — seed billing fields from
+    // the server-side user row.
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        if (!res.ok) return;
+        const payload = (await res.json()) as {
+          user?: {
+            firstName?: string | null;
+            lastName?: string | null;
+            fullName?: string | null;
+            email?: string | null;
+          };
+        };
+        if (cancelled || !payload.user) return;
+        const u = payload.user;
+        const first = u.firstName ?? "";
+        const last = u.lastName ?? "";
+        const contactName =
+          [first, last].filter(Boolean).join(" ").trim() || (u.fullName ?? "").trim();
+        mergeEmployerDraft({
+          billingEmail: u.email ?? "",
+          contactName,
+        });
+      } catch {
+        /* ignore — form just stays blank */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const closeCropModal = () => {

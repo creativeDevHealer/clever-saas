@@ -413,7 +413,7 @@ export default function CandidateDashboardPage() {
           table: "CandidateJobMatch",
           filter: `candidateId=eq.${candidateId}`,
         },
-        async (payload) => {
+        async (payload: any) => {
           if (!payload.new) {
             return;
           }
@@ -482,7 +482,7 @@ export default function CandidateDashboardPage() {
           table: "JobPosting",
           filter: "status=eq.LIVE",
         },
-        async (payload) => {
+        async (payload: any) => {
           if (!payload.new || !payload.old) {
             return;
           }

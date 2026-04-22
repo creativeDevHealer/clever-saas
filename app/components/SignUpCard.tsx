@@ -9,6 +9,7 @@ import * as Yup from "yup";
 
 import AuthSocialSection from "./AuthSocialSection";
 import { splitFullNameForSignup, writeSignupDraft } from "@/lib/onboarding-draft";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 type SignUpCardProps = {
   role: "CANDIDATE" | "EMPLOYER";
@@ -68,6 +69,8 @@ export default function SignUpCard({
     validationSchema,
     onSubmit: async (values, { setSubmitting, setFieldError }) => {
       try {
+        // 1. Create the DB User + Supabase auth user atomically via our
+        //    server route (uses admin.createUser).
         const response = await fetch("/api/auth/register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -87,6 +90,18 @@ export default function SignUpCard({
           return;
         }
 
+        // 2. Sign the newly-created user in so cookies are set before we
+        //    navigate. This is what produces the sb-*-auth-token cookie.
+        const supabase = createSupabaseBrowserClient();
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: values.email.trim().toLowerCase(),
+          password: values.password,
+        });
+        if (signInError) {
+          setFieldError("email", t("errorSignUpFailed"));
+          return;
+        }
+
         const { firstName, lastName } = splitFullNameForSignup(values.fullName.trim());
         writeSignupDraft({
           firstName,
@@ -96,6 +111,7 @@ export default function SignUpCard({
         });
 
         router.push(payload.nextRoute ?? fallbackRoute);
+        router.refresh();
       } catch {
         setFieldError("email", t("errorNetwork"));
       } finally {
@@ -133,7 +149,7 @@ export default function SignUpCard({
           </button>
         </div>
 
-        <AuthSocialSection title={t("orSignUpWith")} googleHref={`/api/auth/google/start?intent=signup&role=${role}`} />
+        <AuthSocialSection title={t("orSignUpWith")} />
 
         <form
           className="mt-10 flex flex-col gap-6"

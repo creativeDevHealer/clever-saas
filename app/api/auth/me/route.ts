@@ -20,7 +20,11 @@ export async function GET() {
 
   const { user } = auth;
 
-  const [candidate, employer] = await Promise.all([
+  const [userRow, candidate, employer] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: user.id },
+      select: { firstName: true, lastName: true },
+    }),
     user.candidate
       ? prisma.candidateProfile.findUnique({ where: { id: user.candidate.id } })
       : Promise.resolve(null),
@@ -37,6 +41,8 @@ export async function GET() {
       id: user.id,
       role: user.role,
       fullName: user.fullName,
+      firstName: userRow?.firstName ?? null,
+      lastName: userRow?.lastName ?? null,
       email: user.email,
       phone: user.phone,
     },

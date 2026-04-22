@@ -1,12 +1,10 @@
-import { UserRole } from "@prisma/client";
-import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 
 import { parseBody } from "@/lib/api";
 import { createApiRequestContext, jsonError, logApiError } from "@/lib/api-logger";
-import { setSessionCookie } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
+import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 import { registerSchema } from "@/lib/validators";
 
 export const runtime = "nodejs";
@@ -30,40 +28,66 @@ export async function POST(request: Request) {
   }
 
   const { fullName, email, phone, password, role } = parsed.data;
+  const normalizedEmail = email.toLowerCase();
 
   try {
     const existing = await prisma.user.findUnique({
-      where: { email: email.toLowerCase() },
+      where: { email: normalizedEmail },
       select: { id: true },
     });
     if (existing) {
       return jsonError(context, 409, "Email already in use");
     }
 
-    const passwordHash = await bcrypt.hash(password, 10);
-
-    const createdUser = await prisma.user.create({
-      data: {
-        fullName,
-        email: email.toLowerCase(),
-        phone: phone ?? null,
-        passwordHash,
-        role: null,
-      } as any,
-      select: {
-        id: true,
-        role: true,
-        fullName: true,
-        email: true,
-      },
+    // Create the Supabase auth user first so that we can link the DB row by
+    // authUserId. `email_confirm: true` skips email verification for a
+    // smoother signup flow; toggle in Supabase dashboard if you want
+    // confirmation instead.
+    const admin = getSupabaseAdminClient();
+    const { data: created, error: createError } = await admin.auth.admin.createUser({
+      email: normalizedEmail,
+      password,
+      email_confirm: true,
+      user_metadata: { fullName, phone: phone ?? null },
     });
 
-    const response = NextResponse.json({
-      user: createdUser,
-      nextRoute: getRoleOnboardingRoute(role),
-    });
-    await setSessionCookie(response, { uid: createdUser.id, role: null });
-    return response;
+    if (createError || !created.user) {
+      if (createError?.message?.toLowerCase().includes("already")) {
+        return jsonError(context, 409, "Email already in use");
+      }
+      logApiError(context, createError, { phase: "supabase-create-user" });
+      return jsonError(context, 500, "Failed to create account");
+    }
+
+    const authUserId = created.user.id;
+
+    try {
+      const createdUser = await prisma.user.create({
+        data: {
+          fullName,
+          email: normalizedEmail,
+          phone: phone ?? null,
+          authUserId,
+          role: null,
+        } as any,
+        select: {
+          id: true,
+          role: true,
+          fullName: true,
+          email: true,
+        },
+      });
+
+      return NextResponse.json({
+        user: createdUser,
+        nextRoute: getRoleOnboardingRoute(role),
+      });
+    } catch (dbError) {
+      // Roll back the Supabase auth user if our DB insert fails, otherwise
+      // the email is locked up in Supabase with no matching profile.
+      await admin.auth.admin.deleteUser(authUserId).catch(() => undefined);
+      throw dbError;
+    }
   } catch (error) {
     logApiError(context, error);
     return jsonError(context, 500, "Internal server error");

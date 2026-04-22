@@ -219,7 +219,7 @@ export async function PATCH(request: Request) {
     const [, updated] = await Promise.all(updatePromises);
 
     await recalculateCandidateMatches(prisma, auth.user.candidate.id);
-    invalidateSessionCache(auth.user.id);
+    if (auth.user.authUserId) invalidateSessionCache(auth.user.authUserId);
 
     return NextResponse.json({ candidate: updated });
   } catch (error) {

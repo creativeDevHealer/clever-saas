@@ -5,10 +5,11 @@ import { ChevronRight } from "lucide-react";
 import { useFormik } from "formik";
 import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import * as Yup from "yup";
 
 import AuthSocialSection from "./AuthSocialSection";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 type SignInCardProps = {
   onBack?: () => void;
@@ -23,6 +24,8 @@ type FormValues = {
 export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps) {
   const t = useTranslations("authModal");
   const router = useRouter();
+  const [resetSent, setResetSent] = useState<string | null>(null);
+  const [resetError, setResetError] = useState<string | null>(null);
 
   const validationSchema = useMemo(
     () =>
@@ -45,26 +48,31 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
     validationSchema,
     onSubmit: async (values, { setSubmitting, setFieldError }) => {
       try {
-        const response = await fetch("/api/auth/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: values.email.trim(),
-            password: values.password,
-          }),
+        const supabase = createSupabaseBrowserClient();
+        const { error } = await supabase.auth.signInWithPassword({
+          email: values.email.trim().toLowerCase(),
+          password: values.password,
         });
 
-        const payload = (await response.json()) as {
-          error?: string;
-          dashboardRoute?: string;
-        };
-
-        if (!response.ok) {
-          setFieldError("password", payload.error ?? t("errorSignInFailed"));
+        if (error) {
+          setFieldError("password", t("errorSignInFailed"));
           return;
         }
 
-        router.push(payload.dashboardRoute ?? "/dashboard/candidate");
+        // /api/auth/me resolves the post-auth landing based on role + onboarding.
+        const meResponse = await fetch("/api/auth/me", { cache: "no-store" });
+        const me = (await meResponse.json().catch(() => null)) as
+          | { user?: { role?: "CANDIDATE" | "EMPLOYER" | null } }
+          | null;
+        const role = me?.user?.role ?? null;
+        const dest =
+          role === "EMPLOYER"
+            ? "/dashboard/employer"
+            : role === "CANDIDATE"
+            ? "/dashboard/candidate"
+            : "/onboarding";
+        router.push(dest);
+        router.refresh();
       } catch {
         setFieldError("password", t("errorNetwork"));
       } finally {
@@ -72,6 +80,28 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
       }
     },
   });
+
+  const handleForgotPassword = async () => {
+    setResetError(null);
+    setResetSent(null);
+    const email = formik.values.email.trim().toLowerCase();
+    if (!email) {
+      setResetError(t("validationEmailRequired"));
+      return;
+    }
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const redirectTo = `${window.location.origin}/api/auth/callback?next=/update-password`;
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+      if (error) {
+        setResetError(error.message);
+        return;
+      }
+      setResetSent(email);
+    } catch {
+      setResetError(t("errorNetwork"));
+    }
+  };
 
   return (
     <section
@@ -101,7 +131,7 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
             {t("createOne")}
           </button>
         </div>
-        <AuthSocialSection title={t("orContinueWith")} googleHref="/api/auth/google/start?intent=signin" />
+        <AuthSocialSection title={t("orContinueWith")} />
         <form
           className="mt-10 flex flex-col gap-6"
           onSubmit={formik.handleSubmit}
@@ -147,6 +177,22 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
               </p>
             ) : null}
           </label>
+
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={handleForgotPassword}
+              className="text-xs font-medium text-[#2146f5] hover:underline cursor-pointer"
+            >
+              {t("forgotPassword")}
+            </button>
+            {resetSent ? (
+              <span className="text-xs text-emerald-600">{t("resetSent", { email: resetSent })}</span>
+            ) : null}
+          </div>
+          {resetError ? (
+            <p className="text-xs font-medium text-red-500 text-right">{resetError}</p>
+          ) : null}
 
           <button
             className="mt-2 h-14 min-w-full flex justify-center items-center rounded-full bg-[#2146f5] text-base font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"

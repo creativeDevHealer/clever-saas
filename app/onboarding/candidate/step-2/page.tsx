@@ -66,7 +66,52 @@ export default function CandidateOnboardingStepTwoPage() {
         phone: signup.phone,
         email: signup.email,
       });
+      return;
     }
+    // No local drafts — typical for Google OAuth signups. Prime from the
+    // server-side user row so the form isn't blank.
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        if (!res.ok) return;
+        const payload = (await res.json()) as {
+          user?: {
+            firstName?: string | null;
+            lastName?: string | null;
+            fullName?: string | null;
+            email?: string | null;
+            phone?: string | null;
+          };
+        };
+        if (cancelled || !payload.user) return;
+        const u = payload.user;
+        let first = u.firstName ?? "";
+        let last = u.lastName ?? "";
+        if (!first && !last && u.fullName) {
+          const parts = u.fullName.trim().split(/\s+/).filter(Boolean);
+          first = parts[0] ?? "";
+          last = parts.slice(1).join(" ");
+        }
+        const emailVal = u.email ?? "";
+        const phoneVal = u.phone ?? "";
+        setFirstName(first);
+        setLastName(last);
+        setEmail(emailVal);
+        setPhone(phoneVal);
+        mergeCandidateDraft({
+          firstName: first,
+          lastName: last,
+          email: emailVal,
+          phone: phoneVal,
+        });
+      } catch {
+        /* ignore — form just stays blank */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const closeCropModal = () => {

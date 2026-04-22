@@ -40,7 +40,16 @@
     "validationTermsRequired": "You must accept the privacy policy and platform terms",
     "errorSignInFailed": "Sign in failed. Please try again.",
     "errorNetwork": "Unexpected network error. Please try again.",
-    "errorSignUpFailed": "Sign up failed. Please try again."
+    "errorSignUpFailed": "Sign up failed. Please try again.",
+    "forgotPassword": "Forgot password?",
+    "resetSent": "Reset link sent to {email}",
+    "updatePasswordTitle": "Set a new password",
+    "updatePasswordSubtitle": "Enter a new password to finish signing in.",
+    "updatePasswordCta": "Update password",
+    "updatePasswordSuccess": "Password updated. Redirecting…",
+    "updatePasswordError": "Could not update password. Please try again.",
+    "newPasswordLabel": "New password",
+    "newPasswordPlaceholder": "At least 6 characters"
   },
   "candidateSidebar": {
     "portalTitle": "Candidate Portal",

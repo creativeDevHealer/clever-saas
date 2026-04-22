@@ -403,7 +403,7 @@ export default function EmployerDashboard() {
           table: "Application",
           filter: `employerId=eq.${employerId}`,
         },
-        (payload) => {
+        (payload: any) => {
           if (!payload.new) {
             return;
           }

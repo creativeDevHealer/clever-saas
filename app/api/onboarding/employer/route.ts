@@ -91,7 +91,7 @@ export async function PATCH(request: Request) {
       });
     }
 
-    invalidateSessionCache(auth.user.id);
+    if (auth.user.authUserId) invalidateSessionCache(auth.user.authUserId);
 
     return NextResponse.json({
       employer,
