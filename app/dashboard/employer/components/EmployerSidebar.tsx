@@ -27,6 +27,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
 import { LanguageToggle } from "../../components/LanguageToggle";
+import { useSession } from "../../components/SessionProvider";
 import LoadMoreButton from "../../components/LoadMoreButton";
 
 const NOTIFICATIONS_PAGE_SIZE = 20;
@@ -117,26 +118,19 @@ export default function EmployerSidebar() {
   const channelRef = useRef<RealtimeChannel | null>(null);
   const conversationUnreadChannelRef = useRef<RealtimeChannel | null>(null);
 
+  const session = useSession();
+
+  useEffect(() => {
+    if (!session) return;
+    setProfileName(session.user.fullName ?? "Employer");
+    setProfileEmail(session.user.email ?? "employer@clever.co");
+    if (session.user.id) setUserId(session.user.id);
+    const employer = session.employer as { id?: string } | null;
+    if (employer?.id) setEmployerId(employer.id);
+  }, [session]);
+
   useEffect(() => {
     void (async () => {
-      const meResponse = await fetch("/api/auth/me", { cache: "no-store" });
-      if (meResponse.ok) {
-        const mePayload = (await meResponse.json()) as {
-          user?: { id?: string; fullName?: string; email?: string };
-        };
-        if (mePayload.user) {
-          setProfileName(mePayload.user.fullName ?? "Employer");
-          setProfileEmail(mePayload.user.email ?? "employer@clever.co");
-          if (mePayload.user.id) {
-            setUserId(mePayload.user.id);
-          }
-        }
-        const employerPayload = mePayload as { employer?: { id?: string } | null };
-        if (employerPayload.employer?.id) {
-          setEmployerId(employerPayload.employer.id);
-        }
-      }
-
       const [jobsResponse, onboardingResponse] = await Promise.all([
         fetch("/api/jobs", { cache: "no-store" }),
         fetch("/api/onboarding/employer", { cache: "no-store" }),

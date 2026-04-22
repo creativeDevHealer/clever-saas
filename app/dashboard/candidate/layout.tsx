@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 
 import { requireSession } from "@/lib/auth";
+import { fetchFullSession } from "@/lib/session-data";
+import { SessionProvider } from "../components/SessionProvider";
 
 function resolveCandidateOnboardingRoute(step?: number | null) {
   if ((step ?? 2) >= 4) return "/onboarding/candidate/step-4";
@@ -36,6 +38,11 @@ export default async function CandidateDashboardLayout({
     redirect(resolveCandidateOnboardingRoute(user.candidate.onboardingStep));
   }
 
-  return <>{children}</>;
+  // Fetch the full session payload server-side and hydrate the context so
+  // client descendants (sidebar, dashboard pages, widgets) can read user +
+  // candidate profile data without firing their own /api/auth/me requests.
+  const session = await fetchFullSession();
+
+  return <SessionProvider session={session}>{children}</SessionProvider>;
 }
 

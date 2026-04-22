@@ -23,6 +23,8 @@ import {
   parseMultiSelect,
 } from "@/lib/matching-criteria";
 import { translateCriterionList, translateCriterionValue } from "@/lib/matching-criteria-labels";
+import { isCandidateMandatoryCoreComplete } from "@/lib/job-posting";
+import { useSession } from "../components/SessionProvider";
 
 export default function CandidateDashboardPage() {
   const t = useTranslations("candidateHome");
@@ -362,41 +364,39 @@ export default function CandidateDashboardPage() {
     }
   }, [fetchJobs, fetchFreeJobs, tab]);
 
+  const session = useSession();
+
   useEffect(() => {
-    void (async () => {
-      const meResponse = await fetch("/api/auth/me", { cache: "no-store" });
-      if (meResponse.ok) {
-        const mePayload = (await meResponse.json()) as {
-          candidate?: {
-            id?: string;
-            residenceCity?: string | null;
-            availability?: string | null;
-            employmentType?: string | null;
-            leadTypes?: string | null;
-            languages?: string | null;
-            candidateBenefitsPerks?: string | null;
-          };
-        };
-        if (mePayload.candidate?.id) {
-          setCandidateId(mePayload.candidate.id);
+    if (!session) return;
+    const candidate = session.candidate as
+      | {
+          id?: string;
+          jobRegion?: string | null;
+          agentType?: string | null;
+          employmentScope?: string | null;
+          employmentType?: string | null;
+          languages?: string | null;
+          leadTypes?: string | null;
+          baseSalaryExpectation?: number | null;
+          totalSalaryExpectation?: number | null;
         }
-        const hasResidenceCity = Boolean(mePayload.candidate?.residenceCity?.trim());
-        const hasAvailability = Boolean(mePayload.candidate?.availability?.trim());
-        const hasEmploymentType = Boolean(mePayload.candidate?.employmentType?.trim());
-        const hasLeadTypes = parseMultiSelect(mePayload.candidate?.leadTypes).length > 0;
-        const hasLanguages = parseMultiSelect(mePayload.candidate?.languages).length > 0;
-        const hasBenefitsPerks = parseMultiSelect(mePayload.candidate?.candidateBenefitsPerks).length > 0;
-        setShowProfileCompletionPrompt(
-          !hasResidenceCity ||
-          !hasAvailability ||
-          !hasEmploymentType ||
-          !hasLeadTypes ||
-          !hasLanguages ||
-          !hasBenefitsPerks,
-        );
-      }
-    })();
-  }, []);
+      | null;
+    if (candidate?.id) setCandidateId(candidate.id);
+    // Banner copy talks about "mandatory matching criteria", so check only
+    // fields that actually feed matching. Residence city, availability, and
+    // benefits/perks are nice-to-haves and must not trigger this prompt.
+    const mandatoryComplete = isCandidateMandatoryCoreComplete({
+      jobRegion: candidate?.jobRegion ?? null,
+      salesInteractionFormat: candidate?.agentType ?? null,
+      employmentScope: candidate?.employmentScope ?? null,
+      languagesRequired: candidate?.languages ?? null,
+      employmentType: candidate?.employmentType ?? null,
+      leadOrigin: candidate?.leadTypes ?? null,
+      baseSalary: candidate?.baseSalaryExpectation ?? null,
+      averageTotalCompensation: candidate?.totalSalaryExpectation ?? null,
+    });
+    setShowProfileCompletionPrompt(!mandatoryComplete);
+  }, [session]);
 
   useEffect(() => {
     if (!candidateId) return;

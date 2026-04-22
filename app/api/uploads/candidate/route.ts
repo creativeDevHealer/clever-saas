@@ -19,14 +19,22 @@ import {
 
 export const runtime = "nodejs";
 
-const allowedKinds = new Set(["resume", "cover", "other"]);
-const allowedMimeTypes = new Set([
+const allowedKinds = new Set(["resume", "cover", "other", "introVideo"]);
+const allowedDocumentMimeTypes = new Set([
   "application/pdf",
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "text/plain",
 ]);
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const allowedVideoMimeTypes = new Set([
+  "video/mp4",
+  "video/quicktime",
+  "video/webm",
+  "video/ogg",
+  "video/x-msvideo",
+]);
+const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 
 function sanitizeFileName(fileName: string) {
   const cleaned = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -59,9 +67,19 @@ export async function POST(request: Request) {
     if (file.size <= 0) {
       return jsonError(context, 400, "Uploaded file is empty.");
     }
-    if (file.size > MAX_UPLOAD_BYTES) {
-      return jsonError(context, 400, "File is too large. Maximum size is 10MB.");
+
+    const isVideo = kindValue === "introVideo";
+    const maxBytes = isVideo ? MAX_VIDEO_BYTES : MAX_DOCUMENT_BYTES;
+    if (file.size > maxBytes) {
+      return jsonError(
+        context,
+        400,
+        isVideo
+          ? "Video is too large. Maximum size is 100MB."
+          : "File is too large. Maximum size is 10MB.",
+      );
     }
+    const allowedMimeTypes = isVideo ? allowedVideoMimeTypes : allowedDocumentMimeTypes;
     if (file.type && !allowedMimeTypes.has(file.type)) {
       return jsonError(context, 400, "Unsupported file type.");
     }
@@ -94,7 +112,9 @@ export async function POST(request: Request) {
         ? { resumeUrl: publicUrl }
         : kindValue === "cover"
           ? { coverLetterUrl: publicUrl }
-          : { otherFileUrl: publicUrl };
+          : kindValue === "introVideo"
+            ? { introVideoUrl: publicUrl }
+            : { otherFileUrl: publicUrl };
 
     await prisma.candidateProfile.update({
       where: { id: auth.user.candidate.id },

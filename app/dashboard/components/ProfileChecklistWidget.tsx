@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { CheckCircle2, Circle, ListChecks, X } from "lucide-react";
 
+import ProfileScoreRing from "./ProfileScoreRing";
+
 type Role = "CANDIDATE" | "EMPLOYER";
 
 type ItemKey =
@@ -12,6 +14,7 @@ type ItemKey =
   | "mandatory"
   | "experience"
   | "assessment"
+  | "introVideo"
   // Employer
   | "companyProfile"
   | "businessBilling"
@@ -28,6 +31,7 @@ type Payload = {
   items: PayloadItem[];
   completed: number;
   total: number;
+  score: number;
 };
 
 type Props = {
@@ -41,6 +45,7 @@ const CANDIDATE_LABEL_KEYS: Record<string, string> = {
   mandatory: "checklistMandatory",
   experience: "checklistExperience",
   assessment: "checklistAssessment",
+  introVideo: "checklistIntroVideo",
 };
 
 const EMPLOYER_LABEL_KEYS: Record<string, string> = {
@@ -56,7 +61,8 @@ const EMPLOYER_LABEL_KEYS: Record<string, string> = {
 const CANDIDATE_ITEM_HREFS: Record<string, string> = {
   mandatory: "/dashboard/candidate/profile#profile-mandatory",
   experience: "/dashboard/candidate/profile#profile-experience",
-  assessment: "/dashboard/candidate/profile#profile-assessment",
+  assessment: "/dashboard/candidate/assessment",
+  introVideo: "/dashboard/candidate/profile#profile-intro-video",
 };
 
 const EMPLOYER_ITEM_HREFS: Record<string, string> = {
@@ -128,13 +134,15 @@ export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props
   if (shouldHide) return null;
 
   if (!payload) return null;
-  // Hide once fully complete — reduces noise for established users.
-  if (payload.completed === payload.total) return null;
+
+  const score = Math.max(0, Math.min(100, payload.score ?? 0));
+  // Hide only when the score is maxed out — a candidate can have every
+  // checklist item ticked and still be at ~55/100 because the score also
+  // weighs photo, extra history entries, about/achievements, etc. We want
+  // the widget to keep nudging them until they truly can't improve more.
+  if (score >= 100) return null;
 
   const remaining = payload.total - payload.completed;
-  const progressPercent = payload.total > 0
-    ? Math.round((payload.completed / payload.total) * 100)
-    : 0;
 
   const setExpandedPersisted = (value: boolean) => {
     setExpanded(value);
@@ -172,11 +180,7 @@ export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props
               {t("checklistTitle")}
             </p>
             <p className="mt-1 text-xs font-medium text-slate-500">
-              {t("checklistProgress", {
-                done: payload.completed,
-                completed: payload.completed,
-                total: payload.total,
-              } as any)}
+              {t("profileScoreHint")}
             </p>
           </div>
           <button
@@ -189,20 +193,10 @@ export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props
           </button>
         </div>
 
-        <div
-          className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-200"
-          role="progressbar"
-          aria-valuenow={progressPercent}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label={t("checklistTitle")}
-        >
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-[#2146f5] to-[#4f6dff] transition-[width] duration-500 ease-out"
-            style={{ width: `${progressPercent}%` }}
-          />
+        <div className="mt-4 flex flex-col items-center gap-1">
+          <ProfileScoreRing score={score} label={t("profileScoreLabel")} />
+          <p className="text-xs font-medium text-slate-500">{t("profileScoreLabel")}</p>
         </div>
-        <p className="mt-1 text-[11px] font-medium text-slate-500">{progressPercent}%</p>
 
         <div className="mt-4 space-y-2">
           {payload.items.map((item, index) => {

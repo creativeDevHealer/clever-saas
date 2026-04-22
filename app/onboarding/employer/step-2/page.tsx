@@ -19,6 +19,7 @@ import {
   readEmployerDraft,
   readSignupDraft,
 } from "@/lib/onboarding-draft";
+import { useSession } from "@/app/dashboard/components/SessionProvider";
 
 const DROPDOWN_OPEN_UP_THRESHOLD = 250;
 
@@ -190,6 +191,8 @@ export default function EmployerOnboardingStepTwoPage() {
     [tProfile],
   );
 
+  const session = useSession();
+
   useEffect(() => {
     const draft = readEmployerDraft();
     const signup = readSignupDraft();
@@ -219,38 +222,18 @@ export default function EmployerOnboardingStepTwoPage() {
       return;
     }
     // Google OAuth signups have no local drafts — seed billing fields from
-    // the server-side user row.
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch("/api/auth/me", { cache: "no-store" });
-        if (!res.ok) return;
-        const payload = (await res.json()) as {
-          user?: {
-            firstName?: string | null;
-            lastName?: string | null;
-            fullName?: string | null;
-            email?: string | null;
-          };
-        };
-        if (cancelled || !payload.user) return;
-        const u = payload.user;
-        const first = u.firstName ?? "";
-        const last = u.lastName ?? "";
-        const contactName =
-          [first, last].filter(Boolean).join(" ").trim() || (u.fullName ?? "").trim();
-        mergeEmployerDraft({
-          billingEmail: u.email ?? "",
-          contactName,
-        });
-      } catch {
-        /* ignore — form just stays blank */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    // the server-hydrated session.
+    if (!session?.user) return;
+    const u = session.user;
+    const first = u.firstName ?? "";
+    const last = u.lastName ?? "";
+    const contactName =
+      [first, last].filter(Boolean).join(" ").trim() || (u.fullName ?? "").trim();
+    mergeEmployerDraft({
+      billingEmail: u.email ?? "",
+      contactName,
+    });
+  }, [session]);
 
   const closeCropModal = () => {
     if (cropImageSrc) {

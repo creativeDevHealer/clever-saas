@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 
 import { requireSession } from "@/lib/auth";
+import { fetchFullSession } from "@/lib/session-data";
+import { SessionProvider } from "../components/SessionProvider";
 
 function resolveCandidateOnboardingRoute(step?: number | null) {
   if ((step ?? 2) >= 4) return "/onboarding/candidate/step-4";
@@ -36,6 +38,8 @@ export default async function EmployerDashboardLayout({
     redirect("/onboarding/employer/step-2");
   }
 
-  return <>{children}</>;
+  const session = await fetchFullSession();
+
+  return <SessionProvider session={session}>{children}</SessionProvider>;
 }
 

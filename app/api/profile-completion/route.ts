@@ -8,6 +8,10 @@ import {
   unauthorizedResponse,
 } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import {
+  computeCandidateProfileScore,
+  computeEmployerProfileScore,
+} from "@/lib/profile-score";
 
 export const runtime = "nodejs";
 
@@ -21,6 +25,7 @@ export type ProfileCompletionPayload = {
   items: ProfileCompletionItem[];
   completed: number;
   total: number;
+  score: number;
 };
 
 function isNonEmptyString(value: string | null | undefined) {
@@ -46,10 +51,13 @@ export async function GET(request: Request) {
       }
 
       const candidateId = auth.user.candidate.id;
-      const [candidate, historyCount] = await Promise.all([
+      const [candidate, userRow, historyCount] = await Promise.all([
         prisma.candidateProfile.findUnique({
           where: { id: candidateId },
           select: {
+            profilePictureUrl: true,
+            residenceCity: true,
+            availability: true,
             jobRegion: true,
             agentType: true,
             employmentScope: true,
@@ -58,8 +66,18 @@ export async function GET(request: Request) {
             languages: true,
             baseSalaryExpectation: true,
             totalSalaryExpectation: true,
+            about: true,
+            achievements: true,
+            resumeUrl: true,
+            coverLetterUrl: true,
+            otherFileUrl: true,
+            introVideoUrl: true,
             assessmentStatus: true,
           },
+        }),
+        prisma.user.findUnique({
+          where: { id: auth.user.id },
+          select: { firstName: true, lastName: true, phone: true },
         }),
         prisma.employmentHistory.count({ where: { candidateId } }),
       ]);
@@ -80,18 +98,46 @@ export async function GET(request: Request) {
 
       const experienceComplete = historyCount > 0;
       const assessmentComplete = candidate.assessmentStatus === "PASSED";
+      const introVideoComplete = isNonEmptyString(candidate.introVideoUrl);
 
       const items: ProfileCompletionItem[] = [
         { key: "mandatory", completed: mandatoryComplete },
         { key: "experience", completed: experienceComplete },
         { key: "assessment", completed: assessmentComplete },
+        { key: "introVideo", completed: introVideoComplete },
       ];
+
+      const score = computeCandidateProfileScore({
+        profilePictureUrl: candidate.profilePictureUrl,
+        firstName: userRow?.firstName ?? null,
+        lastName: userRow?.lastName ?? null,
+        phone: userRow?.phone ?? null,
+        residenceCity: candidate.residenceCity,
+        availability: candidate.availability,
+        jobRegion: candidate.jobRegion,
+        agentType: candidate.agentType,
+        employmentScope: candidate.employmentScope,
+        employmentType: candidate.employmentType,
+        leadTypes: candidate.leadTypes,
+        languages: candidate.languages,
+        baseSalaryExpectation: candidate.baseSalaryExpectation,
+        totalSalaryExpectation: candidate.totalSalaryExpectation,
+        about: candidate.about,
+        achievements: candidate.achievements,
+        resumeUrl: candidate.resumeUrl,
+        coverLetterUrl: candidate.coverLetterUrl,
+        otherFileUrl: candidate.otherFileUrl,
+        introVideoUrl: candidate.introVideoUrl,
+        assessmentStatus: candidate.assessmentStatus,
+        historyCount,
+      });
 
       const payload: ProfileCompletionPayload = {
         role: "CANDIDATE",
         items,
         completed: items.filter((item) => item.completed).length,
         total: items.length,
+        score,
       };
       return NextResponse.json(payload);
     }
@@ -148,11 +194,13 @@ export async function GET(request: Request) {
         { key: "paymentSubscription", completed: subscriptionComplete },
       ];
 
+      const completed = items.filter((item) => item.completed).length;
       const payload: ProfileCompletionPayload = {
         role: "EMPLOYER",
         items,
-        completed: items.filter((item) => item.completed).length,
+        completed,
         total: items.length,
+        score: computeEmployerProfileScore({ completedItems: completed, totalItems: items.length }),
       };
       return NextResponse.json(payload);
     }

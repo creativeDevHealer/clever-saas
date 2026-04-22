@@ -3,8 +3,10 @@ import { UserRole } from "@prisma/client";
 import { redirect } from "next/navigation";
 
 import { requireSession } from "@/lib/auth";
+import { fetchFullSession } from "@/lib/session-data";
 
 import { OnboardingProviders } from "./components/OnboardingProviders";
+import { SessionProvider } from "../dashboard/components/SessionProvider";
 
 export default async function OnboardingLayout({
   children,
@@ -26,6 +28,12 @@ export default async function OnboardingLayout({
     redirect("/dashboard/employer");
   }
 
-  return <OnboardingProviders>{children}</OnboardingProviders>;
+  const session = await fetchFullSession();
+
+  return (
+    <SessionProvider session={session}>
+      <OnboardingProviders>{children}</OnboardingProviders>
+    </SessionProvider>
+  );
 }
 

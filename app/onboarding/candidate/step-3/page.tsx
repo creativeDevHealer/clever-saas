@@ -71,15 +71,28 @@ export default function CandidateOnboardingStepThreePage() {
     }
   }, []);
 
+  const totalExceedsBase = useMemo(() => {
+    const base = Number(baseSalary);
+    const total = Number(totalSalary);
+    if (!Number.isFinite(base) || !Number.isFinite(total)) return false;
+    return total > base;
+  }, [baseSalary, totalSalary]);
+
   const allRequiredComplete = useMemo(
     () =>
       jobRegion.length > 0 &&
       agentTypes.length > 0 &&
       employmentScope.length > 0 &&
       baseSalary.trim().length > 0 &&
-      totalSalary.trim().length > 0,
-    [jobRegion, agentTypes, employmentScope, baseSalary, totalSalary],
+      totalSalary.trim().length > 0 &&
+      totalExceedsBase,
+    [jobRegion, agentTypes, employmentScope, baseSalary, totalSalary, totalExceedsBase],
   );
+
+  // Show the inline error only once both fields have values — don't scream at
+  // the user while they're still typing the first number.
+  const showTotalBelowBaseError =
+    baseSalary.trim().length > 0 && totalSalary.trim().length > 0 && !totalExceedsBase;
 
   const handleContinue = () => {
     if (!allRequiredComplete) return;
@@ -196,9 +209,18 @@ export default function CandidateOnboardingStepThreePage() {
                         type="number"
                         value={totalSalary}
                         onChange={(e) => setTotalSalary(e.target.value)}
-                        className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                        aria-invalid={showTotalBelowBaseError}
+                        className={`mt-2 h-11 w-full rounded-xl border bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 ${showTotalBelowBaseError
+                          ? "border-red-300 focus:ring-red-400/30"
+                          : "border-slate-200 focus:ring-[#2146f5]/20"
+                          }`}
                         placeholder={t("candidateStep3.placeholderTotal")}
                       />
+                      {showTotalBelowBaseError ? (
+                        <p className="mt-1 text-xs font-medium text-red-500">
+                          {t("candidateStep3.errorTotalMustExceedBase")}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
                 </div>

@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import EmployerDashboardShell from "../components/EmployerDashboardShell";
+import { useSession } from "../../components/SessionProvider";
 import EmployerMessagesPanel, { type EmployerThread } from "../components/EmployerMessagesPanel";
 import EmployerMessagesToolbar from "../components/EmployerMessagesToolbar";
 import type { ThreadMessage } from "../components/EmployerMessagesPanel";
@@ -247,23 +248,14 @@ export default function EmployerMessagesPage() {
     }
   }, [locale, t]);
 
+  const session = useSession();
+
   useEffect(() => {
-    void (async () => {
-      const meResponse = await fetch("/api/auth/me", { cache: "no-store" });
-      if (meResponse.ok) {
-        const mePayload = (await meResponse.json()) as {
-          user?: { fullName?: string };
-          employer?: { id?: string } | null;
-        };
-        if (mePayload.user?.fullName) {
-          setUserInitials(getInitials(mePayload.user.fullName));
-        }
-        if (mePayload.employer?.id) {
-          setEmployerId(mePayload.employer.id);
-        }
-      }
-    })();
-  }, []);
+    if (!session) return;
+    if (session.user.fullName) setUserInitials(getInitials(session.user.fullName));
+    const employer = session.employer as { id?: string } | null;
+    if (employer?.id) setEmployerId(employer.id);
+  }, [session]);
 
   useEffect(() => {
     void fetchThreads(1, false);

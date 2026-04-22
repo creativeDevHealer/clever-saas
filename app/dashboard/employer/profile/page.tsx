@@ -18,6 +18,7 @@ import { ImageCropDialog } from "@/app/components/ImageCropDialog";
 import { ProfileSelect } from "@/app/components/ProfileSelect";
 import { EmployerProfileSkeleton } from "@/app/components/ProfilePageSkeleton";
 import EmployerDashboardShell from "../components/EmployerDashboardShell";
+import ProfileScoreRing from "../../components/ProfileScoreRing";
 
 const INDUSTRY_META = [
   { value: "Software Engineering", key: "softwareEngineering" },
@@ -874,12 +875,7 @@ export default function EmployerProfilePage() {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <p className="text-xl font-semibold leading-tight text-slate-900">{t("checklistTitle")}</p>
-                <p className="mt-1 text-xs font-medium text-slate-500">
-                  {t("checklistProgress", {
-                    completed: employerChecklistCompletedCount,
-                    total: employerChecklistItems.length,
-                  })}
-                </p>
+                <p className="mt-1 text-xs font-medium text-slate-500">{t("profileScoreHint")}</p>
               </div>
               <button
                 type="button"
@@ -900,30 +896,17 @@ export default function EmployerProfilePage() {
                 <span className="sr-only">{t("checklistHideSr")}</span>
               </button>
             </div>
-            <div
-              className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-200"
-              role="progressbar"
-              aria-valuenow={employerChecklistItems.length > 0
+            {(() => {
+              const employerScore = employerChecklistItems.length > 0
                 ? Math.round((employerChecklistCompletedCount / employerChecklistItems.length) * 100)
-                : 0}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label={t("checklistTitle")}
-            >
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#2146f5] to-[#4f6dff] transition-[width] duration-500 ease-out"
-                style={{
-                  width: `${employerChecklistItems.length > 0
-                    ? Math.round((employerChecklistCompletedCount / employerChecklistItems.length) * 100)
-                    : 0}%`,
-                }}
-              />
-            </div>
-            <p className="mt-1 text-[11px] font-medium text-slate-500">
-              {employerChecklistItems.length > 0
-                ? Math.round((employerChecklistCompletedCount / employerChecklistItems.length) * 100)
-                : 0}%
-            </p>
+                : 0;
+              return (
+                <div className="mt-4 flex flex-col items-center gap-1">
+                  <ProfileScoreRing score={employerScore} label={t("profileScoreLabel")} />
+                  <p className="text-xs font-medium text-slate-500">{t("profileScoreLabel")}</p>
+                </div>
+              );
+            })()}
             <div id="employer-profile-checklist-panel" className="mt-4 space-y-2">
               {employerChecklistItems.map((item, index) => (
                 <button

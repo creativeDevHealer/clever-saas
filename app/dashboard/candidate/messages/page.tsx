@@ -20,6 +20,7 @@ import {
 } from "@/lib/matching-criteria";
 import LoadMoreButton from "../../components/LoadMoreButton";
 import CandidateDashboardShell from "../components/CandidateDashboardShell";
+import { useSession } from "../../components/SessionProvider";
 import CandidateMessagesToolbar from "../components/CandidateMessagesToolbar";
 
 const CONVERSATIONS_PAGE_SIZE = 20;
@@ -312,23 +313,14 @@ export default function CandidateMessagesPage() {
     [locale, t],
   );
 
+  const session = useSession();
+
   useEffect(() => {
-    void (async () => {
-      const meResponse = await fetch("/api/auth/me", { cache: "no-store" });
-      if (meResponse.ok) {
-        const mePayload = (await meResponse.json()) as {
-          user?: { fullName?: string };
-          candidate?: { id?: string } | null;
-        };
-        if (mePayload.user?.fullName) {
-          setUserInitials(getInitials(mePayload.user.fullName));
-        }
-        if (mePayload.candidate?.id) {
-          setCandidateId(mePayload.candidate.id);
-        }
-      }
-    })();
-  }, []);
+    if (!session) return;
+    if (session.user.fullName) setUserInitials(getInitials(session.user.fullName));
+    const candidate = session.candidate as { id?: string } | null;
+    if (candidate?.id) setCandidateId(candidate.id);
+  }, [session]);
 
   const fetchConversations = useCallback(async (
     pageNum: number,

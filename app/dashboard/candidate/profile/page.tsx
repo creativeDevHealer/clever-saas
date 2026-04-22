@@ -52,6 +52,8 @@ import {
   sortEmploymentHistoryDescending,
 } from "@/lib/employment-history";
 import { readCandidateDraft } from "@/lib/onboarding-draft";
+import { computeCandidateProfileScore } from "@/lib/profile-score";
+import ProfileScoreRing from "../../components/ProfileScoreRing";
 
 const ImageCropDialog = dynamic(
   () => import("@/app/components/ImageCropDialog").then((m) => m.ImageCropDialog),
@@ -97,7 +99,7 @@ type HistoryEntry = {
   roleTitle: string;
 };
 
-type CandidateUploadKind = "resume" | "cover" | "other";
+type CandidateUploadKind = "resume" | "cover" | "other" | "introVideo";
 
 const defaultCriteria: CriteriaState = {
   agentTypes: [],
@@ -325,6 +327,7 @@ export default function CandidateProfilePage() {
   const [resumeUrl, setResumeUrl] = useState("");
   const [coverLetterUrl, setCoverLetterUrl] = useState("");
   const [otherFileUrl, setOtherFileUrl] = useState("");
+  const [introVideoUrl, setIntroVideoUrl] = useState("");
   const [uploadingAttachmentKind, setUploadingAttachmentKind] = useState<CandidateUploadKind | null>(null);
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -354,6 +357,7 @@ export default function CandidateProfilePage() {
   const resumeInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
   const otherInputRef = useRef<HTMLInputElement>(null);
+  const introVideoInputRef = useRef<HTMLInputElement>(null);
   const initialHistoryIdsRef = useRef<Set<string>>(new Set());
   const initialSnapshotRef = useRef<string | null>(null);
   const hasSetInitialSnapshotRef = useRef(false);
@@ -467,26 +471,88 @@ export default function CandidateProfilePage() {
   );
   const candidateChecklistItems = useMemo(
     () => [
-      { label: t("checklistMandatory"), completed: mandatoryEightCriteriaComplete, target: "profile-mandatory" },
+      { label: t("checklistMandatory"), completed: mandatoryEightCriteriaComplete, target: "profile-mandatory", navigate: null as string | null },
       {
         label: t("checklistExperience"),
         completed:
           historyEntries.length > 0 ||
           (experienceBracket !== "no_experience" && customerTypes !== "none_unknown"),
         target: "profile-experience",
+        navigate: null as string | null,
       },
-      { label: t("checklistAssessment"), completed: assessmentStatus === "PASSED", target: "profile-assessment" },
+      {
+        label: t("checklistAssessment"),
+        completed: assessmentStatus === "PASSED",
+        target: "profile-assessment",
+        // Assessment lives on its own page — navigate instead of scrolling.
+        navigate: "/dashboard/candidate/assessment" as string | null,
+      },
+      {
+        label: t("checklistIntroVideo"),
+        completed: introVideoUrl.trim().length > 0,
+        target: "profile-intro-video",
+        navigate: null as string | null,
+      },
     ],
     [
       assessmentStatus,
       customerTypes,
       experienceBracket,
       historyEntries.length,
+      introVideoUrl,
       mandatoryEightCriteriaComplete,
       t,
     ],
   );
   const candidateChecklistCompletedCount = candidateChecklistItems.filter((item) => item.completed).length;
+
+  // Live profile score — recomputed on every edit so the user sees the score
+  // move as they fill in fields. Kept in sync with the server-side scorer in
+  // lib/profile-score.ts.
+  const candidateProfileScore = useMemo(
+    () =>
+      computeCandidateProfileScore({
+        profilePictureUrl,
+        firstName,
+        lastName,
+        phone,
+        residenceCity,
+        availability,
+        jobRegion: serializeMultiSelect(criteria.geographicFocus),
+        agentType: serializeMultiSelect(criteria.agentTypes),
+        employmentScope: serializeMultiSelect(criteria.employmentScope),
+        employmentType: criteria.employmentType,
+        leadTypes: serializeMultiSelect(criteria.leadOrigins),
+        languages: serializeMultiSelect(criteria.languages),
+        baseSalaryExpectation: parseOptionalNumber(criteria.baseSalary),
+        totalSalaryExpectation: parseOptionalNumber(criteria.totalSalary),
+        about,
+        achievements,
+        resumeUrl,
+        coverLetterUrl,
+        otherFileUrl,
+        introVideoUrl,
+        assessmentStatus,
+        historyCount: historyEntries.length,
+      }),
+    [
+      profilePictureUrl,
+      firstName,
+      lastName,
+      phone,
+      residenceCity,
+      availability,
+      criteria,
+      about,
+      achievements,
+      resumeUrl,
+      coverLetterUrl,
+      otherFileUrl,
+      introVideoUrl,
+      assessmentStatus,
+      historyEntries.length,
+    ],
+  );
 
   const getProfileSnapshot = () =>
     JSON.stringify({
@@ -504,6 +570,7 @@ export default function CandidateProfilePage() {
       resumeUrl,
       coverLetterUrl,
       otherFileUrl,
+      introVideoUrl,
       historyEntries: historyEntries.map(({ id, ...rest }) => rest),
     });
 
@@ -541,6 +608,7 @@ export default function CandidateProfilePage() {
     resumeUrl,
     coverLetterUrl,
     otherFileUrl,
+    introVideoUrl,
     historyEntries,
   ]);
 
@@ -562,6 +630,7 @@ export default function CandidateProfilePage() {
     resumeUrl,
     coverLetterUrl,
     otherFileUrl,
+    introVideoUrl,
     historyEntries,
   ]);
 
@@ -635,6 +704,7 @@ export default function CandidateProfilePage() {
             resumeUrl?: string | null;
             coverLetterUrl?: string | null;
             otherFileUrl?: string | null;
+            introVideoUrl?: string | null;
           };
           user?: {
             firstName?: string | null;
@@ -702,6 +772,7 @@ export default function CandidateProfilePage() {
         setResumeUrl(candidate.resumeUrl ?? "");
         setCoverLetterUrl(candidate.coverLetterUrl ?? "");
         setOtherFileUrl(candidate.otherFileUrl ?? "");
+        setIntroVideoUrl(candidate.introVideoUrl ?? "");
         if (typeof candidate.passingAveragePercent === "number") {
           setPassingAveragePercent(candidate.passingAveragePercent);
         }
@@ -985,6 +1056,7 @@ export default function CandidateProfilePage() {
           resumeUrl: resumeUrl || null,
           coverLetterUrl: coverLetterUrl || null,
           otherFileUrl: otherFileUrl || null,
+          introVideoUrl: introVideoUrl || null,
         }),
       });
 
@@ -1077,6 +1149,7 @@ export default function CandidateProfilePage() {
       if (kind === "resume") setResumeUrl(payload.url);
       if (kind === "cover") setCoverLetterUrl(payload.url);
       if (kind === "other") setOtherFileUrl(payload.url);
+      if (kind === "introVideo") setIntroVideoUrl(payload.url);
     } finally {
       setUploadingAttachmentKind(null);
     }
@@ -1093,6 +1166,7 @@ export default function CandidateProfilePage() {
     if (kind === "resume") resumeInputRef.current?.click();
     if (kind === "cover") coverInputRef.current?.click();
     if (kind === "other") otherInputRef.current?.click();
+    if (kind === "introVideo") introVideoInputRef.current?.click();
   };
 
   if (loading) {
@@ -1365,6 +1439,13 @@ export default function CandidateProfilePage() {
             className="hidden"
             onChange={(event) => handleAttachmentSelected("other", event)}
           />
+          <input
+            ref={introVideoInputRef}
+            type="file"
+            accept="video/mp4,video/quicktime,video/webm,video/ogg,video/x-msvideo,.mp4,.mov,.webm,.ogv,.avi"
+            className="hidden"
+            onChange={(event) => handleAttachmentSelected("introVideo", event)}
+          />
           <h2 className="text-base font-semibold text-slate-900">{tOnb("candidateStep4.title")}</h2>
           <p className="mt-1 text-sm text-slate-600">{tOnb("candidateStep4.subtitle")}</p>
           <div className="mt-4 grid gap-4">
@@ -1441,6 +1522,68 @@ export default function CandidateProfilePage() {
                 ))}
               </div>
             </div>
+          </div>
+        </section>
+
+        <section id="profile-intro-video" className="scroll-mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-base font-semibold text-slate-900">{t("introVideoTitle")}</h2>
+          <p className="mt-1 text-sm text-slate-600">{t("introVideoHint")}</p>
+          <div className="mt-4">
+            {introVideoUrl ? (
+              <div className="space-y-3">
+                <video
+                  key={introVideoUrl}
+                  src={introVideoUrl}
+                  controls
+                  preload="metadata"
+                  className="w-full max-h-[360px] rounded-xl border border-slate-200 bg-black"
+                  aria-label={t("introVideoPreview")}
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openAttachmentPicker("introVideo")}
+                    disabled={uploadingAttachmentKind === "introVideo"}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                  >
+                    {uploadingAttachmentKind === "introVideo" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5" />
+                    )}
+                    {t("introVideoReplaceCta")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIntroVideoUrl("")}
+                    disabled={uploadingAttachmentKind === "introVideo"}
+                    className="inline-flex items-center gap-1 rounded-md border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {t("introVideoRemoveCta")}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openAttachmentPicker("introVideo")}
+                disabled={uploadingAttachmentKind === "introVideo"}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-[#F6F8FC] px-4 text-sm font-medium text-slate-700 hover:border-[#2146f5]/40 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+              >
+                {uploadingAttachmentKind === "introVideo" ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    {t("introVideoUploading")}
+                  </>
+                ) : (
+                  <>
+                    <Upload className="h-4 w-4" />
+                    {t("introVideoUploadCta")}
+                  </>
+                )}
+              </button>
+            )}
           </div>
         </section>
 
@@ -1998,10 +2141,7 @@ export default function CandidateProfilePage() {
               <div className="min-w-0 flex-1">
                 <p className="text-xl font-semibold leading-tight text-slate-900">{t("checklistTitle")}</p>
                 <p className="mt-1 text-xs font-medium text-slate-500">
-                  {t("checklistProgress", {
-                    done: candidateChecklistCompletedCount,
-                    total: candidateChecklistItems.length,
-                  })}
+                  {t("profileScoreHint")}
                 </p>
               </div>
               <button
@@ -2022,36 +2162,20 @@ export default function CandidateProfilePage() {
                 <span className="sr-only">הסתר רשימת השלמת פרופיל</span>
               </button>
             </div>
-            <div
-              className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-200"
-              role="progressbar"
-              aria-valuenow={candidateChecklistItems.length > 0
-                ? Math.round((candidateChecklistCompletedCount / candidateChecklistItems.length) * 100)
-                : 0}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label={t("checklistTitle")}
-            >
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#2146f5] to-[#4f6dff] transition-[width] duration-500 ease-out"
-                style={{
-                  width: `${candidateChecklistItems.length > 0
-                    ? Math.round((candidateChecklistCompletedCount / candidateChecklistItems.length) * 100)
-                    : 0}%`,
-                }}
-              />
+            <div className="mt-4 flex flex-col items-center gap-1">
+              <ProfileScoreRing score={candidateProfileScore} label={t("profileScoreLabel")} />
+              <p className="text-xs font-medium text-slate-500">{t("profileScoreLabel")}</p>
             </div>
-            <p className="mt-1 text-[11px] font-medium text-slate-500">
-              {candidateChecklistItems.length > 0
-                ? Math.round((candidateChecklistCompletedCount / candidateChecklistItems.length) * 100)
-                : 0}%
-            </p>
             <div id="candidate-profile-checklist-panel" className="mt-4 space-y-2">
               {candidateChecklistItems.map((item, index) => (
                 <button
                   key={item.label}
                   type="button"
                   onClick={() => {
+                    if (item.navigate) {
+                      router.push(item.navigate);
+                      return;
+                    }
                     const el = document.getElementById(item.target);
                     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
                   }}

@@ -14,6 +14,7 @@ import {
   readCandidateDraft,
   readSignupDraft,
 } from "@/lib/onboarding-draft";
+import { useSession } from "@/app/dashboard/components/SessionProvider";
 
 function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -44,6 +45,8 @@ export default function CandidateOnboardingStepTwoPage() {
   const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
   const pendingOriginalNameRef = useRef("");
 
+  const session = useSession();
+
   useEffect(() => {
     const draft = readCandidateDraft();
     const signup = readSignupDraft();
@@ -69,50 +72,29 @@ export default function CandidateOnboardingStepTwoPage() {
       return;
     }
     // No local drafts — typical for Google OAuth signups. Prime from the
-    // server-side user row so the form isn't blank.
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch("/api/auth/me", { cache: "no-store" });
-        if (!res.ok) return;
-        const payload = (await res.json()) as {
-          user?: {
-            firstName?: string | null;
-            lastName?: string | null;
-            fullName?: string | null;
-            email?: string | null;
-            phone?: string | null;
-          };
-        };
-        if (cancelled || !payload.user) return;
-        const u = payload.user;
-        let first = u.firstName ?? "";
-        let last = u.lastName ?? "";
-        if (!first && !last && u.fullName) {
-          const parts = u.fullName.trim().split(/\s+/).filter(Boolean);
-          first = parts[0] ?? "";
-          last = parts.slice(1).join(" ");
-        }
-        const emailVal = u.email ?? "";
-        const phoneVal = u.phone ?? "";
-        setFirstName(first);
-        setLastName(last);
-        setEmail(emailVal);
-        setPhone(phoneVal);
-        mergeCandidateDraft({
-          firstName: first,
-          lastName: last,
-          email: emailVal,
-          phone: phoneVal,
-        });
-      } catch {
-        /* ignore — form just stays blank */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    // server-hydrated session so the form isn't blank.
+    if (!session?.user) return;
+    const u = session.user;
+    let first = u.firstName ?? "";
+    let last = u.lastName ?? "";
+    if (!first && !last && u.fullName) {
+      const parts = u.fullName.trim().split(/\s+/).filter(Boolean);
+      first = parts[0] ?? "";
+      last = parts.slice(1).join(" ");
+    }
+    const emailVal = u.email ?? "";
+    const phoneVal = u.phone ?? "";
+    setFirstName(first);
+    setLastName(last);
+    setEmail(emailVal);
+    setPhone(phoneVal);
+    mergeCandidateDraft({
+      firstName: first,
+      lastName: last,
+      email: emailVal,
+      phone: phoneVal,
+    });
+  }, [session]);
 
   const closeCropModal = () => {
     if (cropImageSrc) {

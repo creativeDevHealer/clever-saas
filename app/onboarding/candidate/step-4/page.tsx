@@ -385,19 +385,6 @@ export default function CandidateOnboardingStepFourPage() {
           <div className="onboarding-actions mx-auto mt-10 flex w-full max-w-[700px] flex-wrap justify-end items-center gap-4">
             <button
               type="button"
-              onClick={handleContinue}
-              disabled={!canContinue || saving || skipping || Boolean(uploadingKind)}
-              aria-busy={saving}
-              className="inline-flex h-11 w-40 shrink-0 items-center justify-center rounded-full bg-[#2146f5] text-sm font-semibold text-white cursor-pointer transition-all duration-200 ease-out hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
-            >
-              {saving ? (
-                <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
-              ) : (
-                t("common.continue")
-              )}
-            </button>
-            <button
-              type="button"
               onClick={() => {
                 mergeCandidateDraft({
                   about,
@@ -429,6 +416,20 @@ export default function CandidateOnboardingStepFourPage() {
                 t("common.skip")
               )}
             </button>
+            <button
+              type="button"
+              onClick={handleContinue}
+              disabled={!canContinue || saving || skipping || Boolean(uploadingKind)}
+              aria-busy={saving}
+              className="inline-flex h-11 w-40 shrink-0 items-center justify-center rounded-full bg-[#2146f5] text-sm font-semibold text-white cursor-pointer transition-all duration-200 ease-out hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              {saving ? (
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
+              ) : (
+                t("common.continue")
+              )}
+            </button>
+            
           </div>
         </section>
         <aside className="onboarding-aside-col relative flex min-h-[320px] flex-[0_0_38%] items-start justify-end overflow-hidden bg-gradient-to-b from-[#171a3f] to-[#0c1030] px-10 py-12 text-white lg:sticky lg:top-0 lg:self-start lg:h-screen lg:min-h-0">

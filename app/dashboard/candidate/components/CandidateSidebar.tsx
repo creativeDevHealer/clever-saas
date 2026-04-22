@@ -27,6 +27,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
 import { LanguageToggle } from "../../components/LanguageToggle";
+import { useSession } from "../../components/SessionProvider";
 import LoadMoreButton from "../../components/LoadMoreButton";
 
 const NOTIFICATIONS_PAGE_SIZE = 20;
@@ -102,29 +103,26 @@ export default function CandidateSidebar() {
   const conversationUnreadChannelRef = useRef<RealtimeChannel | null>(null);
   const profileInitials = useMemo(() => getInitials(profileName), [profileName]);
 
+  const session = useSession();
+
+  // Pull identity fields from the server-hydrated session instead of firing
+  // a per-component /api/auth/me fetch.
+  useEffect(() => {
+    if (!session) return;
+    setProfileName(session.user.fullName ?? "Candidate");
+    setProfileEmail(session.user.email ?? "candidate@clever.co");
+    if (session.user.id) setUserId(session.user.id);
+    const candidate = session.candidate as
+      | { id?: string; profilePictureUrl?: string | null }
+      | null;
+    if (candidate) {
+      setProfilePhotoUrl(candidate.profilePictureUrl ?? "");
+      if (candidate.id) setCandidateId(candidate.id);
+    }
+  }, [session]);
+
   useEffect(() => {
     void (async () => {
-      const meResponse = await fetch("/api/auth/me", { cache: "no-store" });
-      if (meResponse.ok) {
-        const mePayload = (await meResponse.json()) as {
-          user?: { id?: string; fullName?: string; email?: string };
-          candidate?: { id?: string; profilePictureUrl?: string | null } | null;
-        };
-        if (mePayload.user) {
-          setProfileName(mePayload.user.fullName ?? "Candidate");
-          setProfileEmail(mePayload.user.email ?? "candidate@clever.co");
-          if (mePayload.user.id) {
-            setUserId(mePayload.user.id);
-          }
-        }
-        if (mePayload.candidate) {
-          setProfilePhotoUrl(mePayload.candidate.profilePictureUrl ?? "");
-          if (mePayload.candidate.id) {
-            setCandidateId(mePayload.candidate.id);
-          }
-        }
-      }
-
       const notificationsResponse = await fetch(
         `/api/notifications?page=1&pageSize=${NOTIFICATIONS_PAGE_SIZE}`,
         { cache: "no-store" },
