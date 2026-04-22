@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { UserRole } from "@prisma/client";
 import { redirect } from "next/navigation";
 
-import { requireSession } from "@/lib/auth";
+import { fetchDashboardSession } from "@/lib/session-data";
 
 function resolveCandidateOnboardingRoute(step?: number | null) {
   if ((step ?? 2) >= 4) return "/onboarding/candidate/step-4";
@@ -15,29 +15,27 @@ export default async function EmployerOnboardingLayout({
 }: {
   children: ReactNode;
 }) {
-  const auth = await requireSession();
-  if ("error" in auth) {
+  const session = await fetchDashboardSession();
+  if (!session) {
     redirect("/");
   }
 
-  const { user } = auth;
-
-  if (user.role === null) {
+  if (session.role === null) {
     return <>{children}</>;
   }
 
-  if (user.role === UserRole.CANDIDATE) {
-    if (user.candidate?.onboardingCompleted) {
+  if (session.role === UserRole.CANDIDATE) {
+    if (session.candidate?.onboardingCompleted) {
       redirect("/dashboard/candidate");
     }
-    redirect(resolveCandidateOnboardingRoute(user.candidate?.onboardingStep));
+    redirect(resolveCandidateOnboardingRoute(session.candidate?.onboardingStep));
   }
 
-  if (user.role !== UserRole.EMPLOYER || !user.employer) {
+  if (session.role !== UserRole.EMPLOYER || !session.employer) {
     redirect("/");
   }
 
-  if (user.employer.onboardingCompleted) {
+  if (session.employer.onboardingCompleted) {
     redirect("/dashboard/employer");
   }
 

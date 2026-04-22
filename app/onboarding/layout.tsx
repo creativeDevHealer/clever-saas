@@ -2,8 +2,7 @@ import type { ReactNode } from "react";
 import { UserRole } from "@prisma/client";
 import { redirect } from "next/navigation";
 
-import { requireSession } from "@/lib/auth";
-import { fetchFullSession } from "@/lib/session-data";
+import { fetchDashboardSession } from "@/lib/session-data";
 
 import { OnboardingProviders } from "./components/OnboardingProviders";
 import { SessionProvider } from "../dashboard/components/SessionProvider";
@@ -13,27 +12,22 @@ export default async function OnboardingLayout({
 }: {
   children: ReactNode;
 }) {
-  const auth = await requireSession();
-  if ("error" in auth) {
+  const session = await fetchDashboardSession();
+  if (!session) {
     redirect("/");
   }
 
-  const { user } = auth;
-
-  if (user.role === UserRole.CANDIDATE && user.candidate?.onboardingCompleted) {
+  if (session.role === UserRole.CANDIDATE && session.candidate?.onboardingCompleted) {
     redirect("/dashboard/candidate");
   }
 
-  if (user.role === UserRole.EMPLOYER && user.employer?.onboardingCompleted) {
+  if (session.role === UserRole.EMPLOYER && session.employer?.onboardingCompleted) {
     redirect("/dashboard/employer");
   }
 
-  const session = await fetchFullSession();
-
   return (
-    <SessionProvider session={session}>
+    <SessionProvider session={session.payload}>
       <OnboardingProviders>{children}</OnboardingProviders>
     </SessionProvider>
   );
 }
-

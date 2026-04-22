@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
+import { UserRole } from "@prisma/client";
 import { redirect } from "next/navigation";
 
-import { requireSession } from "@/lib/auth";
-import { fetchFullSession } from "@/lib/session-data";
+import { fetchDashboardSession } from "@/lib/session-data";
 import { SessionProvider } from "../components/SessionProvider";
 
 function resolveCandidateOnboardingRoute(step?: number | null) {
@@ -16,33 +16,27 @@ export default async function CandidateDashboardLayout({
 }: {
   children: ReactNode;
 }) {
-  const auth = await requireSession();
-  if ("error" in auth) {
+  // Single DB round-trip replaces the old `requireSession()` +
+  // `fetchFullSession()` duo — each used to run its own `prisma.user.findUnique`.
+  const session = await fetchDashboardSession();
+  if (!session) {
     redirect("/");
   }
 
-  const { user } = auth;
-
-  if (user.role === "EMPLOYER") {
-    if (user.employer?.onboardingCompleted) {
+  if (session.role === UserRole.EMPLOYER) {
+    if (session.employer?.onboardingCompleted) {
       redirect("/dashboard/employer");
     }
     redirect("/onboarding/employer/step-2");
   }
 
-  if (user.role !== "CANDIDATE" || !user.candidate) {
+  if (session.role !== UserRole.CANDIDATE || !session.candidate) {
     redirect("/");
   }
 
-  if (!user.candidate.onboardingCompleted) {
-    redirect(resolveCandidateOnboardingRoute(user.candidate.onboardingStep));
+  if (!session.candidate.onboardingCompleted) {
+    redirect(resolveCandidateOnboardingRoute(session.candidate.onboardingStep));
   }
 
-  // Fetch the full session payload server-side and hydrate the context so
-  // client descendants (sidebar, dashboard pages, widgets) can read user +
-  // candidate profile data without firing their own /api/auth/me requests.
-  const session = await fetchFullSession();
-
-  return <SessionProvider session={session}>{children}</SessionProvider>;
+  return <SessionProvider session={session.payload}>{children}</SessionProvider>;
 }
-

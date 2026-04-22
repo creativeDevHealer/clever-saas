@@ -1898,7 +1898,7 @@ export default function EmployerJobPostingEditor({
         </div>
 
         <div className="border-t border-slate-200 p-6">
-          <div className="mb-4">
+          <div className="mb-4" dir="rtl">
             <div className="flex items-center justify-between gap-4">
               <p className="text-sm font-medium text-slate-600">
                 {editorView === "regular"
@@ -1913,7 +1913,7 @@ export default function EmployerJobPostingEditor({
                     : t("stepsRemaining", { count: 4 - currentStep })}
               </p>
             </div>
-            <div className="mt-2 h-[6px] w-full rounded-full bg-slate-200">
+            <div className="mt-2 h-[6px] w-full overflow-hidden rounded-full bg-slate-200">
               <div
                 className="h-[6px] rounded-full bg-[#12C7B1] transition-[width] duration-200"
                 style={{ width: editorView === "regular" ? "100%" : `${(currentStep / 4) * 100}%` }}

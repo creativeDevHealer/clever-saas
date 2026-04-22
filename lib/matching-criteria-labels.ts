@@ -15,7 +15,12 @@ type Translate = (key: string) => string;
 
 export function translateCriterionValue(t: Translate, group: string, raw: string): string {
   if (!raw.trim()) return "";
-  const key = `${group}.${normalizeCriterionKey(raw)}`;
+  const normalized = normalizeCriterionKey(raw);
+  // `normalizeCriterionKey` strips punctuation + whitespace, so inputs like
+  // "," or "—" collapse to "". Bail before calling `t()` with an empty key
+  // because next-intl throws MISSING_MESSAGE for that.
+  if (!normalized) return "";
+  const key = `${group}.${normalized}`;
   return t(key);
 }
 

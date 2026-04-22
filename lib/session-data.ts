@@ -1,4 +1,5 @@
 import { cache } from "react";
+import type { UserRole } from "@prisma/client";
 
 import { prisma } from "./prisma";
 import { getSupabaseUser } from "./auth";
@@ -22,14 +23,37 @@ export type FullSessionPayload = {
 };
 
 /**
- * Server-side equivalent of GET /api/auth/me. Layouts call this once per
- * request and pass the payload to <SessionProvider>; client descendants read
- * from the provider instead of each issuing their own `/api/auth/me` fetch.
- *
- * Wrapped with react.cache so multiple callers in the same request (layout
- * + nested layout) only hit the DB once.
+ * Extended payload used by server-side layouts. Includes the onboarding /
+ * subscription fields needed for redirect checks without requiring a second
+ * DB round trip. `toPayload()` derives the client-facing shape.
  */
-export const fetchFullSession = cache(async (): Promise<FullSessionPayload | null> => {
+export type DashboardSession = {
+  authUserId: string;
+  userId: string;
+  role: UserRole | null;
+  candidate: {
+    id: string;
+    onboardingCompleted: boolean;
+    onboardingStep: number;
+  } | null;
+  employer: {
+    id: string;
+    onboardingCompleted: boolean;
+  } | null;
+  payload: FullSessionPayload;
+};
+
+/**
+ * Server-side equivalent of GET /api/auth/me plus the layout-redirect fields.
+ * Layouts call this once per request and pass `payload` to <SessionProvider>
+ * while using the other fields for auth/redirect gates; client descendants
+ * read from the provider instead of each issuing their own `/api/auth/me`
+ * fetch.
+ *
+ * Wrapped with react.cache so multiple callers in the same request only hit
+ * the DB once.
+ */
+export const fetchDashboardSession = cache(async (): Promise<DashboardSession | null> => {
   const authUser = await getSupabaseUser();
   if (!authUser) return null;
 
@@ -50,7 +74,7 @@ export const fetchFullSession = cache(async (): Promise<FullSessionPayload | nul
 
   if (!user) return null;
 
-  const [candidate, employer] = await Promise.all([
+  const [candidateProfile, employerProfile] = await Promise.all([
     user.candidate
       ? prisma.candidateProfile.findUnique({ where: { id: user.candidate.id } })
       : Promise.resolve(null),
@@ -63,16 +87,42 @@ export const fetchFullSession = cache(async (): Promise<FullSessionPayload | nul
   ]);
 
   return {
-    user: {
-      id: user.id,
-      role: user.role,
-      fullName: user.fullName,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      email: user.email,
-      phone: user.phone,
+    authUserId: authUser.id,
+    userId: user.id,
+    role: user.role,
+    candidate: candidateProfile
+      ? {
+          id: candidateProfile.id,
+          onboardingCompleted: candidateProfile.onboardingCompleted,
+          onboardingStep: candidateProfile.onboardingStep,
+        }
+      : null,
+    employer: employerProfile
+      ? {
+          id: employerProfile.id,
+          onboardingCompleted: employerProfile.onboardingCompleted,
+        }
+      : null,
+    payload: {
+      user: {
+        id: user.id,
+        role: user.role,
+        fullName: user.fullName,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        phone: user.phone,
+      },
+      candidate: candidateProfile as Record<string, unknown> | null,
+      employer: employerProfile as Record<string, unknown> | null,
     },
-    candidate: candidate as Record<string, unknown> | null,
-    employer: employer as Record<string, unknown> | null,
   };
 });
+
+/**
+ * Back-compat alias — existing call sites that just want the client payload.
+ */
+export async function fetchFullSession(): Promise<FullSessionPayload | null> {
+  const session = await fetchDashboardSession();
+  return session?.payload ?? null;
+}
