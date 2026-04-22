@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import ProfileChecklistWidget from "../../components/ProfileChecklistWidget";
 import EmployerSidebar from "./EmployerSidebar";
 
 type EmployerDashboardShellProps = {
@@ -26,6 +27,10 @@ export default function EmployerDashboardShell({
           </div>
         </div>
       </div>
+      <ProfileChecklistWidget
+        role="EMPLOYER"
+        hideOnPaths={["/dashboard/employer/profile"]}
+      />
     </div>
   );
 }

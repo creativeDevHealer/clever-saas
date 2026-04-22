@@ -116,17 +116,17 @@ export default function OnboardingStepOnePage() {
           <div className="onboarding-actions mx-auto mt-10 flex w-full max-w-[640px] justify-end items-center gap-4">
             <button
               type="button"
-              onClick={handleContinue}
-              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer transition-transform duration-200 ease-out hover:brightness-110 active:scale-[0.98]"
-            >
-              {t("common.continue")}
-            </button>
-            <button
-              type="button"
               onClick={() => router.push("/")}
               className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer transition-all duration-200 ease-out hover:bg-[#2146f5]/5 active:scale-[0.98]"
             >
               {t("common.back")}
+            </button>
+            <button
+              type="button"
+              onClick={handleContinue}
+              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer transition-transform duration-200 ease-out hover:brightness-110 active:scale-[0.98]"
+            >
+              {t("common.continue")}
             </button>
           </div>
         </section>

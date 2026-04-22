@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import ProfileChecklistWidget from "../../components/ProfileChecklistWidget";
 import CandidateSidebar from "./CandidateSidebar";
 
 type CandidateDashboardShellProps = {
@@ -26,6 +27,10 @@ export default function CandidateDashboardShell({
           </div>
         </div>
       </div>
+      <ProfileChecklistWidget
+        role="CANDIDATE"
+        hideOnPaths={["/dashboard/candidate/profile"]}
+      />
     </div>
   );
 }

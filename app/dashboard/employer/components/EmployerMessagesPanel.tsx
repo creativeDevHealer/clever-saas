@@ -222,6 +222,20 @@ export default function EmployerMessagesPanel({
                   </div>
                 ))}
               </>
+            ) : threads.length === 0 ? (
+              threadSearch.trim() ? (
+                <div className="px-5 py-8 text-center text-sm text-slate-500">
+                  {t("noSearchMatches")}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#F5F7FF]">
+                    <User className="h-5 w-5 text-[#2146f5]" />
+                  </div>
+                  <p className="text-sm font-semibold text-slate-700">{t("noConversationsYet")}</p>
+                  <p className="text-xs text-slate-500 leading-5 max-w-[260px]">{t("noConversationsSubtitle")}</p>
+                </div>
+              )
             ) : (
               <>
               {threads.map((thread) => (
@@ -404,7 +418,7 @@ export default function EmployerMessagesPanel({
                 )}
               </div>
             </>
-          ) : (
+          ) : threadsLoading ? (
             <>
               <div className="flex items-center gap-3 border-b border-[#EEF2FF] px-5 py-4">
                 <div className="h-10 w-10 rounded-full bg-slate-200 animate-pulse" />
@@ -430,8 +444,23 @@ export default function EmployerMessagesPanel({
                 </div>
               </div>
             </>
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#F5F7FF]">
+                <User className="h-6 w-6 text-[#2146f5]" />
+              </div>
+              <p className="text-base font-semibold text-slate-700">
+                {threads.length === 0 ? t("noConversationsYet") : t("noConversationSelected")}
+              </p>
+              {threads.length === 0 ? (
+                <p className="text-sm text-slate-500 leading-6 max-w-[360px]">
+                  {t("noConversationsSubtitle")}
+                </p>
+              ) : null}
+            </div>
           )}
 
+          {activeThread ? (
           <div className="relative border-t border-[#EEF2FF] px-5 py-4">
             <form
               onSubmit={(e) => {
@@ -484,6 +513,7 @@ export default function EmployerMessagesPanel({
               </div>
             </form>
           </div>
+          ) : null}
         </div>
       </div>
     </section>
