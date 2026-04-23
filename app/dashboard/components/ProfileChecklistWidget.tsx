@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { CheckCircle2, Circle, ListChecks, X } from "lucide-react";
+import { CheckCircle2, Circle, ListChecks, Minus } from "lucide-react";
 
 import ProfileScoreRing from "./ProfileScoreRing";
 
@@ -72,34 +72,22 @@ const EMPLOYER_ITEM_HREFS: Record<string, string> = {
   paymentSubscription: "/dashboard/employer/profile#profile-billing",
 };
 
-const STORAGE_KEY_CANDIDATE = "clever-candidate-shell-checklist-expanded";
-const STORAGE_KEY_EMPLOYER = "clever-employer-shell-checklist-expanded";
-
 export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props) {
   const pathname = usePathname() ?? "";
   const router = useRouter();
   const tCandidate = useTranslations("candidateProfile");
   const tEmployer = useTranslations("employerProfile");
 
-  const storageKey = role === "CANDIDATE" ? STORAGE_KEY_CANDIDATE : STORAGE_KEY_EMPLOYER;
   const labelKeys = role === "CANDIDATE" ? CANDIDATE_LABEL_KEYS : EMPLOYER_LABEL_KEYS;
   const itemHrefs = role === "CANDIDATE" ? CANDIDATE_ITEM_HREFS : EMPLOYER_ITEM_HREFS;
   const t = role === "CANDIDATE" ? tCandidate : tEmployer;
 
   const [payload, setPayload] = useState<Payload | null>(null);
-  const [expanded, setExpanded] = useState(false);
-
-  // Restore expanded state from localStorage on mount.
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(storageKey);
-      if (stored === "true") setExpanded(true);
-      else if (stored === "false") setExpanded(false);
-      else setExpanded(true); // default: expanded
-    } catch {
-      setExpanded(true);
-    }
-  }, [storageKey]);
+  // Always default to expanded — we intentionally don't persist the
+  // collapsed state across page loads so the checklist nudges users every
+  // time they arrive on the dashboard. Minimise for the current session
+  // only.
+  const [expanded, setExpanded] = useState(true);
 
   const load = useCallback(async () => {
     try {
@@ -144,15 +132,6 @@ export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props
 
   const remaining = payload.total - payload.completed;
 
-  const setExpandedPersisted = (value: boolean) => {
-    setExpanded(value);
-    try {
-      localStorage.setItem(storageKey, value ? "true" : "false");
-    } catch {
-      /* ignore */
-    }
-  };
-
   const handleItemClick = (key: ItemKey) => {
     const href = itemHrefs[key];
     if (!href) return;
@@ -185,11 +164,11 @@ export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props
           </div>
           <button
             type="button"
-            onClick={() => setExpandedPersisted(false)}
+            onClick={() => setExpanded(false)}
             className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40"
             aria-label="Collapse"
           >
-            <X className="h-4 w-4" aria-hidden />
+            <Minus className="h-4 w-4" aria-hidden />
           </button>
         </div>
 
@@ -235,7 +214,7 @@ export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props
 
       <button
         type="button"
-        onClick={() => setExpandedPersisted(true)}
+        onClick={() => setExpanded(true)}
         className={`absolute bottom-0 left-0 flex h-14 w-14 items-center justify-center rounded-full border border-slate-300/80 bg-white text-slate-900 shadow-[0_18px_45px_rgba(15,23,42,0.16)] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40 cursor-pointer ${
           expanded
             ? "pointer-events-none z-0 scale-90 opacity-0"

@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 
 import LoadMoreButton from "../../components/LoadMoreButton";
-import EmployerDashboardShell from "../components/EmployerDashboardShell";
+import DashboardToolbarSlot from "../../components/DashboardToolbarSlot";
 import EmployerSearchResults, {
   type SearchCandidateCard,
 } from "../components/EmployerSearchResults";
@@ -325,8 +325,8 @@ export default function EmployerSearchPage() {
   };
 
   return (
-    <EmployerDashboardShell
-      toolbar={
+    <>
+      <DashboardToolbarSlot>
         <EmployerSearchToolbar
           resultsCount={filteredCandidates.length}
           query={query}
@@ -354,8 +354,7 @@ export default function EmployerSearchPage() {
           shortlistedOnly={shortlistedOnly}
           onShortlistedOnlyChange={setShortlistedOnly}
         />
-      }
-    >
+      </DashboardToolbarSlot>
       {error ? (
         <div className="px-6 pt-6">
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
@@ -428,6 +427,6 @@ export default function EmployerSearchPage() {
           }
         }}
       />
-    </EmployerDashboardShell>
+    </>
   );
 }

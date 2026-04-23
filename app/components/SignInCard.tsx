@@ -1,11 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { useFormik } from "formik";
 import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import * as Yup from "yup";
 
 import AuthSocialSection from "./AuthSocialSection";
@@ -24,8 +25,6 @@ type FormValues = {
 export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps) {
   const t = useTranslations("authModal");
   const router = useRouter();
-  const [resetSent, setResetSent] = useState<string | null>(null);
-  const [resetError, setResetError] = useState<string | null>(null);
 
   const validationSchema = useMemo(
     () =>
@@ -80,28 +79,6 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
       }
     },
   });
-
-  const handleForgotPassword = async () => {
-    setResetError(null);
-    setResetSent(null);
-    const email = formik.values.email.trim().toLowerCase();
-    if (!email) {
-      setResetError(t("validationEmailRequired"));
-      return;
-    }
-    try {
-      const supabase = createSupabaseBrowserClient();
-      const redirectTo = `${window.location.origin}/api/auth/callback?next=/update-password`;
-      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
-      if (error) {
-        setResetError(error.message);
-        return;
-      }
-      setResetSent(email);
-    } catch {
-      setResetError(t("errorNetwork"));
-    }
-  };
 
   return (
     <section
@@ -178,21 +155,14 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
             ) : null}
           </label>
 
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              onClick={handleForgotPassword}
-              className="text-xs font-medium text-[#2146f5] hover:underline cursor-pointer"
+          <div className="flex items-center justify-start">
+            <Link
+              href="/forgot-password"
+              className="text-xs font-medium text-[#2146f5] hover:underline"
             >
               {t("forgotPassword")}
-            </button>
-            {resetSent ? (
-              <span className="text-xs text-emerald-600">{t("resetSent", { email: resetSent })}</span>
-            ) : null}
+            </Link>
           </div>
-          {resetError ? (
-            <p className="text-xs font-medium text-red-500 text-right">{resetError}</p>
-          ) : null}
 
           <button
             className="mt-2 h-14 min-w-full flex justify-center items-center rounded-full bg-[#2146f5] text-base font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"

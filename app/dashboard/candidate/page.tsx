@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { CheckCircle, FileCheck, Loader2 } from "lucide-react";
+import { CheckCircle, FileCheck, Loader2, Search, SlidersHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
-import CandidateDashboardShell from "./components/CandidateDashboardShell";
 import CandidateJobDetailsModal from "./components/CandidateJobDetailsModal";
 import CandidateJobsGrid, { type RecommendedJob } from "./components/CandidateJobsGrid";
 import CandidateFilterSelect from "./components/CandidateFilterSelect";
@@ -60,6 +59,7 @@ export default function CandidateDashboardPage() {
   const [favoritingJobId, setFavoritingJobId] = useState<string | null>(null);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [sortValue, setSortValue] = useState<"newest" | "match" | "az">("match");
+  const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false);
   const [jobDetailsModalOpen, setJobDetailsModalOpen] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [applyModalVisible, setApplyModalVisible] = useState(false);
@@ -826,7 +826,7 @@ export default function CandidateDashboardPage() {
   };
 
   return (
-    <CandidateDashboardShell>
+    <>
       <div className="flex flex-col gap-6 h-full px-6 py-6 text-slate-900 md:px-8 md:py-8">
         <div className="flex-shrink-0 space-y-6">
           <section className="flex flex-wrap items-center justify-between gap-3">
@@ -896,88 +896,167 @@ export default function CandidateDashboardPage() {
             </div>
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white p-3">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-              <CandidateFilterSelect
-                size="compact"
-                value={sortValue}
-                options={sortOptions}
-                placeholder={t("sortPlaceholder")}
-                onChange={(value) => setSortValue(value as typeof sortValue)}
-              />
-              <label className="inline-flex h-8 min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-600">
-                <input
-                  type="checkbox"
-                  checked={favoritesOnly}
-                  onChange={(event) => setFavoritesOnly(event.target.checked)}
-                  className="h-3.5 w-3.5 shrink-0"
-                />
-                {t("starredOnly")}
-              </label>
-              <CandidateFilterSelect
-                size="compact"
-                value={salesInteractionFormatFilter}
-                options={filterOptionsSalesFormat}
-                onChange={setSalesInteractionFormatFilter}
-              />
-              <CandidateFilterSelect
-                size="compact"
-                value={employmentTypeFilter}
-                options={filterOptionsEmploymentType}
-                onChange={setEmploymentTypeFilter}
-              />
-              <CandidateFilterSelect
-                size="compact"
-                value={jobRegionFilter}
-                options={filterOptionsJobRegion}
-                onChange={setJobRegionFilter}
-              />
-              <CandidateFilterSelect
-                size="compact"
-                value={languageFilter}
-                options={filterOptionsLanguage}
-                onChange={setLanguageFilter}
-              />
-              <CandidateFilterSelect
-                size="compact"
-                value={employmentScopeFilter}
-                options={filterOptionsEmploymentScope}
-                onChange={setEmploymentScopeFilter}
-              />
-              <CandidateFilterSelect
-                size="compact"
-                value={leadOriginFilter}
-                options={filterOptionsLeadOrigin}
-                onChange={setLeadOriginFilter}
-              />
-              <CandidateFilterSelect
-                size="compact"
-                value={requiredExperienceFilter}
-                options={filterOptionsRequiredExperience}
-                onChange={setRequiredExperienceFilter}
-              />
-              <CandidateFilterSelect
-                size="compact"
-                value={customerTypeFilter}
-                options={filterOptionsCustomerType}
-                onChange={setCustomerTypeFilter}
-              />
-              <input
-                value={minSalaryFilter}
-                onChange={(event) => setMinSalaryFilter(event.target.value)}
-                placeholder={t("minSalary")}
-                inputMode="numeric"
-                className="h-8 min-w-0 rounded-lg border border-slate-200 px-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-              />
-              <input
-                value={maxSalaryFilter}
-                onChange={(event) => setMaxSalaryFilter(event.target.value)}
-                placeholder={t("maxSalary")}
-                inputMode="numeric"
-                className="h-8 min-w-0 rounded-lg border border-slate-200 px-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-              />
-            </div>
-          </section>
+          {(() => {
+            const activeAdvancedCount =
+              (salesInteractionFormatFilter !== "all" ? 1 : 0) +
+              (employmentTypeFilter !== "all" ? 1 : 0) +
+              (jobRegionFilter !== "all" ? 1 : 0) +
+              (languageFilter !== "all" ? 1 : 0) +
+              (employmentScopeFilter !== "all" ? 1 : 0) +
+              (leadOriginFilter !== "all" ? 1 : 0) +
+              (requiredExperienceFilter !== "all" ? 1 : 0) +
+              (customerTypeFilter !== "all" ? 1 : 0) +
+              (minSalaryFilter.trim() ? 1 : 0) +
+              (maxSalaryFilter.trim() ? 1 : 0);
+            const clearAdvanced = () => {
+              setSalesInteractionFormatFilter("all");
+              setEmploymentTypeFilter("all");
+              setJobRegionFilter("all");
+              setLanguageFilter("all");
+              setEmploymentScopeFilter("all");
+              setLeadOriginFilter("all");
+              setRequiredExperienceFilter("all");
+              setCustomerTypeFilter("all");
+              setMinSalaryFilter("");
+              setMaxSalaryFilter("");
+            };
+            return (
+              <section className="rounded-xl border border-slate-200 bg-white p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative flex-1 min-w-[220px]">
+                    <Search className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 end-3" aria-hidden />
+                    <input
+                      type="search"
+                      value={query}
+                      onChange={(event) => setQuery(event.target.value)}
+                      placeholder={t("searchPlaceholder")}
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white ps-3 pe-9 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                    />
+                  </div>
+                  <div className="w-[180px]">
+                    <CandidateFilterSelect
+                      size="compact"
+                      value={sortValue}
+                      options={sortOptions}
+                      placeholder={t("sortPlaceholder")}
+                      onChange={(value) => setSortValue(value as typeof sortValue)}
+                    />
+                  </div>
+                  <label className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600">
+                    <input
+                      type="checkbox"
+                      checked={favoritesOnly}
+                      onChange={(event) => setFavoritesOnly(event.target.checked)}
+                      className="h-3.5 w-3.5 shrink-0"
+                    />
+                    {t("starredOnly")}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setAdvancedFiltersOpen((open) => !open)}
+                    aria-expanded={advancedFiltersOpen}
+                    aria-controls="candidate-jobs-advanced-filters"
+                    className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors ${activeAdvancedCount > 0 || advancedFiltersOpen
+                      ? "border-[#2146f5]/40 bg-[#2146f5]/5 text-[#2146f5]"
+                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                      }`}
+                  >
+                    <SlidersHorizontal className="h-4 w-4" aria-hidden />
+                    {t("advancedFilters")}
+                    {activeAdvancedCount > 0 ? (
+                      <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2146f5] px-1.5 text-[10px] font-bold leading-none text-white">
+                        {activeAdvancedCount}
+                      </span>
+                    ) : null}
+                  </button>
+                </div>
+
+                {advancedFiltersOpen ? (
+                  <div
+                    id="candidate-jobs-advanced-filters"
+                    className="mt-3 border-t border-slate-100 pt-3"
+                  >
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                      <CandidateFilterSelect
+                        size="compact"
+                        value={salesInteractionFormatFilter}
+                        options={filterOptionsSalesFormat}
+                        onChange={setSalesInteractionFormatFilter}
+                      />
+                      <CandidateFilterSelect
+                        size="compact"
+                        value={employmentTypeFilter}
+                        options={filterOptionsEmploymentType}
+                        onChange={setEmploymentTypeFilter}
+                      />
+                      <CandidateFilterSelect
+                        size="compact"
+                        value={jobRegionFilter}
+                        options={filterOptionsJobRegion}
+                        onChange={setJobRegionFilter}
+                      />
+                      <CandidateFilterSelect
+                        size="compact"
+                        value={languageFilter}
+                        options={filterOptionsLanguage}
+                        onChange={setLanguageFilter}
+                      />
+                      <CandidateFilterSelect
+                        size="compact"
+                        value={employmentScopeFilter}
+                        options={filterOptionsEmploymentScope}
+                        onChange={setEmploymentScopeFilter}
+                      />
+                      <CandidateFilterSelect
+                        size="compact"
+                        value={leadOriginFilter}
+                        options={filterOptionsLeadOrigin}
+                        onChange={setLeadOriginFilter}
+                      />
+                      <CandidateFilterSelect
+                        size="compact"
+                        value={requiredExperienceFilter}
+                        options={filterOptionsRequiredExperience}
+                        onChange={setRequiredExperienceFilter}
+                      />
+                      <CandidateFilterSelect
+                        size="compact"
+                        value={customerTypeFilter}
+                        options={filterOptionsCustomerType}
+                        onChange={setCustomerTypeFilter}
+                      />
+                      <input
+                        value={minSalaryFilter}
+                        onChange={(event) => setMinSalaryFilter(event.target.value)}
+                        placeholder={t("minSalary")}
+                        inputMode="numeric"
+                        className="h-8 min-w-0 rounded-lg border border-slate-200 px-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      />
+                      <input
+                        value={maxSalaryFilter}
+                        onChange={(event) => setMaxSalaryFilter(event.target.value)}
+                        placeholder={t("maxSalary")}
+                        inputMode="numeric"
+                        className="h-8 min-w-0 rounded-lg border border-slate-200 px-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      />
+                    </div>
+                    {activeAdvancedCount > 0 ? (
+                      <div className="mt-3 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={clearAdvanced}
+                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden />
+                          {t("clearAdvancedFilters")}
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </section>
+            );
+          })()}
 
           {error ? (
             <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
@@ -1109,6 +1188,6 @@ export default function CandidateDashboardPage() {
           )}
         </section> */}
       </div>
-    </CandidateDashboardShell>
+    </>
   );
 }

@@ -7,8 +7,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
-import EmployerDashboardShell from "../components/EmployerDashboardShell";
 import { useSession } from "../../components/SessionProvider";
+import DashboardToolbarSlot from "../../components/DashboardToolbarSlot";
 import EmployerMessagesPanel, { type EmployerThread } from "../components/EmployerMessagesPanel";
 import EmployerMessagesToolbar from "../components/EmployerMessagesToolbar";
 import type { ThreadMessage } from "../components/EmployerMessagesPanel";
@@ -499,14 +499,13 @@ export default function EmployerMessagesPage() {
     "";
 
   return (
-    <EmployerDashboardShell
-      toolbar={
+    <>
+      <DashboardToolbarSlot>
         <EmployerMessagesToolbar
           totalThreads={threads.length}
           unreadCount={unreadCount}
         />
-      }
-    >
+      </DashboardToolbarSlot>
       {error ? (
         <div className="px-6 pt-6">
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
@@ -543,6 +542,6 @@ export default function EmployerMessagesPage() {
           jobTitle={profileModalJobTitle}
         />
       ) : null}
-    </EmployerDashboardShell>
+    </>
   );
 }

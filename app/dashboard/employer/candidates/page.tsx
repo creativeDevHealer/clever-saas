@@ -11,7 +11,7 @@ import {
 } from "../components/EmployerCandidatesTable";
 import EmployerCandidatesGrid from "../components/EmployerCandidatesGrid";
 import EmployerCandidatesToolbar from "../components/EmployerCandidatesToolbar";
-import EmployerDashboardShell from "../components/EmployerDashboardShell";
+import DashboardToolbarSlot from "../../components/DashboardToolbarSlot";
 import EmployerMessageComposerModal from "../components/EmployerMessageComposerModal";
 import EmployerJobPostingViewModal from "../components/EmployerJobPostingViewModal";
 import { type EmployerAgentFilter, type EmployerAgentType } from "../components/ads-types";
@@ -387,8 +387,8 @@ export default function EmployerCandidatesPage() {
   };
 
   return (
-    <EmployerDashboardShell
-      toolbar={
+    <>
+      <DashboardToolbarSlot>
         <EmployerCandidatesToolbar
           searchValue={searchValue}
           onSearchChange={setSearchValue}
@@ -400,8 +400,7 @@ export default function EmployerCandidatesPage() {
           onAgentFilterChange={setAgentFilter}
           stats={stats}
         />
-      }
-    >
+      </DashboardToolbarSlot>
       {error ? (
         <div className="px-6 pt-6">
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
@@ -487,6 +486,6 @@ export default function EmployerCandidatesPage() {
           onRejectionRecorded={fetchRows}
         />
       ) : null}
-    </EmployerDashboardShell>
+    </>
   );
 }

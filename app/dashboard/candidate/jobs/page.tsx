@@ -5,7 +5,6 @@ import { useLocale, useTranslations } from "next-intl";
 
 import LoadMoreButton from "../../components/LoadMoreButton";
 import CandidateApplicationsGrid from "../components/CandidateApplicationsGrid";
-import CandidateDashboardShell from "../components/CandidateDashboardShell";
 import CandidateFilterSelect from "../components/CandidateFilterSelect";
 import CandidateJobDetailsModal from "../components/CandidateJobDetailsModal";
 
@@ -231,8 +230,7 @@ export default function CandidateJobsPage() {
   };
 
   return (
-    <CandidateDashboardShell>
-      <div className="space-y-4 px-6 py-6 md:px-8 md:py-8" dir="rtl">
+    <div className="space-y-4 px-6 py-6 md:px-8 md:py-8" dir="rtl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-right">
             <h1 className="text-xl font-semibold text-slate-900">{t("title")}</h1>
@@ -360,7 +358,6 @@ export default function CandidateJobsPage() {
             </div>
           </div>
         ) : null}
-      </div>
-    </CandidateDashboardShell>
+    </div>
   );
 }

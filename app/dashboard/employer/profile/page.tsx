@@ -9,6 +9,7 @@ import {
   ExternalLink,
   ListChecks,
   Loader2,
+  Minus,
   UploadCloud,
   X,
 } from "lucide-react";
@@ -17,7 +18,6 @@ import { toast } from "sonner";
 import { ImageCropDialog } from "@/app/components/ImageCropDialog";
 import { ProfileSelect } from "@/app/components/ProfileSelect";
 import { EmployerProfileSkeleton } from "@/app/components/ProfilePageSkeleton";
-import EmployerDashboardShell from "../components/EmployerDashboardShell";
 import ProfileScoreRing from "../../components/ProfileScoreRing";
 
 const INDUSTRY_META = [
@@ -54,7 +54,6 @@ const COMPANY_SIZE_META = [
   { value: "1001+", key: "1001plus" },
 ] as const;
 
-const EMPLOYER_PROFILE_CHECKLIST_EXPANDED_KEY = "clever-employer-profile-checklist-expanded";
 
 export default function EmployerProfilePage() {
   const t = useTranslations("employerProfile");
@@ -116,16 +115,7 @@ export default function EmployerProfilePage() {
     [t],
   );
 
-  useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(EMPLOYER_PROFILE_CHECKLIST_EXPANDED_KEY);
-      if (stored !== null) {
-        setProfileChecklistExpanded(stored === "true");
-      }
-    } catch {
-      /* ignore */
-    }
-  }, []);
+  // Checklist always defaults to expanded — no localStorage persistence.
 
   // Scroll to the requested checklist section when a hash is present. Runs
   // after content mounts (when `loading` flips false) so the target section
@@ -542,15 +532,11 @@ export default function EmployerProfilePage() {
   const employerChecklistCompletedCount = employerChecklistItems.filter((item) => item.completed).length;
 
   if (loading) {
-    return (
-      <EmployerDashboardShell>
-        <EmployerProfileSkeleton />
-      </EmployerDashboardShell>
-    );
+    return <EmployerProfileSkeleton />;
   }
 
   return (
-    <EmployerDashboardShell>
+    <>
       <div className="space-y-6 px-6 py-6 md:px-8 md:py-8" dir="rtl">
         <div className="text-right">
           <h1 className="text-xl font-semibold text-slate-900">{t("pageTitle")}</h1>
@@ -879,20 +865,13 @@ export default function EmployerProfilePage() {
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  setProfileChecklistExpanded(false);
-                  try {
-                    localStorage.setItem(EMPLOYER_PROFILE_CHECKLIST_EXPANDED_KEY, "false");
-                  } catch {
-                    /* ignore */
-                  }
-                }}
+                onClick={() => setProfileChecklistExpanded(false)}
                 className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40"
                 aria-expanded="true"
                 aria-controls="employer-profile-checklist-panel"
                 title={t("checklistHideTitle")}
               >
-                <X className="h-4 w-4" aria-hidden />
+                <Minus className="h-4 w-4" aria-hidden />
                 <span className="sr-only">{t("checklistHideSr")}</span>
               </button>
             </div>
@@ -936,13 +915,7 @@ export default function EmployerProfilePage() {
 
           <button
             type="button"
-            onClick={() => {
-              setProfileChecklistExpanded(true);
-              try {
-                localStorage.setItem(EMPLOYER_PROFILE_CHECKLIST_EXPANDED_KEY, "true");
-              } catch {
-              }
-            }}
+            onClick={() => setProfileChecklistExpanded(true)}
             className={`absolute bottom-0 left-0 flex h-14 w-14 items-center justify-center rounded-full border border-slate-300/80 bg-white text-slate-900 shadow-[0_18px_45px_rgba(15,23,42,0.16)] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40 cursor-pointer ${profileChecklistExpanded
               ? "pointer-events-none z-0 scale-90 opacity-0"
               : "pointer-events-auto z-20 scale-100 opacity-100"
@@ -975,6 +948,6 @@ export default function EmployerProfilePage() {
         dir="rtl"
         titleId="employer-profile-logo-crop-title"
       />
-    </EmployerDashboardShell>
+    </>
   );
 }

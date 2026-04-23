@@ -10,7 +10,7 @@ import { getSupabaseClient } from "@/lib/supabase-client";
 
 import EmployerAdsGrid from "./components/EmployerAdsGrid";
 import EmployerAdsToolbar from "./components/EmployerAdsToolbar";
-import EmployerDashboardShell from "./components/EmployerDashboardShell";
+import DashboardToolbarSlot from "../components/DashboardToolbarSlot";
 import EmployerJobPostingViewModal from "./components/EmployerJobPostingViewModal";
 import {
   type EmployerAdsSort,
@@ -902,36 +902,33 @@ export default function EmployerDashboard() {
 
   return (
     <>
-      <EmployerDashboardShell
-        toolbar={
-          <EmployerAdsToolbar
-            subscription={subscription}
-            searchValue={searchValue}
-            onSearchChange={setSearchValue}
-            sortValue={sortValue}
-            onSortChange={setSortValue}
-            agentFilter={agentFilter}
-            onAgentFilterChange={setAgentFilter}
-            showDrafts={showDrafts}
-            onShowDraftsChange={setShowDrafts}
-            stats={stats}
-            onCreateDraft={openCreateEditor}
-          // onOpenPurchase={() => setPurchaseOpen(true)} // Commented out - purchase feature skipped
-          />
-        }
-      >
-        <EmployerAdsGrid
-          postings={visiblePostings}
-          loading={loading}
-          onDelete={deletePosting}
-          onEdit={openEditEditor}
-          onPublish={publishPosting}
-          onRenew={renewPosting}
-          onClose={closePosting}
-          onViewCandidates={openViewCandidates}
-          onViewPosting={openViewPosting}
+      <DashboardToolbarSlot>
+        <EmployerAdsToolbar
+          subscription={subscription}
+          searchValue={searchValue}
+          onSearchChange={setSearchValue}
+          sortValue={sortValue}
+          onSortChange={setSortValue}
+          agentFilter={agentFilter}
+          onAgentFilterChange={setAgentFilter}
+          showDrafts={showDrafts}
+          onShowDraftsChange={setShowDrafts}
+          stats={stats}
+          onCreateDraft={openCreateEditor}
+        // onOpenPurchase={() => setPurchaseOpen(true)} // Commented out - purchase feature skipped
         />
-      </EmployerDashboardShell>
+      </DashboardToolbarSlot>
+      <EmployerAdsGrid
+        postings={visiblePostings}
+        loading={loading}
+        onDelete={deletePosting}
+        onEdit={openEditEditor}
+        onPublish={publishPosting}
+        onRenew={renewPosting}
+        onClose={closePosting}
+        onViewCandidates={openViewCandidates}
+        onViewPosting={openViewPosting}
+      />
 
       {editorOpen ? (
         <EmployerJobPostingEditor

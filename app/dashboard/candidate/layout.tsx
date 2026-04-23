@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { fetchDashboardSession } from "@/lib/session-data";
 import { SessionProvider } from "../components/SessionProvider";
+import CandidateDashboardShell from "./components/CandidateDashboardShell";
 
 function resolveCandidateOnboardingRoute(step?: number | null) {
   if ((step ?? 2) >= 4) return "/onboarding/candidate/step-4";
@@ -16,8 +17,6 @@ export default async function CandidateDashboardLayout({
 }: {
   children: ReactNode;
 }) {
-  // Single DB round-trip replaces the old `requireSession()` +
-  // `fetchFullSession()` duo — each used to run its own `prisma.user.findUnique`.
   const session = await fetchDashboardSession();
   if (!session) {
     redirect("/");
@@ -38,5 +37,11 @@ export default async function CandidateDashboardLayout({
     redirect(resolveCandidateOnboardingRoute(session.candidate.onboardingStep));
   }
 
-  return <SessionProvider session={session.payload}>{children}</SessionProvider>;
+  // Shell lives here (not in each page) so the sidebar and profile widget
+  // persist across navigations — only the `children` slot re-renders.
+  return (
+    <SessionProvider session={session.payload}>
+      <CandidateDashboardShell>{children}</CandidateDashboardShell>
+    </SessionProvider>
+  );
 }

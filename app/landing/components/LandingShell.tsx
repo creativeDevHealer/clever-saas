@@ -1,11 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 
 import { LandingI18nProvider } from "../../components/LandingI18nProvider";
 import SignInCard from "../../components/SignInCard";
 import SignUpCard from "../../components/SignUpCard";
+import AuthErrorBanner from "./AuthErrorBanner";
 import LandingPage from "./LandingPage";
 
 type DialogType = "signin" | "signup" | null;
@@ -98,6 +99,13 @@ export default function LandingShell({ variant }: LandingShellProps) {
   return (
     <LandingI18nProvider>
       <div className="min-h-screen bg-[#060A3A] font-sans text-slate-100">
+        {/* Wrapped in Suspense because AuthErrorBanner calls
+            `useSearchParams()`, which forces the nearest Suspense boundary
+            to bail out of static prerendering. Isolating it here means the
+            rest of the landing page can still be prerendered. */}
+        <Suspense fallback={null}>
+          <AuthErrorBanner />
+        </Suspense>
         <LandingPage
           variant={variant}
           onSignIn={() => setActiveDialog("signin")}

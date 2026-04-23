@@ -19,6 +19,7 @@ import {
   ListChecks,
   Loader2,
   FileEdit,
+  Minus,
   Trash2,
   X,
 } from "lucide-react";
@@ -30,7 +31,6 @@ import { MultiSelect } from "@/app/components/MultiSelect";
 import { ProfileSelect } from "@/app/components/ProfileSelect";
 import { EmploymentHistoryTableHead, EmploymentHistoryTableRow } from "@/app/components/EmploymentHistoryTable";
 import { CandidateProfileSkeleton } from "@/app/components/ProfilePageSkeleton";
-import CandidateDashboardShell from "../components/CandidateDashboardShell";
 import { PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT } from "@/lib/static-professional-sales-assessment";
 import { getIsraeliCityAutocompleteOptions } from "@/lib/israeli-cities";
 import {
@@ -275,7 +275,6 @@ const getRemainingMonthsDays = (now: Date, target: Date) => {
   return { months, days };
 };
 
-const PROFILE_CHECKLIST_EXPANDED_KEY = "clever-candidate-profile-checklist-expanded";
 
 const fileNameFromUrl = (url: string) => {
   try {
@@ -574,16 +573,9 @@ export default function CandidateProfilePage() {
       historyEntries: historyEntries.map(({ id, ...rest }) => rest),
     });
 
-  useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(PROFILE_CHECKLIST_EXPANDED_KEY);
-      if (stored !== null) {
-        setProfileChecklistExpanded(stored === "true");
-      }
-    } catch {
-      /* ignore */
-    }
-  }, []);
+  // Checklist is always expanded on mount — no localStorage persistence, so
+  // it nudges the user on every page load. They can minimise for the
+  // current session only.
 
   useEffect(() => {
     if (loading || historyLoading) return;
@@ -1170,15 +1162,11 @@ export default function CandidateProfilePage() {
   };
 
   if (loading) {
-    return (
-      <CandidateDashboardShell>
-        <CandidateProfileSkeleton />
-      </CandidateDashboardShell>
-    );
+    return <CandidateProfileSkeleton />;
   }
 
   return (
-    <CandidateDashboardShell>
+    <>
       <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6 sm:px-6 md:py-8" dir="rtl">
         <div className="text-right">
           <h1 className="text-xl font-semibold text-slate-900">{t("pageTitle")}</h1>
@@ -2146,19 +2134,13 @@ export default function CandidateProfilePage() {
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  setProfileChecklistExpanded(false);
-                  try {
-                    localStorage.setItem(PROFILE_CHECKLIST_EXPANDED_KEY, "false");
-                  } catch {
-                  }
-                }}
+                onClick={() => setProfileChecklistExpanded(false)}
                 className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40"
                 aria-expanded="true"
                 aria-controls="candidate-profile-checklist-panel"
                 title="הסתר רשימה"
               >
-                <X className="h-4 w-4" aria-hidden />
+                <Minus className="h-4 w-4" aria-hidden />
                 <span className="sr-only">הסתר רשימת השלמת פרופיל</span>
               </button>
             </div>
@@ -2199,13 +2181,7 @@ export default function CandidateProfilePage() {
 
           <button
             type="button"
-            onClick={() => {
-              setProfileChecklistExpanded(true);
-              try {
-                localStorage.setItem(PROFILE_CHECKLIST_EXPANDED_KEY, "true");
-              } catch {
-              }
-            }}
+            onClick={() => setProfileChecklistExpanded(true)}
             className={`absolute bottom-0 left-0 flex h-14 w-14 items-center justify-center rounded-full border border-slate-300/80 bg-white text-slate-900 shadow-[0_18px_45px_rgba(15,23,42,0.16)] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40 cursor-pointer ${profileChecklistExpanded
               ? "pointer-events-none z-0 scale-90 opacity-0"
               : "pointer-events-auto z-20 scale-100 opacity-100"
@@ -2240,6 +2216,6 @@ export default function CandidateProfilePage() {
           titleId="candidate-profile-photo-crop-title"
         />
       ) : null}
-    </CandidateDashboardShell>
+    </>
   );
 }

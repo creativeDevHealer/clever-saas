@@ -156,20 +156,17 @@ function normalizeTrainingProgramAvailableInput(value: string | null | undefined
   return s;
 }
 
-function createJobPostingValidationSchema(
-  editorView: "regular" | "advanced",
-  tv: (key: string) => string,
-) {
+function createJobPostingValidationSchema(tv: (key: string) => string) {
   return Yup.object({
     title: Yup.string().required(tv("validationTitleRequired")).min(2, tv("validationTitleMin")),
     description: Yup.string().nullable(),
     requiredExperience: Yup.string().required(tv("validationRequiredExperience")),
     adVisibility: Yup.string().required(tv("validationAdVisibility")),
     adDuration: Yup.string().required(tv("validationAdDuration")),
-    minimumRequirements:
-      editorView === "advanced"
-        ? Yup.string().required(tv("validationMinimumRequirements"))
-        : Yup.string().nullable(),
+    // Optional in both views — the advanced flow should not force fields
+    // beyond the 10 matching criteria. Employers can type here to add
+    // context but aren't blocked if they don't.
+    minimumRequirements: Yup.string().nullable(),
     jobRegion: Yup.string().required(tv("validationJobRegion")),
     salesInteractionFormat: Yup.string().required(tv("validationSalesFormat")),
     employmentScope: Yup.string().required(tv("validationEmploymentScope")),
@@ -199,10 +196,7 @@ function createJobPostingValidationSchema(
         if (!Number.isFinite(avgComp) || !Number.isFinite(base)) return true;
         return avgComp >= base;
       }),
-    keyResponsibilities:
-      editorView === "advanced"
-        ? Yup.string().required(tv("validationKeyResponsibilities"))
-        : Yup.string().nullable(),
+    keyResponsibilities: Yup.string().nullable(),
     workLocation: Yup.string().nullable(),
     daysWorkingHoursRange: Yup.array().of(Yup.string()).nullable(),
     productsServicesSold: Yup.string().nullable(),
@@ -824,8 +818,8 @@ export default function EmployerJobPostingEditor({
   );
 
   const validationSchema = useMemo(
-    () => createJobPostingValidationSchema(editorView, (key) => t(key as never)),
-    [editorView, t],
+    () => createJobPostingValidationSchema((key) => t(key as never)),
+    [t],
   );
 
   const formik = useFormik<FormState>({
@@ -1434,7 +1428,7 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label className="md:col-span-2">
-                    <RequiredFieldLabel>{t("labelKeyResponsibilities")}</RequiredFieldLabel>
+                    <span className="text-sm font-medium text-slate-700">{t("labelKeyResponsibilities")}</span>
                     <textarea
                       name="keyResponsibilities"
                       rows={3}
@@ -1462,7 +1456,7 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label className="md:col-span-2">
-                    <RequiredFieldLabel>{t("labelMinimumRequirements")}</RequiredFieldLabel>
+                    <span className="text-sm font-medium text-slate-700">{t("labelMinimumRequirements")}</span>
                     <textarea
                       name="minimumRequirements"
                       rows={3}

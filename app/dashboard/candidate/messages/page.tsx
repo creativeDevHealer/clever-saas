@@ -19,8 +19,8 @@ import {
   SALES_INTERACTION_FORMAT_OPTIONS,
 } from "@/lib/matching-criteria";
 import LoadMoreButton from "../../components/LoadMoreButton";
-import CandidateDashboardShell from "../components/CandidateDashboardShell";
 import { useSession } from "../../components/SessionProvider";
+import DashboardToolbarSlot from "../../components/DashboardToolbarSlot";
 import CandidateMessagesToolbar from "../components/CandidateMessagesToolbar";
 
 const CONVERSATIONS_PAGE_SIZE = 20;
@@ -759,15 +759,13 @@ export default function CandidateMessagesPage() {
 
   return (
     <>
-      <CandidateDashboardShell
-        toolbar={
-          <CandidateMessagesToolbar
-            totalThreads={threads.length}
-            unreadCount={unreadCount}
-          />
-        }
-      >
-        {error ? (
+      <DashboardToolbarSlot>
+        <CandidateMessagesToolbar
+          totalThreads={threads.length}
+          unreadCount={unreadCount}
+        />
+      </DashboardToolbarSlot>
+      {error ? (
           <div className="px-6 pt-6">
             <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
               {error}
@@ -1104,7 +1102,6 @@ export default function CandidateMessagesPage() {
             </div>
           </div>
         </section>
-      </CandidateDashboardShell>
 
       {jobModalOpen && (
         <div

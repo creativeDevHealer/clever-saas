@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { fetchDashboardSession } from "@/lib/session-data";
 import { SessionProvider } from "../components/SessionProvider";
+import EmployerDashboardShell from "./components/EmployerDashboardShell";
 
 function resolveCandidateOnboardingRoute(step?: number | null) {
   if ((step ?? 2) >= 4) return "/onboarding/candidate/step-4";
@@ -36,5 +37,9 @@ export default async function EmployerDashboardLayout({
     redirect("/onboarding/employer/step-2");
   }
 
-  return <SessionProvider session={session.payload}>{children}</SessionProvider>;
+  return (
+    <SessionProvider session={session.payload}>
+      <EmployerDashboardShell>{children}</EmployerDashboardShell>
+    </SessionProvider>
+  );
 }

@@ -1,4 +1,5 @@
 import { UserRole } from "@prisma/client";
+import type { EmailOtpType, User } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
@@ -31,46 +32,89 @@ function resolvePostAuthRoute(user: {
 }
 
 /**
- * Supabase OAuth + email-link callback. Exchanges the `code` query param for
- * a session, then routes the user to the right post-auth destination.
+ * Supabase email-link + OAuth callback.
  *
- * For OAuth signups we create the matching `User` row on first callback so
- * the rest of the app (which keys off `User.authUserId`) has something to
- * find.
+ * Accepts two URL shapes:
+ * 1. `?code=xxx` — PKCE flow used by OAuth providers. Requires the PKCE
+ *    code_verifier cookie, which is set on the device that initiated the
+ *    flow. This is why OAuth must start and finish on the same device.
+ * 2. `?token_hash=xxx&type=recovery|magiclink|invite|email|signup` — OTP
+ *    flow. No PKCE required — works even when the user opens the email on
+ *    a different device than where they requested it. We use this for
+ *    password recovery so it survives cross-device (request on laptop,
+ *    click email on phone).
+ *
+ * For OAuth signups (only reachable via the `code` path) we create the
+ * matching DB `User` row on first callback so the rest of the app (which
+ * keys off `User.authUserId`) has something to find.
  */
 export async function GET(request: Request) {
   const context = createApiRequestContext(request, "/api/auth/callback");
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
+  const tokenHash = url.searchParams.get("token_hash");
+  const typeParam = url.searchParams.get("type");
   const nextParam = url.searchParams.get("next");
   const origin = url.origin;
 
-  if (!code) {
+  if (!code && !tokenHash) {
     return NextResponse.redirect(new URL("/?auth_error=missing_code", origin));
   }
 
   try {
     const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error || !data.user) {
-      logApiError(context, error, { phase: "exchange-code" });
-      return NextResponse.redirect(new URL("/?auth_error=exchange_failed", origin));
+
+    let authUser: User | null = null;
+    let isRecovery = false;
+
+    if (tokenHash) {
+      // OTP / token_hash flow — recovery, magiclink, invite, signup
+      // confirmation. Doesn't require the PKCE code_verifier cookie, so
+      // works cross-device.
+      const otpType = (typeParam as EmailOtpType | null) ?? "recovery";
+      isRecovery = otpType === "recovery";
+      const { data, error } = await supabase.auth.verifyOtp({
+        type: otpType,
+        token_hash: tokenHash,
+      });
+      if (error || !data.user) {
+        logApiError(context, error, { phase: "verify-otp", otpType });
+        return NextResponse.redirect(
+          new URL(
+            `/?auth_error=${isRecovery ? "recovery_expired" : "verify_failed"}`,
+            origin,
+          ),
+        );
+      }
+      authUser = data.user;
+    } else if (code) {
+      // PKCE code flow — OAuth (Google).
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+      if (error || !data.user) {
+        logApiError(context, error, { phase: "exchange-code" });
+        return NextResponse.redirect(new URL("/?auth_error=exchange_failed", origin));
+      }
+      authUser = data.user;
     }
 
-    const authUser = data.user;
+    if (!authUser) {
+      return NextResponse.redirect(new URL("/?auth_error=callback_failed", origin));
+    }
+
     const email = authUser.email?.toLowerCase();
     if (!email) {
       return NextResponse.redirect(new URL("/?auth_error=email_missing", origin));
     }
 
-    // Password recovery link → send user to set-password page.
-    if (nextParam === "/update-password" || url.searchParams.get("type") === "recovery") {
+    // Recovery → send straight to set-password page. Skip the DB-row
+    // create/update below because this isn't a signup.
+    if (isRecovery || nextParam === "/update-password") {
       return NextResponse.redirect(new URL("/update-password", origin));
     }
 
     // Pull identity fields out of Supabase's `user_metadata`. Google's
-    // userinfo returns `given_name`, `family_name`, `name`, `email`, `picture`;
-    // Supabase mirrors them here verbatim.
+    // userinfo returns `given_name`, `family_name`, `name`, `email`,
+    // `picture`; Supabase mirrors them here verbatim.
     const meta = (authUser.user_metadata ?? {}) as Record<string, unknown>;
     const metaStr = (key: string) =>
       typeof meta[key] === "string" ? (meta[key] as string).trim() : "";
@@ -82,8 +126,8 @@ export async function GET(request: Request) {
       [givenName, familyName].filter(Boolean).join(" ").trim() ||
       email.split("@")[0];
 
-    // Find our DB row. Prefer authUserId; fall back to email so that a
-    // legacy user returning after a password reset gets linked up.
+    // Find our DB row. Prefer authUserId; fall back to email so a legacy
+    // user returning after a password reset gets linked up.
     let user = await prisma.user.findUnique({
       where: { authUserId: authUser.id },
       include: { candidate: true, employer: true },
@@ -99,8 +143,6 @@ export async function GET(request: Request) {
           where: { id: byEmail.id },
           data: {
             authUserId: authUser.id,
-            // Backfill identity fields from the OAuth profile, but never
-            // overwrite values the user already typed themselves.
             firstName: byEmail.firstName ?? (givenName || null),
             lastName: byEmail.lastName ?? (familyName || null),
           },
@@ -109,9 +151,7 @@ export async function GET(request: Request) {
       }
     }
 
-    // Fresh signup via OAuth — no DB row yet. Create a shell User with
-    // whatever identity fields Google gave us so onboarding step-2 can
-    // pre-fill First/Last/Email.
+    // Fresh signup via OAuth — no DB row yet. Create a shell User.
     if (!user) {
       user = await prisma.user.create({
         data: {
