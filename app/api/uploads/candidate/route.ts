@@ -55,7 +55,7 @@ export async function POST(request: Request) {
 
   try {
     const formData = await request.formData();
-    const kindValue = String(formData.get("kind") ?? "").trim().toLowerCase();
+    const kindValue = String(formData.get("kind") ?? "").trim();
     const file = formData.get("file");
 
     if (!allowedKinds.has(kindValue)) {

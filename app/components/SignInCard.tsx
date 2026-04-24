@@ -114,7 +114,9 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
           onSubmit={formik.handleSubmit}
         >
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
-            <span>{t("emailLabel")}</span>
+            <span>
+              {t("emailLabel")} <span className="text-rose-500" aria-hidden>*</span>
+            </span>
             <input
               type="email"
               name="email"
@@ -135,7 +137,9 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
           </label>
 
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
-            <span>{t("passwordLabel")}</span>
+            <span>
+              {t("passwordLabel")} <span className="text-rose-500" aria-hidden>*</span>
+            </span>
             <input
               type="password"
               name="password"

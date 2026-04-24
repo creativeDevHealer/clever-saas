@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { AlertCircle, Check, ChevronDown, Loader2, Rocket, Sparkles, X } from "lucide-react";
+import { Check, ChevronDown, Loader2, Rocket, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { useFormik } from "formik";
 import * as Yup from "yup";
@@ -85,6 +85,7 @@ type FormState = {
   customerTypes: string[];
   leadOrigin: string[];
   baseSalary: string;
+  noBaseSalary: boolean;
   averageTotalCompensation: string;
   keyResponsibilities: string;
   workLocation: string;
@@ -120,6 +121,7 @@ const emptyState: FormState = {
   customerTypes: [],
   leadOrigin: [],
   baseSalary: "",
+  noBaseSalary: false,
   averageTotalCompensation: "",
   keyResponsibilities: "",
   workLocation: "",
@@ -174,9 +176,14 @@ function createJobPostingValidationSchema(tv: (key: string) => string) {
     employmentType: Yup.string().required(tv("validationEmploymentType")),
     customerTypes: Yup.array().of(Yup.string()).min(1, tv("validationCustomerTypesMin")),
     leadOrigin: Yup.array().of(Yup.string()).min(1, tv("validationLeadOriginMin")),
+    noBaseSalary: Yup.boolean(),
     baseSalary: Yup.string()
-      .required(tv("validationBaseSalary"))
-      .test("is-number", tv("validationBaseSalaryNumber"), (value) => {
+      .test("required-unless-no-base", tv("validationBaseSalary"), function (value) {
+        if (this.parent.noBaseSalary) return true;
+        return Boolean(value && value.trim().length > 0);
+      })
+      .test("is-number", tv("validationBaseSalaryNumber"), function (value) {
+        if (this.parent.noBaseSalary) return true;
         if (!value) return false;
         const num = Number(value.replace(/,/g, "").trim());
         return Number.isFinite(num) && num >= 0;
@@ -189,6 +196,7 @@ function createJobPostingValidationSchema(tv: (key: string) => string) {
         return Number.isFinite(num) && num >= 0;
       })
       .test("greater-than-base", tv("validationAvgCompGteBase"), function (value) {
+        if (this.parent.noBaseSalary) return true;
         const baseSalary = this.parent.baseSalary;
         if (!value || !baseSalary) return true;
         const avgComp = Number(value.replace(/,/g, "").trim());
@@ -338,9 +346,9 @@ function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-1">
       <span className="text-sm font-medium text-slate-700 mt-0.5">{children}</span>
-      <div className="flex h-5 w-5 items-center justify-center rounded-full bg-white">
-        <AlertCircle className="h-4 w-4 text-slate-400" />
-      </div>
+      <span className="text-sm font-semibold text-rose-500" aria-hidden>
+        *
+      </span>
     </div>
   );
 }
@@ -572,16 +580,49 @@ function AnimatedMultiSelect({
       <button
         type="button"
         onClick={handleToggle}
-        className={`mt-2 flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${error ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"
+        dir="rtl"
+        className={`mt-2 flex min-h-11 w-full min-w-0 flex-wrap items-center justify-start gap-1.5 rounded-xl border px-3 py-1.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${error ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"
           }`}
         aria-expanded={isOpen}
         aria-haspopup="listbox"
+        title={displayValue}
       >
-        <span className={`min-w-0 flex-1 truncate text-right ${selectedOptions.length > 0 ? "text-slate-900" : "text-slate-500"}`} title={displayValue}>
-          {displayValue}
-        </span>
+        {selectedOptions.length > 0 ? (
+          selectedOptions.map((opt) => (
+            <span
+              key={opt.value}
+              dir="rtl"
+              className="inline-flex items-center gap-1 rounded-md bg-[#EEF1FF] px-2 py-0.5 text-xs font-medium text-[#2146f5]"
+            >
+              {opt.label}
+              <span
+                role="button"
+                tabIndex={0}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  toggleOption(opt.value);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    toggleOption(opt.value);
+                  }
+                }}
+                aria-label={`remove ${opt.label}`}
+                className="inline-flex h-4 w-4 items-center justify-center rounded-full text-[#2146f5]/70 transition hover:bg-[#2146f5]/15 hover:text-[#2146f5] cursor-pointer"
+              >
+                <X className="h-3 w-3" />
+              </span>
+            </span>
+          ))
+        ) : (
+          <span className="min-w-0 flex-1 truncate text-right text-slate-500">
+            {placeholderText}
+          </span>
+        )}
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""
+          className={`ms-auto h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""
             }`}
         />
       </button>
@@ -593,6 +634,7 @@ function AnimatedMultiSelect({
             : openUp ? "translate-y-2 opacity-0" : "-translate-y-2 opacity-0"
             }`}
           role="listbox"
+          aria-multiselectable="true"
         >
           {options.map((option) => {
             const selected = value.includes(option.value);
@@ -601,15 +643,23 @@ function AnimatedMultiSelect({
                 key={option.value}
                 type="button"
                 onClick={() => toggleOption(option.value)}
-                className={`flex w-full items-center justify-between px-3 py-2.5 text-sm transition-colors ${selected
+                className={`flex w-full items-center gap-2 px-3 py-2.5 text-sm transition-colors ${selected
                   ? "bg-[#F4F7FF] text-slate-900 font-medium"
                   : "bg-white text-slate-700 hover:bg-slate-50"
                   }`}
                 role="option"
                 aria-selected={selected}
               >
-                <span>{option.label}</span>
-                {selected && <Check className="h-4 w-4 text-[#2146f5]" />}
+                <span
+                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${selected
+                    ? "border-[#2146f5] bg-[#2146f5]"
+                    : "border-slate-300 bg-white"
+                    }`}
+                  aria-hidden
+                >
+                  {selected ? <Check className="h-3 w-3 text-white" strokeWidth={3} /> : null}
+                </span>
+                <span className="flex-1 text-right">{option.label}</span>
               </button>
             );
           })}
@@ -642,7 +692,11 @@ function buildInitialForm(initialPosting?: EmployerPosting | null): FormState {
     employmentType: initialPosting.employmentType ?? "",
     customerTypes: parseMultiSelect(initialPosting.customerTypes),
     leadOrigin: parseMultiSelect(initialPosting.leadOrigin ?? initialPosting.leadTypes),
-    baseSalary: initialPosting.baseSalary != null ? String(initialPosting.baseSalary) : "",
+    baseSalary:
+      initialPosting.baseSalary != null && initialPosting.baseSalary !== 0
+        ? String(initialPosting.baseSalary)
+        : "",
+    noBaseSalary: initialPosting.baseSalary === 0,
     averageTotalCompensation: initialPosting.averageTotalCompensation != null ? String(initialPosting.averageTotalCompensation) : (initialPosting.totalSalary != null ? String(initialPosting.totalSalary) : ""),
     keyResponsibilities: initialPosting.keyResponsibilities ?? "",
     workLocation: initialPosting.workLocation ?? initialPosting.city ?? "",
@@ -829,7 +883,7 @@ export default function EmployerJobPostingEditor({
     validateOnChange: false,
     validateOnBlur: false,
     onSubmit: (values, { setSubmitting }) => {
-      const baseSalary = Number(values.baseSalary.replace(/,/g, "").trim());
+      const baseSalary = values.noBaseSalary ? 0 : Number(values.baseSalary.replace(/,/g, "").trim());
       const averageTotalCompensation = Number(
         values.averageTotalCompensation.replace(/,/g, "").trim(),
       );
@@ -1286,7 +1340,7 @@ export default function EmployerJobPostingEditor({
                 <label>
                   <RequiredFieldLabel>{t("labelBaseSalary")}</RequiredFieldLabel>
                   <input
-                    value={formik.values.baseSalary}
+                    value={formik.values.noBaseSalary ? "" : formik.values.baseSalary}
                     onChange={async (e) => {
                       formik.handleChange(e);
                       formik.setFieldTouched("baseSalary", true);
@@ -1295,10 +1349,28 @@ export default function EmployerJobPostingEditor({
                     }}
                     onBlur={formik.handleBlur}
                     name="baseSalary"
-                    className={`mt-2 h-11 w-full rounded-xl border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${formik.touched.baseSalary && formik.errors.baseSalary ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"}`}
+                    disabled={formik.values.noBaseSalary}
+                    className={`mt-2 h-11 w-full rounded-xl border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 disabled:cursor-not-allowed disabled:opacity-60 ${formik.touched.baseSalary && formik.errors.baseSalary ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"}`}
                     inputMode="numeric"
                     placeholder={phHere}
                   />
+                  <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+                    <input
+                      type="checkbox"
+                      checked={formik.values.noBaseSalary}
+                      onChange={async (event) => {
+                        await formik.setFieldValue("noBaseSalary", event.target.checked);
+                        if (event.target.checked) {
+                          await formik.setFieldValue("baseSalary", "");
+                          formik.setFieldError("baseSalary", undefined);
+                        }
+                        await formik.validateField("baseSalary");
+                        await formik.validateField("averageTotalCompensation");
+                      }}
+                      className="h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
+                    />
+                    {t("labelNoBaseSalary")}
+                  </label>
                   {formik.touched.baseSalary && formik.errors.baseSalary && (
                     <p className="mt-1 text-xs text-red-600">{formik.errors.baseSalary}</p>
                   )}
@@ -1698,7 +1770,7 @@ export default function EmployerJobPostingEditor({
                   <label>
                     <RequiredFieldLabel>{t("labelBaseSalary")}</RequiredFieldLabel>
                     <input
-                      value={formik.values.baseSalary}
+                      value={formik.values.noBaseSalary ? "" : formik.values.baseSalary}
                       onChange={async (e) => {
                         formik.handleChange(e);
                         formik.setFieldTouched("baseSalary", true);
@@ -1709,13 +1781,31 @@ export default function EmployerJobPostingEditor({
                       }}
                       onBlur={formik.handleBlur}
                       name="baseSalary"
-                      className={`mt-2 h-11 w-full rounded-xl border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${formik.touched.baseSalary && formik.errors.baseSalary
+                      disabled={formik.values.noBaseSalary}
+                      className={`mt-2 h-11 w-full rounded-xl border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 disabled:cursor-not-allowed disabled:opacity-60 ${formik.touched.baseSalary && formik.errors.baseSalary
                         ? "border-red-300 bg-red-50"
                         : "border-slate-200 bg-[#F6F8FC]"
                         }`}
                       inputMode="numeric"
                       placeholder={phHere}
                     />
+                    <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+                      <input
+                        type="checkbox"
+                        checked={formik.values.noBaseSalary}
+                        onChange={async (event) => {
+                          await formik.setFieldValue("noBaseSalary", event.target.checked);
+                          if (event.target.checked) {
+                            await formik.setFieldValue("baseSalary", "");
+                            formik.setFieldError("baseSalary", undefined);
+                          }
+                          await formik.validateField("baseSalary");
+                          await formik.validateField("averageTotalCompensation");
+                        }}
+                        className="h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
+                      />
+                      {t("labelNoBaseSalary")}
+                    </label>
                     {formik.touched.baseSalary && formik.errors.baseSalary && (
                       <p className="mt-1 text-xs text-red-600">{formik.errors.baseSalary}</p>
                     )}
@@ -1931,7 +2021,7 @@ export default function EmployerJobPostingEditor({
                       setSavingDraft(true);
                       try {
                         const values = formik.values;
-                        const baseSalary = Number(values.baseSalary.replace(/,/g, "").trim()) || 0;
+                        const baseSalary = values.noBaseSalary ? 0 : Number(values.baseSalary.replace(/,/g, "").trim()) || 0;
                         const averageTotalCompensation = Number(
                           values.averageTotalCompensation.replace(/,/g, "").trim(),
                         ) || 0;
@@ -2046,7 +2136,7 @@ export default function EmployerJobPostingEditor({
                     setPublishing(true);
                     try {
                       const values = formik.values;
-                      const baseSalary = Number(values.baseSalary.replace(/,/g, "").trim()) || 0;
+                      const baseSalary = values.noBaseSalary ? 0 : Number(values.baseSalary.replace(/,/g, "").trim()) || 0;
                       const averageTotalCompensation = Number(
                         values.averageTotalCompensation.replace(/,/g, "").trim(),
                       ) || 0;
@@ -2299,7 +2389,7 @@ export default function EmployerJobPostingEditor({
                       setSavingDraft(true);
                       try {
                         const values = formik.values;
-                        const baseSalary = Number(values.baseSalary.replace(/,/g, "").trim()) || 0;
+                        const baseSalary = values.noBaseSalary ? 0 : Number(values.baseSalary.replace(/,/g, "").trim()) || 0;
                         const averageTotalCompensation = Number(
                           values.averageTotalCompensation.replace(/,/g, "").trim(),
                         ) || 0;
@@ -2421,7 +2511,7 @@ export default function EmployerJobPostingEditor({
                     setPublishing(true);
                     try {
                       const values = formik.values;
-                      const baseSalary = Number(values.baseSalary.replace(/,/g, "").trim()) || 0;
+                      const baseSalary = values.noBaseSalary ? 0 : Number(values.baseSalary.replace(/,/g, "").trim()) || 0;
                       const averageTotalCompensation = Number(
                         values.averageTotalCompensation.replace(/,/g, "").trim(),
                       ) || 0;
@@ -2657,7 +2747,7 @@ export default function EmployerJobPostingEditor({
                     setPublishing(true);
                     try {
                       const values = formik.values;
-                      const baseSalary = Number(values.baseSalary.replace(/,/g, "").trim());
+                      const baseSalary = values.noBaseSalary ? 0 : Number(values.baseSalary.replace(/,/g, "").trim());
                       const averageTotalCompensation = Number(
                         values.averageTotalCompensation.replace(/,/g, "").trim(),
                       );

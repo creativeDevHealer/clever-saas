@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   CheckCircle,
   FileEdit,
@@ -76,9 +76,10 @@ function parseLanguages(languages: string | null): string[] {
   }
 }
 
-function formatSalary(amount: number | null): string {
-  if (!amount) return "-";
-  return new Intl.NumberFormat("en-GB", {
+function formatSalary(amount: number | null, locale: string): string {
+  if (amount == null) return "-";
+  const intlLocale = locale === "he" ? "he-IL" : "en-GB";
+  return new Intl.NumberFormat(intlLocale, {
     style: "currency",
     currency: "ILS",
     minimumFractionDigits: 0,
@@ -199,6 +200,7 @@ function JobCard({
 }) {
   const t = useTranslations("candidateJobsGrid");
   const tm = useTranslations("matchingCriteria");
+  const locale = useLocale();
   const languages = parseLanguages(job.languagesRequired);
   const descriptionPreview = job.description
     ? job.description.length > 100
@@ -307,25 +309,25 @@ function JobCard({
 
       <div className="border-t border-slate-200 my-4" />
 
-      <div className="flex items-center gap-4 mb-4">
-        {job.averageTotalCompensation && (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
+        {job.averageTotalCompensation != null && (
           <div className="flex items-center gap-1.5">
-            <FileUp className="h-4 w-4 text-slate-500" />
+            <FileUp className="h-4 w-4 text-slate-500 shrink-0" />
             <div>
-              <p className="text-xs text-slate-500">{t("maxSalary")}</p>
+              <p className="text-xs text-slate-500">{t("averageSalary")}</p>
               <p className="text-sm font-semibold text-slate-900">
-                {formatSalary(job.averageTotalCompensation)}
+                {formatSalary(job.averageTotalCompensation, locale)}
               </p>
             </div>
           </div>
         )}
-        {job.baseSalary && (
+        {job.baseSalary != null && (
           <div className="flex items-center gap-1.5">
-            <Wallet className="h-4 w-4 text-slate-500" />
+            <Wallet className="h-4 w-4 text-slate-500 shrink-0" />
             <div>
               <p className="text-xs text-slate-500">{t("baseSalary")}</p>
               <p className="text-sm font-semibold text-slate-900">
-                {formatSalary(job.baseSalary)}
+                {formatSalary(job.baseSalary, locale)}
               </p>
             </div>
           </div>

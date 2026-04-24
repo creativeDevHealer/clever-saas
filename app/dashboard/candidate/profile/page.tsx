@@ -1085,6 +1085,12 @@ export default function CandidateProfilePage() {
       setSaved(true);
       setTimeout(() => setSaved(false), 2200);
       toast.success(t("toastSaved"));
+      // Server-hydrated SessionProvider lives on the candidate layout and
+      // doesn't re-fetch on child navigation. Refresh so the dashboard
+      // sees the freshly saved mandatory-criteria fields and drops the
+      // "complete your profile" prompt/toast.
+      router.refresh();
+      window.dispatchEvent(new Event("clever-profile-updated"));
     } catch {
       setError(t("errorNetworkSave"));
     } finally {
@@ -1721,7 +1727,7 @@ export default function CandidateProfilePage() {
                   <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
                     <div className="grid gap-4 sm:grid-cols-2">
                       <label className="text-sm font-medium text-slate-700">
-                        {t("jobTitle")}
+                        {t("jobTitle")} <span className="text-rose-500" aria-hidden>*</span>
                         <input
                           {...historyFormik.getFieldProps("roleTitle")}
                           className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.roleTitle && historyFormik.errors.roleTitle
@@ -1734,7 +1740,7 @@ export default function CandidateProfilePage() {
                         ) : null}
                       </label>
                       <label className="text-sm font-medium text-slate-700">
-                        {t("companyName")}
+                        {t("companyName")} <span className="text-rose-500" aria-hidden>*</span>
                         <input
                           {...historyFormik.getFieldProps("companyName")}
                           className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.companyName && historyFormik.errors.companyName
@@ -1747,7 +1753,7 @@ export default function CandidateProfilePage() {
                         ) : null}
                       </label>
                       <label className="text-sm font-medium text-slate-700 sm:col-span-2">
-                        {t("companySells")}
+                        {t("companySells")} <span className="text-rose-500" aria-hidden>*</span>
                         <input
                           {...historyFormik.getFieldProps("companySells")}
                           className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.companySells && historyFormik.errors.companySells
@@ -1760,7 +1766,7 @@ export default function CandidateProfilePage() {
                         ) : null}
                       </label>
                       <label className="text-sm font-medium text-slate-700">
-                        {t("averageDealSize")}
+                        {t("averageDealSize")} <span className="text-rose-500" aria-hidden>*</span>
                         <input
                           {...historyFormik.getFieldProps("averageDealSize")}
                           className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.averageDealSize && historyFormik.errors.averageDealSize

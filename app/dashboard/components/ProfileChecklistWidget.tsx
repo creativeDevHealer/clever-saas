@@ -17,9 +17,9 @@ type ItemKey =
   | "introVideo"
   // Employer
   | "companyProfile"
-  | "businessBilling"
+  | "uploadLogo"
   | "companyRegistration"
-  | "paymentSubscription";
+  | "postFirstAd";
 
 type PayloadItem = {
   key: ItemKey;
@@ -50,9 +50,9 @@ const CANDIDATE_LABEL_KEYS: Record<string, string> = {
 
 const EMPLOYER_LABEL_KEYS: Record<string, string> = {
   companyProfile: "checklistCompanyProfile",
-  businessBilling: "checklistBusinessBilling",
+  uploadLogo: "checklistUploadLogo",
   companyRegistration: "checklistCompanyRegistration",
-  paymentSubscription: "checklistPaymentSubscription",
+  postFirstAd: "checklistPostFirstAd",
 };
 
 // Each item maps to a profile page URL plus an in-page hash that matches an
@@ -67,9 +67,9 @@ const CANDIDATE_ITEM_HREFS: Record<string, string> = {
 
 const EMPLOYER_ITEM_HREFS: Record<string, string> = {
   companyProfile: "/dashboard/employer/profile#profile-company",
-  businessBilling: "/dashboard/employer/profile#profile-billing",
+  uploadLogo: "/dashboard/employer/profile#profile-company",
   companyRegistration: "/dashboard/employer/profile#profile-registration",
-  paymentSubscription: "/dashboard/employer/profile#profile-billing",
+  postFirstAd: "/dashboard/employer?createJob=1",
 };
 
 export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props) {

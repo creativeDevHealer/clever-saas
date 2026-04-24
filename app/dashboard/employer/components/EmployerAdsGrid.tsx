@@ -100,7 +100,12 @@ function getLanguageLabel(value: string): string {
 function formatSalary(amount: number | null, locale: string): string {
   if (amount == null) return "-";
   const intlLocale = locale === "he" ? "he-IL" : "en-GB";
-  return `₪ ${Math.round(amount).toLocaleString(intlLocale)}`;
+  return new Intl.NumberFormat(intlLocale, {
+    style: "currency",
+    currency: "ILS",
+    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+  }).format(Math.round(amount));
 }
 
 function JobCardSkeleton() {
@@ -366,14 +371,13 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
       {/* Divider */}
       <div className="border-t border-slate-200 my-4" />
 
-      {/* Salary information with icons */}
       {(posting.averageTotalCompensation != null || posting.baseSalary != null) && (
-        <div className="flex items-center gap-4 mb-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
           {posting.averageTotalCompensation != null && (
             <div className="flex items-center gap-1.5">
-              <FileUp className="h-4 w-4 text-slate-500" />
+              <FileUp className="h-4 w-4 text-slate-500 shrink-0" />
               <div>
-                <p className="text-xs text-slate-500">{t("maxSalary")}</p>
+                <p className="text-xs text-slate-500">{t("averageSalary")}</p>
                 <p className="text-sm font-semibold text-slate-900">
                   {formatSalary(posting.averageTotalCompensation, locale)}
                 </p>
@@ -382,7 +386,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
           )}
           {posting.baseSalary != null && (
             <div className="flex items-center gap-1.5">
-              <Wallet className="h-4 w-4 text-slate-500" />
+              <Wallet className="h-4 w-4 text-slate-500 shrink-0" />
               <div>
                 <p className="text-xs text-slate-500">{t("baseSalary")}</p>
                 <p className="text-sm font-semibold text-slate-900">

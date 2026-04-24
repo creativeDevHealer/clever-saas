@@ -1,0 +1,558 @@
+import { NextResponse } from "next/server";
+import type Stripe from "stripe";
+
+import { createApiRequestContext, jsonError, logApiError } from "@/lib/api-logger";
+import {
+  agorotToIls,
+  findAdSubscriptionPackage,
+  findCreditPackage,
+  findSubscriptionPackage,
+} from "@/lib/billing-packages";
+import { appUrl, buildOrderReceiptEmail, sendMail } from "@/lib/mail";
+import { prisma } from "@/lib/prisma";
+import { getStripe } from "@/lib/stripe";
+
+export const runtime = "nodejs";
+
+/**
+ * Stripe webhook — source of truth for everything billing. Handles:
+ *
+ *   checkout.session.completed       — one-time or subscription signup
+ *                                      finished, funds captured. Grant
+ *                                      credits / set buckets / start
+ *                                      DB subscription. Issue Green
+ *                                      Invoice tax invoice and email
+ *                                      the receipt.
+ *
+ *   invoice.paid                     — recurring charge succeeded on a
+ *                                      monthly ad subscription. Reset
+ *                                      the matching monthly bucket to
+ *                                      adsPerCycle (unused credits do
+ *                                      NOT roll over) and bump the
+ *                                      local `lastChargedAt`.
+ *
+ *   invoice.payment_failed           — recurring charge failed. Zero out
+ *                                      the matching monthly bucket and
+ *                                      flag `lastFailedAt`. Stripe's
+ *                                      own retry/dunning decides when
+ *                                      to ultimately cancel.
+ *
+ *   customer.subscription.deleted    — Stripe ended the subscription
+ *                                      (manual cancel, final retry
+ *                                      failure, etc.). Flip our row
+ *                                      `active: false` and zero the
+ *                                      matching monthly bucket.
+ *
+ * Every handler is idempotent: Stripe may deliver the same event twice.
+ */
+
+export async function POST(request: Request) {
+  const context = createApiRequestContext(request, "/api/payments/stripe/webhook");
+  const signature = request.headers.get("stripe-signature");
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (!signature || !webhookSecret) {
+    return jsonError(context, 400, "Missing Stripe webhook signature or secret.");
+  }
+
+  const stripe = getStripe();
+  const payload = await request.text();
+
+  let event: Stripe.Event;
+  try {
+    event = stripe.webhooks.constructEvent(payload, signature, webhookSecret);
+  } catch (err) {
+    logApiError(context, err, { phase: "signature-verification" });
+    return jsonError(context, 400, "Invalid signature.");
+  }
+
+  try {
+    switch (event.type) {
+      case "checkout.session.completed":
+        await handleCheckoutCompleted(event.data.object as Stripe.Checkout.Session);
+        break;
+      case "invoice.paid":
+        await handleInvoicePaid(event.data.object as Stripe.Invoice);
+        break;
+      case "invoice.payment_failed":
+        await handleInvoiceFailed(event.data.object as Stripe.Invoice);
+        break;
+      case "customer.subscription.deleted":
+        await handleSubscriptionDeleted(event.data.object as Stripe.Subscription);
+        break;
+      default:
+        // Unhandled event types are fine — Stripe delivers many.
+        break;
+    }
+    return NextResponse.json({ received: true });
+  } catch (err) {
+    logApiError(context, err, { phase: "event-handler", type: event.type });
+    // Return 500 so Stripe retries. Idempotency in each handler keeps
+    // retries safe.
+    return NextResponse.json({ error: "handler-failed" }, { status: 500 });
+  }
+}
+
+async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
+  const orderId = session.metadata?.orderId ?? session.client_reference_id ?? null;
+  if (!orderId) return;
+
+  const order = await (prisma as any).paymentOrder.findUnique({ where: { id: orderId } });
+  if (!order) return;
+  if (order.status === "COMPLETED") return; // idempotent
+
+  await prisma.$transaction(async (tx: any) => {
+    if (order.orderType === "CREDITS") {
+      const pkg = findCreditPackage(order.packageCode);
+      if (!pkg) throw new Error(`Unknown credit package: ${order.packageCode}`);
+      const bucketKey = pkg.weeks === 2 ? "postsTwoWeekOneTime" : "postsFourWeekOneTime";
+      await tx.employerSubscription.upsert({
+        where: { employerId: order.employerId },
+        create: {
+          employerId: order.employerId,
+          active: true,
+          planType: "BASIC",
+          tokensRemaining: pkg.ads,
+          durationWeeks: pkg.weeks,
+          [bucketKey]: pkg.ads,
+        },
+        update: {
+          tokensRemaining: { increment: pkg.ads },
+          durationWeeks: pkg.weeks,
+          [bucketKey]: { increment: pkg.ads },
+        },
+      });
+    } else if (order.orderType === "AD_SUBSCRIPTION") {
+      const pkg = findAdSubscriptionPackage(order.packageCode);
+      if (!pkg) throw new Error(`Unknown ad-subscription package: ${order.packageCode}`);
+      const bucketKey = pkg.weeks === 2 ? "postsTwoWeekMonthly" : "postsFourWeekMonthly";
+      await tx.employerSubscription.upsert({
+        where: { employerId: order.employerId },
+        create: {
+          employerId: order.employerId,
+          active: true,
+          planType: "BASIC",
+          tokensRemaining: pkg.ads,
+          durationWeeks: pkg.weeks,
+          [bucketKey]: pkg.ads,
+        },
+        update: {
+          tokensRemaining: { increment: pkg.ads },
+          durationWeeks: pkg.weeks,
+          [bucketKey]: { increment: pkg.ads },
+        },
+      });
+      const now = new Date();
+      const stripeSubscriptionId =
+        typeof session.subscription === "string"
+          ? session.subscription
+          : session.subscription?.id ?? null;
+      // Initialize the nextRenewalAt — Stripe will invoice on its own
+      // cadence; we keep this field for our own UI / audit.
+      const next = new Date(now);
+      next.setUTCMonth(next.getUTCMonth() + 1);
+      await tx.adSubscription.upsert({
+        where: { employerId: order.employerId },
+        create: {
+          employerId: order.employerId,
+          packageCode: pkg.code,
+          adsPerCycle: pkg.ads,
+          adDurationWeeks: pkg.weeks,
+          priceAgorot: order.amountAgorot,
+          active: true,
+          stripeSubscriptionId,
+          nextRenewalAt: next,
+          lastChargedAt: now,
+        },
+        update: {
+          packageCode: pkg.code,
+          adsPerCycle: pkg.ads,
+          adDurationWeeks: pkg.weeks,
+          priceAgorot: order.amountAgorot,
+          active: true,
+          stripeSubscriptionId,
+          nextRenewalAt: next,
+          lastChargedAt: now,
+          lastFailedAt: null,
+        },
+      });
+    } else if (order.orderType === "SUBSCRIPTION") {
+      const pkg = findSubscriptionPackage(order.packageCode);
+      if (!pkg) throw new Error(`Unknown subscription package: ${order.packageCode}`);
+      const now = new Date();
+      // Recurring Stripe sub — `expiresAt` covers the current billing
+      // cycle and is extended by `invoice.paid` events going forward.
+      const expiresAt = new Date(now.getTime() + pkg.weeks * 7 * 24 * 60 * 60 * 1000);
+      const stripeDbSubscriptionId =
+        typeof session.subscription === "string"
+          ? session.subscription
+          : session.subscription?.id ?? null;
+      await tx.employerSubscription.upsert({
+        where: { employerId: order.employerId },
+        create: {
+          employerId: order.employerId,
+          active: true,
+          planType: "BASIC",
+          tokensRemaining: 0,
+          durationWeeks: pkg.weeks,
+          expiresAt,
+          stripeDbSubscriptionId,
+        },
+        update: {
+          active: true,
+          durationWeeks: pkg.weeks,
+          expiresAt,
+          stripeDbSubscriptionId,
+        },
+      });
+    }
+
+    await tx.paymentOrder.update({
+      where: { id: order.id },
+      data: {
+        status: "COMPLETED",
+        providerIndex: session.payment_intent
+          ? typeof session.payment_intent === "string"
+            ? session.payment_intent
+            : session.payment_intent.id
+          : null,
+        providerData: {
+          sessionId: session.id,
+          subscriptionId:
+            typeof session.subscription === "string"
+              ? session.subscription
+              : session.subscription?.id ?? null,
+          invoiceId:
+            typeof session.invoice === "string"
+              ? session.invoice
+              : session.invoice?.id ?? null,
+        } as any,
+        completedAt: new Date(),
+      },
+    });
+  });
+
+  // Post-commit side-effect: our own branded receipt email. Stripe
+  // also auto-emails its own hosted invoice; we link to that invoice
+  // PDF from inside our branded email so the employer gets one
+  // coherent Clever-branded mail with the "Download invoice" button.
+  // Failure here doesn't roll the order back.
+  const stripeInvoiceUrl = await fetchStripeInvoiceUrl(session);
+  void sendClevertReceipt(order.id, stripeInvoiceUrl).catch(() => undefined);
+}
+
+/**
+ * Stripe API 2026-04-22 ("Dahlia") moved `invoice.subscription` into
+ * `invoice.parent.subscription_details.subscription`. Older accounts
+ * still expose the top-level field. Try both shapes.
+ */
+function resolveInvoiceSubscriptionId(invoice: Stripe.Invoice): string | null {
+  const raw = invoice as unknown as {
+    subscription?: string | { id: string } | null;
+    parent?: {
+      subscription_details?: {
+        subscription?: string | { id: string } | null;
+      } | null;
+    } | null;
+  };
+  const fromLegacy = raw.subscription;
+  if (fromLegacy) {
+    return typeof fromLegacy === "string" ? fromLegacy : fromLegacy.id ?? null;
+  }
+  const fromParent = raw.parent?.subscription_details?.subscription ?? null;
+  if (fromParent) {
+    return typeof fromParent === "string" ? fromParent : fromParent.id ?? null;
+  }
+  return null;
+}
+
+/**
+ * Resolve the hosted invoice URL Stripe generated for this session.
+ * - Subscription sessions → `session.invoice` holds the first-cycle
+ *   Invoice id; retrieve it for the hosted URL.
+ * - Payment sessions with `invoice_creation: true` → same field is
+ *   populated once Stripe finalizes the invoice.
+ * Returns null if Stripe hasn't finalized it yet (rare race) or the
+ * customer opted out of invoicing on their side.
+ */
+async function fetchStripeInvoiceUrl(session: Stripe.Checkout.Session): Promise<string | null> {
+  const invoiceRef = session.invoice;
+  if (!invoiceRef) return null;
+  const invoiceId = typeof invoiceRef === "string" ? invoiceRef : invoiceRef.id;
+  if (!invoiceId) return null;
+  try {
+    const stripe = getStripe();
+    const inv = await stripe.invoices.retrieve(invoiceId);
+    return inv.hosted_invoice_url ?? inv.invoice_pdf ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function handleInvoicePaid(invoice: Stripe.Invoice) {
+  const subscriptionId = resolveInvoiceSubscriptionId(invoice);
+  if (!subscriptionId) return;
+
+  // Two recurring subscription kinds share this event channel:
+  //   1. Monthly ad subscription (AdSubscription row) → reset bucket.
+  //   2. Candidate-DB subscription (EmployerSubscription row keyed by
+  //      stripeDbSubscriptionId) → extend `expiresAt` to the next
+  //      billing period.
+  const adSub = (await (prisma as any).adSubscription.findUnique({
+    where: { stripeSubscriptionId: subscriptionId },
+  })) as {
+    id: string;
+    employerId: string;
+    adsPerCycle: number;
+    adDurationWeeks: number;
+  } | null;
+
+  if (adSub) {
+    const bucketKey =
+      adSub.adDurationWeeks === 2 ? "postsTwoWeekMonthly" : "postsFourWeekMonthly";
+    await prisma.$transaction(async (tx: any) => {
+      const current = await tx.employerSubscription.findUnique({
+        where: { employerId: adSub.employerId },
+        select: {
+          postsTwoWeekOneTime: true,
+          postsTwoWeekMonthly: true,
+          postsFourWeekOneTime: true,
+          postsFourWeekMonthly: true,
+        },
+      });
+      const next = {
+        postsTwoWeekOneTime: current?.postsTwoWeekOneTime ?? 0,
+        postsTwoWeekMonthly: current?.postsTwoWeekMonthly ?? 0,
+        postsFourWeekOneTime: current?.postsFourWeekOneTime ?? 0,
+        postsFourWeekMonthly: current?.postsFourWeekMonthly ?? 0,
+      };
+      next[bucketKey as keyof typeof next] = adSub.adsPerCycle;
+      const total =
+        next.postsTwoWeekOneTime +
+        next.postsTwoWeekMonthly +
+        next.postsFourWeekOneTime +
+        next.postsFourWeekMonthly;
+      await tx.employerSubscription.update({
+        where: { employerId: adSub.employerId },
+        data: {
+          [bucketKey]: adSub.adsPerCycle,
+          tokensRemaining: total,
+          durationWeeks: adSub.adDurationWeeks,
+        },
+      });
+
+      const now = new Date();
+      const renewAt = new Date(now);
+      renewAt.setUTCMonth(renewAt.getUTCMonth() + 1);
+      await tx.adSubscription.update({
+        where: { id: adSub.id },
+        data: {
+          lastChargedAt: now,
+          lastFailedAt: null,
+          nextRenewalAt: renewAt,
+          active: true,
+        },
+      });
+    });
+    return;
+  }
+
+  // Candidate-database subscription path. Extend expiresAt by the
+  // billing period (use the invoice's period.end if Stripe gives it,
+  // else default to 1 month).
+  const dbSub = (await (prisma as any).employerSubscription.findUnique({
+    where: { stripeDbSubscriptionId: subscriptionId },
+    select: { id: true, employerId: true, durationWeeks: true },
+  })) as {
+    id: string;
+    employerId: string;
+    durationWeeks: number;
+  } | null;
+  if (!dbSub) return;
+
+  const periodEnd = (invoice as unknown as { period_end?: number }).period_end;
+  const expiresAt = periodEnd
+    ? new Date(periodEnd * 1000)
+    : new Date(Date.now() + dbSub.durationWeeks * 7 * 24 * 60 * 60 * 1000);
+  await (prisma as any).employerSubscription.update({
+    where: { employerId: dbSub.employerId },
+    data: { active: true, expiresAt },
+  });
+}
+
+async function handleInvoiceFailed(invoice: Stripe.Invoice) {
+  const subscriptionId = resolveInvoiceSubscriptionId(invoice);
+  if (!subscriptionId) return;
+
+  const adSub = (await (prisma as any).adSubscription.findUnique({
+    where: { stripeSubscriptionId: subscriptionId },
+  })) as {
+    id: string;
+    employerId: string;
+    adDurationWeeks: number;
+  } | null;
+
+  if (adSub) {
+    const bucketKey =
+      adSub.adDurationWeeks === 2 ? "postsTwoWeekMonthly" : "postsFourWeekMonthly";
+    await prisma.$transaction(async (tx: any) => {
+      const current = await tx.employerSubscription.findUnique({
+        where: { employerId: adSub.employerId },
+        select: {
+          postsTwoWeekOneTime: true,
+          postsTwoWeekMonthly: true,
+          postsFourWeekOneTime: true,
+          postsFourWeekMonthly: true,
+        },
+      });
+      const next = {
+        postsTwoWeekOneTime: current?.postsTwoWeekOneTime ?? 0,
+        postsTwoWeekMonthly: current?.postsTwoWeekMonthly ?? 0,
+        postsFourWeekOneTime: current?.postsFourWeekOneTime ?? 0,
+        postsFourWeekMonthly: current?.postsFourWeekMonthly ?? 0,
+      };
+      next[bucketKey as keyof typeof next] = 0;
+      const total =
+        next.postsTwoWeekOneTime +
+        next.postsTwoWeekMonthly +
+        next.postsFourWeekOneTime +
+        next.postsFourWeekMonthly;
+      await tx.employerSubscription.update({
+        where: { employerId: adSub.employerId },
+        data: { [bucketKey]: 0, tokensRemaining: total },
+      });
+      await tx.adSubscription.update({
+        where: { id: adSub.id },
+        data: { lastFailedAt: new Date() },
+      });
+    });
+    return;
+  }
+
+  // Candidate-DB subscription path: don't immediately revoke access on
+  // a failed charge — Stripe retries on its own dunning schedule. We
+  // only flip inactive when Stripe ultimately cancels the subscription
+  // (handleSubscriptionDeleted).
+}
+
+async function handleSubscriptionDeleted(subscription: Stripe.Subscription) {
+  const adSub = (await (prisma as any).adSubscription.findUnique({
+    where: { stripeSubscriptionId: subscription.id },
+  })) as {
+    id: string;
+    employerId: string;
+    adDurationWeeks: number;
+  } | null;
+
+  if (adSub) {
+    const bucketKey =
+      adSub.adDurationWeeks === 2 ? "postsTwoWeekMonthly" : "postsFourWeekMonthly";
+    await prisma.$transaction(async (tx: any) => {
+      const current = await tx.employerSubscription.findUnique({
+        where: { employerId: adSub.employerId },
+        select: {
+          postsTwoWeekOneTime: true,
+          postsTwoWeekMonthly: true,
+          postsFourWeekOneTime: true,
+          postsFourWeekMonthly: true,
+        },
+      });
+      const next = {
+        postsTwoWeekOneTime: current?.postsTwoWeekOneTime ?? 0,
+        postsTwoWeekMonthly: current?.postsTwoWeekMonthly ?? 0,
+        postsFourWeekOneTime: current?.postsFourWeekOneTime ?? 0,
+        postsFourWeekMonthly: current?.postsFourWeekMonthly ?? 0,
+      };
+      next[bucketKey as keyof typeof next] = 0;
+      const total =
+        next.postsTwoWeekOneTime +
+        next.postsTwoWeekMonthly +
+        next.postsFourWeekOneTime +
+        next.postsFourWeekMonthly;
+      await tx.employerSubscription.update({
+        where: { employerId: adSub.employerId },
+        data: { [bucketKey]: 0, tokensRemaining: total },
+      });
+      await tx.adSubscription.update({
+        where: { id: adSub.id },
+        data: { active: false },
+      });
+    });
+    return;
+  }
+
+  // Candidate-DB subscription cancelled / final-retry-failed → revoke
+  // access. The DB row is keyed by stripeDbSubscriptionId on
+  // EmployerSubscription itself.
+  const dbSub = (await (prisma as any).employerSubscription.findUnique({
+    where: { stripeDbSubscriptionId: subscription.id },
+    select: { id: true, employerId: true },
+  })) as { id: string; employerId: string } | null;
+  if (!dbSub) return;
+  await (prisma as any).employerSubscription.update({
+    where: { employerId: dbSub.employerId },
+    data: { active: false, expiresAt: new Date() },
+  });
+}
+
+async function sendClevertReceipt(
+  orderId: string,
+  stripeInvoiceUrl: string | null,
+): Promise<void> {
+  const order = await (prisma as any).paymentOrder.findUnique({
+    where: { id: orderId },
+    include: {
+      employer: {
+        select: {
+          companyName: true,
+          billingEmail: true,
+          contactName: true,
+        },
+      },
+      user: { select: { email: true, fullName: true } },
+    },
+  });
+  if (!order) return;
+
+  const amountIls = agorotToIls(order.amountAgorot);
+  const packageLabel = resolvePackageLabel(order.orderType, order.packageCode);
+  const customerName =
+    order.employer?.companyName?.trim() ||
+    order.employer?.contactName?.trim() ||
+    order.user?.fullName?.trim() ||
+    "Customer";
+  const billingEmail = order.employer?.billingEmail?.trim() || order.user?.email?.trim() || null;
+
+  if (!billingEmail) return;
+
+  const receipt = buildOrderReceiptEmail({
+    fullName: order.employer?.contactName ?? order.user?.fullName ?? null,
+    orderType: order.orderType,
+    packageLabel,
+    amountIls,
+    orderId: order.id,
+    billingUrl: appUrl("/dashboard/employer/billing"),
+    invoiceUrl: stripeInvoiceUrl,
+  });
+  await sendMail({
+    to: { email: billingEmail, name: customerName },
+    subject: receipt.subject,
+    html: receipt.html,
+    text: receipt.text,
+  });
+}
+
+function resolvePackageLabel(
+  orderType: "CREDITS" | "SUBSCRIPTION" | "AD_SUBSCRIPTION",
+  code: string,
+): string {
+  if (orderType === "CREDITS") {
+    const pkg = findCreditPackage(code);
+    return pkg ? `${pkg.ads} posts × ${pkg.weeks} weeks` : code;
+  }
+  if (orderType === "AD_SUBSCRIPTION") {
+    const pkg = findAdSubscriptionPackage(code);
+    return pkg ? `${pkg.ads} posts × ${pkg.weeks} weeks — monthly plan` : code;
+  }
+  const pkg = findSubscriptionPackage(code);
+  return pkg ? `${pkg.weeks} weeks candidate-database subscription` : code;
+}

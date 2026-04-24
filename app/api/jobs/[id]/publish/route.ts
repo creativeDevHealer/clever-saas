@@ -11,6 +11,7 @@ import {
 import { validateMandatoryCriteria } from "@/lib/job-posting";
 import { recalculateJobMatches } from "@/lib/match-service";
 import { getMatchThreshold } from "@/lib/matching";
+import { decrementPostBucket } from "@/lib/post-credit-buckets";
 import { prisma } from "@/lib/prisma";
 import { publishJobSchema } from "@/lib/validators";
 
@@ -59,56 +60,65 @@ export async function POST(request: Request, { params }: Params) {
       );
     }
 
-    // Subscription check commented out - purchase feature skipped
-    // const subscription = await prisma.employerSubscription.findUnique({
-    //   where: { employerId: auth.user.employer.id },
-    // });
-    // if (!subscription || !subscription.active || subscription.tokensRemaining <= 0) {
-    //   await prisma.jobPosting.update({
-    //     where: { id: job.id },
-    //     data: { status: JobStatus.PENDING_PAYMENT },
-    //   });
-    //   return NextResponse.json(
-    //     { error: "Active posting package required before publish" },
-    //     { status: 402 },
-    //   );
-    // }
+    // The job's own adDuration is authoritative — ignore any duration
+    // the client sends so a stale UI can't decrement the wrong bucket.
+    // If the job was saved without a duration, fall back to the client
+    // hint, then 2 weeks.
+    const durationWeeks = job.adDuration ?? parsed.data.durationWeeks ?? 2;
+    if (durationWeeks !== 2 && durationWeeks !== 4) {
+      return NextResponse.json(
+        { error: "Unsupported ad duration — must be 2 or 4 weeks." },
+        { status: 400 },
+      );
+    }
 
-    const durationWeeks = parsed.data.durationWeeks ?? 2; // Default to 2 weeks if not provided
     const publishedAt = new Date();
     const expiresAt = new Date(
       publishedAt.getTime() + durationWeeks * 7 * 24 * 60 * 60 * 1000,
     );
 
-    const updatedJob = await prisma.jobPosting.update({
-      where: { id: job.id },
-      data: {
-        status: JobStatus.LIVE,
-        publishedAt,
-        expiresAt,
-      },
+    // Decrement a post-credit bucket (monthly first, then one-time) and
+    // flip the job LIVE in the same transaction — if no credits are
+    // available the transaction throws and the job stays as-is.
+    const employerId = auth.user.employer.id;
+    const txOutcome = await prisma.$transaction(async (tx: any) => {
+      const bucket = await decrementPostBucket(tx, employerId, durationWeeks);
+      if (!bucket) return { ok: false as const };
+      const updated = await tx.jobPosting.update({
+        where: { id: job.id },
+        data: {
+          status: JobStatus.LIVE,
+          publishedAt,
+          expiresAt,
+          adDuration: durationWeeks,
+        },
+      });
+      return { ok: true as const, job: updated, bucket };
     });
 
-    // Subscription update commented out - purchase feature skipped
-    // const [updatedJob] = await prisma.$transaction([
-    //   prisma.jobPosting.update({
-    //     where: { id: job.id },
-    //     data: {
-    //       status: JobStatus.LIVE,
-    //       publishedAt,
-    //       expiresAt,
-    //     },
-    //   }),
-    //   prisma.employerSubscription.update({
-    //     where: { employerId: auth.user.employer.id },
-    //     data: {
-    //       tokensRemaining: {
-    //         decrement: 1,
-    //       },
-    //       durationWeeks,
-    //     },
-    //   }),
-    // ]);
+    if (!txOutcome.ok) {
+      // Keep the job as a draft so the employer can retry publishing
+      // after buying credits. Also surface the duration back to the
+      // client in the payload so it can open an informative modal.
+      await prisma.jobPosting.update({
+        where: { id: job.id },
+        data: { status: JobStatus.DRAFT },
+      });
+      return NextResponse.json(
+        {
+          error:
+            durationWeeks === 2
+              ? "No 2-week post credits available. Purchase posts or activate a monthly subscription."
+              : "No 4-week post credits available. Purchase posts or activate a monthly subscription.",
+          reason: "insufficient_credits",
+          durationWeeks,
+          jobId: job.id,
+        },
+        { status: 402 },
+      );
+    }
+
+    const updatedJob = txOutcome.job;
 
     await recalculateJobMatches(prisma, updatedJob.id);
 

@@ -502,6 +502,13 @@ export default function CandidateJobsPage() {
             setInvites((prev) => prev.filter((inv) => inv.jobId !== appliedJobId));
             void fetchApplications(1, false);
           }}
+          onNotRelevantChange={(changedJobId, nextValue) => {
+            setInvites((prev) =>
+              prev.map((inv) =>
+                inv.jobId === changedJobId ? { ...inv, notRelevant: nextValue } : inv,
+              ),
+            );
+          }}
         />
 
         {noteModalOpen ? (

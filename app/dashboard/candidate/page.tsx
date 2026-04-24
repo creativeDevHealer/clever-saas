@@ -1161,6 +1161,18 @@ export default function CandidateDashboardPage() {
             setJobDetailsModalOpen(false);
             setSelectedJobId(null);
           }}
+          onNotRelevantChange={(changedJobId, nextValue) => {
+            setJobs((prev) =>
+              prev.map((job) =>
+                job.id === changedJobId ? { ...job, notRelevant: nextValue } : job,
+              ),
+            );
+            setFreeJobs((prev) =>
+              prev.map((job) =>
+                job.id === changedJobId ? { ...job, notRelevant: nextValue } : job,
+              ),
+            );
+          }}
         />
 
         {/* <section className="rounded-xl border border-slate-200 bg-white p-5">

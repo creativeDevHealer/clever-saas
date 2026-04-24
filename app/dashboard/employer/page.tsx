@@ -3,10 +3,12 @@
 import { ExternalLink, Loader2, Mail, Phone, Rocket, Trash2, UserPlus, UserX, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import { rememberAutoPublishIntent } from "@/lib/auto-publish";
 import { buildWhatsAppMessage, buildWhatsAppUrl } from "@/lib/whatsapp";
 
 import EmployerAdsGrid from "./components/EmployerAdsGrid";
@@ -225,7 +227,13 @@ function mapPostingFromApi(job: JobApiItem): EmployerPosting {
 
 export default function EmployerDashboard() {
   const tCand = useTranslations("employerCandidates");
+  const tAds = useTranslations("employerAds");
+  const router = useRouter();
   const [postings, setPostings] = useState<EmployerPosting[]>([]);
+  const [needCreditsDialog, setNeedCreditsDialog] = useState<{
+    jobId: string;
+    durationWeeks: 2 | 4;
+  } | null>(null);
   const [subscription, setSubscription] = useState<EmployerSubscription>(fallbackSubscription);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -521,6 +529,23 @@ export default function EmployerDashboard() {
     };
   }, [candidatesModalOpen, candidatesModalJobId, candidatesModalSource, candidatesModalRefresh]);
 
+  // Checklist deep-link: employer profile's "Post your first ad" item
+  // routes here with ?createJob=1. Open the editor once, then strip the
+  // param so reloading doesn't reopen it.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("createJob") !== "1") return;
+    openCreateEditor();
+    params.delete("createJob");
+    const nextQuery = params.toString();
+    window.history.replaceState(
+      {},
+      "",
+      `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}`,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const sessionId = params.get("checkout_session");
@@ -789,16 +814,30 @@ export default function EmployerDashboard() {
     }
 
     void runAction(async () => {
+      const posting = postings.find((p) => p.id === postingId);
+      const durationWeeks = posting?.adDuration === 4 ? 4 : 2;
       const response = await fetch(`/api/jobs/${postingId}/publish`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ durationWeeks: 2 }),
+        body: JSON.stringify({ durationWeeks }),
       });
 
-      const payload = (await response.json()) as { error?: string };
+      const payload = (await response.json()) as {
+        error?: string;
+        reason?: string;
+        durationWeeks?: 2 | 4;
+        jobId?: string;
+      };
 
       if (response.status === 401) {
         window.location.href = "/";
+        return;
+      }
+
+      if (response.status === 402 && payload.reason === "insufficient_credits") {
+        rememberAutoPublishIntent(postingId, durationWeeks);
+        setNeedCreditsDialog({ jobId: postingId, durationWeeks });
+        await fetchData();
         return;
       }
 
@@ -811,6 +850,7 @@ export default function EmployerDashboard() {
       setEditingPostingId(null);
       toast.success("Job posting published successfully.");
       await fetchData();
+      window.dispatchEvent(new Event("clever-billing-updated"));
     });
   };
 
@@ -858,25 +898,34 @@ export default function EmployerDashboard() {
     }
 
     void runAction(async () => {
+      const posting = postings.find((p) => p.id === postingToPublish);
+      const durationWeeks = posting?.adDuration === 4 ? 4 : 2;
       const response = await fetch(`/api/jobs/${postingToPublish}/publish`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ durationWeeks: subscription.durationWeeks }),
+        body: JSON.stringify({ durationWeeks }),
       });
 
-      const payload = (await response.json()) as { error?: string };
+      const payload = (await response.json()) as {
+        error?: string;
+        reason?: string;
+        durationWeeks?: 2 | 4;
+        jobId?: string;
+      };
 
       if (response.status === 401) {
         window.location.href = "/";
         return;
       }
 
-      // if (response.status === 402) {
-      //   setPurchaseOpen(true);
-      //   toast.error(payload.error ?? "Subscription package required before publish.");
-      //   await fetchData();
-      //   return;
-      // } // Commented out - purchase feature skipped
+      if (response.status === 402 && payload.reason === "insufficient_credits") {
+        rememberAutoPublishIntent(postingToPublish, durationWeeks);
+        setPublishConfirmOpen(false);
+        setPostingToPublish(null);
+        setNeedCreditsDialog({ jobId: postingToPublish, durationWeeks });
+        await fetchData();
+        return;
+      }
 
       if (!response.ok) {
         toast.error(payload.error ?? "Failed to publish posting.");
@@ -887,6 +936,7 @@ export default function EmployerDashboard() {
       setPostingToPublish(null);
       toast.success("Job posting published.");
       await fetchData();
+      window.dispatchEvent(new Event("clever-billing-updated"));
     });
   };
 
@@ -1347,6 +1397,23 @@ export default function EmployerDashboard() {
           onRejectionRecorded={() => setCandidatesModalRefresh((n) => n + 1)}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={needCreditsDialog !== null}
+        title={tAds("needCreditsTitle")}
+        body={
+          needCreditsDialog
+            ? tAds("needCreditsBody", { weeks: needCreditsDialog.durationWeeks })
+            : ""
+        }
+        confirmLabel={tAds("needCreditsCta")}
+        cancelLabel={tAds("needCreditsLater")}
+        onConfirm={() => {
+          setNeedCreditsDialog(null);
+          router.push("/dashboard/employer/billing");
+        }}
+        onCancel={() => setNeedCreditsDialog(null)}
+      />
 
       <ConfirmDialog
         open={pendingContact?.kind === "whatsapp"}

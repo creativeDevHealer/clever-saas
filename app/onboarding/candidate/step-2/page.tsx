@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, Camera, X } from "lucide-react";
+import { Camera, X } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -20,9 +20,9 @@ function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-1">
       <span className="text-md font-medium text-slate-700 mt-0.5">{children}</span>
-      <div className="flex h-5 w-5 items-center justify-center rounded-full bg-white">
-        <AlertCircle className="h-4 w-4 text-slate-400" />
-      </div>
+      <span className="text-md font-semibold text-rose-500" aria-hidden>
+        *
+      </span>
     </div>
   );
 }

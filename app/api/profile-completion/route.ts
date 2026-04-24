@@ -147,25 +147,23 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: "Employer profile missing" }, { status: 404 });
       }
 
-      const employer = await prisma.employerProfile.findUnique({
-        where: { id: auth.user.employer.id },
-        select: {
-          onboardingCompleted: true,
-          companyName: true,
-          website: true,
-          industry: true,
-          companySize: true,
-          contactName: true,
-          billingEmail: true,
-          billingAddress: true,
-          businessIdType: true,
-          businessIdValue: true,
-          companyRegistrationStatus: true,
-          subscription: {
-            select: { active: true },
+      const [employer, jobCount] = await Promise.all([
+        prisma.employerProfile.findUnique({
+          where: { id: auth.user.employer.id },
+          select: {
+            onboardingCompleted: true,
+            companyName: true,
+            website: true,
+            industry: true,
+            companySize: true,
+            logoUrl: true,
+            companyRegistrationStatus: true,
           },
-        },
-      });
+        }),
+        prisma.jobPosting.count({
+          where: { employerId: auth.user.employer.id },
+        }),
+      ]);
 
       if (!employer) {
         return NextResponse.json({ error: "Employer profile missing" }, { status: 404 });
@@ -178,20 +176,15 @@ export async function GET(request: Request) {
         isNonEmptyString(employer.companySize);
 
       const companyProfileComplete = employer.onboardingCompleted || allRequiredComplete;
-      const businessBillingComplete =
-        isNonEmptyString(employer.contactName) &&
-        isNonEmptyString(employer.billingEmail) &&
-        isNonEmptyString(employer.billingAddress) &&
-        isNonEmptyString(employer.businessIdType) &&
-        isNonEmptyString(employer.businessIdValue);
+      const uploadLogoComplete = isNonEmptyString(employer.logoUrl);
       const companyRegistrationComplete = employer.companyRegistrationStatus === "VERIFIED";
-      const subscriptionComplete = Boolean(employer.subscription?.active);
+      const postFirstAdComplete = jobCount > 0;
 
       const items: ProfileCompletionItem[] = [
         { key: "companyProfile", completed: companyProfileComplete },
-        { key: "businessBilling", completed: businessBillingComplete },
+        { key: "uploadLogo", completed: uploadLogoComplete },
         { key: "companyRegistration", completed: companyRegistrationComplete },
-        { key: "paymentSubscription", completed: subscriptionComplete },
+        { key: "postFirstAd", completed: postFirstAdComplete },
       ];
 
       const completed = items.filter((item) => item.completed).length;

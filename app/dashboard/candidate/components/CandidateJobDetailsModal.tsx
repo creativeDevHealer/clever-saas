@@ -12,6 +12,7 @@ type CandidateJobDetailsModalProps = {
   jobId: string | null;
   onClose: () => void;
   onApplied?: (jobId: string) => void;
+  onNotRelevantChange?: (jobId: string, notRelevant: boolean) => void;
 };
 
 export default function CandidateJobDetailsModal({
@@ -19,6 +20,7 @@ export default function CandidateJobDetailsModal({
   jobId,
   onClose,
   onApplied,
+  onNotRelevantChange,
 }: CandidateJobDetailsModalProps) {
   const t = useTranslations("candidateJobDetails");
   const tm = useTranslations("matchingCriteria");
@@ -66,6 +68,7 @@ export default function CandidateJobDetailsModal({
     setTogglingNotRelevant(true);
     // Optimistic — flip and revert on failure.
     setNotRelevant(nextValue);
+    onNotRelevantChange?.(jobId, nextValue);
     try {
       const res = await fetch("/api/candidate/jobs/not-relevant", {
         method: nextValue ? "POST" : "DELETE",
@@ -75,11 +78,12 @@ export default function CandidateJobDetailsModal({
       if (!res.ok) throw new Error("failed");
     } catch {
       setNotRelevant(!nextValue);
+      onNotRelevantChange?.(jobId, !nextValue);
       toast.error(t("notRelevantFailed"));
     } finally {
       setTogglingNotRelevant(false);
     }
-  }, [jobId, notRelevant, togglingNotRelevant, t]);
+  }, [jobId, notRelevant, togglingNotRelevant, t, onNotRelevantChange]);
 
   const formatSalesInteractionFormat = useCallback(
     (value: string | null | undefined) => translateCriterionList(tm, "salesFormat", value) || "—",

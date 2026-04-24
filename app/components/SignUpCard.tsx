@@ -151,7 +151,9 @@ export default function SignUpCard({
           onSubmit={formik.handleSubmit}
         >
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
-            <span>{t("fullNameLabel")}</span>
+            <span>
+              {t("fullNameLabel")} <span className="text-rose-500" aria-hidden>*</span>
+            </span>
             <input
               type="text"
               name="fullName"
@@ -172,7 +174,9 @@ export default function SignUpCard({
           </label>
 
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
-            <span>{t("emailLabel")}</span>
+            <span>
+              {t("emailLabel")} <span className="text-rose-500" aria-hidden>*</span>
+            </span>
             <input
               type="email"
               name="email"
@@ -193,7 +197,9 @@ export default function SignUpCard({
           </label>
 
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
-            <span>{t("passwordLabel")}</span>
+            <span>
+              {t("passwordLabel")} <span className="text-rose-500" aria-hidden>*</span>
+            </span>
             <div className="relative">
               <input
                 type={showPassword ? "text" : "password"}
@@ -226,7 +232,9 @@ export default function SignUpCard({
 
           <div className="flex flex-col gap-2">
             <label className="flex justify-start items-center gap-3 text-sm text-slate-500 cursor-pointer">
-              <span>{t("termsLabel")}</span>
+              <span>
+                {t("termsLabel")} <span className="text-rose-500" aria-hidden>*</span>
+              </span>
               <input
                 type="checkbox"
                 name="acceptedTerms"

@@ -119,6 +119,12 @@ export default function EmployerSidebar() {
   const [profileLogoUrl, setProfileLogoUrl] = useState("");
   const [liveJobs, setLiveJobs] = useState(0);
   const [remainingQuota, setRemainingQuota] = useState(0);
+  const [postBuckets, setPostBuckets] = useState({
+    postsTwoWeekOneTime: 0,
+    postsTwoWeekMonthly: 0,
+    postsFourWeekOneTime: 0,
+    postsFourWeekMonthly: 0,
+  });
   const [userId, setUserId] = useState<string | null>(null);
   const [hasUnreadMessages, setHasUnreadMessages] = useState(false);
   const channelRef = useRef<RealtimeChannel | null>(null);
@@ -133,30 +139,56 @@ export default function EmployerSidebar() {
     if (session.user.id) setUserId(session.user.id);
   }, [session]);
 
-  useEffect(() => {
-    void (async () => {
-      const [jobsResponse, onboardingResponse] = await Promise.all([
-        fetch("/api/jobs", { cache: "no-store" }),
-        fetch("/api/onboarding/employer", { cache: "no-store" }),
-      ]);
+  const loadBillingSummary = useCallback(async () => {
+    const [jobsResponse, onboardingResponse] = await Promise.all([
+      fetch("/api/jobs", { cache: "no-store" }),
+      fetch("/api/onboarding/employer", { cache: "no-store" }),
+    ]);
 
-      if (jobsResponse.ok) {
-        const jobsPayload = (await jobsResponse.json()) as {
-          jobs?: Array<{ status: "DRAFT" | "PENDING_PAYMENT" | "LIVE" | "EXPIRED" }>;
-        };
-        setLiveJobs((jobsPayload.jobs ?? []).filter((job) => job.status === "LIVE").length);
-      }
+    if (jobsResponse.ok) {
+      const jobsPayload = (await jobsResponse.json()) as {
+        jobs?: Array<{ status: "DRAFT" | "PENDING_PAYMENT" | "LIVE" | "EXPIRED" }>;
+      };
+      setLiveJobs((jobsPayload.jobs ?? []).filter((job) => job.status === "LIVE").length);
+    }
 
-      if (onboardingResponse.ok) {
-        const onboardingPayload = (await onboardingResponse.json()) as {
-          subscription?: { tokensRemaining?: number } | null;
-          employer?: { logoUrl?: string | null } | null;
-        };
-        setRemainingQuota(onboardingPayload.subscription?.tokensRemaining ?? 0);
-        setProfileLogoUrl(onboardingPayload.employer?.logoUrl ?? "");
-      }
-    })();
+    if (onboardingResponse.ok) {
+      const onboardingPayload = (await onboardingResponse.json()) as {
+        subscription?: {
+          tokensRemaining?: number;
+          postsTwoWeekOneTime?: number;
+          postsTwoWeekMonthly?: number;
+          postsFourWeekOneTime?: number;
+          postsFourWeekMonthly?: number;
+        } | null;
+        employer?: { logoUrl?: string | null } | null;
+      };
+      const sub = onboardingPayload.subscription;
+      setRemainingQuota(sub?.tokensRemaining ?? 0);
+      setPostBuckets({
+        postsTwoWeekOneTime: sub?.postsTwoWeekOneTime ?? 0,
+        postsTwoWeekMonthly: sub?.postsTwoWeekMonthly ?? 0,
+        postsFourWeekOneTime: sub?.postsFourWeekOneTime ?? 0,
+        postsFourWeekMonthly: sub?.postsFourWeekMonthly ?? 0,
+      });
+      setProfileLogoUrl(onboardingPayload.employer?.logoUrl ?? "");
+    }
   }, []);
+
+  useEffect(() => {
+    void loadBillingSummary();
+  }, [loadBillingSummary]);
+
+  // Other pages dispatch `clever-billing-updated` after publishing a
+  // job or completing a purchase. We listen for it here so the
+  // post-count table + live-jobs tile refresh without a full reload.
+  useEffect(() => {
+    const handler = () => {
+      void loadBillingSummary();
+    };
+    window.addEventListener("clever-billing-updated", handler);
+    return () => window.removeEventListener("clever-billing-updated", handler);
+  }, [loadBillingSummary]);
 
   const fetchUnreadSummary = useCallback(async () => {
     try {
@@ -525,7 +557,7 @@ export default function EmployerSidebar() {
             </div>
           </div>
 
-          <div className="border-t border-white/10 px-4 py-3">
+          <div className="border-t border-white/10 px-4 py-3 space-y-3">
             <div className="flex items-center justify-between text-xs text-white/70">
               <div className="text-right">
                 <p className="text-sm text-white/60">{t("liveJobs")}</p>
@@ -535,6 +567,32 @@ export default function EmployerSidebar() {
                 <p className="text-sm text-white/60">{t("remainingQuota")}</p>
                 <p className="text-lg font-semibold text-white">{remainingQuota}</p>
               </div>
+            </div>
+            <div>
+              <p className="mb-1 text-[11px] uppercase tracking-wider text-white/45 text-right">
+                {t("postsByType")}
+              </p>
+              <table className="w-full text-[11px] text-white/75">
+                <thead>
+                  <tr className="text-white/45">
+                    <th className="py-1 text-right font-medium"></th>
+                    <th className="py-1 text-center font-medium">{t("postsColOneTime")}</th>
+                    <th className="py-1 text-center font-medium">{t("postsColMonthly")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="border-t border-white/10">
+                    <td className="py-1 text-right font-medium text-white/60">{t("postsRowTwoWeeks")}</td>
+                    <td className="py-1 text-center font-semibold text-white">{postBuckets.postsTwoWeekOneTime}</td>
+                    <td className="py-1 text-center font-semibold text-white">{postBuckets.postsTwoWeekMonthly}</td>
+                  </tr>
+                  <tr className="border-t border-white/10">
+                    <td className="py-1 text-right font-medium text-white/60">{t("postsRowFourWeeks")}</td>
+                    <td className="py-1 text-center font-semibold text-white">{postBuckets.postsFourWeekOneTime}</td>
+                    <td className="py-1 text-center font-semibold text-white">{postBuckets.postsFourWeekMonthly}</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
 

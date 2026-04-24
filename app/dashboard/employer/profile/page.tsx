@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Camera,
   CheckCircle2,
@@ -59,6 +60,8 @@ export default function EmployerProfilePage() {
   const t = useTranslations("employerProfile");
   const tOnb = useTranslations("onboarding.common");
   const locale = useLocale();
+  const router = useRouter();
+  const [hasPostings, setHasPostings] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -135,6 +138,25 @@ export default function EmployerProfilePage() {
       window.removeEventListener("hashchange", scrollToHash);
     };
   }, [loading]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const response = await fetch("/api/jobs", { cache: "no-store" });
+        if (!response.ok) return;
+        const payload = (await response.json()) as {
+          jobs?: Array<{ id: string }>;
+        };
+        if (active) setHasPostings((payload.jobs ?? []).length > 0);
+      } catch {
+        /* ignore */
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -502,10 +524,10 @@ export default function EmployerProfilePage() {
         target: "profile-company",
       },
       {
-        id: "businessBilling",
-        label: t("checklistBusinessBilling"),
-        completed: employerBusinessBillingCompleted,
-        target: "profile-billing",
+        id: "uploadLogo",
+        label: t("checklistUploadLogo"),
+        completed: logoUrl.trim().length > 0,
+        target: "profile-company",
       },
       {
         id: "companyRegistration",
@@ -514,18 +536,18 @@ export default function EmployerProfilePage() {
         target: "profile-registration",
       },
       {
-        id: "paymentSubscription",
-        label: t("checklistPaymentSubscription"),
-        completed: subscriptionActive,
-        target: "profile-billing",
+        id: "postFirstAd",
+        label: t("checklistPostFirstAd"),
+        completed: hasPostings,
+        action: "createJob" as const,
       },
     ],
     [
       allRequiredComplete,
       companyRegistrationStatus,
-      employerBusinessBillingCompleted,
       employerOnboardingCompleted,
-      subscriptionActive,
+      hasPostings,
+      logoUrl,
       t,
     ],
   );
@@ -608,7 +630,7 @@ export default function EmployerProfilePage() {
 
           <div className="mt-6 grid gap-4 md:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">
-              {t("labelCompanyName")}
+              {t("labelCompanyName")} <span className="text-rose-500" aria-hidden>*</span>
               <input
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
@@ -892,8 +914,14 @@ export default function EmployerProfilePage() {
                   key={item.id}
                   type="button"
                   onClick={() => {
-                    const el = document.getElementById(item.target);
-                    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+                    if ("action" in item && item.action === "createJob") {
+                      router.push("/dashboard/employer?createJob=1");
+                      return;
+                    }
+                    if ("target" in item && item.target) {
+                      const el = document.getElementById(item.target);
+                      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }
                   }}
                   className={`group flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-right transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40 ${item.completed
                     ? "border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100/80"

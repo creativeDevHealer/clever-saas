@@ -465,7 +465,7 @@ export default function EmployerOnboardingStepTwoPage() {
 
                 <div className="grid w-full gap-4 sm:grid-cols-2">
                   <label className="text-md font-medium text-slate-700">
-                    {t("employerStep2.companyName")}
+                    {t("employerStep2.companyName")} <span className="text-rose-500" aria-hidden>*</span>
                     <input
                       value={companyName}
                       onChange={(e) => setCompanyName(e.target.value)}
@@ -482,7 +482,7 @@ export default function EmployerOnboardingStepTwoPage() {
                     />
                   </label>
                   <label className="text-md font-medium text-slate-700">
-                    {t("employerStep2.industry")}
+                    {t("employerStep2.industry")} <span className="text-rose-500" aria-hidden>*</span>
                     <AnimatedSelect
                       value={industry}
                       options={industryOptions}
@@ -492,7 +492,7 @@ export default function EmployerOnboardingStepTwoPage() {
                     />
                   </label>
                   <label className="text-md font-medium text-slate-700">
-                    {t("employerStep2.companySize")}
+                    {t("employerStep2.companySize")} <span className="text-rose-500" aria-hidden>*</span>
                     <AnimatedSelect
                       value={companySize}
                       options={companySizeOptions}

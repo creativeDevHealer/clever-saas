@@ -47,6 +47,7 @@ enum NotificationType {
 enum PaymentOrderType {
   CREDITS
   SUBSCRIPTION
+  AD_SUBSCRIPTION
 }
 
 enum PaymentOrderStatus {
@@ -215,8 +216,40 @@ model EmployerProfile {
   employerCandidateNotRelevant EmployerCandidateNotRelevant[]
   invitations                 Invitation[]
   reports                     Report[]
+  adSubscription              AdSubscription?
+  /// Stripe Customer ID — created on first checkout, reused for all
+  /// subsequent one-time purchases and subscriptions so Stripe shows
+  /// a single customer history per employer.
+  stripeCustomerId            String?                @unique
   updatedAt                   DateTime               @updatedAt
   createdAt                   DateTime               @default(now())
+}
+
+/// Monthly-recurring ad credit plan. Distinct from EmployerSubscription
+/// (which gates candidate-database access). A completed `AD_SUBSCRIPTION`
+/// PaymentOrder creates or renews this row and grants `adsPerCycle` new
+/// job credits. The daily renewal cron charges the stored `providerToken`
+/// when `nextRenewalAt <= now`; a failed charge flips `active: false`
+/// immediately (no grace period).
+model AdSubscription {
+  id                    String          @id @default(cuid())
+  employerId            String          @unique
+  packageCode           String
+  adsPerCycle           Int
+  adDurationWeeks       Int
+  priceAgorot           Int
+  active                Boolean         @default(true)
+  /// Stripe subscription id. Null while we run a pre-migration
+  /// Tranzila record; populated after migration to Stripe billing.
+  stripeSubscriptionId  String?         @unique
+  nextRenewalAt         DateTime
+  lastChargedAt         DateTime?
+  lastFailedAt          DateTime?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  employer              EmployerProfile @relation(fields: [employerId], references: [id], onDelete: Cascade)
+
+  @@index([active, nextRenewalAt])
 }
 
 model EmployerCandidateFavorite {
@@ -233,16 +266,29 @@ model EmployerCandidateFavorite {
 }
 
 model EmployerSubscription {
-  id                 String            @id @default(cuid())
-  employerId         String            @unique
-  active             Boolean           @default(false)
-  planType           SubscriptionType  @default(BASIC)
-  tokensRemaining    Int               @default(0)
-  durationWeeks      Int               @default(2)
-  expiresAt          DateTime?
-  createdAt          DateTime          @default(now())
-  updatedAt          DateTime          @updatedAt
-  employer           EmployerProfile   @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  id                    String            @id @default(cuid())
+  employerId            String            @unique
+  active                Boolean           @default(false)
+  planType              SubscriptionType  @default(BASIC)
+  tokensRemaining       Int               @default(0)
+  durationWeeks         Int               @default(2)
+  expiresAt             DateTime?
+  /// Stripe subscription id for the recurring candidate-database
+  /// subscription. `active` + `expiresAt` are driven by Stripe webhook
+  /// events on this subscription, so no expiry cron is needed.
+  stripeDbSubscriptionId String?          @unique
+  // Post-credit buckets split by ad duration and source. Monthly buckets
+  // are refilled by the ad-subscription renewal cron; one-time buckets
+  // are filled by CREDITS orders and stay until used or refunded. The
+  // publish route decrements monthly first, then one-time, for the
+  // ad duration requested.
+  postsTwoWeekOneTime   Int               @default(0)
+  postsTwoWeekMonthly   Int               @default(0)
+  postsFourWeekOneTime  Int               @default(0)
+  postsFourWeekMonthly  Int               @default(0)
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+  employer              EmployerProfile   @relation(fields: [employerId], references: [id], onDelete: Cascade)
 }
 
 model JobPosting {

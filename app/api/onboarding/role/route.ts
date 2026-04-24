@@ -57,7 +57,7 @@ export async function POST(request: Request) {
                   create: {
                     active: false,
                     planType: "BASIC",
-                    tokensRemaining: 5,
+                    tokensRemaining: 0,
                     durationWeeks: 2,
                   },
                 },
