@@ -100,6 +100,18 @@ export default function EmployerAdsToolbar({
   return (
     <section className="space-y-4 px-6 py-4 text-slate-900">
       <div className="flex flex-wrap items-center gap-2">
+        <button
+          className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${allSelected
+            ? "border-slate-700 bg-slate-700 text-white"
+            : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+            }`}
+          type="button"
+          onClick={() => onAgentFilterChange("all")}
+          aria-pressed={allSelected}
+        >
+          <span className="text-sm">{t("allAgents")}</span>
+          <LayoutGrid className="h-4 w-4" />
+        </button>
         {agentButtons.map(({ key, Icon }) => {
           const selected = agentFilter === key;
           return (
@@ -118,18 +130,6 @@ export default function EmployerAdsToolbar({
             </button>
           );
         })}
-        <button
-          className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${allSelected
-            ? "border-slate-700 bg-slate-700 text-white"
-            : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
-            }`}
-          type="button"
-          onClick={() => onAgentFilterChange("all")}
-          aria-pressed={allSelected}
-        >
-          <span className="text-sm">{t("allAgents")}</span>
-          <LayoutGrid className="h-4 w-4" />
-        </button>
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-[#f3f4f6] p-3" dir="rtl">

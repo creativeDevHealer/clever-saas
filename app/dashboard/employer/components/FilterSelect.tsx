@@ -16,6 +16,7 @@ type FilterSelectProps = {
   LeadingIcon?: LucideIcon;
   placeholder?: string;
   className?: string;
+  size?: "default" | "compact";
 };
 
 export default function FilterSelect({
@@ -26,6 +27,7 @@ export default function FilterSelect({
   LeadingIcon,
   placeholder = "Select",
   className = "",
+  size = "default",
 }: FilterSelectProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -47,25 +49,29 @@ export default function FilterSelect({
     return () => window.removeEventListener("mousedown", onPointerDown);
   }, []);
 
+  const compact = size === "compact";
+
   return (
     <div ref={containerRef} className={`relative text-right ${className}`} dir="rtl">
-      <p className="mb-2 flex items-center justify-end gap-1 text-[13px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+      <p
+        className={`mb-1.5 flex items-center justify-end gap-1 font-semibold uppercase tracking-[0.08em] text-slate-500 ${compact ? "text-[10px]" : "mb-2 text-[13px]"}`}
+      >
         {label}
         {LeadingIcon ? <LeadingIcon className="h-3.5 w-3.5" /> : null}
       </p>
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="flex h-11 w-full items-center justify-between rounded-[10px] border border-slate-300 bg-[#FCFCFD] px-3 text-sm text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] cursor-pointer"
+        className={`flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] cursor-pointer ${compact ? "h-8 px-2 text-xs" : "h-11 px-3 text-sm"}`}
         aria-expanded={open}
         aria-haspopup="listbox"
       >
-        <ChevronDown
-          className={`h-4 w-4 text-slate-400 transition ${open ? "rotate-180" : ""}`}
-        />
         <span className={selectedLabel ? "text-slate-700" : "text-slate-400"}>
           {selectedLabel || placeholder}
         </span>
+        <ChevronDown
+          className={`h-4 w-4 text-slate-400 transition ${open ? "rotate-180" : ""}`}
+        />
       </button>
 
       {open ? (
@@ -87,8 +93,8 @@ export default function FilterSelect({
                 role="option"
                 aria-selected={selected}
               >
-                <span>{selected ? <Check className="h-4 w-4 text-slate-500" /> : null}</span>
                 <span>{option.label}</span>
+                <span>{selected ? <Check className="h-4 w-4 text-slate-500" /> : null}</span>
               </button>
             );
           })}

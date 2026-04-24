@@ -30,6 +30,7 @@ export type RecommendedJob = {
   adDuration: number | null;
   applied: boolean;
   favorited?: boolean;
+  notRelevant?: boolean;
 };
 
 type CandidateJobsGridProps = {
@@ -223,8 +224,17 @@ function JobCard({
           openDetails();
         }
       }}
-      className="relative flex h-full min-w-0 cursor-pointer flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_24px_48px_rgba(15,23,42,0.12)]"
+      className={`relative flex h-full min-w-0 cursor-pointer flex-col rounded-2xl border p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_24px_48px_rgba(15,23,42,0.12)] ${
+        job.notRelevant
+          ? "border-amber-200 bg-amber-50/40 opacity-80 hover:border-amber-300"
+          : "border-slate-200 bg-white hover:border-slate-300"
+      }`}
     >
+      {job.notRelevant ? (
+        <span className="absolute right-3 top-3 inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+          {t("notRelevantBadge")}
+        </span>
+      ) : null}
       <div className="flex items-start justify-between mb-3">
         <div className="flex items-center gap-1 flex-shrink-0">
           {!hideEmployer && job.iconUrl ? (

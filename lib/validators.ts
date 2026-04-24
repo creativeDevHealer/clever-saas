@@ -31,6 +31,8 @@ export const candidateOnboardingSchema = z.object({
   languages: z.string().optional().nullable(),
   candidateBenefitsPerks: z.string().optional().nullable(),
   currentEmployerAnonymous: z.boolean().optional(),
+  databaseOptIn: z.boolean().optional(),
+  whatsappConsent: z.boolean().optional(),
   about: z.string().optional().nullable(),
   achievements: z.string().optional().nullable(),
   firstName: z.string().optional().nullable(),
@@ -201,16 +203,6 @@ export const candidateSearchQuerySchema = z.object({
   customerTypes: z.string().optional(),
   minSalary: z.coerce.number().int().nonnegative().optional(),
   maxSalary: z.coerce.number().int().nonnegative().optional(),
-});
-
-export const createConversationSchema = z.object({
-  candidateId: z.string().min(1),
-  jobId: z.string().optional().nullable(),
-  initialMessage: z.string().min(1).max(1000),
-});
-
-export const messageSchema = z.object({
-  body: z.string().min(1).max(2000),
 });
 
 export const assessmentSubmissionSchema = z

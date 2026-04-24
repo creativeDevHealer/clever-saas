@@ -1,4 +1,4 @@
-import { Prisma, SubscriptionType, UserRole } from "@prisma/client";
+import { Prisma, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
@@ -7,7 +7,6 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
-import { buildEmployerMaskedIdentity, redactEmailForEmployer } from "@/lib/employer-candidate-privacy";
 import { computeCustomerTypes, computeExperienceBracket } from "@/lib/experience";
 import { buildPageResult, parsePagination } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
@@ -77,9 +76,12 @@ export async function GET(request: Request) {
   const employer = auth.user.employer;
   const subscription = employer?.subscription;
 
-  if (!employer || !subscription || !subscription.active || subscription.planType !== SubscriptionType.PREMIUM) {
+  // Candidate-database access is gated on an active subscription, bought
+  // via Tranzila on the Billing page. `active` is flipped off by the
+  // webhook / expiry job — we trust it as the single source of truth.
+  if (!employer || !subscription?.active) {
     return NextResponse.json(
-      { error: "Premium subscription required for manual candidate search" },
+      { error: "Active subscription required for candidate database search" },
       { status: 402 },
     );
   }
@@ -174,6 +176,9 @@ export async function GET(request: Request) {
     const candidatesRaw = await prisma.candidateProfile.findMany({
       where: {
         onboardingCompleted: true,
+        // Candidates who opted out of the paid database aren't exposed to
+        // search at all. Default is opt-in for existing rows.
+        databaseOptIn: true,
         baseSalaryExpectation:
           minSalary || maxSalary
             ? {
@@ -185,7 +190,7 @@ export async function GET(request: Request) {
       },
       include: {
         user: {
-          select: { id: true, fullName: true, firstName: true, lastName: true, email: true },
+          select: { id: true, fullName: true, firstName: true, lastName: true, email: true, phone: true },
         },
         assessment: {
           select: {
@@ -275,16 +280,12 @@ export async function GET(request: Request) {
         }));
         const experienceBracket = computeExperienceBracket(history);
         const customerTypes = computeCustomerTypes(history);
-        const fullName = buildEmployerMaskedIdentity({
-          fullName: candidate.user.fullName,
-          firstName: candidate.user.firstName,
-          lastName: candidate.user.lastName,
-        }).fullName;
         return {
           id: candidate.id,
           userId: candidate.user.id,
-          fullName,
-          email: redactEmailForEmployer(candidate.user.email, true),
+          fullName: candidate.user.fullName,
+          email: candidate.user.email,
+          phone: candidate.user.phone,
           agentType: candidate.agentType,
           availability: candidate.availability,
           baseSalaryExpectation: candidate.baseSalaryExpectation,

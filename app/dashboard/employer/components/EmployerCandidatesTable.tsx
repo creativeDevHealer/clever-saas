@@ -1,4 +1,4 @@
-import { MessageSquare, Phone, User } from "lucide-react";
+import { Phone, User } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { type EmployerAgentType, AGENT_MSG_KEY } from "./ads-types";
@@ -15,12 +15,19 @@ export type EmployerCandidateRow = {
   lastActivity: string;
   agentType: EmployerAgentType;
   rejected?: boolean;
+  /** Candidate submitted an application for this job. In the
+   *  Recommendations view this drives the "Applied" badge and switches
+   *  the card's action set from Invite-to-Apply → post-application. */
+  applied?: boolean;
+  /** Employer already invited this candidate — button shows "Sent" state. */
+  invited?: boolean;
+  /** Employer flagged candidate as not relevant (reversible, no notify). */
+  notRelevant?: boolean;
 };
 
 type EmployerCandidatesTableProps = {
   rows: EmployerCandidateRow[];
   onAdvanceStage: (id: string) => void;
-  onMessage: (id: string) => void;
 };
 
 const stageUi: Record<EmployerCandidateStage, { label: string; className: string }> = {
@@ -40,7 +47,6 @@ function nextLabel(stage: EmployerCandidateStage): string {
 export default function EmployerCandidatesTable({
   rows,
   onAdvanceStage,
-  onMessage,
 }: EmployerCandidatesTableProps) {
   const tAds = useTranslations("employerAds");
 
@@ -97,14 +103,6 @@ export default function EmployerCandidatesTable({
                   </td>
                   <td className="px-4 py-4">
                     <div className="flex flex-wrap items-center justify-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onMessage(row.id)}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500"
-                        aria-label="Message candidate"
-                      >
-                        <MessageSquare className="h-4 w-4" />
-                      </button>
                       <button
                         type="button"
                         onClick={() => onAdvanceStage(row.id)}

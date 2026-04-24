@@ -187,6 +187,7 @@ export default function CandidateDashboardPage() {
           adDuration?: number | null;
           applied: boolean;
           anonymousEmployer?: boolean;
+          notRelevant?: boolean;
         }>;
       };
 
@@ -228,9 +229,14 @@ export default function CandidateDashboardPage() {
           expiresAt: job.expiresAt ?? null,
           adDuration: job.adDuration ?? null,
           applied: job.applied,
+          notRelevant: Boolean(job.notRelevant),
           // favorited: favoriteIds.has(job.id),
         }))
-        .sort((a, b) => b.match - a.match);
+        .sort((a, b) => {
+          const nr = (a.notRelevant ? 1 : 0) - (b.notRelevant ? 1 : 0);
+          if (nr !== 0) return nr;
+          return b.match - a.match;
+        });
 
       setJobs(mappedJobs);
     } catch {

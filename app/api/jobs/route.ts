@@ -52,7 +52,7 @@ export async function GET(request: Request) {
       const minSalary = Number(searchParams.get("minSalary") ?? "");
       const maxSalary = Number(searchParams.get("maxSalary") ?? "");
 
-      const [jobs, rejectedForCandidate] = await Promise.all([
+      const [jobs, rejectedForCandidate, notRelevantForCandidate] = await Promise.all([
         prisma.jobPosting.findMany({
           where: {
             status: "LIVE",
@@ -134,9 +134,16 @@ export async function GET(request: Request) {
           where: { candidateId: auth.user.candidate.id },
           select: { jobId: true },
         }),
+        (prisma as any).candidateJobNotRelevant.findMany({
+          where: { candidateId: auth.user.candidate.id },
+          select: { jobId: true },
+        }),
       ]);
       const rejectedJobIdSet = new Set(
         rejectedForCandidate.map((r: { jobId: string }) => r.jobId),
+      );
+      const notRelevantJobIdSet = new Set(
+        (notRelevantForCandidate as Array<{ jobId: string }>).map((r) => r.jobId),
       );
 
       type CandidateJobItem = (typeof jobs)[number];
@@ -169,9 +176,22 @@ export async function GET(request: Request) {
             expiresAt: job.expiresAt,
             adDuration: (job as { adDuration?: number | null }).adDuration ?? null,
             applied: Boolean(job.applications[0]),
+            notRelevant: notRelevantJobIdSet.has(job.id),
           };
         })
-        .sort((a: { scorePercent: number }, b: { scorePercent: number }) => b.scorePercent - a.scorePercent);
+        // Sort by notRelevant (not-relevant jobs to the bottom) THEN by
+        // match score descending within each group. Per PRD: "Job is
+        // labelled visually and moves to the bottom of recommendations".
+        .sort(
+          (
+            a: { scorePercent: number; notRelevant: boolean },
+            b: { scorePercent: number; notRelevant: boolean },
+          ) => {
+            const nr = (a.notRelevant ? 1 : 0) - (b.notRelevant ? 1 : 0);
+            if (nr !== 0) return nr;
+            return b.scorePercent - a.scorePercent;
+          },
+        );
 
       return NextResponse.json({ jobs: mapped });
     }

@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ChevronRight, Loader2 } from "lucide-react";
+import { ChevronRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { useFormik } from "formik";
 import { useTranslations } from "next-intl";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import * as Yup from "yup";
 
 import AuthSocialSection from "./AuthSocialSection";
@@ -19,7 +19,6 @@ type SignUpCardProps = {
 
 type FormValues = {
   fullName: string;
-  phone: string;
   email: string;
   password: string;
   acceptedTerms: boolean;
@@ -32,6 +31,7 @@ export default function SignUpCard({
 }: SignUpCardProps) {
   const t = useTranslations("authModal");
   const router = useRouter();
+  const [showPassword, setShowPassword] = useState(false);
 
   const fallbackRoute =
     role === "EMPLOYER" ? "/onboarding?role=employer" : "/onboarding?role=candidate";
@@ -42,9 +42,6 @@ export default function SignUpCard({
         fullName: Yup.string()
           .min(2, t("validationFullNameMin"))
           .required(t("validationFullNameRequired")),
-        phone: Yup.string()
-          .min(10, t("validationPhoneMin"))
-          .required(t("validationPhoneRequired")),
         email: Yup.string()
           .email(t("validationEmailInvalid"))
           .required(t("validationEmailRequired")),
@@ -61,7 +58,6 @@ export default function SignUpCard({
   const formik = useFormik<FormValues>({
     initialValues: {
       fullName: "",
-      phone: "",
       email: "",
       password: "",
       acceptedTerms: false,
@@ -76,7 +72,6 @@ export default function SignUpCard({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             fullName: values.fullName.trim(),
-            phone: values.phone.trim(),
             email: values.email.trim(),
             password: values.password,
             role,
@@ -107,7 +102,7 @@ export default function SignUpCard({
           firstName,
           lastName,
           email: values.email.trim(),
-          phone: values.phone.trim(),
+          phone: "",
         });
 
         router.push(payload.nextRoute ?? fallbackRoute);
@@ -177,27 +172,6 @@ export default function SignUpCard({
           </label>
 
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
-            <span>{t("phoneLabel")}</span>
-            <input
-              type="tel"
-              name="phone"
-              placeholder={t("phonePlaceholder")}
-              value={formik.values.phone}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              className={`h-14 rounded-2xl bg-[#F6F8FC] px-4 text-sm text-right text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30 ${formik.touched.phone && formik.errors.phone
-                ? "ring-2 ring-red-400 focus:ring-red-400"
-                : ""
-                }`}
-            />
-            {formik.touched.phone && formik.errors.phone ? (
-              <p className="text-xs font-medium text-red-500 text-right">
-                {formik.errors.phone}
-              </p>
-            ) : null}
-          </label>
-
-          <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
             <span>{t("emailLabel")}</span>
             <input
               type="email"
@@ -220,18 +194,29 @@ export default function SignUpCard({
 
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
             <span>{t("passwordLabel")}</span>
-            <input
-              type="password"
-              name="password"
-              placeholder={t("passwordPlaceholderCreate")}
-              value={formik.values.password}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              className={`h-14 rounded-2xl bg-[#F6F8FC] px-4 text-sm text-right text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30 ${formik.touched.password && formik.errors.password
-                ? "ring-2 ring-red-400 focus:ring-red-400"
-                : ""
-                }`}
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? "text" : "password"}
+                name="password"
+                placeholder={t("passwordPlaceholderCreate")}
+                value={formik.values.password}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                className={`h-14 w-full rounded-2xl bg-[#F6F8FC] pl-14 pr-4 text-sm text-right text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/30 ${formik.touched.password && formik.errors.password
+                  ? "ring-2 ring-red-400 focus:ring-red-400"
+                  : ""
+                  }`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? t("passwordHideAria") : t("passwordShowAria")}
+                aria-pressed={showPassword}
+                className="absolute left-4 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200 hover:text-slate-700 cursor-pointer"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
             {formik.touched.password && formik.errors.password ? (
               <p className="text-xs font-medium text-red-500 text-right">
                 {formik.errors.password}

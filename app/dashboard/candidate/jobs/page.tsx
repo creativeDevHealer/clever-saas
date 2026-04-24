@@ -25,6 +25,26 @@ type JobApplication = {
   note: string | null;
 };
 
+type InviteCard = {
+  id: string;
+  jobId: string;
+  note: string | null;
+  createdAt: string;
+  notRelevant: boolean;
+  job: {
+    id: string;
+    title: string;
+    company: string;
+    status: string;
+    employer: {
+      companyName: string | null;
+      companyAnonymous?: boolean | null;
+    } | null;
+  };
+};
+
+type Mode = "applied" | "invites";
+
 export default function CandidateJobsPage() {
   const t = useTranslations("candidateApplications");
   const locale = useLocale();
@@ -44,6 +64,58 @@ export default function CandidateJobsPage() {
   const [selectedNoteLoading, setSelectedNoteLoading] = useState(false);
   const [selectedNoteApplicationId, setSelectedNoteApplicationId] = useState<string | null>(null);
   const [jobDetailsJobId, setJobDetailsJobId] = useState<string | null>(null);
+  const [mode, setMode] = useState<Mode>("applied");
+  const [invites, setInvites] = useState<InviteCard[]>([]);
+  const [invitesLoading, setInvitesLoading] = useState(false);
+  const [togglingInviteJobId, setTogglingInviteJobId] = useState<string | null>(null);
+
+  const fetchInvites = useCallback(async () => {
+    setInvitesLoading(true);
+    try {
+      const res = await fetch("/api/candidate/invites", { cache: "no-store" });
+      const payload = (await res.json().catch(() => null)) as
+        | { invites?: InviteCard[] }
+        | null;
+      if (res.ok && payload?.invites) setInvites(payload.invites);
+      else setInvites([]);
+    } catch {
+      setInvites([]);
+    } finally {
+      setInvitesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (mode === "invites") void fetchInvites();
+  }, [mode, fetchInvites]);
+
+  const toggleInviteNotRelevant = useCallback(
+    async (jobId: string, nextValue: boolean) => {
+      setTogglingInviteJobId(jobId);
+      setInvites((prev) =>
+        prev.map((inv) =>
+          inv.jobId === jobId ? { ...inv, notRelevant: nextValue } : inv,
+        ),
+      );
+      try {
+        const res = await fetch("/api/candidate/jobs/not-relevant", {
+          method: nextValue ? "POST" : "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jobId }),
+        });
+        if (!res.ok) throw new Error("failed");
+      } catch {
+        setInvites((prev) =>
+          prev.map((inv) =>
+            inv.jobId === jobId ? { ...inv, notRelevant: !nextValue } : inv,
+          ),
+        );
+      } finally {
+        setTogglingInviteJobId(null);
+      }
+    },
+    [],
+  );
 
   const fetchApplications = useCallback(async (pageNum: number, append: boolean) => {
     if (append) {
@@ -236,7 +308,30 @@ export default function CandidateJobsPage() {
             <h1 className="text-xl font-semibold text-slate-900">{t("title")}</h1>
             <p className="text-sm text-slate-600">{t("subtitle")}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5" role="group" aria-label={t("modeToggleAria")}>
+            <button
+              type="button"
+              aria-pressed={mode === "applied"}
+              onClick={() => setMode("applied")}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer ${mode === "applied" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+            >
+              {t("modeApplied")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === "invites"}
+              onClick={() => setMode("invites")}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer ${mode === "invites" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+            >
+              {t("modeInvites")}
+              {invites.length > 0 ? (
+                <span className="ms-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#2146f5] px-1 text-[10px] font-bold leading-none text-white">
+                  {invites.length}
+                </span>
+              ) : null}
+            </button>
+          </div>
+          <div className={`flex flex-wrap items-center gap-2 ${mode !== "applied" ? "hidden" : ""}`}>
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -268,6 +363,7 @@ export default function CandidateJobsPage() {
           </div>
         ) : null}
 
+        {mode === "applied" ? (
         <CandidateApplicationsGrid
           applications={visibleApplications}
           loading={loading}
@@ -311,17 +407,101 @@ export default function CandidateJobsPage() {
           withdrawingId={withdrawingId}
           bookmarkingId={bookmarkingId}
         />
+        ) : null}
 
-        <LoadMoreButton
-          onClick={handleLoadMore}
-          loading={loadingMore}
-          hasMore={hasMore}
-        />
+        {mode === "applied" ? (
+          <LoadMoreButton
+            onClick={handleLoadMore}
+            loading={loadingMore}
+            hasMore={hasMore}
+          />
+        ) : null}
+
+        {mode === "invites" ? (
+          invitesLoading ? (
+            <p className="rounded-xl border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">
+              {t("invitesLoading")}
+            </p>
+          ) : invites.length === 0 ? (
+            <div className="rounded-xl border border-slate-200 bg-white px-4 py-10 text-center">
+              <p className="text-base font-semibold text-slate-900">{t("invitesEmptyTitle")}</p>
+              <p className="mt-1 text-sm text-slate-600">{t("invitesEmptyBody")}</p>
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {invites.map((inv) => {
+                const companyName = inv.job.employer?.companyAnonymous
+                  ? t("anonymousEmployer")
+                  : inv.job.employer?.companyName ?? inv.job.company;
+                const disabled = inv.notRelevant;
+                return (
+                  <div
+                    key={inv.id}
+                    className={`rounded-2xl border bg-white p-4 shadow-sm transition ${inv.notRelevant ? "border-slate-200 opacity-75" : "border-slate-200"
+                      }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-slate-900">{inv.job.title}</p>
+                        <p className="mt-0.5 truncate text-xs text-slate-500">{companyName}</p>
+                      </div>
+                      {inv.notRelevant ? (
+                        <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                          {t("inviteNotRelevantBadge")}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    {inv.note ? (
+                      <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 line-clamp-4">
+                        {inv.note}
+                      </p>
+                    ) : null}
+
+                    <div className="mt-4 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setJobDetailsJobId(inv.jobId)}
+                        className="inline-flex h-9 flex-1 items-center justify-center rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 cursor-pointer"
+                      >
+                        {t("inviteViewJob")}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => setJobDetailsJobId(inv.jobId)}
+                        className="inline-flex h-9 flex-1 items-center justify-center rounded-full bg-[#2146f5] px-3 text-xs font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                      >
+                        {t("inviteApply")}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={togglingInviteJobId === inv.jobId}
+                        onClick={() => void toggleInviteNotRelevant(inv.jobId, !inv.notRelevant)}
+                        aria-pressed={inv.notRelevant}
+                        className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-medium transition ${inv.notRelevant
+                          ? "border-amber-300 bg-amber-50 text-amber-700"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                          }`}
+                      >
+                        {inv.notRelevant ? t("inviteMarkRelevant") : t("inviteMarkNotRelevant")}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : null}
 
         <CandidateJobDetailsModal
           isOpen={jobDetailsJobId !== null}
           jobId={jobDetailsJobId}
           onClose={() => setJobDetailsJobId(null)}
+          onApplied={(appliedJobId) => {
+            setInvites((prev) => prev.filter((inv) => inv.jobId !== appliedJobId));
+            void fetchApplications(1, false);
+          }}
         />
 
         {noteModalOpen ? (

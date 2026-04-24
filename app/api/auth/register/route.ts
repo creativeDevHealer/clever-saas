@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 
 import { parseBody } from "@/lib/api";
 import { createApiRequestContext, jsonError, logApiError } from "@/lib/api-logger";
+import { appUrl, buildWelcomeEmail, sendMail } from "@/lib/mail";
+import { normalizePhoneForStorage } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
@@ -29,6 +31,7 @@ export async function POST(request: Request) {
 
   const { fullName, email, phone, password, role } = parsed.data;
   const normalizedEmail = email.toLowerCase();
+  const normalizedPhone = normalizePhoneForStorage(phone ?? null);
 
   try {
     const existing = await prisma.user.findUnique({
@@ -48,7 +51,7 @@ export async function POST(request: Request) {
       email: normalizedEmail,
       password,
       email_confirm: true,
-      user_metadata: { fullName, phone: phone ?? null },
+      user_metadata: { fullName, phone: normalizedPhone },
     });
 
     if (createError || !created.user) {
@@ -66,7 +69,7 @@ export async function POST(request: Request) {
         data: {
           fullName,
           email: normalizedEmail,
-          phone: phone ?? null,
+          phone: normalizedPhone,
           authUserId,
           role: null,
         } as any,
@@ -77,6 +80,20 @@ export async function POST(request: Request) {
           email: true,
         },
       });
+
+      // Welcome email — fire-and-forget. No-op if MAILERSEND_API_KEY is
+      // unset.
+      const welcome = buildWelcomeEmail({
+        fullName: createdUser.fullName,
+        role,
+        loginUrl: appUrl(getRoleOnboardingRoute(role)),
+      });
+      void sendMail({
+        to: { email: createdUser.email, name: createdUser.fullName },
+        subject: welcome.subject,
+        html: welcome.html,
+        text: welcome.text,
+      }).catch((err) => logApiError(context, err, { phase: "welcome-mail" }));
 
       return NextResponse.json({
         user: createdUser,

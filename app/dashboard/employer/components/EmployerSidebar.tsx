@@ -10,6 +10,7 @@ import {
   CheckCircle,
   ChevronDown,
   ClipboardCheck,
+  CreditCard,
   FileText,
   LayoutGrid,
   MessageSquare,
@@ -85,6 +86,12 @@ export default function EmployerSidebar() {
         href: "/dashboard/employer/messages",
         Icon: MessageSquare,
       },
+      {
+        id: "billing",
+        label: t("nav.billing"),
+        href: "/dashboard/employer/billing",
+        Icon: CreditCard,
+      },
     ],
     [t],
   );
@@ -113,7 +120,6 @@ export default function EmployerSidebar() {
   const [liveJobs, setLiveJobs] = useState(0);
   const [remainingQuota, setRemainingQuota] = useState(0);
   const [userId, setUserId] = useState<string | null>(null);
-  const [employerId, setEmployerId] = useState<string | null>(null);
   const [hasUnreadMessages, setHasUnreadMessages] = useState(false);
   const channelRef = useRef<RealtimeChannel | null>(null);
   const conversationUnreadChannelRef = useRef<RealtimeChannel | null>(null);
@@ -125,8 +131,6 @@ export default function EmployerSidebar() {
     setProfileName(session.user.fullName ?? "Employer");
     setProfileEmail(session.user.email ?? "employer@clever.co");
     if (session.user.id) setUserId(session.user.id);
-    const employer = session.employer as { id?: string } | null;
-    if (employer?.id) setEmployerId(employer.id);
   }, [session]);
 
   useEffect(() => {
@@ -156,11 +160,11 @@ export default function EmployerSidebar() {
 
   const fetchUnreadSummary = useCallback(async () => {
     try {
-      const res = await fetch("/api/conversations/unread-summary", { cache: "no-store" });
+      const res = await fetch("/api/support/unread", { cache: "no-store" });
       if (res.status === 401) return;
       if (!res.ok) return;
-      const data = (await res.json()) as { hasUnread?: boolean };
-      setHasUnreadMessages(Boolean(data.hasUnread));
+      const data = (await res.json()) as { unread?: number };
+      setHasUnreadMessages(Number(data.unread ?? 0) > 0);
     } catch {
     }
   }, []);
@@ -194,17 +198,16 @@ export default function EmployerSidebar() {
   }, [pathname, fetchUnreadSummary]);
 
   useEffect(() => {
-    if (!employerId) return;
+    if (!userId) return;
     const supabase = getSupabaseClient();
     const channel = supabase
-      .channel(`sidebar-conv-employer:${employerId}`)
+      .channel(`sidebar-support-user:${userId}`)
       .on(
         "postgres_changes",
         {
-          event: "*",
+          event: "INSERT",
           schema: "public",
-          table: "Conversation",
-          filter: `employerId=eq.${employerId}`,
+          table: "SupportMessage",
         },
         () => {
           void fetchUnreadSummary();
@@ -216,7 +219,7 @@ export default function EmployerSidebar() {
       void supabase.removeChannel(channel);
       conversationUnreadChannelRef.current = null;
     };
-  }, [employerId, fetchUnreadSummary]);
+  }, [userId, fetchUnreadSummary]);
 
   useEffect(() => {
     if (userId) {
@@ -291,6 +294,9 @@ export default function EmployerSidebar() {
     }
     if (pathname?.startsWith("/dashboard/employer/messages")) {
       return "messages";
+    }
+    if (pathname?.startsWith("/dashboard/employer/billing")) {
+      return "billing";
     }
     if (pathname?.startsWith("/dashboard/employer/profile")) {
       return "profile";

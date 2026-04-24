@@ -32,6 +32,16 @@ type CandidateRow = {
   shortlisted?: boolean;
   hasConversation?: boolean;
   rejected?: boolean;
+  /** Candidate also submitted an Application for this job. Only meaningful
+   *  in the Recommendations view — used by the UI to show an "Applied"
+   *  badge and swap Invite→post-application actions. */
+  applied?: boolean;
+  /** Employer has sent an invite to this candidate for this job. Used to
+   *  mark the Invite button as "Invitation sent" (disabled). */
+  invited?: boolean;
+  /** Employer flagged this candidate as not relevant for this job. Used
+   *  to push the card to the bottom with a visual label. Reversible. */
+  notRelevant?: boolean;
 };
 
 const stageMap: Record<string, "NEW" | "CONTACTED" | "INTERVIEW" | "HIRED" | undefined> = {
@@ -173,7 +183,13 @@ export async function GET(request: Request) {
       });
 
       const matchCandidateIds = matches.map((m: (typeof matches)[number]) => m.candidate.id);
-      const [appliedRowsForJob, rejectionRowsMatched, conversations] = await Promise.all([
+      const [
+        appliedRowsForJob,
+        rejectionRowsMatched,
+        invitationRows,
+        notRelevantRows,
+        conversations,
+      ] = await Promise.all([
         matchCandidateIds.length
           ? prisma.application.findMany({
             where: {
@@ -186,6 +202,26 @@ export async function GET(request: Request) {
           : Promise.resolve([] as Array<{ candidateId: string }>),
         matchCandidateIds.length
           ? prisma.employerCandidateJobRejection.findMany({
+            where: {
+              employerId: auth.user.employer.id,
+              jobId: job.id,
+              candidateId: { in: matchCandidateIds },
+            },
+            select: { candidateId: true },
+          })
+          : Promise.resolve([] as Array<{ candidateId: string }>),
+        matchCandidateIds.length
+          ? (prisma as any).invitation.findMany({
+            where: {
+              employerId: auth.user.employer.id,
+              jobId: job.id,
+              candidateId: { in: matchCandidateIds },
+            },
+            select: { candidateId: true },
+          })
+          : Promise.resolve([] as Array<{ candidateId: string }>),
+        matchCandidateIds.length
+          ? (prisma as any).employerCandidateNotRelevant.findMany({
             where: {
               employerId: auth.user.employer.id,
               jobId: job.id,
@@ -214,6 +250,12 @@ export async function GET(request: Request) {
       );
       const rejectedMatchedIds = new Set(
         rejectionRowsMatched.map((r: { candidateId: string }) => r.candidateId),
+      );
+      const invitedIds = new Set(
+        (invitationRows as Array<{ candidateId: string }>).map((r) => r.candidateId),
+      );
+      const notRelevantIds = new Set(
+        (notRelevantRows as Array<{ candidateId: string }>).map((r) => r.candidateId),
       );
 
       type MatchRow = (typeof matches)[number];
@@ -258,7 +300,17 @@ export async function GET(request: Request) {
 
       for (const row of rows) {
         row.rejected = rejectedMatchedIds.has(row.candidateId);
+        row.applied = appliedCandidateIds.has(row.candidateId);
+        row.invited = invitedIds.has(row.candidateId);
+        row.notRelevant = notRelevantIds.has(row.candidateId);
       }
+
+      rows.sort((a, b) => {
+        const aNR = a.notRelevant ? 1 : 0;
+        const bNR = b.notRelevant ? 1 : 0;
+        if (aNR !== bNR) return aNR - bNR;
+        return b.fitPercent - a.fitPercent;
+      });
 
       if (conversations.length > 0) {
         type ConversationItem = (typeof conversations)[number];
@@ -331,7 +383,7 @@ export async function GET(request: Request) {
     const candidateIds = Array.from(new Set(applications.map((application: ApplicationItem) => application.candidateId)));
     const jobIds = Array.from(new Set(applications.map((application: ApplicationItem) => application.jobId)));
 
-    const [matches, favorites, conversations, histories, rejectionList] = await Promise.all([
+    const [matches, favorites, conversations, histories, rejectionList, notRelevantList] = await Promise.all([
       prisma.candidateJobMatch.findMany({
         where: {
           candidateId: { in: candidateIds },
@@ -377,6 +429,16 @@ export async function GET(request: Request) {
         },
         select: { candidateId: true, jobId: true },
       }),
+      candidateIds.length && jobIds.length
+        ? (prisma as any).employerCandidateNotRelevant.findMany({
+          where: {
+            employerId: auth.user.employer.id,
+            candidateId: { in: candidateIds },
+            jobId: { in: jobIds },
+          },
+          select: { candidateId: true, jobId: true },
+        })
+        : Promise.resolve([] as Array<{ candidateId: string; jobId: string }>),
     ]);
 
     const matchByPair = new Map<string, number>();
@@ -432,6 +494,11 @@ export async function GET(request: Request) {
     const rejectedPairKeys = new Set(
       rejectionList.map((r: { candidateId: string; jobId: string }) => `${r.candidateId}:${r.jobId}`),
     );
+    const notRelevantPairKeys = new Set(
+      (notRelevantList as Array<{ candidateId: string; jobId: string }>).map(
+        (r) => `${r.candidateId}:${r.jobId}`,
+      ),
+    );
 
     const rows: CandidateRow[] = applications.map((application: ApplicationItem) => {
       const matchKey = `${application.candidateId}:${application.jobId}`;
@@ -462,10 +529,14 @@ export async function GET(request: Request) {
         shortlisted: shortlistedCandidateIds.has(application.candidate.id),
         hasConversation,
         rejected: rejectedPairKeys.has(`${application.candidateId}:${application.jobId}`),
+        notRelevant: notRelevantPairKeys.has(`${application.candidateId}:${application.jobId}`),
       };
     });
 
     rows.sort((a, b) => {
+      const aNR = a.notRelevant ? 1 : 0;
+      const bNR = b.notRelevant ? 1 : 0;
+      if (aNR !== bNR) return aNR - bNR;
       if (b.fitPercent !== a.fitPercent) return b.fitPercent - a.fitPercent;
       const aTime = a.updatedAt ? a.updatedAt.getTime() : 0;
       const bTime = b.updatedAt ? b.updatedAt.getTime() : 0;

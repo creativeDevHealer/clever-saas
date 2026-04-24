@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   Activity,
@@ -13,10 +13,15 @@ import {
   Handshake,
   Heart,
   Loader2,
+  Mail,
   Megaphone,
   MessageSquare,
+  MinusCircle,
+  PlusCircle,
+  Send,
   ShieldCheck,
   Undo2,
+  UserPlus,
   UserX,
   X,
   Zap,
@@ -24,6 +29,8 @@ import {
 import { toast } from "sonner";
 import { EmploymentHistoryTableHead, EmploymentHistoryTableRow } from "@/app/components/EmploymentHistoryTable";
 import { isPrivacyMaskString } from "@/lib/employer-candidate-privacy";
+import ConfirmDialog from "@/app/dashboard/components/ConfirmDialog";
+import { buildWhatsAppMessage, buildWhatsAppUrl } from "@/lib/whatsapp";
 import type { EmploymentHistoryDisplayEntry } from "@/lib/employment-history-display";
 import { parseMultiSelect } from "@/lib/matching-criteria";
 import { translateCriterionList, translateCriterionValue } from "@/lib/matching-criteria-labels";
@@ -32,8 +39,16 @@ import {
   PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
 } from "@/lib/static-professional-sales-assessment";
 import { getIsraeliCityDisplayLabel } from "@/lib/israeli-cities";
-import EmployerMessageComposerModal from "./EmployerMessageComposerModal";
 import EmployerRejectCandidateModal from "./EmployerRejectCandidateModal";
+
+/** Inline WhatsApp mark — avoids shipping another icon file. */
+function WhatsAppGlyph(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.272-.099-.47-.148-.669.15-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.52.149-.174.198-.298.298-.496.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.58-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.077 4.487.71.306 1.263.489 1.694.626.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
+    </svg>
+  );
+}
 
 function getInitials(name: string) {
   const chunks = name.trim().split(/\s+/).filter(Boolean);
@@ -460,12 +475,17 @@ export function EmployerCandidateProfileModal({
   const t = useTranslations("employerCandidateProfileModal");
   const [profileModalData, setProfileModalData] = useState<Record<string, unknown> | null>(null);
   const [profileModalLoading, setProfileModalLoading] = useState(false);
-  const [messaging, setMessaging] = useState(false);
-  const [composerOpen, setComposerOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectSubmitting, setRejectSubmitting] = useState(false);
   const [cancelRejectSubmitting, setCancelRejectSubmitting] = useState(false);
   const [profileRefreshToken, setProfileRefreshToken] = useState(0);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteNote, setInviteNote] = useState("");
+  const [inviteSubmitting, setInviteSubmitting] = useState(false);
+  const [invited, setInvited] = useState(false);
+  const [notRelevantSubmitting, setNotRelevantSubmitting] = useState(false);
+  const [notRelevant, setNotRelevant] = useState(false);
+  const [confirmContact, setConfirmContact] = useState<"whatsapp" | "email" | null>(null);
 
   useEffect(() => {
     if (!open || !candidateId) {
@@ -498,45 +518,112 @@ export function EmployerCandidateProfileModal({
     (profileModalData?.fullName as string | undefined) ??
     (profileModalData?.lastName as string | undefined) ??
     t("candidateFallback");
-  const hasConversation = Boolean(profileModalData?.hasConversation);
   const rejectedJobIds = (profileModalData?.rejectedJobIds as string[] | undefined) ?? [];
   const rejectedForContextJob = Boolean(jobId && rejectedJobIds.includes(jobId));
+  const applicationForContext = profileModalData?.applicationForContext;
+  const hasApplied = Boolean(applicationForContext);
   const modalHeading = title ?? t("modalTitle");
 
-  const sendMessage = useCallback(
-    async (message: string) => {
-      if (!candidateId || messaging) return;
-      setMessaging(true);
-      try {
-        const response = await fetch("/api/conversations", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            candidateId,
-            jobId: null,
-            initialMessage: message,
-          }),
-        });
-        const payload = (await response.json()) as { error?: string; conversation?: { id: string } };
-        if (response.status === 401) {
-          window.location.href = "/";
-          return;
-        }
-        if (!response.ok || !payload.conversation?.id) {
-          toast.error(payload.error ?? t("toastSendFailed"));
-          return;
-        }
-        setComposerOpen(false);
-        setProfileRefreshToken((tok) => tok + 1);
-        toast.success(t("toastMessageSentToCandidate", { candidateName }));
-      } catch {
-        toast.error(t("toastNetworkError"));
-      } finally {
-        setMessaging(false);
+  // Contact-action targets — computed once per payload change. The raw
+  // phone/email fields are masked with asterisks when the employer isn't
+  // authorized to contact (pre-application, no paid DB access). We hide
+  // the buttons in those cases.
+  const whatsappUrl = useMemo(() => {
+    const candidatePhone = profileModalData?.phone as string | null | undefined;
+    if (!candidatePhone || isPrivacyMaskString(candidatePhone)) return null;
+    const candidateFullName = profileModalData?.fullName as string | undefined;
+    return buildWhatsAppUrl(
+      candidatePhone,
+      buildWhatsAppMessage({
+        kind: profileModalData?.applicationForContext
+          ? "postApplication"
+          : "databaseOutreach",
+        candidateFirstName: candidateFullName
+          ? candidateFullName.split(/\s+/)[0]
+          : null,
+        jobTitle:
+          (profileModalData?.applicationForContext as
+            | { jobTitle?: string | null }
+            | null)?.jobTitle ?? jobTitle ?? null,
+        jobUrl: null,
+      }),
+    );
+  }, [profileModalData, jobTitle]);
+
+  const candidateContactEmail = useMemo(() => {
+    const raw = profileModalData?.email as string | null | undefined;
+    if (!raw || isPrivacyMaskString(raw)) return null;
+    return raw;
+  }, [profileModalData]);
+
+  // Hydrate invite/not-relevant state from the fetched candidate payload so
+  // the button shows the right label on first render instead of flicking.
+  useEffect(() => {
+    setInvited(Boolean(profileModalData?.invitedForJob));
+    setNotRelevant(Boolean(profileModalData?.notRelevantForJob));
+  }, [profileModalData]);
+
+  const submitInvite = useCallback(async () => {
+    if (!candidateId || !jobId || inviteSubmitting) return;
+    setInviteSubmitting(true);
+    try {
+      const response = await fetch("/api/employer/invites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jobId,
+          candidateId,
+          note: inviteNote.trim() || undefined,
+        }),
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | { error?: string; invite?: { id: string } }
+        | null;
+      if (response.status === 401) {
+        window.location.href = "/";
+        return;
       }
-    },
-    [candidateId, messaging, t, candidateName],
-  );
+      if (!response.ok) {
+        toast.error(payload?.error ?? t("toastInviteFailed"));
+        return;
+      }
+      toast.success(t("toastInviteSent"));
+      setInvited(true);
+      setInviteOpen(false);
+      setInviteNote("");
+    } catch {
+      toast.error(t("toastInviteFailed"));
+    } finally {
+      setInviteSubmitting(false);
+    }
+  }, [candidateId, jobId, inviteNote, inviteSubmitting, t]);
+
+  const toggleNotRelevant = useCallback(async () => {
+    if (!candidateId || !jobId || notRelevantSubmitting) return;
+    setNotRelevantSubmitting(true);
+    const desired = !notRelevant;
+    try {
+      const response = await fetch("/api/employer/candidates/not-relevant", {
+        method: desired ? "POST" : "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId, candidateId }),
+      });
+      if (response.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+      if (!response.ok) {
+        toast.error(t("toastNotRelevantFailed"));
+        return;
+      }
+      setNotRelevant(desired);
+      onRejectionRecorded?.();
+    } catch {
+      toast.error(t("toastNotRelevantFailed"));
+    } finally {
+      setNotRelevantSubmitting(false);
+    }
+  }, [candidateId, jobId, notRelevant, notRelevantSubmitting, onRejectionRecorded, t]);
 
   const submitRejection = useCallback(
     async ({ jobId: rejectJobId, reason }: { jobId: string; reason: string }) => {
@@ -655,21 +742,81 @@ export function EmployerCandidateProfileModal({
               candidate={profileModalData}
               actions={
                 <>
-                  <button
-                    type="button"
-                    disabled={messaging || !candidateId || hasConversation}
-                    onClick={() => {
-                      if (!candidateId || messaging || hasConversation) return;
-                      setComposerOpen(true);
-                    }}
-                    className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
-                    aria-label={t("messageCandidateAria")}
-                    title={hasConversation ? t("alreadyMessaged") : t("messageCandidate")}
-                  >
-                    <MessageSquare className="h-4 w-4" />
-                    {t("messageCandidate")}
-                  </button>
-                  {jobId && rejectedForContextJob ? (
+                  {jobId && !hasApplied ? (
+                    invited ? (
+                      <span
+                        className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-500 cursor-not-allowed"
+                        title={t("inviteSentTitle")}
+                      >
+                        <Mail className="h-4 w-4" />
+                        {t("inviteSent")}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={inviteSubmitting}
+                        onClick={() => setInviteOpen(true)}
+                        className="inline-flex items-center gap-2 rounded-full bg-[#2146f5] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
+                        aria-label={t("inviteToApplyAria")}
+                        title={t("inviteToApplyTitle")}
+                      >
+                        <UserPlus className="h-4 w-4" />
+                        {t("inviteToApply")}
+                      </button>
+                    )
+                  ) : null}
+                  {/* Not Relevant toggle: available in any job context, even
+                      for candidates who already applied. Reversible. */}
+                  {jobId ? (
+                    <button
+                      type="button"
+                      disabled={notRelevantSubmitting}
+                      onClick={() => void toggleNotRelevant()}
+                      className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${notRelevant
+                        ? "border-slate-400 bg-white text-slate-700 hover:bg-slate-50"
+                        : "border-amber-400 bg-white text-amber-700 hover:bg-amber-50"
+                      }`}
+                      aria-pressed={notRelevant}
+                      title={notRelevant ? t("markRelevantTitle") : t("markNotRelevantTitle")}
+                    >
+                      {notRelevantSubmitting ? (
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                      ) : notRelevant ? (
+                        <PlusCircle className="h-4 w-4" />
+                      ) : (
+                        <MinusCircle className="h-4 w-4" />
+                      )}
+                      {notRelevant ? t("markRelevant") : t("markNotRelevant")}
+                    </button>
+                  ) : null}
+
+                  {/* WhatsApp — gated by confirmation dialog. The URL is
+                      computed once per payload in `whatsappUrl`; rendering
+                      the button is equivalent to `whatsappUrl != null`. */}
+                  {whatsappUrl ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmContact("whatsapp")}
+                      className="inline-flex items-center gap-2 rounded-full border border-emerald-300 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-700 shadow-sm transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 cursor-pointer"
+                    >
+                      <WhatsAppGlyph className="h-4 w-4" aria-hidden />
+                      {t("whatsapp")}
+                    </button>
+                  ) : null}
+
+                  {/* Email — also behind a confirmation dialog. Opens the
+                      OS mail client via `mailto:` on confirm. */}
+                  {candidateContactEmail ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmContact("email")}
+                      className="inline-flex items-center gap-2 rounded-full border border-[#2146f5]/30 bg-[#2146f5]/5 px-4 py-2 text-xs font-semibold text-[#2146f5] shadow-sm transition hover:bg-[#2146f5]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40 cursor-pointer"
+                    >
+                      <Mail className="h-4 w-4" />
+                      {t("sendEmail")}
+                    </button>
+                  ) : null}
+                  {/* {jobId && rejectedForContextJob ? (
                     <button
                       type="button"
                       disabled={cancelRejectSubmitting || rejectSubmitting}
@@ -703,7 +850,7 @@ export function EmployerCandidateProfileModal({
                       <UserX className="h-4 w-4" />
                       {t("rejectCandidate")}
                     </button>
-                  )}
+                  )} */}
                 </>
               }
             />
@@ -713,13 +860,6 @@ export function EmployerCandidateProfileModal({
         </div>
       </div>
 
-      <EmployerMessageComposerModal
-        open={composerOpen}
-        onClose={() => setComposerOpen(false)}
-        candidateName={candidateName}
-        onSend={sendMessage}
-      />
-
       <EmployerRejectCandidateModal
         open={rejectOpen}
         onClose={() => setRejectOpen(false)}
@@ -728,6 +868,112 @@ export function EmployerCandidateProfileModal({
         jobTitleHint={jobTitle}
         onSubmit={submitRejection}
         submitting={rejectSubmitting}
+      />
+
+      {inviteOpen ? (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => {
+            if (!inviteSubmitting) setInviteOpen(false);
+          }}
+        >
+          <div
+            className="w-full max-w-[480px] rounded-2xl bg-white p-6 shadow-xl"
+            dir="rtl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-lg font-semibold text-slate-900">
+                {t("inviteModalTitle")}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setInviteOpen(false)}
+                disabled={inviteSubmitting}
+                className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100"
+                aria-label={t("closeAria")}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mt-1 text-sm text-slate-600">
+              {t("inviteModalSubtitle", { name: candidateName })}
+            </p>
+            <label className="mt-4 block text-right text-sm font-medium text-slate-700">
+              {t("inviteNoteLabel")}
+              <textarea
+                value={inviteNote}
+                onChange={(event) => setInviteNote(event.target.value)}
+                maxLength={1000}
+                rows={4}
+                placeholder={t("inviteNotePlaceholder")}
+                className="mt-2 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+              />
+            </label>
+            <div className="mt-5 flex items-center justify-start gap-2">
+              <button
+                type="button"
+                onClick={() => void submitInvite()}
+                disabled={inviteSubmitting}
+                className="inline-flex h-10 items-center gap-2 rounded-full bg-[#2146f5] px-5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
+              >
+                {inviteSubmitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
+                {t("inviteSendCta")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setInviteOpen(false)}
+                disabled={inviteSubmitting}
+                className="h-10 rounded-full border border-slate-200 px-5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed cursor-pointer"
+              >
+                {t("inviteCancel")}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Confirm-before-open dialogs for outbound WhatsApp / email.
+          Both route to the OS handler (`wa.me` in a new tab, `mailto:`
+          launcher) after explicit confirmation, so a stray click can't
+          accidentally reach the candidate. */}
+      <ConfirmDialog
+        open={confirmContact === "whatsapp"}
+        title={t("confirmWhatsappTitle")}
+        body={t("confirmWhatsappBody", { name: candidateName })}
+        confirmLabel={t("confirmWhatsappCta")}
+        cancelLabel={t("inviteCancel")}
+        tone="success"
+        onConfirm={() => {
+          setConfirmContact(null);
+          if (whatsappUrl) {
+            window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+          }
+        }}
+        onCancel={() => setConfirmContact(null)}
+      />
+      <ConfirmDialog
+        open={confirmContact === "email"}
+        title={t("confirmEmailTitle")}
+        body={t("confirmEmailBody", {
+          name: candidateName,
+          email: candidateContactEmail ?? "",
+        })}
+        confirmLabel={t("confirmEmailCta")}
+        cancelLabel={t("inviteCancel")}
+        onConfirm={() => {
+          setConfirmContact(null);
+          if (candidateContactEmail) {
+            window.location.href = `mailto:${candidateContactEmail}`;
+          }
+        }}
+        onCancel={() => setConfirmContact(null)}
       />
     </div>
   );

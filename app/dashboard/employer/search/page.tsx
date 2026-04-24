@@ -2,14 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { useRouter } from "next/navigation";
 
 import LoadMoreButton from "../../components/LoadMoreButton";
 import DashboardToolbarSlot from "../../components/DashboardToolbarSlot";
 import EmployerSearchResults, {
   type SearchCandidateCard,
 } from "../components/EmployerSearchResults";
-import EmployerMessageComposerModal from "../components/EmployerMessageComposerModal";
 import EmployerSearchToolbar from "../components/EmployerSearchToolbar";
 import { parseMultiSelect } from "@/lib/matching-criteria";
 
@@ -55,7 +53,6 @@ function deriveFitPercent(assessment?: {
 export default function EmployerSearchPage() {
   const tCand = useTranslations("employerCandidates");
   const tSearch = useTranslations("employerSearch");
-  const router = useRouter();
   const [query, setQuery] = useState("");
   const [agentFilter, setAgentFilter] = useState<EmployerAgentFilter>("all");
   const [employmentType, setEmploymentType] = useState("all");
@@ -73,11 +70,10 @@ export default function EmployerSearchPage() {
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
+  const [, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [subscriptionRequired, setSubscriptionRequired] = useState(false);
   const [shortlistUpdatingId, setShortlistUpdatingId] = useState<string | null>(null);
-  const [composerOpen, setComposerOpen] = useState(false);
-  const [composerCandidateId, setComposerCandidateId] = useState<string | null>(null);
 
   const fetchCandidates = useCallback(async (pageNum: number, append: boolean) => {
     if (append) {
@@ -159,11 +155,19 @@ export default function EmployerSearchPage() {
         return;
       }
 
+      if (response.status === 402) {
+        setSubscriptionRequired(true);
+        if (!append) setCandidates([]);
+        return;
+      }
+
       if (!response.ok || !payload.candidates) {
         setError(payload.error ?? tCand("searchErrorLoad"));
         if (!append) setCandidates([]);
         return;
       }
+
+      setSubscriptionRequired(false);
 
       const mapped = payload.candidates.map((candidate) => ({
         id: candidate.id,
@@ -178,7 +182,6 @@ export default function EmployerSearchPage() {
         agentType: mapAgentType(candidate.agentType),
         fitPercent: deriveFitPercent(candidate.assessment),
         shortlisted: Boolean(candidate.shortlisted),
-        hasConversation: Boolean((candidate as any).hasConversation),
       }));
 
       setCandidates((prev) => (append ? [...prev, ...mapped] : mapped));
@@ -260,19 +263,6 @@ export default function EmployerSearchPage() {
     })();
   };
 
-  const messageCandidate = (id: string) => {
-    if (submitting) {
-      return;
-    }
-
-    const candidate = candidates.find((item) => item.id === id);
-    if (!candidate) {
-      return;
-    }
-
-    setComposerCandidateId(candidate.id);
-    setComposerOpen(true);
-  };
 
   const reportCandidate = (id: string) => {
     const candidate = candidates.find((item) => item.id === id);
@@ -355,7 +345,22 @@ export default function EmployerSearchPage() {
           onShortlistedOnlyChange={setShortlistedOnly}
         />
       </DashboardToolbarSlot>
-      {error ? (
+      {subscriptionRequired ? (
+        <div className="px-6 pt-6">
+          <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-semibold">{tCand("subscriptionRequiredTitle")}</p>
+              <p className="mt-0.5 text-amber-800">{tCand("subscriptionRequiredBody")}</p>
+            </div>
+            <a
+              href="/dashboard/employer/billing#subscription"
+              className="inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-[#2146f5] px-5 text-xs font-semibold text-white transition hover:brightness-110 cursor-pointer"
+            >
+              {tCand("subscriptionRequiredCta")}
+            </a>
+          </div>
+        </div>
+      ) : error ? (
         <div className="px-6 pt-6">
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
             {error}
@@ -371,7 +376,6 @@ export default function EmployerSearchPage() {
         <EmployerSearchResults
           candidates={filteredCandidates}
           onToggleShortlist={toggleShortlist}
-          onMessage={messageCandidate}
           onReport={reportCandidate}
         />
       )}
@@ -380,52 +384,6 @@ export default function EmployerSearchPage() {
         onClick={handleLoadMore}
         loading={loadingMore}
         hasMore={hasMore}
-      />
-
-
-      <EmployerMessageComposerModal
-        open={composerOpen}
-        onClose={() => {
-          setComposerOpen(false);
-          setComposerCandidateId(null);
-        }}
-        candidateName={candidates.find((c) => c.id === composerCandidateId)?.fullName ?? tCand("candidateFallbackName")}
-        onSend={async (message) => {
-          const candidate = candidates.find((c) => c.id === composerCandidateId);
-          if (!candidate || submitting) return;
-
-          setSubmitting(true);
-          setError("");
-          try {
-            const response = await fetch("/api/conversations", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                candidateId: candidate.id,
-                jobId: null,
-                initialMessage: message,
-              }),
-            });
-
-            const payload = (await response.json()) as { error?: string; conversation?: { id: string } };
-
-            if (response.status === 401) {
-              window.location.href = "/";
-              return;
-            }
-
-            if (!response.ok || !payload.conversation?.id) {
-              setError(payload.error ?? tCand("errorSendMessage"));
-              return;
-            }
-
-            router.push(`/dashboard/employer/messages?conversation=${payload.conversation.id}`);
-          } catch {
-            setError(tCand("errorNetworkSendMessage"));
-          } finally {
-            setSubmitting(false);
-          }
-        }}
       />
     </>
   );

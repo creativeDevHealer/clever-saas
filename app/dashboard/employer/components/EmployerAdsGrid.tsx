@@ -3,11 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
+  Briefcase,
   Circle,
   FileUp,
   MoreVertical,
   PencilLine,
+  Plus,
   RefreshCcw,
+  Rocket,
   Trash2,
   Users,
   Wallet,
@@ -30,6 +33,14 @@ function getExpirationDate(posting: EmployerPosting): string | null {
   return null;
 }
 
+function getDaysUntil(isoDate: string | null): number | null {
+  if (!isoDate) return null;
+  const target = new Date(isoDate).getTime();
+  if (Number.isNaN(target)) return null;
+  const diffMs = target - Date.now();
+  return Math.ceil(diffMs / (24 * 60 * 60 * 1000));
+}
+
 type EmployerAdsGridProps = {
   postings: EmployerPosting[];
   loading?: boolean;
@@ -40,6 +51,7 @@ type EmployerAdsGridProps = {
   onClose: (id: string) => void;
   onViewCandidates?: (jobId: string, jobTitle: string) => void;
   onViewPosting?: (jobId: string) => void;
+  onCreate?: () => void;
   // onOpenPurchase: () => void; // Commented out - purchase feature skipped
 };
 
@@ -191,7 +203,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
   return (
     <div
       dir="rtl"
-      className="relative flex h-full cursor-pointer flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_24px_48px_rgba(15,23,42,0.12)]"
+      className={`relative flex h-full cursor-pointer flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_24px_48px_rgba(15,23,42,0.12)] ${actionsMenuShouldRender ? "z-30" : ""}`}
       onClick={openPostingView}
       role="button"
       tabIndex={0}
@@ -204,53 +216,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
       aria-label={t("openPostingAria", { title: posting.title })}
     >
       <div className="flex items-start justify-between mb-3">
-        <div className="flex items-center gap-3">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-xs text-slate-600">
-              {t("publicationDate")}{" "}
-              {formatDate(posting.publishedAt || posting.createdAt, locale)}
-            </span>
-            {posting.adDuration != null ? (
-              <span className="text-xs text-slate-500">
-                {t("adDurationWeeks")} {posting.adDuration}
-              </span>
-            ) : null}
-            <span className="text-xs text-slate-500">
-              {t("expirationDate")} {formatDate(getExpirationDate(posting), locale)}
-            </span>
-          </div>
-          <div
-            className={`h-2 w-2 rounded-full flex-shrink-0 ${posting.status === "live"
-              ? "bg-teal-500"
-              : posting.status === "draft"
-                ? "bg-slate-400"
-                : posting.status === "pending_payment"
-                  ? "bg-yellow-500"
-                  : posting.status === "expired"
-                    ? "bg-red-500"
-                    : "bg-slate-300"
-              }`}
-          />
-        </div>
         <div className="flex items-center gap-1">
-          {posting.iconUrl ? (
-            <div className="h-12 w-12 rounded-full overflow-hidden border-2 border-slate-200 flex-shrink-0">
-              <img
-                src={posting.iconUrl}
-                alt={posting.title}
-                className="h-full w-full object-cover"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect fill='%23e9d5ff' width='48' height='48'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2394a3b8' font-size='10'%3ELogo%3C/text%3E%3C/svg%3E";
-                }}
-              />
-            </div>
-          ) : (
-            <div className="h-12 w-12 rounded-full bg-gradient-to-br from-purple-100 to-purple-200 border-2 border-purple-200 flex items-center justify-center flex-shrink-0">
-              <span className="text-xs font-medium text-purple-300">
-                {posting.title.charAt(0).toUpperCase()}
-              </span>
-            </div>
-          )}
           <div ref={actionsMenuRef} className="relative flex-shrink-0">
             <button
               type="button"
@@ -286,6 +252,21 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
                   <PencilLine className="h-4 w-4 shrink-0 text-slate-500" />
                   {t("edit")}
                 </button>
+                {posting.status === "draft" ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      handlers.onPublish(posting.id);
+                      setActionsMenuOpen(false);
+                    }}
+                    className="flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2.5 text-left text-sm font-semibold text-[#2146f5] transition-colors hover:bg-blue-50 cursor-pointer"
+                  >
+                    <Rocket className="h-4 w-4 shrink-0" />
+                    {t("publish")}
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   role="menuitem"
@@ -301,6 +282,69 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
                 </button>
               </div>
             ) : null}
+          </div>
+          {posting.iconUrl ? (
+            <div className="h-12 w-12 rounded-full overflow-hidden border-2 border-slate-200 flex-shrink-0">
+              <img
+                src={posting.iconUrl}
+                alt={posting.title}
+                className="h-full w-full object-cover"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect fill='%23e9d5ff' width='48' height='48'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2394a3b8' font-size='10'%3ELogo%3C/text%3E%3C/svg%3E";
+                }}
+              />
+            </div>
+          ) : (
+            <div className="h-12 w-12 rounded-full bg-gradient-to-br from-purple-100 to-purple-200 border-2 border-purple-200 flex items-center justify-center flex-shrink-0">
+              <span className="text-xs font-medium text-purple-300">
+                {posting.title.charAt(0).toUpperCase()}
+              </span>
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-3">
+          <div
+            className={`h-2 w-2 rounded-full flex-shrink-0 ${posting.status === "live"
+              ? "bg-teal-500"
+              : posting.status === "draft"
+                ? "bg-slate-400"
+                : posting.status === "pending_payment"
+                  ? "bg-yellow-500"
+                  : posting.status === "expired"
+                    ? "bg-red-500"
+                    : "bg-slate-300"
+              }`}
+          />
+          <div className="flex flex-col gap-0.5">
+            <span className="text-xs text-slate-600">
+              {t("publicationDate")}{" "}
+              {formatDate(posting.publishedAt || posting.createdAt, locale)}
+            </span>
+            {posting.adDuration != null ? (
+              <span className="text-xs text-slate-500">
+                {t("adDurationWeeks")} {posting.adDuration}
+              </span>
+            ) : null}
+            {(() => {
+              const daysLeft = getDaysUntil(getExpirationDate(posting));
+              let label: string;
+              if (daysLeft === null) {
+                label = t("expiresInUnknown");
+              } else if (daysLeft <= 0) {
+                label = t("expiresInExpired");
+              } else if (daysLeft < 7) {
+                label = t("expiresInDays", { days: daysLeft });
+              } else {
+                const weeks = Math.floor(daysLeft / 7);
+                const days = daysLeft % 7;
+                label = t("expiresInWeeks", { weeks, days });
+              }
+              return (
+                <span className="text-xs text-slate-500">
+                  {t("expiresInLabel")} {label}
+                </span>
+              );
+            })()}
           </div>
         </div>
       </div>
@@ -447,6 +491,7 @@ export default function EmployerAdsGrid({
   onClose,
   onViewCandidates,
   onViewPosting,
+  onCreate,
   // onOpenPurchase, // Commented out - purchase feature skipped
 }: EmployerAdsGridProps) {
   const t = useTranslations("employerAds");
@@ -466,9 +511,22 @@ export default function EmployerAdsGrid({
   if (postings.length === 0) {
     return (
       <section className="px-6 py-6" dir="rtl">
-        <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-[0_18px_40px_rgba(15,23,42,0.05)]">
+        <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-[0_18px_40px_rgba(15,23,42,0.05)]">
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#EEF1FF] text-[#2146f5]">
+            <Briefcase className="h-7 w-7" aria-hidden />
+          </div>
           <p className="text-lg font-semibold text-slate-900">{t("emptyTitle")}</p>
           <p className="mt-2 text-sm text-slate-600">{t("emptySubtitle")}</p>
+          {onCreate ? (
+            <button
+              type="button"
+              onClick={onCreate}
+              className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-[#2146f5] px-6 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 cursor-pointer"
+            >
+              <Plus className="h-4 w-4" aria-hidden />
+              {t("emptyCreateCta")}
+            </button>
+          ) : null}
         </div>
       </section>
     );

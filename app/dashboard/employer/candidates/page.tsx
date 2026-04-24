@@ -4,7 +4,6 @@ import { Loader2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { useRouter } from "next/navigation";
 import {
   type EmployerCandidateRow,
   type EmployerCandidateStage,
@@ -12,7 +11,6 @@ import {
 import EmployerCandidatesGrid from "../components/EmployerCandidatesGrid";
 import EmployerCandidatesToolbar from "../components/EmployerCandidatesToolbar";
 import DashboardToolbarSlot from "../../components/DashboardToolbarSlot";
-import EmployerMessageComposerModal from "../components/EmployerMessageComposerModal";
 import EmployerJobPostingViewModal from "../components/EmployerJobPostingViewModal";
 import { type EmployerAgentFilter, type EmployerAgentType } from "../components/ads-types";
 
@@ -76,7 +74,6 @@ const stageOrder: EmployerCandidateStage[] = ["new", "contacted", "interview", "
 export default function EmployerCandidatesPage() {
   const t = useTranslations("employerCandidates");
   const locale = useLocale();
-  const router = useRouter();
   const [rows, setRows] = useState<CandidateRowWithMeta[]>([]);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
@@ -85,9 +82,6 @@ export default function EmployerCandidatesPage() {
   const [sortValue, setSortValue] = useState<CandidateSort>("match");
   const [stageFilter, setStageFilter] = useState<CandidateStageFilter>("all");
   const [agentFilter, setAgentFilter] = useState<EmployerAgentFilter>("all");
-  const [processingMessageId, setProcessingMessageId] = useState<string | null>(null);
-  const [composerOpen, setComposerOpen] = useState(false);
-  const [composerRowId, setComposerRowId] = useState<string | null>(null);
   const [publicProfileModalOpen, setPublicProfileModalOpen] = useState(false);
   const [publicProfileModalCandidateId, setPublicProfileModalCandidateId] = useState<string | null>(null);
   const [viewPostingId, setViewPostingId] = useState<string | null>(null);
@@ -253,6 +247,9 @@ export default function EmployerCandidatesPage() {
           updatedAt: string;
           hasConversation?: boolean;
           rejected?: boolean;
+          applied?: boolean;
+          invited?: boolean;
+          notRelevant?: boolean;
         }>;
       };
 
@@ -287,6 +284,9 @@ export default function EmployerCandidatesPage() {
           updatedAtTs: new Date(candidate.updatedAt).getTime(),
           hasConversation: candidate.hasConversation ?? false,
           rejected: candidate.rejected ?? false,
+          applied: candidate.applied ?? false,
+          invited: candidate.invited ?? false,
+          notRelevant: candidate.notRelevant ?? false,
         })),
       );
     } catch {
@@ -378,14 +378,6 @@ export default function EmployerCandidatesPage() {
     openPublicProfileModal(candidateId);
   }, [openPublicProfileModal]);
 
-  const messageCandidate = (id: string) => {
-    if (updating || processingMessageId) return;
-    const row = rows.find((item) => item.id === id);
-    if (!row) return;
-    setComposerRowId(id);
-    setComposerOpen(true);
-  };
-
   return (
     <>
       <DashboardToolbarSlot>
@@ -413,59 +405,8 @@ export default function EmployerCandidatesPage() {
         candidates={filteredRows}
         loading={loading}
         onAdvanceStage={advanceStage}
-        onMessage={messageCandidate}
         onViewDetails={openCandidateProfileFromCard}
         onViewJob={openViewPosting}
-        processingMessageId={processingMessageId}
-      />
-
-      <EmployerMessageComposerModal
-        open={composerOpen}
-        onClose={() => {
-          setComposerOpen(false);
-          setComposerRowId(null);
-        }}
-        candidateName={rows.find((r) => r.id === composerRowId)?.fullName ?? t("candidateFallbackName")}
-        onSend={async (message) => {
-          if (updating || processingMessageId) return;
-          const row = rows.find((r) => r.id === composerRowId);
-          if (!row) return;
-
-          setProcessingMessageId(row.id);
-          setUpdating(true);
-          setError("");
-
-          try {
-            const response = await fetch("/api/conversations", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                candidateId: row.candidateId,
-                jobId: row.jobId,
-                initialMessage: message,
-              }),
-            });
-
-            const payload = (await response.json()) as { error?: string; conversation?: { id: string } };
-
-            if (response.status === 401) {
-              window.location.href = "/";
-              return;
-            }
-
-            if (!response.ok || !payload.conversation?.id) {
-              setError(payload.error ?? t("errorSendMessage"));
-              return;
-            }
-
-            router.push(`/dashboard/employer/messages?conversation=${payload.conversation.id}`);
-          } catch {
-            setError(t("errorNetworkSendMessage"));
-          } finally {
-            setUpdating(false);
-            setProcessingMessageId(null);
-          }
-        }}
       />
 
       <EmployerJobPostingViewModal

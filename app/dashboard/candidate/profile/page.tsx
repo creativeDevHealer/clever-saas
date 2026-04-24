@@ -337,6 +337,10 @@ export default function CandidateProfilePage() {
   const [deleteHistoryConfirmId, setDeleteHistoryConfirmId] = useState<string | null>(null);
   const [deleteHistoryConfirmVisible, setDeleteHistoryConfirmVisible] = useState(false);
   const [currentEmployerAnonymous, setCurrentEmployerAnonymous] = useState(false);
+  // Paid-database opt-in. Default true — existing candidates stay
+  // discoverable; only explicit opt-out hides them from search entirely.
+  const [databaseOptIn, setDatabaseOptIn] = useState(true);
+  const [whatsappConsent, setWhatsappConsent] = useState(false);
   const [assessmentStatus, setAssessmentStatus] = useState<"NOT_STARTED" | "PASSED">("NOT_STARTED");
   const [assessmentRetakeAvailableAt, setAssessmentRetakeAvailableAt] = useState<string | null>(null);
   const [assessmentBlueBadgeEarned, setAssessmentBlueBadgeEarned] = useState(false);
@@ -564,6 +568,8 @@ export default function CandidateProfilePage() {
       availability,
       candidateBenefitsPerks,
       currentEmployerAnonymous,
+      databaseOptIn,
+      whatsappConsent,
       about,
       achievements,
       resumeUrl,
@@ -595,6 +601,8 @@ export default function CandidateProfilePage() {
     availability,
     candidateBenefitsPerks,
     currentEmployerAnonymous,
+    databaseOptIn,
+    whatsappConsent,
     about,
     achievements,
     resumeUrl,
@@ -617,6 +625,8 @@ export default function CandidateProfilePage() {
     availability,
     candidateBenefitsPerks,
     currentEmployerAnonymous,
+    databaseOptIn,
+    whatsappConsent,
     about,
     achievements,
     resumeUrl,
@@ -685,6 +695,8 @@ export default function CandidateProfilePage() {
             profilePictureUrl?: string | null;
             candidateBenefitsPerks?: string | null;
             currentEmployerAnonymous?: boolean | null;
+            databaseOptIn?: boolean | null;
+            whatsappConsent?: boolean | null;
             onboardingCompleted?: boolean | null;
             assessmentStatus?: "NOT_STARTED" | "PASSED" | null;
             assessmentRetakeAvailableAt?: string | null;
@@ -745,6 +757,10 @@ export default function CandidateProfilePage() {
         const benefitsPerks = candidate.candidateBenefitsPerks ?? null;
         setCandidateBenefitsPerks(parseMultiSelect(benefitsPerks));
         setCurrentEmployerAnonymous(Boolean(candidate.currentEmployerAnonymous));
+        // Default to opt-in when the field is absent (older rows) so we
+        // don't accidentally hide people from search.
+        setDatabaseOptIn(candidate.databaseOptIn !== false);
+        setWhatsappConsent(Boolean(candidate.whatsappConsent));
         setOnboardingCompleted(Boolean(candidate.onboardingCompleted));
         setAssessmentStatus(candidate.assessmentScores ? "PASSED" : "NOT_STARTED");
         setAssessmentRetakeAvailableAt(candidate.assessmentRetakeAvailableAt ?? null);
@@ -1043,6 +1059,8 @@ export default function CandidateProfilePage() {
           availability: availability || null,
           candidateBenefitsPerks: serializeMultiSelect(candidateBenefitsPerks) || null,
           currentEmployerAnonymous: stillHasCurrent && currentEmployerAnonymous,
+          databaseOptIn,
+          whatsappConsent,
           about: about.trim() || null,
           achievements: achievements.trim() || null,
           resumeUrl: resumeUrl || null,
@@ -1631,6 +1649,38 @@ export default function CandidateProfilePage() {
               </span>
             </label>
           ) : null}
+
+          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-[#F6F8FC] p-4">
+            <input
+              type="checkbox"
+              checked={databaseOptIn}
+              onChange={(e) => setDatabaseOptIn(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
+              aria-describedby="candidate-database-opt-in-help"
+            />
+            <span className="text-sm text-slate-700">
+              <span className="font-medium text-slate-900">{t("databaseOptIn")}</span>
+              <span id="candidate-database-opt-in-help" className="mt-1 block text-slate-600">
+                {t("databaseOptInHelp")}
+              </span>
+            </span>
+          </label>
+
+          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-[#F6F8FC] p-4">
+            <input
+              type="checkbox"
+              checked={whatsappConsent}
+              onChange={(e) => setWhatsappConsent(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
+              aria-describedby="candidate-whatsapp-consent-help"
+            />
+            <span className="text-sm text-slate-700">
+              <span className="font-medium text-slate-900">{t("whatsappConsent")}</span>
+              <span id="candidate-whatsapp-consent-help" className="mt-1 block text-slate-600">
+                {t("whatsappConsentHelp")}
+              </span>
+            </span>
+          </label>
 
           {historyModalOpen ? (
             <div

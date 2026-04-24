@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { X } from "lucide-react";
+import { CheckCircle2, Loader2, MinusCircle, PlusCircle, Send, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { translateCriterionList, translateCriterionValue } from "@/lib/matching-criteria-labels";
@@ -11,12 +11,14 @@ type CandidateJobDetailsModalProps = {
   isOpen: boolean;
   jobId: string | null;
   onClose: () => void;
+  onApplied?: (jobId: string) => void;
 };
 
 export default function CandidateJobDetailsModal({
   isOpen,
   jobId,
   onClose,
+  onApplied,
 }: CandidateJobDetailsModalProps) {
   const t = useTranslations("candidateJobDetails");
   const tm = useTranslations("matchingCriteria");
@@ -25,6 +27,59 @@ export default function CandidateJobDetailsModal({
   const [jobDetails, setJobDetails] = useState<Record<string, unknown> | null>(null);
   const [loadingJobDetails, setLoadingJobDetails] = useState(false);
   const [fetchFailed, setFetchFailed] = useState(false);
+  const [notRelevant, setNotRelevant] = useState(false);
+  const [togglingNotRelevant, setTogglingNotRelevant] = useState(false);
+  const [applied, setApplied] = useState(false);
+  const [applying, setApplying] = useState(false);
+
+  const apply = useCallback(async () => {
+    if (!jobId || applying || applied) return;
+    setApplying(true);
+    try {
+      const res = await fetch(`/api/jobs/${jobId}/apply`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note: null }),
+      });
+      if (res.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+      if (!res.ok) {
+        const payload = await res.json().catch(() => null);
+        toast.error((payload as { error?: string })?.error ?? t("applyFailed"));
+        return;
+      }
+      setApplied(true);
+      toast.success(t("applied"));
+      onApplied?.(jobId);
+    } catch {
+      toast.error(t("applyFailed"));
+    } finally {
+      setApplying(false);
+    }
+  }, [jobId, applying, applied, t, onApplied]);
+
+  const toggleNotRelevant = useCallback(async () => {
+    if (!jobId || togglingNotRelevant) return;
+    const nextValue = !notRelevant;
+    setTogglingNotRelevant(true);
+    // Optimistic — flip and revert on failure.
+    setNotRelevant(nextValue);
+    try {
+      const res = await fetch("/api/candidate/jobs/not-relevant", {
+        method: nextValue ? "POST" : "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId }),
+      });
+      if (!res.ok) throw new Error("failed");
+    } catch {
+      setNotRelevant(!nextValue);
+      toast.error(t("notRelevantFailed"));
+    } finally {
+      setTogglingNotRelevant(false);
+    }
+  }, [jobId, notRelevant, togglingNotRelevant, t]);
 
   const formatSalesInteractionFormat = useCallback(
     (value: string | null | undefined) => translateCriterionList(tm, "salesFormat", value) || "—",
@@ -101,6 +156,11 @@ export default function CandidateJobDetailsModal({
 
         if (!cancelled) {
           setJobDetails(payload.job);
+          // The /api/jobs/[id] endpoint returns `notRelevant` and
+          // `appliedByCurrentCandidate` only for candidate viewers — fall
+          // back to false on any other caller.
+          setNotRelevant(Boolean((payload.job as { notRelevant?: boolean })?.notRelevant));
+          setApplied(Boolean((payload.job as { appliedByCurrentCandidate?: boolean })?.appliedByCurrentCandidate));
         }
       } catch {
         if (!cancelled) {
@@ -438,6 +498,52 @@ export default function CandidateJobDetailsModal({
             </div>
           ) : null}
         </div>
+
+        {jobId && !fetchFailed ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/60 px-6 py-4" dir="rtl">
+            <button
+              type="button"
+              disabled={togglingNotRelevant}
+              onClick={() => void toggleNotRelevant()}
+              aria-pressed={notRelevant}
+              className={`inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${notRelevant
+                ? "border-slate-400 bg-white text-slate-700 hover:bg-slate-50"
+                : "border-amber-400 bg-white text-amber-700 hover:bg-amber-50"
+                }`}
+            >
+              {togglingNotRelevant ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              ) : notRelevant ? (
+                <PlusCircle className="h-4 w-4" />
+              ) : (
+                <MinusCircle className="h-4 w-4" />
+              )}
+              {notRelevant ? t("markRelevant") : t("markNotRelevant")}
+            </button>
+
+            {/* Apply button — disabled when the candidate has already
+                applied OR flagged the job as not relevant (per PRD
+                6.2). */}
+            <button
+              type="button"
+              disabled={applying || applied || notRelevant}
+              onClick={() => void apply()}
+              className={`inline-flex h-10 items-center gap-2 rounded-full px-5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${applied
+                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                : "bg-[#2146f5] text-white hover:brightness-110"
+                }`}
+            >
+              {applying ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              ) : applied ? (
+                <CheckCircle2 className="h-4 w-4" aria-hidden />
+              ) : (
+                <Send className="h-4 w-4" aria-hidden />
+              )}
+              {applied ? t("applied") : t("apply")}
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   );

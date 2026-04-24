@@ -41,6 +41,19 @@ enum NotificationType {
   MESSAGE
   EXPIRY
   REJECTION
+  INVITE
+}
+
+enum PaymentOrderType {
+  CREDITS
+  SUBSCRIPTION
+}
+
+enum PaymentOrderStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  CANCELLED
 }
 
 enum ReportTargetType {
@@ -78,9 +91,13 @@ model User {
   applications   Application[]
   sentMessages   Message[]        @relation("SentMessages")
   employerCandidateRejectionsCreated EmployerCandidateJobRejection[] @relation("EmployerCandidateRejectionCreatedBy")
+  invitationsCreated Invitation[] @relation("InvitationCreatedBy")
   notifications  Notification[]
   reports        Report[]
   checkoutSessions StripeCheckoutSession[]
+  paymentOrders  PaymentOrder[]
+  supportThread  SupportThread?
+  supportMessages SupportMessage[] @relation("SupportMessageSender")
 }
 
 model CandidateProfile {
@@ -120,6 +137,11 @@ model CandidateProfile {
   assessmentStatus              CandidateAssessmentStatus @default(NOT_STARTED)
   assessmentFailedAt            DateTime?
   assessmentRetakeAvailableAt   DateTime?
+  // Whether the candidate opts into the paid employer database search.
+  // When true, paying employers see full contact details; when false,
+  // the candidate doesn't appear in search results at all.
+  databaseOptIn                 Boolean            @default(true)
+  whatsappConsent               Boolean            @default(false)
   user                          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   assessment                    CandidateAssessment?
   employmentHistory             EmploymentHistory[]
@@ -129,6 +151,9 @@ model CandidateProfile {
   favorites                     EmployerCandidateFavorite[]
   employerJobRejections         EmployerCandidateJobRejection[]
   jobFavorites                  CandidateJobFavorite[]
+  notRelevantMarks              CandidateJobNotRelevant[]
+  employerNotRelevantMarks      EmployerCandidateNotRelevant[]
+  invitations                   Invitation[]
   reports                       Report[]
   updatedAt                     DateTime           @updatedAt
   createdAt                     DateTime           @default(now())
@@ -184,8 +209,11 @@ model EmployerProfile {
   applications                Application[]
   conversations               Conversation[]
   checkoutSessions            StripeCheckoutSession[]
+  paymentOrders               PaymentOrder[]
   favorites                   EmployerCandidateFavorite[]
   employerCandidateRejections EmployerCandidateJobRejection[]
+  employerCandidateNotRelevant EmployerCandidateNotRelevant[]
+  invitations                 Invitation[]
   reports                     Report[]
   updatedAt                   DateTime               @updatedAt
   createdAt                   DateTime               @default(now())
@@ -268,6 +296,9 @@ model JobPosting {
   reports                   Report[]
   favorites                 CandidateJobFavorite[]
   employerCandidateRejections EmployerCandidateJobRejection[]
+  employerCandidateNotRelevant EmployerCandidateNotRelevant[]
+  candidateJobNotRelevant   CandidateJobNotRelevant[]
+  invitations               Invitation[]
 }
 
 model EmployerCandidateJobRejection {
@@ -282,6 +313,63 @@ model EmployerCandidateJobRejection {
   candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
   job         JobPosting       @relation(fields: [jobId], references: [id], onDelete: Cascade)
   createdBy   User             @relation("EmployerCandidateRejectionCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@unique([employerId, candidateId, jobId])
+  @@index([candidateId])
+  @@index([jobId])
+}
+
+/// Reversible "not relevant" marker an employer places on a recommended
+/// candidate for a specific job. Distinct from EmployerCandidateJobRejection
+/// (a hard rejection with a reason). The candidate is never notified.
+model EmployerCandidateNotRelevant {
+  id          String           @id @default(cuid())
+  employerId  String
+  candidateId String
+  jobId       String
+  createdAt   DateTime         @default(now())
+  employer    EmployerProfile  @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job         JobPosting       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([employerId, candidateId, jobId])
+  @@index([candidateId])
+  @@index([jobId])
+}
+
+/// Reversible "not relevant" marker a candidate places on a recommended or
+/// invited job. The employer is never notified. Used to push jobs to the
+/// bottom of candidate recommendations and disable the Apply button on
+/// invites until untoggled.
+model CandidateJobNotRelevant {
+  id          String           @id @default(cuid())
+  candidateId String
+  jobId       String
+  createdAt   DateTime         @default(now())
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job         JobPosting       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([candidateId, jobId])
+  @@index([candidateId])
+  @@index([jobId])
+}
+
+/// Employer invites a recommended candidate to apply for a specific job.
+/// One invite per candidate-job pair (cannot resend; cannot cancel). An
+/// Application row supersedes the invite conceptually — if the candidate
+/// applies, the invite still exists but UIs filter/hide it.
+model Invitation {
+  id          String           @id @default(cuid())
+  employerId  String
+  candidateId String
+  jobId       String
+  note        String?
+  createdById String
+  createdAt   DateTime         @default(now())
+  employer    EmployerProfile  @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job         JobPosting       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  createdBy   User             @relation("InvitationCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
 
   @@unique([employerId, candidateId, jobId])
   @@index([candidateId])
@@ -453,4 +541,81 @@ model StripeCheckoutSession {
 
   @@index([employerId])
   @@index([userId])
+}
+
+/// Tranzila purchase order. Created PENDING when the employer clicks Buy;
+/// flipped to COMPLETED by the webhook, at which point we apply the
+/// package effect (grant credits or activate subscription).
+///
+/// `amountAgorot` is the full amount in agorot (1/100 ILS) for integer
+/// math. Tranzila returns its confirmation code as `index` — stored in
+/// `providerIndex` for reconciliation.
+model PaymentOrder {
+  id             String              @id @default(cuid())
+  employerId     String
+  userId         String
+  orderType      PaymentOrderType
+  packageCode    String
+  amountAgorot   Int
+  currency       String              @default("ILS")
+  status         PaymentOrderStatus  @default(PENDING)
+  provider       String              @default("TRANZILA")
+  providerIndex  String?
+  providerData   Json?
+  createdAt      DateTime            @default(now())
+  completedAt    DateTime?
+
+  employer       EmployerProfile     @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoice        Invoice?
+
+  @@index([employerId, createdAt(sort: Desc)])
+}
+
+/// Tax-invoice record issued by an external Israeli invoicing provider
+/// (Green Invoice / iCount). We don't generate PDFs ourselves — the
+/// provider handles numbering, legal compliance, and PDF rendering.
+/// We just store pointers so the billing page can offer a download link
+/// and so reconciliation can follow the chain back to the PaymentOrder.
+model Invoice {
+  id               String   @id @default(cuid())
+  paymentOrderId   String   @unique
+  provider         String   @default("GREEN_INVOICE")
+  providerInvoiceId String
+  number           String?
+  downloadUrl      String?
+  issuedAt         DateTime @default(now())
+  createdAt        DateTime @default(now())
+
+  paymentOrder     PaymentOrder @relation(fields: [paymentOrderId], references: [id], onDelete: Cascade)
+
+  @@index([paymentOrderId])
+}
+
+model SupportThread {
+  id                 String            @id @default(cuid())
+  userId             String            @unique
+  userLastReadAt     DateTime?
+  operatorLastReadAt DateTime?
+  lastMessageAt      DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages           SupportMessage[]
+
+  @@index([lastMessageAt(sort: Desc)])
+}
+
+model SupportMessage {
+  id           String        @id @default(cuid())
+  threadId     String
+  senderId     String
+  fromOperator Boolean       @default(false)
+  body         String
+  attachments  Json?
+  createdAt    DateTime      @default(now())
+  thread       SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender       User          @relation("SupportMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
 }

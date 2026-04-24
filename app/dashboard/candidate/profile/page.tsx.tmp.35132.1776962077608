@@ -1,0 +1,2248 @@
+"use client";
+
+import { useFormik } from "formik";
+import dynamic from "next/dynamic";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
+import * as Yup from "yup";
+import {
+  Award,
+  Camera,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Circle,
+  ExternalLink,
+  FileText,
+  Upload,
+  ListChecks,
+  Loader2,
+  FileEdit,
+  Minus,
+  Trash2,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+
+import { Autocomplete } from "@/app/components/Autocomplete";
+import { MonthYearPicker } from "@/app/components/MonthYearPicker";
+import { MultiSelect } from "@/app/components/MultiSelect";
+import { ProfileSelect } from "@/app/components/ProfileSelect";
+import { EmploymentHistoryTableHead, EmploymentHistoryTableRow } from "@/app/components/EmploymentHistoryTable";
+import { CandidateProfileSkeleton } from "@/app/components/ProfilePageSkeleton";
+import { PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT } from "@/lib/static-professional-sales-assessment";
+import { getIsraeliCityAutocompleteOptions } from "@/lib/israeli-cities";
+import {
+  AVAILABILITY_OPTIONS,
+  CANDIDATE_BENEFITS_PERKS_OPTIONS,
+  CUSTOMER_TYPE_OPTIONS,
+  EMPLOYMENT_SCOPE_OPTIONS,
+  EMPLOYMENT_TYPE_OPTIONS,
+  JOB_REGION_OPTIONS,
+  LANGUAGE_OPTIONS,
+  LEAD_ORIGIN_OPTIONS,
+  SALES_INTERACTION_FORMAT_OPTIONS,
+  parseMultiSelect,
+  serializeMultiSelect,
+} from "@/lib/matching-criteria";
+import { isCandidateMandatoryCoreComplete } from "@/lib/job-posting";
+import {
+  MAX_CANDIDATE_EMPLOYMENT_HISTORY,
+  sortEmploymentHistoryDescending,
+} from "@/lib/employment-history";
+import { readCandidateDraft } from "@/lib/onboarding-draft";
+import { computeCandidateProfileScore } from "@/lib/profile-score";
+import ProfileScoreRing from "../../components/ProfileScoreRing";
+
+const ImageCropDialog = dynamic(
+  () => import("@/app/components/ImageCropDialog").then((m) => m.ImageCropDialog),
+  { ssr: false },
+);
+
+const SalesAssessmentScoresBreakdown = dynamic(
+  () => import("@/app/components/SalesAssessmentScoresBreakdown"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="mt-3 flex justify-center py-6">
+        <Loader2 className="h-6 w-6 animate-spin text-slate-400" aria-hidden />
+      </div>
+    ),
+  },
+);
+
+type CriteriaState = {
+  agentTypes: string[];
+  employmentType: string;
+  geographicFocus: string[];
+  languages: string[];
+  employmentScope: string[];
+  leadOrigins: string[]
+  baseSalary: string;
+  totalSalary: string;
+};
+
+type HistoryEntry = {
+  id: string;
+  startMonth: number;
+  startYear: number;
+  endMonth: number | null;
+  endYear: number | null;
+  isCurrent: boolean;
+  companyName: string;
+  companySells: string;
+  averageDealSize: string;
+  leadOrigin: string;
+  customerTypes: string;
+  salesInteractionFormat: string;
+  roleTitle: string;
+};
+
+type CandidateUploadKind = "resume" | "cover" | "other" | "introVideo";
+
+const defaultCriteria: CriteriaState = {
+  agentTypes: [],
+  employmentType: "",
+  geographicFocus: [],
+  languages: [],
+  employmentScope: [],
+  leadOrigins: [],
+  baseSalary: "",
+  totalSalary: "",
+};
+
+type EmploymentHistoryFormValues = {
+  startMonth: string;
+  startYear: string;
+  endMonth: string;
+  endYear: string;
+  isCurrent: boolean;
+  companyName: string;
+  companySells: string;
+  averageDealSize: string;
+  leadOrigin: string;
+  customerTypes: string[];
+  salesInteractionFormat: string;
+  roleTitle: string;
+};
+
+const emptyHistoryForm: EmploymentHistoryFormValues = {
+  startMonth: "",
+  startYear: "",
+  endMonth: "",
+  endYear: "",
+  isCurrent: false,
+  companyName: "",
+  companySells: "",
+  averageDealSize: "",
+  leadOrigin: "",
+  customerTypes: [],
+  salesInteractionFormat: "",
+  roleTitle: "",
+};
+
+function buildEmploymentHistoryValidationSchema(t: (key: string) => string) {
+  return Yup.object({
+    roleTitle: Yup.string().trim().required(t("validationJobTitle")),
+    companyName: Yup.string().trim().required(t("validationCompanyName")),
+    companySells: Yup.string().trim().required(t("validationCompanySells")),
+    averageDealSize: Yup.string().trim().required(t("validationAvgDeal")),
+    salesInteractionFormat: Yup.string().test(
+      "salesInteractionFormat",
+      t("validationSalesFormat"),
+      (v) => parseMultiSelect(v ?? "").length > 0,
+    ),
+    leadOrigin: Yup.string().test(
+      "leadOrigin",
+      t("validationLeadOrigin"),
+      (v) => parseMultiSelect(v ?? "").length > 0,
+    ),
+    customerTypes: Yup.array()
+      .of(Yup.string())
+      .min(1, t("validationCustomerTypes")),
+    startMonth: Yup.string().test(
+      "start-date",
+      t("validationStartDate"),
+      function (value) {
+        const { startYear } = this.parent as EmploymentHistoryFormValues;
+        const m = Number.parseInt(value?.trim() ?? "", 10);
+        const y = Number.parseInt(startYear?.trim() ?? "", 10);
+        const monthOk = Number.isFinite(m) && m >= 1 && m <= 12;
+        const yearOk = Number.isFinite(y) && y >= 1900;
+        return monthOk && yearOk;
+      },
+    ),
+    startYear: Yup.string(),
+    endMonth: Yup.string().when("isCurrent", {
+      is: true,
+      then: (schema) => schema.notRequired(),
+      otherwise: (schema) =>
+        schema.test(
+          "end-date",
+          t("validationEndDate"),
+          function (value) {
+            const { endYear } = this.parent as EmploymentHistoryFormValues;
+            const m = Number.parseInt(value?.trim() ?? "", 10);
+            const y = Number.parseInt(endYear?.trim() ?? "", 10);
+            const monthOk = Number.isFinite(m) && m >= 1 && m <= 12;
+            const yearOk = Number.isFinite(y) && y >= 1900;
+            return monthOk && yearOk;
+          },
+        ),
+    }),
+    endYear: Yup.string().when("isCurrent", {
+      is: true,
+      then: (schema) => schema.notRequired(),
+      otherwise: (schema) => schema.notRequired(),
+    }),
+    isCurrent: Yup.boolean().required(),
+  });
+}
+
+function entryToFormValues(entry: HistoryEntry): EmploymentHistoryFormValues {
+  return {
+    startMonth: String(entry.startMonth),
+    startYear: String(entry.startYear),
+    endMonth: entry.endMonth != null ? String(entry.endMonth) : "",
+    endYear: entry.endYear != null ? String(entry.endYear) : "",
+    isCurrent: entry.isCurrent,
+    companyName: entry.companyName,
+    companySells: entry.companySells,
+    averageDealSize: entry.averageDealSize,
+    leadOrigin: entry.leadOrigin,
+    customerTypes: parseMultiSelect(entry.customerTypes),
+    salesInteractionFormat: entry.salesInteractionFormat,
+    roleTitle: entry.roleTitle,
+  };
+}
+
+function buildHistoryPayloadFromValues(values: EmploymentHistoryFormValues) {
+  const startMonth = Number.parseInt(values.startMonth.trim(), 10);
+  const startYear = Number.parseInt(values.startYear.trim(), 10);
+  let endMonth: number | null = null;
+  let endYear: number | null = null;
+  if (!values.isCurrent) {
+    endMonth = Number.parseInt(values.endMonth.trim(), 10);
+    endYear = Number.parseInt(values.endYear.trim(), 10);
+  }
+  return {
+    startMonth,
+    startYear,
+    endMonth: values.isCurrent ? null : endMonth,
+    endYear: values.isCurrent ? null : endYear,
+    isCurrent: values.isCurrent,
+    companyName: values.companyName.trim(),
+    companySells: values.companySells.trim(),
+    averageDealSize: values.averageDealSize.trim(),
+    leadOrigin: values.leadOrigin.trim(),
+    customerTypes: values.customerTypes,
+    salesInteractionFormat: values.salesInteractionFormat.trim(),
+    roleTitle: values.roleTitle.trim(),
+  };
+}
+
+const addMonths = (date: Date, months: number) => {
+  const result = new Date(date);
+  const dayOfMonth = result.getDate();
+  result.setDate(1);
+  result.setMonth(result.getMonth() + months);
+  const maxDay = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate();
+  result.setDate(Math.min(dayOfMonth, maxDay));
+  return result;
+};
+
+const getRemainingMonthsDays = (now: Date, target: Date) => {
+  if (target <= now) {
+    return { months: 0, days: 0 };
+  }
+
+  let cursor = new Date(now);
+  let months = 0;
+
+  while (true) {
+    const next = addMonths(cursor, 1);
+    if (next <= target) {
+      months += 1;
+      cursor = next;
+      continue;
+    }
+    break;
+  }
+
+  const msPerDay = 24 * 60 * 60 * 1000;
+  const days = Math.max(0, Math.ceil((target.getTime() - cursor.getTime()) / msPerDay));
+  return { months, days };
+};
+
+
+const fileNameFromUrl = (url: string) => {
+  try {
+    const pathname = new URL(url).pathname;
+    const raw = pathname.split("/").pop() ?? "";
+    return decodeURIComponent(raw);
+  } catch {
+    return "";
+  }
+};
+
+export default function CandidateProfilePage() {
+  const router = useRouter();
+  const locale = useLocale();
+  const t = useTranslations("candidateProfile");
+  const tm = useTranslations("matchingCriteria");
+  const tOnb = useTranslations("onboarding");
+  const tOnbCommon = useTranslations("onboarding.common");
+  const employmentHistoryValidationSchema = useMemo(() => buildEmploymentHistoryValidationSchema(t), [t]);
+  const leadOriginOptions = useMemo(
+    () =>
+      LEAD_ORIGIN_OPTIONS.map((o) => ({
+        value: o.value,
+        label: tm(`leadOrigin.${o.value}` as never),
+      })),
+    [tm],
+  );
+  const cityAutocompleteOptions = useMemo(
+    () => getIsraeliCityAutocompleteOptions(locale),
+    [locale],
+  );
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [candidateBenefitsPerks, setCandidateBenefitsPerks] = useState<string[]>([]);
+  const [criteria, setCriteria] = useState(defaultCriteria);
+  const [loading, setLoading] = useState(true);
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [experienceBracket, setExperienceBracket] = useState<string>("no_experience");
+  const [customerTypes, setCustomerTypes] = useState<string>("none_unknown");
+  const [residenceCity, setResidenceCity] = useState("");
+  const [availability, setAvailability] = useState("");
+  const [about, setAbout] = useState("");
+  const [achievements, setAchievements] = useState("");
+  const [resumeUrl, setResumeUrl] = useState("");
+  const [coverLetterUrl, setCoverLetterUrl] = useState("");
+  const [otherFileUrl, setOtherFileUrl] = useState("");
+  const [introVideoUrl, setIntroVideoUrl] = useState("");
+  const [uploadingAttachmentKind, setUploadingAttachmentKind] = useState<CandidateUploadKind | null>(null);
+  const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState("");
+  const [editingHistoryId, setEditingHistoryId] = useState<string | null>(null);
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
+  const [historyModalVisible, setHistoryModalVisible] = useState(false);
+  const [deleteHistoryConfirmId, setDeleteHistoryConfirmId] = useState<string | null>(null);
+  const [deleteHistoryConfirmVisible, setDeleteHistoryConfirmVisible] = useState(false);
+  const [currentEmployerAnonymous, setCurrentEmployerAnonymous] = useState(false);
+  // Paid-database opt-in. Default true — existing candidates stay
+  // discoverable; only explicit opt-out hides them from search entirely.
+  const [databaseOptIn, setDatabaseOptIn] = useState(true);
+  const [assessmentStatus, setAssessmentStatus] = useState<"NOT_STARTED" | "PASSED">("NOT_STARTED");
+  const [assessmentRetakeAvailableAt, setAssessmentRetakeAvailableAt] = useState<string | null>(null);
+  const [assessmentBlueBadgeEarned, setAssessmentBlueBadgeEarned] = useState(false);
+  const [assessmentScores, setAssessmentScores] = useState<Record<string, number> | null>(null);
+  const [assessmentAverageScore, setAssessmentAverageScore] = useState<number | null>(null);
+  const [passingAveragePercent, setPassingAveragePercent] = useState(
+    PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
+  );
+  const [assessmentBreakdownOpen, setAssessmentBreakdownOpen] = useState(false);
+  const [onboardingCompleted, setOnboardingCompleted] = useState(false);
+  const [profilePictureUrl, setProfilePictureUrl] = useState("");
+  const [profileChecklistExpanded, setProfileChecklistExpanded] = useState(true);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [cropModalOpen, setCropModalOpen] = useState(false);
+  const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
+  const pendingCropNameRef = useRef("");
+  const resumeInputRef = useRef<HTMLInputElement>(null);
+  const coverInputRef = useRef<HTMLInputElement>(null);
+  const otherInputRef = useRef<HTMLInputElement>(null);
+  const introVideoInputRef = useRef<HTMLInputElement>(null);
+  const initialHistoryIdsRef = useRef<Set<string>>(new Set());
+  const initialSnapshotRef = useRef<string | null>(null);
+  const hasSetInitialSnapshotRef = useRef(false);
+
+  const historyFormik = useFormik<EmploymentHistoryFormValues>({
+    initialValues: emptyHistoryForm,
+    validationSchema: employmentHistoryValidationSchema,
+    onSubmit: (values, { resetForm }) => {
+      if (
+        !editingHistoryId &&
+        historyEntries.length >= MAX_CANDIDATE_EMPLOYMENT_HISTORY
+      ) {
+        toast.error(t("maxEntriesToast", { max: MAX_CANDIDATE_EMPLOYMENT_HISTORY }));
+        return;
+      }
+      const payload = buildHistoryPayloadFromValues(values);
+      const entry: HistoryEntry = {
+        id: editingHistoryId ?? `temp-${Date.now()}`,
+        startMonth: payload.startMonth,
+        startYear: payload.startYear,
+        endMonth: payload.endMonth,
+        endYear: payload.endYear,
+        isCurrent: payload.isCurrent,
+        companyName: payload.companyName,
+        companySells: payload.companySells,
+        averageDealSize: payload.averageDealSize,
+        leadOrigin: payload.leadOrigin,
+        customerTypes: serializeMultiSelect(payload.customerTypes),
+        salesInteractionFormat: payload.salesInteractionFormat,
+        roleTitle: payload.roleTitle,
+      };
+      if (editingHistoryId) {
+        setHistoryEntries((prev) =>
+          sortEmploymentHistoryDescending(
+            prev.map((e) => (e.id === editingHistoryId ? entry : e)),
+          ),
+        );
+      } else {
+        setHistoryEntries((prev) => sortEmploymentHistoryDescending([entry, ...prev]));
+      }
+      setHistoryModalVisible(false);
+      setEditingHistoryId(null);
+      resetForm({ values: { ...emptyHistoryForm } });
+    },
+  });
+
+  const sortedHistoryEntries = useMemo(
+    () => sortEmploymentHistoryDescending(historyEntries),
+    [historyEntries],
+  );
+
+  const parseOptionalNumber = (value: string) => {
+    const normalized = value.replace(/,/g, "").trim();
+    if (!normalized) {
+      return null;
+    }
+
+    const parsed = Number(normalized);
+    if (!Number.isFinite(parsed)) {
+      return null;
+    }
+
+    return Math.max(0, Math.round(parsed));
+  };
+
+  const hasCurrentEmployment = useMemo(
+    () => historyEntries.some((e) => e.isCurrent),
+    [historyEntries],
+  );
+  const assessmentNextAvailableAt = useMemo(() => {
+    if (!assessmentRetakeAvailableAt) return null;
+    const availableDate = new Date(assessmentRetakeAvailableAt);
+    if (Number.isNaN(availableDate.getTime())) return null;
+    return availableDate;
+  }, [assessmentRetakeAvailableAt]);
+  const assessmentCooldownActive = useMemo(() => {
+    if (!assessmentNextAvailableAt) {
+      return false;
+    }
+    return assessmentNextAvailableAt.getTime() > Date.now();
+  }, [assessmentNextAvailableAt]);
+  const assessmentRemainingLabel = useMemo(() => {
+    if (!assessmentCooldownActive || !assessmentNextAvailableAt) {
+      return "";
+    }
+    const remaining = getRemainingMonthsDays(new Date(), assessmentNextAvailableAt);
+    return t("cooldownRemaining", { months: remaining.months, days: remaining.days });
+  }, [assessmentCooldownActive, assessmentNextAvailableAt, t]);
+  const assessmentStatusBadge = useMemo(() => {
+    if (assessmentStatus !== "PASSED") {
+      return { label: t("notStarted"), className: "border-slate-200 bg-white text-slate-700" };
+    }
+    if (assessmentBlueBadgeEarned) {
+      return { label: t("blueBadgeEarned"), className: "border-emerald-200 bg-emerald-50 text-emerald-800" };
+    }
+    return { label: t("completed"), className: "border-amber-200 bg-amber-50 text-amber-900" };
+  }, [assessmentStatus, assessmentBlueBadgeEarned, t]);
+  const mandatoryEightCriteriaComplete = useMemo(
+    () =>
+      isCandidateMandatoryCoreComplete({
+        jobRegion: serializeMultiSelect(criteria.geographicFocus) || null,
+        salesInteractionFormat: serializeMultiSelect(criteria.agentTypes) || null,
+        employmentScope: serializeMultiSelect(criteria.employmentScope) || null,
+        languagesRequired: serializeMultiSelect(criteria.languages) || null,
+        employmentType: criteria.employmentType || null,
+        leadOrigin: serializeMultiSelect(criteria.leadOrigins) || null,
+        baseSalary: parseOptionalNumber(criteria.baseSalary),
+        averageTotalCompensation: parseOptionalNumber(criteria.totalSalary),
+      }),
+    [criteria],
+  );
+  const candidateChecklistItems = useMemo(
+    () => [
+      { label: t("checklistMandatory"), completed: mandatoryEightCriteriaComplete, target: "profile-mandatory", navigate: null as string | null },
+      {
+        label: t("checklistExperience"),
+        completed:
+          historyEntries.length > 0 ||
+          (experienceBracket !== "no_experience" && customerTypes !== "none_unknown"),
+        target: "profile-experience",
+        navigate: null as string | null,
+      },
+      {
+        label: t("checklistAssessment"),
+        completed: assessmentStatus === "PASSED",
+        target: "profile-assessment",
+        // Assessment lives on its own page — navigate instead of scrolling.
+        navigate: "/dashboard/candidate/assessment" as string | null,
+      },
+      {
+        label: t("checklistIntroVideo"),
+        completed: introVideoUrl.trim().length > 0,
+        target: "profile-intro-video",
+        navigate: null as string | null,
+      },
+    ],
+    [
+      assessmentStatus,
+      customerTypes,
+      experienceBracket,
+      historyEntries.length,
+      introVideoUrl,
+      mandatoryEightCriteriaComplete,
+      t,
+    ],
+  );
+  const candidateChecklistCompletedCount = candidateChecklistItems.filter((item) => item.completed).length;
+
+  // Live profile score — recomputed on every edit so the user sees the score
+  // move as they fill in fields. Kept in sync with the server-side scorer in
+  // lib/profile-score.ts.
+  const candidateProfileScore = useMemo(
+    () =>
+      computeCandidateProfileScore({
+        profilePictureUrl,
+        firstName,
+        lastName,
+        phone,
+        residenceCity,
+        availability,
+        jobRegion: serializeMultiSelect(criteria.geographicFocus),
+        agentType: serializeMultiSelect(criteria.agentTypes),
+        employmentScope: serializeMultiSelect(criteria.employmentScope),
+        employmentType: criteria.employmentType,
+        leadTypes: serializeMultiSelect(criteria.leadOrigins),
+        languages: serializeMultiSelect(criteria.languages),
+        baseSalaryExpectation: parseOptionalNumber(criteria.baseSalary),
+        totalSalaryExpectation: parseOptionalNumber(criteria.totalSalary),
+        about,
+        achievements,
+        resumeUrl,
+        coverLetterUrl,
+        otherFileUrl,
+        introVideoUrl,
+        assessmentStatus,
+        historyCount: historyEntries.length,
+      }),
+    [
+      profilePictureUrl,
+      firstName,
+      lastName,
+      phone,
+      residenceCity,
+      availability,
+      criteria,
+      about,
+      achievements,
+      resumeUrl,
+      coverLetterUrl,
+      otherFileUrl,
+      introVideoUrl,
+      assessmentStatus,
+      historyEntries.length,
+    ],
+  );
+
+  const getProfileSnapshot = () =>
+    JSON.stringify({
+      firstName,
+      lastName,
+      phone,
+      profilePictureUrl,
+      residenceCity,
+      criteria,
+      availability,
+      candidateBenefitsPerks,
+      currentEmployerAnonymous,
+      databaseOptIn,
+      about,
+      achievements,
+      resumeUrl,
+      coverLetterUrl,
+      otherFileUrl,
+      introVideoUrl,
+      historyEntries: historyEntries.map(({ id, ...rest }) => rest),
+    });
+
+  // Checklist is always expanded on mount — no localStorage persistence, so
+  // it nudges the user on every page load. They can minimise for the
+  // current session only.
+
+  useEffect(() => {
+    if (loading || historyLoading) return;
+    if (!hasSetInitialSnapshotRef.current) {
+      hasSetInitialSnapshotRef.current = true;
+      initialSnapshotRef.current = getProfileSnapshot();
+    }
+  }, [
+    loading,
+    historyLoading,
+    firstName,
+    lastName,
+    phone,
+    profilePictureUrl,
+    residenceCity,
+    criteria,
+    availability,
+    candidateBenefitsPerks,
+    currentEmployerAnonymous,
+    databaseOptIn,
+    about,
+    achievements,
+    resumeUrl,
+    coverLetterUrl,
+    otherFileUrl,
+    introVideoUrl,
+    historyEntries,
+  ]);
+
+  const isDirty = useMemo(() => {
+    if (initialSnapshotRef.current === null) return false;
+    return getProfileSnapshot() !== initialSnapshotRef.current;
+  }, [
+    firstName,
+    lastName,
+    phone,
+    profilePictureUrl,
+    residenceCity,
+    criteria,
+    availability,
+    candidateBenefitsPerks,
+    currentEmployerAnonymous,
+    databaseOptIn,
+    about,
+    achievements,
+    resumeUrl,
+    coverLetterUrl,
+    otherFileUrl,
+    introVideoUrl,
+    historyEntries,
+  ]);
+
+  useEffect(() => {
+    if (!hasCurrentEmployment && currentEmployerAnonymous) {
+      setCurrentEmployerAnonymous(false);
+    }
+  }, [hasCurrentEmployment, currentEmployerAnonymous]);
+
+  useEffect(() => {
+    if (saved) {
+      initialSnapshotRef.current = getProfileSnapshot();
+    }
+  }, [
+    saved,
+    firstName,
+    lastName,
+    phone,
+    profilePictureUrl,
+    residenceCity,
+    criteria,
+    availability,
+    candidateBenefitsPerks,
+    currentEmployerAnonymous,
+    about,
+    achievements,
+    resumeUrl,
+    coverLetterUrl,
+    otherFileUrl,
+    historyEntries,
+  ]);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadProfile = async () => {
+      setLoading(true);
+      setError("");
+
+      try {
+        const response = await fetch("/api/onboarding/candidate", {
+          cache: "no-store",
+        });
+        const payload = (await response.json()) as {
+          error?: string;
+          candidate?: {
+            agentType?: string | null;
+            employmentType?: string | null;
+            jobRegion?: string | null;
+            languages?: string | null;
+            employmentScope?: string | null;
+            leadTypes?: string | null;
+            baseSalaryExpectation?: number | null;
+            totalSalaryExpectation?: number | null;
+            residenceCity?: string | null;
+            city?: string | null;
+            availability?: string | null;
+            customerTypes?: string | null;
+            experienceBracket?: string | null;
+            profilePictureUrl?: string | null;
+            candidateBenefitsPerks?: string | null;
+            currentEmployerAnonymous?: boolean | null;
+            databaseOptIn?: boolean | null;
+            onboardingCompleted?: boolean | null;
+            assessmentStatus?: "NOT_STARTED" | "PASSED" | null;
+            assessmentRetakeAvailableAt?: string | null;
+            assessmentScores?: Record<string, number> | null;
+            assessmentAverageScore?: number | null;
+            passingAveragePercent?: number;
+            about?: string | null;
+            achievements?: string | null;
+            resumeUrl?: string | null;
+            coverLetterUrl?: string | null;
+            otherFileUrl?: string | null;
+            introVideoUrl?: string | null;
+          };
+          user?: {
+            firstName?: string | null;
+            lastName?: string | null;
+            email?: string | null;
+            phone?: string | null;
+          };
+        };
+
+        if (!active) {
+          return;
+        }
+
+        if (response.status === 401) {
+          window.location.href = "/";
+          return;
+        }
+
+        if (!response.ok || !payload.candidate) {
+          setError(payload.error ?? t("errorLoad"));
+          return;
+        }
+
+        const candidate = payload.candidate;
+        setCriteria({
+          agentTypes: parseMultiSelect(candidate.agentType),
+          employmentType: candidate.employmentType ?? "",
+          geographicFocus: parseMultiSelect(candidate.jobRegion),
+          languages: parseMultiSelect(candidate.languages),
+          employmentScope: parseMultiSelect(candidate.employmentScope),
+          leadOrigins: parseMultiSelect(candidate.leadTypes),
+          baseSalary:
+            candidate.baseSalaryExpectation != null
+              ? String(candidate.baseSalaryExpectation)
+              : "",
+          totalSalary:
+            candidate.totalSalaryExpectation != null
+              ? String(candidate.totalSalaryExpectation)
+              : "",
+        });
+        setCustomerTypes(candidate.customerTypes ?? "none_unknown");
+        setExperienceBracket(candidate.experienceBracket ?? "no_experience");
+        setResidenceCity(candidate.residenceCity ?? candidate.city ?? "");
+        setAvailability(candidate.availability ?? "");
+        setProfilePictureUrl(candidate.profilePictureUrl ?? "");
+        const benefitsPerks = candidate.candidateBenefitsPerks ?? null;
+        setCandidateBenefitsPerks(parseMultiSelect(benefitsPerks));
+        setCurrentEmployerAnonymous(Boolean(candidate.currentEmployerAnonymous));
+        // Default to opt-in when the field is absent (older rows) so we
+        // don't accidentally hide people from search.
+        setDatabaseOptIn(candidate.databaseOptIn !== false);
+        setOnboardingCompleted(Boolean(candidate.onboardingCompleted));
+        setAssessmentStatus(candidate.assessmentScores ? "PASSED" : "NOT_STARTED");
+        setAssessmentRetakeAvailableAt(candidate.assessmentRetakeAvailableAt ?? null);
+        setAssessmentScores(candidate.assessmentScores ?? null);
+        setAssessmentAverageScore(
+          typeof candidate.assessmentAverageScore === "number" ? candidate.assessmentAverageScore : null,
+        );
+        const avg = typeof candidate.assessmentAverageScore === "number" ? candidate.assessmentAverageScore : null;
+        const threshold =
+          typeof candidate.passingAveragePercent === "number"
+            ? candidate.passingAveragePercent
+            : PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT;
+        setAssessmentBlueBadgeEarned(avg != null && avg >= threshold);
+        const draft = readCandidateDraft();
+        setAbout(candidate.about ?? draft?.about ?? "");
+        setAchievements(candidate.achievements ?? draft?.achievements ?? "");
+        setResumeUrl(candidate.resumeUrl ?? "");
+        setCoverLetterUrl(candidate.coverLetterUrl ?? "");
+        setOtherFileUrl(candidate.otherFileUrl ?? "");
+        setIntroVideoUrl(candidate.introVideoUrl ?? "");
+        if (typeof candidate.passingAveragePercent === "number") {
+          setPassingAveragePercent(candidate.passingAveragePercent);
+        }
+        const u = payload.user;
+        if (u) {
+          setFirstName(u.firstName ?? "");
+          setLastName(u.lastName ?? "");
+          setPhone(u.phone ?? "");
+          setEmail(u.email ?? "");
+        }
+      } catch {
+        if (!active) {
+          return;
+        }
+        setError(t("errorNetworkLoad"));
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void loadProfile();
+
+    return () => {
+      active = false;
+    };
+  }, [t]);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadHistory = async () => {
+      setHistoryLoading(true);
+      setHistoryError("");
+
+      try {
+        const response = await fetch("/api/employment-history", {
+          cache: "no-store",
+        });
+        const payload = (await response.json()) as {
+          error?: string;
+          entries?: HistoryEntry[];
+        };
+
+        if (!active) return;
+
+        if (response.status === 401) {
+          window.location.href = "/";
+          return;
+        }
+
+        if (!response.ok || !payload.entries) {
+          setHistoryError(payload.error ?? t("errorHistoryLoad"));
+          return;
+        }
+
+        setHistoryEntries(sortEmploymentHistoryDescending(payload.entries));
+        initialHistoryIdsRef.current = new Set(payload.entries.map((e) => e.id));
+      } catch {
+        if (!active) return;
+        setHistoryError(t("errorHistoryNetwork"));
+      } finally {
+        if (active) setHistoryLoading(false);
+      }
+    };
+
+    void loadHistory();
+
+    return () => {
+      active = false;
+    };
+  }, [t]);
+
+  useEffect(() => {
+    if (historyModalOpen) {
+      const id = requestAnimationFrame(() => setHistoryModalVisible(true));
+      return () => cancelAnimationFrame(id);
+    }
+    setHistoryModalVisible(false);
+  }, [historyModalOpen]);
+
+  useEffect(() => {
+    if (!historyModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeHistoryModal();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [historyModalOpen]);
+
+  useEffect(() => {
+    if (deleteHistoryConfirmId != null) {
+      const id = requestAnimationFrame(() => setDeleteHistoryConfirmVisible(true));
+      return () => cancelAnimationFrame(id);
+    } else {
+      setDeleteHistoryConfirmVisible(false);
+    }
+  }, [deleteHistoryConfirmId]);
+
+  useEffect(() => {
+    if (deleteHistoryConfirmId == null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeDeleteHistoryConfirm();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [deleteHistoryConfirmId]);
+
+  // Scroll to the requested checklist section when a hash is present. Runs
+  // after content mounts (when `loading` flips false) so the target section
+  // exists in the DOM.
+  useEffect(() => {
+    if (loading) return;
+    const scrollToHash = () => {
+      const hash = window.location.hash.replace("#", "");
+      if (!hash) return;
+      const el = document.getElementById(hash);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    const timer = window.setTimeout(scrollToHash, 50);
+    window.addEventListener("hashchange", scrollToHash);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("hashchange", scrollToHash);
+    };
+  }, [loading]);
+
+  const deleteHistoryEntry = (id: string) => {
+    setHistoryEntries((prev) => prev.filter((e) => e.id !== id));
+    if (editingHistoryId === id) {
+      setEditingHistoryId(null);
+      closeHistoryModal();
+    }
+  };
+
+  const openDeleteHistoryConfirm = (id: string) => {
+    setDeleteHistoryConfirmId(id);
+  };
+
+  const closeDeleteHistoryConfirm = () => {
+    setDeleteHistoryConfirmVisible(false);
+  };
+
+  const handleDeleteHistoryConfirmTransitionEnd = () => {
+    if (!deleteHistoryConfirmVisible) setDeleteHistoryConfirmId(null);
+  };
+
+  const confirmDeleteHistoryEntry = () => {
+    if (!deleteHistoryConfirmId) return;
+    deleteHistoryEntry(deleteHistoryConfirmId);
+    closeDeleteHistoryConfirm();
+  };
+
+  const closeHistoryModal = () => {
+    setHistoryModalVisible(false);
+    setEditingHistoryId(null);
+    historyFormik.resetForm({ values: { ...emptyHistoryForm } });
+  };
+
+  const handleHistoryModalTransitionEnd = () => {
+    if (!historyModalVisible) setHistoryModalOpen(false);
+  };
+
+  const saveChanges = async () => {
+    if (saving) {
+      return;
+    }
+
+    setSaving(true);
+    setSaved(false);
+    setError("");
+
+    try {
+      const initialIds = initialHistoryIdsRef.current;
+      const currentRealIds = new Set(
+        historyEntries.filter((e) => !e.id.startsWith("temp-")).map((e) => e.id),
+      );
+      const toDelete = [...initialIds].filter((id) => !currentRealIds.has(id));
+      const toCreate = historyEntries.filter((e) => e.id.startsWith("temp-"));
+      const toUpdate = historyEntries.filter((e) => !e.id.startsWith("temp-"));
+
+      for (const id of toDelete) {
+        const delRes = await fetch(`/api/employment-history/${id}`, {
+          method: "DELETE",
+        });
+        if (!delRes.ok) {
+          setError(t("errorRemoveHistory"));
+          return;
+        }
+      }
+
+      for (const entry of toCreate) {
+        const body = {
+          startMonth: entry.startMonth,
+          startYear: entry.startYear,
+          endMonth: entry.endMonth,
+          endYear: entry.endYear,
+          isCurrent: entry.isCurrent,
+          companyName: entry.companyName,
+          companySells: entry.companySells,
+          averageDealSize: entry.averageDealSize,
+          leadOrigin: entry.leadOrigin,
+          customerTypes: entry.customerTypes,
+          salesInteractionFormat: entry.salesInteractionFormat,
+          roleTitle: entry.roleTitle,
+        };
+        const createRes = await fetch("/api/employment-history", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!createRes.ok) {
+          const createPayload = (await createRes.json()) as { error?: string };
+          setError(createPayload.error ?? t("errorAddHistory"));
+          return;
+        }
+      }
+
+      for (const entry of toUpdate) {
+        const body = {
+          startMonth: entry.startMonth,
+          startYear: entry.startYear,
+          endMonth: entry.endMonth,
+          endYear: entry.endYear,
+          isCurrent: entry.isCurrent,
+          companyName: entry.companyName,
+          companySells: entry.companySells,
+          averageDealSize: entry.averageDealSize,
+          leadOrigin: entry.leadOrigin,
+          customerTypes: entry.customerTypes,
+          salesInteractionFormat: entry.salesInteractionFormat,
+          roleTitle: entry.roleTitle,
+        };
+        const patchRes = await fetch(`/api/employment-history/${entry.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!patchRes.ok) {
+          const patchPayload = (await patchRes.json()) as { error?: string };
+          setError(patchPayload.error ?? t("errorUpdateHistory"));
+          return;
+        }
+      }
+
+      let stillHasCurrent = historyEntries.some((e) => e.isCurrent);
+
+      if (toDelete.length > 0 || toCreate.length > 0 || toUpdate.length > 0) {
+        const histRes = await fetch("/api/employment-history", { cache: "no-store" });
+        const histPayload = (await histRes.json()) as { entries?: HistoryEntry[] };
+        if (histRes.ok && histPayload.entries) {
+          setHistoryEntries(sortEmploymentHistoryDescending(histPayload.entries));
+          initialHistoryIdsRef.current = new Set(histPayload.entries.map((e) => e.id));
+          stillHasCurrent = histPayload.entries.some((e) => e.isCurrent);
+        }
+      }
+
+      const response = await fetch("/api/onboarding/candidate", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profilePictureUrl: profilePictureUrl || null,
+          firstName: firstName.trim() || null,
+          lastName: lastName.trim() || null,
+          phone: phone.trim() || null,
+          residenceCity: residenceCity || null,
+          agentType: serializeMultiSelect(criteria.agentTypes) || null,
+          employmentType: criteria.employmentType || null,
+          jobRegion: serializeMultiSelect(criteria.geographicFocus) || null,
+          languages: serializeMultiSelect(criteria.languages) || null,
+          employmentScope: serializeMultiSelect(criteria.employmentScope) || null,
+          leadTypes: serializeMultiSelect(criteria.leadOrigins) || null,
+          baseSalaryExpectation: parseOptionalNumber(criteria.baseSalary),
+          totalSalaryExpectation: parseOptionalNumber(criteria.totalSalary),
+          availability: availability || null,
+          candidateBenefitsPerks: serializeMultiSelect(candidateBenefitsPerks) || null,
+          currentEmployerAnonymous: stillHasCurrent && currentEmployerAnonymous,
+          databaseOptIn,
+          about: about.trim() || null,
+          achievements: achievements.trim() || null,
+          resumeUrl: resumeUrl || null,
+          coverLetterUrl: coverLetterUrl || null,
+          otherFileUrl: otherFileUrl || null,
+          introVideoUrl: introVideoUrl || null,
+        }),
+      });
+
+      const payload = (await response.json()) as { error?: string };
+
+      if (response.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+
+      if (!response.ok) {
+        setError(payload.error ?? t("errorSave"));
+        return;
+      }
+
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2200);
+      toast.success(t("toastSaved"));
+    } catch {
+      setError(t("errorNetworkSave"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const closePhotoCropModal = () => {
+    if (cropImageSrc) {
+      URL.revokeObjectURL(cropImageSrc);
+    }
+    setCropImageSrc(null);
+    setCropModalOpen(false);
+    pendingCropNameRef.current = "";
+  };
+
+  const handleProfilePictureFileChosen = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error(t("toastFileSize"));
+      return;
+    }
+    pendingCropNameRef.current = file.name;
+    setCropImageSrc(URL.createObjectURL(file));
+    setCropModalOpen(true);
+  };
+
+  const uploadProfilePictureFile = async (file: File) => {
+    setUploadingPhoto(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch("/api/uploads/profile-picture", {
+        method: "POST",
+        body: formData,
+      });
+      if (!response.ok) {
+        const data = (await response.json()) as { error?: string };
+        throw new Error(data.error ?? "Upload failed");
+      }
+      const data = (await response.json()) as { url: string };
+      setProfilePictureUrl(data.url);
+      toast.success(t("toastPhotoOk"));
+    } catch {
+      toast.error(t("toastUploadFail"));
+      throw new Error("upload");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleCropConfirmProfilePhoto = async (file: File) => {
+    await uploadProfilePictureFile(file);
+  };
+
+  const uploadAttachment = async (kind: CandidateUploadKind, file: File) => {
+    setUploadingAttachmentKind(kind);
+    try {
+      const formData = new FormData();
+      formData.set("kind", kind);
+      formData.set("file", file);
+      const response = await fetch("/api/uploads/candidate", { method: "POST", body: formData });
+      const payload = (await response.json()) as { error?: string; url?: string };
+      if (!response.ok || !payload.url) {
+        toast.error(payload.error ?? t("toastUploadFail"));
+        return;
+      }
+      if (kind === "resume") setResumeUrl(payload.url);
+      if (kind === "cover") setCoverLetterUrl(payload.url);
+      if (kind === "other") setOtherFileUrl(payload.url);
+      if (kind === "introVideo") setIntroVideoUrl(payload.url);
+    } finally {
+      setUploadingAttachmentKind(null);
+    }
+  };
+
+  const handleAttachmentSelected = (kind: CandidateUploadKind, event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+    void uploadAttachment(kind, file);
+  };
+
+  const openAttachmentPicker = (kind: CandidateUploadKind) => {
+    if (kind === "resume") resumeInputRef.current?.click();
+    if (kind === "cover") coverInputRef.current?.click();
+    if (kind === "other") otherInputRef.current?.click();
+    if (kind === "introVideo") introVideoInputRef.current?.click();
+  };
+
+  if (loading) {
+    return <CandidateProfileSkeleton />;
+  }
+
+  return (
+    <>
+      <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6 sm:px-6 md:py-8" dir="rtl">
+        <div className="text-right">
+          <h1 className="text-xl font-semibold text-slate-900">{t("pageTitle")}</h1>
+          <p className="text-sm text-slate-600">{t("pageSubtitle")}</p>
+        </div>
+
+        {error ? (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+            {error}
+          </div>
+        ) : null}
+
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-base font-semibold text-slate-900">{t("personalInfo")}</h2>
+          <p className="mt-1 text-sm text-slate-600">{t("personalInfoHint")}</p>
+          <div className="mt-4 flex flex-col items-center">
+            <div className="relative group h-24 w-24">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleProfilePictureFileChosen}
+              />
+              <div className="h-24 w-24 overflow-hidden rounded-full border-2 border-slate-200 bg-gradient-to-br from-slate-100 to-slate-200">
+                {uploadingPhoto ? (
+                  <div className="flex h-full w-full items-center justify-center">
+                    <Loader2 className="h-8 w-8 animate-spin text-[#2146f5]" />
+                  </div>
+                ) : profilePictureUrl ? (
+                  <img
+                    src={profilePictureUrl}
+                    alt={t("photoAlt")}
+                    className="h-full w-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Crect fill='%23e2e8f0' width='96' height='96'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2394a3b8' font-size='12'%3EPhoto%3C/text%3E%3C/svg%3E";
+                    }}
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center">
+                    <span className="text-lg font-medium text-slate-400">{t("photoPlaceholder")}</span>
+                  </div>
+                )}
+                {assessmentStatus === "PASSED" ? (
+                  <span
+                    className="absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-[#2146f5] to-[#4f7cff] shadow-md"
+                    title={t("badgeTitle")}
+                  >
+                    <Award className="h-4 w-4 text-white" aria-hidden />
+                  </span>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingPhoto}
+                className="absolute -bottom-1 -left-1 flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-md transition-all hover:scale-110 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+              >
+                <Camera className="h-4 w-4 text-[#2146f5]" />
+              </button>
+              {profilePictureUrl && !uploadingPhoto && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setProfilePictureUrl("");
+                  }}
+                  className="absolute top-0 right-0 flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-slate-600 shadow-md transition-all hover:scale-110 hover:bg-slate-300 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+            <p className="mt-3 text-xs text-slate-500">{t("photoFormats")}</p>
+          </div>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            <label className="text-sm font-medium text-slate-700">
+              {t("firstName")}
+              <input
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                placeholder={t("firstName")}
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              {t("lastName")}
+              <input
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                placeholder={t("lastName")}
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              {t("phone")}
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                dir="rtl"
+                className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 text-right focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                placeholder={t("phone")}
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              {t("email")}
+              <input
+                type="email"
+                value={email}
+                readOnly
+                disabled
+                className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-slate-100 px-3 text-sm text-slate-500 cursor-not-allowed"
+                placeholder={t("email")}
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              {t("city")}
+              <Autocomplete
+                value={residenceCity}
+                options={cityAutocompleteOptions}
+                onChange={setResidenceCity}
+                placeholder={t("citySearchPlaceholder")}
+                aria-label={t("city")}
+                dir={locale === "he" ? "rtl" : "ltr"}
+              />
+            </label>
+          </div>
+        </section>
+
+        <section id="profile-mandatory" className="scroll-mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-base font-semibold text-slate-900">{t("workSectionTitle")}</h2>
+          <p className="mt-1 text-sm text-slate-600">{t("workSectionHint")}</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <MultiSelect
+              label={t("jobRegion")}
+              value={criteria.geographicFocus}
+              options={JOB_REGION_OPTIONS}
+              onChange={(value) => {
+                if (value.length <= 2) {
+                  setCriteria((prev) => ({ ...prev, geographicFocus: value }));
+                } else {
+                  toast.error(t("jobRegionMaxToast"));
+                }
+              }}
+              placeholder={t("jobRegionPlaceholder")}
+            />
+            <MultiSelect
+              label={t("salesAgentType")}
+              value={criteria.agentTypes}
+              options={SALES_INTERACTION_FORMAT_OPTIONS}
+              onChange={(value) => setCriteria((prev) => ({ ...prev, agentTypes: value }))}
+              placeholder={t("salesAgentPlaceholder")}
+            />
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("availability")}</label>
+              <ProfileSelect
+                value={availability}
+                options={AVAILABILITY_OPTIONS}
+                onChange={setAvailability}
+                placeholder={t("select")}
+                aria-label={t("availability")}
+              />
+            </div>
+            <MultiSelect
+              label={t("employmentScope")}
+              value={criteria.employmentScope}
+              options={EMPLOYMENT_SCOPE_OPTIONS}
+              onChange={(value) => setCriteria((prev) => ({ ...prev, employmentScope: value }))}
+              placeholder={t("employmentScopePh")}
+            />
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("employmentType")}</label>
+              <ProfileSelect
+                value={criteria.employmentType}
+                options={EMPLOYMENT_TYPE_OPTIONS}
+                onChange={(value) =>
+                  setCriteria((prev) => ({ ...prev, employmentType: value }))
+                }
+                placeholder={t("select")}
+                aria-label={t("employmentType")}
+              />
+            </div>
+            <MultiSelect
+              label={t("leadOrigin")}
+              value={criteria.leadOrigins}
+              options={leadOriginOptions}
+              onChange={(value) => setCriteria((prev) => ({ ...prev, leadOrigins: value }))}
+              placeholder={t("leadOriginPh")}
+            />
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-base font-semibold text-slate-900">{t("compensationSection")}</h2>
+          {/* <p className="mt-1 text-sm text-slate-600">{t("compensationHint")}</p> */}
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <label className="text-sm font-medium text-slate-700">
+              {t("baseSalaryMin")}
+              <input
+                value={criteria.baseSalary}
+                onChange={(event) =>
+                  setCriteria((prev) => ({ ...prev, baseSalary: event.target.value }))
+                }
+                className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                placeholder={t("placeholderSalaryExample")}
+                inputMode="numeric"
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              {t("totalCompMin")}
+              <input
+                value={criteria.totalSalary}
+                onChange={(event) =>
+                  setCriteria((prev) => ({ ...prev, totalSalary: event.target.value }))
+                }
+                className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                placeholder={t("placeholderSalaryExample")}
+                inputMode="numeric"
+              />
+            </label>
+            <MultiSelect
+              label={t("languages")}
+              value={criteria.languages}
+              options={LANGUAGE_OPTIONS}
+              onChange={(value) => setCriteria((prev) => ({ ...prev, languages: value }))}
+              placeholder={t("languagesPh")}
+            />
+            <MultiSelect
+              label={t("benefitsPerks")}
+              value={candidateBenefitsPerks}
+              options={CANDIDATE_BENEFITS_PERKS_OPTIONS}
+              onChange={setCandidateBenefitsPerks}
+              placeholder={t("benefitsPerksPh")}
+            />
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <input
+            ref={resumeInputRef}
+            type="file"
+            accept=".pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+            className="hidden"
+            onChange={(event) => handleAttachmentSelected("resume", event)}
+          />
+          <input
+            ref={coverInputRef}
+            type="file"
+            accept=".pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+            className="hidden"
+            onChange={(event) => handleAttachmentSelected("cover", event)}
+          />
+          <input
+            ref={otherInputRef}
+            type="file"
+            accept=".pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+            className="hidden"
+            onChange={(event) => handleAttachmentSelected("other", event)}
+          />
+          <input
+            ref={introVideoInputRef}
+            type="file"
+            accept="video/mp4,video/quicktime,video/webm,video/ogg,video/x-msvideo,.mp4,.mov,.webm,.ogv,.avi"
+            className="hidden"
+            onChange={(event) => handleAttachmentSelected("introVideo", event)}
+          />
+          <h2 className="text-base font-semibold text-slate-900">{tOnb("candidateStep4.title")}</h2>
+          <p className="mt-1 text-sm text-slate-600">{tOnb("candidateStep4.subtitle")}</p>
+          <div className="mt-4 grid gap-4">
+            <div className="rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3">
+              <p className="text-xs font-medium text-slate-500">{tOnb("candidateStep4.about")}</p>
+              <textarea
+                value={about}
+                onChange={(event) => setAbout(event.target.value)}
+                rows={3}
+                className="mt-2 w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-[#2146f5] focus:ring-2 focus:ring-[#2146f5]/20"
+                placeholder={tOnb("candidateStep4.placeholderAbout")}
+              />
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3">
+              <p className="text-xs font-medium text-slate-500">{tOnb("candidateStep4.achievements")}</p>
+              <textarea
+                value={achievements}
+                onChange={(event) => setAchievements(event.target.value)}
+                rows={3}
+                className="mt-2 w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-[#2146f5] focus:ring-2 focus:ring-[#2146f5]/20"
+                placeholder={tOnb("candidateStep4.placeholderAchievements")}
+              />
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3">
+              <p className="text-xs font-medium text-slate-500">{tOnb("candidateStep4.uploads")}</p>
+              <div className="mt-3 grid gap-2">
+                {([
+                  { kind: "resume" as const, label: tOnb("candidateStep4.uploadResume"), url: resumeUrl, setUrl: setResumeUrl },
+                  { kind: "cover" as const, label: tOnb("candidateStep4.uploadCover"), url: coverLetterUrl, setUrl: setCoverLetterUrl },
+                  { kind: "other" as const, label: tOnb("candidateStep4.uploadOther"), url: otherFileUrl, setUrl: setOtherFileUrl },
+                ]).map((item) => (
+                  <div key={item.kind} className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="min-w-0 text-sm font-medium text-slate-700">{item.label}</span>
+                      <button
+                        type="button"
+                        onClick={() => openAttachmentPicker(item.kind)}
+                        disabled={uploadingAttachmentKind === item.kind}
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {uploadingAttachmentKind === item.kind ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="h-3.5 w-3.5" />
+                        )}
+                        {t("uploadFile")}
+                      </button>
+                    </div>
+                    {item.url ? (
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex min-w-0 items-center gap-2 text-sm text-[#2146f5] hover:underline"
+                        >
+                          <FileText className="h-4 w-4 shrink-0" />
+                          <span className="truncate">{fileNameFromUrl(item.url) || item.label}</span>
+                          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => item.setUrl("")}
+                          className="inline-flex items-center gap-1 rounded-md border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          {t("removeFile")}
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="mt-2 text-xs text-slate-500">{t("uploadFileHelp")}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="profile-intro-video" className="scroll-mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-base font-semibold text-slate-900">{t("introVideoTitle")}</h2>
+          <p className="mt-1 text-sm text-slate-600">{t("introVideoHint")}</p>
+          <div className="mt-4">
+            {introVideoUrl ? (
+              <div className="space-y-3">
+                <video
+                  key={introVideoUrl}
+                  src={introVideoUrl}
+                  controls
+                  preload="metadata"
+                  className="w-full max-h-[360px] rounded-xl border border-slate-200 bg-black"
+                  aria-label={t("introVideoPreview")}
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openAttachmentPicker("introVideo")}
+                    disabled={uploadingAttachmentKind === "introVideo"}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                  >
+                    {uploadingAttachmentKind === "introVideo" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5" />
+                    )}
+                    {t("introVideoReplaceCta")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIntroVideoUrl("")}
+                    disabled={uploadingAttachmentKind === "introVideo"}
+                    className="inline-flex items-center gap-1 rounded-md border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {t("introVideoRemoveCta")}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openAttachmentPicker("introVideo")}
+                disabled={uploadingAttachmentKind === "introVideo"}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-[#F6F8FC] px-4 text-sm font-medium text-slate-700 hover:border-[#2146f5]/40 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+              >
+                {uploadingAttachmentKind === "introVideo" ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    {t("introVideoUploading")}
+                  </>
+                ) : (
+                  <>
+                    <Upload className="h-4 w-4" />
+                    {t("introVideoUploadCta")}
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        </section>
+
+        <section id="profile-experience" className="scroll-mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">{t("employmentHistoryTitle")}</h2>
+              <p className="mt-1 text-sm text-slate-600">
+                {t("employmentHistoryHint", { max: MAX_CANDIDATE_EMPLOYMENT_HISTORY })}
+              </p>
+            </div>
+            {historyLoading ? (
+              <span className="text-xs font-medium text-slate-500">{t("loadingHistory")}</span>
+            ) : (
+              <button
+                type="button"
+                disabled={historyEntries.length >= MAX_CANDIDATE_EMPLOYMENT_HISTORY}
+                title={
+                  historyEntries.length >= MAX_CANDIDATE_EMPLOYMENT_HISTORY
+                    ? t("maxEntriesTitle", { max: MAX_CANDIDATE_EMPLOYMENT_HISTORY })
+                    : undefined
+                }
+                onClick={() => {
+                  if (historyEntries.length >= MAX_CANDIDATE_EMPLOYMENT_HISTORY) {
+                    toast.error(t("maxEntriesToast", { max: MAX_CANDIDATE_EMPLOYMENT_HISTORY }));
+                    return;
+                  }
+                  setEditingHistoryId(null);
+                  historyFormik.resetForm({ values: { ...emptyHistoryForm } });
+                  setHistoryModalOpen(true);
+                }}
+                className="rounded-xl border border-[#2146f5] bg-white px-4 py-2 text-sm font-semibold text-[#2146f5] hover:bg-[#F6F8FC] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {t("addHistory")}
+              </button>
+            )}
+          </div>
+          {historyError ? (
+            <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+              {historyError}
+            </div>
+          ) : null}
+          {hasCurrentEmployment ? (
+            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-[#F6F8FC] p-4">
+              <input
+                type="checkbox"
+                checked={currentEmployerAnonymous}
+                onChange={(e) => setCurrentEmployerAnonymous(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
+                aria-describedby="current-employer-anonymous-help"
+              />
+              <span className="text-sm text-slate-700">
+                <span className="font-medium text-slate-900">{t("hideEmployer")}</span>
+                <span id="current-employer-anonymous-help" className="mt-1 block text-slate-600">
+                  {t("hideEmployerHelp")}
+                </span>
+              </span>
+            </label>
+          ) : null}
+
+          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-[#F6F8FC] p-4">
+            <input
+              type="checkbox"
+              checked={databaseOptIn}
+              onChange={(e) => setDatabaseOptIn(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
+              aria-describedby="candidate-database-opt-in-help"
+            />
+            <span className="text-sm text-slate-700">
+              <span className="font-medium text-slate-900">{t("databaseOptIn")}</span>
+              <span id="candidate-database-opt-in-help" className="mt-1 block text-slate-600">
+                {t("databaseOptInHelp")}
+              </span>
+            </span>
+          </label>
+
+          {historyModalOpen ? (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="history-modal-title"
+            >
+              <div
+                className={`absolute inset-0 bg-slate-900/50 transition-opacity duration-200 ease-out ${historyModalVisible ? "opacity-100" : "opacity-0"
+                  }`}
+                onClick={closeHistoryModal}
+                onKeyDown={(e) => e.key === "Escape" && closeHistoryModal()}
+              />
+              <div
+                className={`relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl transition-all duration-200 ease-out ${historyModalVisible ? "opacity-100 scale-100" : "opacity-0 scale-95"
+                  }`}
+                onTransitionEnd={handleHistoryModalTransitionEnd}
+              >
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
+                  <h3 id="history-modal-title" className="text-lg font-semibold text-slate-900">
+                    {editingHistoryId ? t("historyModalEdit") : t("historyModalAdd")}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={closeHistoryModal}
+                    className="rounded-full p-1 text-slate-500 hover:bg-slate-100 cursor-pointer"
+                    aria-label={t("close")}
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+                <form
+                  className="flex min-h-0 flex-1 flex-col"
+                  onSubmit={historyFormik.handleSubmit}
+                  noValidate
+                >
+                  <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="text-sm font-medium text-slate-700">
+                        {t("jobTitle")}
+                        <input
+                          {...historyFormik.getFieldProps("roleTitle")}
+                          className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.roleTitle && historyFormik.errors.roleTitle
+                            ? "border-red-300 bg-red-50"
+                            : "border-slate-200 bg-[#F6F8FC]"
+                            }`}
+                        />
+                        {historyFormik.touched.roleTitle && historyFormik.errors.roleTitle ? (
+                          <p className="mt-1 text-xs text-red-600">{historyFormik.errors.roleTitle}</p>
+                        ) : null}
+                      </label>
+                      <label className="text-sm font-medium text-slate-700">
+                        {t("companyName")}
+                        <input
+                          {...historyFormik.getFieldProps("companyName")}
+                          className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.companyName && historyFormik.errors.companyName
+                            ? "border-red-300 bg-red-50"
+                            : "border-slate-200 bg-[#F6F8FC]"
+                            }`}
+                        />
+                        {historyFormik.touched.companyName && historyFormik.errors.companyName ? (
+                          <p className="mt-1 text-xs text-red-600">{historyFormik.errors.companyName}</p>
+                        ) : null}
+                      </label>
+                      <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+                        {t("companySells")}
+                        <input
+                          {...historyFormik.getFieldProps("companySells")}
+                          className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.companySells && historyFormik.errors.companySells
+                            ? "border-red-300 bg-red-50"
+                            : "border-slate-200 bg-[#F6F8FC]"
+                            }`}
+                        />
+                        {historyFormik.touched.companySells && historyFormik.errors.companySells ? (
+                          <p className="mt-1 text-xs text-red-600">{historyFormik.errors.companySells}</p>
+                        ) : null}
+                      </label>
+                      <label className="text-sm font-medium text-slate-700">
+                        {t("averageDealSize")}
+                        <input
+                          {...historyFormik.getFieldProps("averageDealSize")}
+                          className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.averageDealSize && historyFormik.errors.averageDealSize
+                            ? "border-red-300 bg-red-50"
+                            : "border-slate-200 bg-[#F6F8FC]"
+                            }`}
+                        />
+                        {historyFormik.touched.averageDealSize && historyFormik.errors.averageDealSize ? (
+                          <p className="mt-1 text-xs text-red-600">{historyFormik.errors.averageDealSize}</p>
+                        ) : null}
+                      </label>
+                      <div>
+                        <MultiSelect
+                          label={t("salesInteractionFormat")}
+                          value={parseMultiSelect(historyFormik.values.salesInteractionFormat)}
+                          options={SALES_INTERACTION_FORMAT_OPTIONS}
+                          onChange={(value) => {
+                            void historyFormik.setFieldValue(
+                              "salesInteractionFormat",
+                              serializeMultiSelect(value),
+                              true,
+                            );
+                            // Do not re-validate with stale state.values (Formik quirk); setFieldValue already validated with merged values
+                            void historyFormik.setFieldTouched("salesInteractionFormat", true, false);
+                          }}
+                          placeholder={t("selectFormats")}
+                          error={
+                            !!(historyFormik.touched.salesInteractionFormat &&
+                              historyFormik.errors.salesInteractionFormat)
+                          }
+                        />
+                        {historyFormik.touched.salesInteractionFormat &&
+                          historyFormik.errors.salesInteractionFormat ? (
+                          <p className="mt-1 text-xs text-red-600">
+                            {historyFormik.errors.salesInteractionFormat}
+                          </p>
+                        ) : null}
+                      </div>
+                      <div>
+                        <MultiSelect
+                          label={t("leadOriginField")}
+                          value={parseMultiSelect(historyFormik.values.leadOrigin)}
+                          options={leadOriginOptions}
+                          onChange={(value) => {
+                            void historyFormik.setFieldValue("leadOrigin", serializeMultiSelect(value), true);
+                            void historyFormik.setFieldTouched("leadOrigin", true, false);
+                          }}
+                          placeholder={t("selectLeadOrigins")}
+                          error={!!(historyFormik.touched.leadOrigin && historyFormik.errors.leadOrigin)}
+                        />
+                        {historyFormik.touched.leadOrigin && historyFormik.errors.leadOrigin ? (
+                          <p className="mt-1 text-xs text-red-600">{historyFormik.errors.leadOrigin}</p>
+                        ) : null}
+                      </div>
+                      <div>
+                        <MultiSelect
+                          label={t("customerTypes")}
+                          value={historyFormik.values.customerTypes}
+                          options={CUSTOMER_TYPE_OPTIONS}
+                          onChange={(value) => {
+                            void historyFormik.setFieldValue("customerTypes", value, true);
+                            void historyFormik.setFieldTouched("customerTypes", true, false);
+                          }}
+                          placeholder={t("selectCustomerTypes")}
+                          error={
+                            !!(historyFormik.touched.customerTypes && historyFormik.errors.customerTypes)
+                          }
+                        />
+                        {historyFormik.touched.customerTypes && historyFormik.errors.customerTypes ? (
+                          <p className="mt-1 text-xs text-red-600">{historyFormik.errors.customerTypes}</p>
+                        ) : null}
+                      </div>
+                      <div className="grid gap-4 sm:grid-cols-2 sm:col-span-2">
+                        <div>
+                          <MonthYearPicker
+                            label={t("employmentStart")}
+                            monthValue={historyFormik.values.startMonth}
+                            yearValue={historyFormik.values.startYear}
+                            onChange={(month, year) => {
+                              void historyFormik.setValues(
+                                {
+                                  ...historyFormik.values,
+                                  startMonth: month,
+                                  startYear: year,
+                                },
+                                true,
+                              );
+                              void historyFormik.setFieldTouched("startMonth", true, false);
+                              void historyFormik.setFieldTouched("startYear", true, false);
+                            }}
+                            placeholder={t("selectMonthYear")}
+                            aria-label={t("employmentStart")}
+                            error={
+                              !!(historyFormik.errors.startMonth &&
+                                (historyFormik.touched.startMonth || historyFormik.touched.startYear))
+                            }
+                          />
+                          {(historyFormik.touched.startMonth || historyFormik.touched.startYear) &&
+                            historyFormik.errors.startMonth ? (
+                            <p className="mt-1 text-xs text-red-600">{historyFormik.errors.startMonth}</p>
+                          ) : null}
+                        </div>
+                        <div>
+                          <MonthYearPicker
+                            label={t("employmentEnd")}
+                            monthValue={historyFormik.values.endMonth}
+                            yearValue={historyFormik.values.endYear}
+                            onChange={(month, year) => {
+                              void historyFormik.setValues(
+                                {
+                                  ...historyFormik.values,
+                                  endMonth: month,
+                                  endYear: year,
+                                },
+                                true,
+                              );
+                              void historyFormik.setFieldTouched("endMonth", true, false);
+                              void historyFormik.setFieldTouched("endYear", true, false);
+                            }}
+                            disabled={historyFormik.values.isCurrent}
+                            placeholder={
+                              historyFormik.values.isCurrent ? t("present") : t("selectMonthYear")
+                            }
+                            aria-label={t("employmentEnd")}
+                            error={
+                              !!(
+                                !historyFormik.values.isCurrent &&
+                                historyFormik.errors.endMonth &&
+                                (historyFormik.touched.endMonth || historyFormik.touched.endYear)
+                              )
+                            }
+                          />
+                          {!historyFormik.values.isCurrent &&
+                            (historyFormik.touched.endMonth || historyFormik.touched.endYear) &&
+                            historyFormik.errors.endMonth ? (
+                            <p className="mt-1 text-xs text-red-600">{historyFormik.errors.endMonth}</p>
+                          ) : null}
+                        </div>
+                      </div>
+                      <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3 transition-colors hover:border-[#2146f5]/30 hover:bg-[#EEF2FF] focus-within:ring-2 focus-within:ring-[#2146f5]/20 sm:col-span-2">
+                        <input
+                          type="checkbox"
+                          checked={historyFormik.values.isCurrent}
+                          onChange={(event) => {
+                            const checked = event.target.checked;
+                            void historyFormik.setValues(
+                              {
+                                ...historyFormik.values,
+                                isCurrent: checked,
+                                ...(checked ? { endMonth: "", endYear: "" } : {}),
+                              },
+                              true,
+                            );
+                            void historyFormik.setFieldTouched("isCurrent", true, false);
+                          }}
+                          className="sr-only"
+                        />
+                        <span
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-all ${historyFormik.values.isCurrent
+                            ? "border-[#2146f5] bg-[#2146f5] text-white"
+                            : "border-slate-300 bg-white text-transparent"
+                            }`}
+                          aria-hidden
+                        >
+                          <Check className="h-3 w-3 stroke-[2.5]" />
+                        </span>
+                        <span className="text-sm font-medium text-slate-700">
+                          {t("currentlyEmployed")}
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-slate-200 px-5 py-4">
+                    <button
+                      type="button"
+                      onClick={closeHistoryModal}
+                      className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      {t("cancel")}
+                    </button>
+                    <button
+                      type="submit"
+                      className="rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1a3bda] cursor-pointer"
+                    >
+                      {editingHistoryId ? t("updateEntry") : t("addEntry")}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          ) : null}
+
+          {deleteHistoryConfirmId != null ? (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b102c]/55 p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="delete-history-confirm-title"
+            >
+              <div
+                className={`absolute inset-0 transition-opacity duration-200 ease-out ${deleteHistoryConfirmVisible ? "opacity-100" : "opacity-0"}`}
+                onClick={closeDeleteHistoryConfirm}
+                onKeyDown={(e) => e.key === "Escape" && closeDeleteHistoryConfirm()}
+              />
+              <div
+                className={`relative w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)] transition-all duration-200 ease-out ${deleteHistoryConfirmVisible ? "opacity-100 scale-100" : "opacity-0 scale-95"}`}
+                onTransitionEnd={handleDeleteHistoryConfirmTransitionEnd}
+              >
+                <div className="flex flex-col items-center">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-pink-500">
+                    <Trash2 className="h-8 w-8 text-white" />
+                  </div>
+                  <h2 id="delete-history-confirm-title" className="mt-4 text-center text-lg font-semibold">
+                    {t("deleteConfirmTitle")}
+                  </h2>
+                  <p className="mt-2 text-center text-sm text-slate-600">
+                    {t("deleteConfirmBody")}
+                  </p>
+                </div>
+                <div className="mt-6 flex items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={closeDeleteHistoryConfirm}
+                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-600 cursor-pointer"
+                  >
+                    {t("cancel")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={confirmDeleteHistoryEntry}
+                    className="inline-flex min-w-[90px] min-h-[40px] items-center justify-center rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+                  >
+                    {t("delete")}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="mt-6">
+            {sortedHistoryEntries.length === 0 ? (
+              <div className="mt-3 rounded-xl border border-slate-200 bg-[#F6F8FC] px-4 py-3 text-sm text-slate-600">
+                {t("noHistoryYet")}
+              </div>
+            ) : (
+              <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white" dir="rtl">
+                <table
+                  dir="rtl"
+                  className="w-max min-w-full border-separate border-spacing-0 text-sm"
+                >
+                  <EmploymentHistoryTableHead showActions />
+                  <tbody>
+                    {sortedHistoryEntries.map((entry) => (
+                      <EmploymentHistoryTableRow
+                        key={entry.id}
+                        entry={entry}
+                        actions={
+                          <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingHistoryId(entry.id);
+                                historyFormik.resetForm({ values: entryToFormValues(entry) });
+                                setHistoryModalOpen(true);
+                              }}
+                              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#2146f5] transition-colors hover:bg-[#2146f5]/10"
+                              aria-label={t("editEntry")}
+                              title={t("editEntry")}
+                            >
+                              <FileEdit className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openDeleteHistoryConfirm(entry.id)}
+                              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-red-500 transition-colors hover:bg-red-50"
+                              aria-label={t("deleteEntry")}
+                              title={t("deleteEntry")}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        }
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section id="profile-assessment" className="scroll-mt-6 mt-4 overflow-hidden rounded-2xl border border-[#2146f5]/30 bg-gradient-to-br from-[#eef2ff] via-[#f8f9ff] to-white p-5 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-3">
+              <span className="inline-flex items-center rounded-full border border-[#2146f5]/20 bg-white px-3 py-1 text-xs font-semibold text-[#2146f5]">
+                {t("exclusiveBadge")}
+              </span>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-base font-semibold text-slate-900">{t("assessmentTitle")}</p>
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${assessmentStatusBadge.className}`}
+                  >
+                    {assessmentStatusBadge.label}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-slate-600">
+                  {t("assessmentIntro")} <br />
+                  {t("assessmentBadgeBlue")}
+                </p>
+              </div>
+            </div>
+            {!assessmentBlueBadgeEarned ? (
+              <button
+                type="button"
+                disabled={assessmentCooldownActive}
+                onClick={() => {
+                  if (assessmentCooldownActive) return;
+                  router.push("/dashboard/candidate/assessment");
+                }}
+                className={`rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition ${assessmentCooldownActive
+                  ? "cursor-not-allowed bg-slate-400"
+                  : "cursor-pointer bg-[#2146f5] hover:bg-[#1b39c7]"
+                  }`}
+              >
+                {t("startAssessment")}
+              </button>
+            ) : null}
+          </div>
+          <div className="mt-4">
+            <div className="rounded-xl border border-[#2146f5]/20 bg-white/90 px-3 py-2 text-xs font-medium text-slate-700">
+              {assessmentCooldownActive
+                ? t("cooldownLine", { label: assessmentRemainingLabel })
+                : t("availabilityEvery3")}
+            </div>
+          </div>
+          {assessmentScores != null && assessmentAverageScore != null ? (
+            <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <button
+                type="button"
+                onClick={() => setAssessmentBreakdownOpen((open) => !open)}
+                aria-expanded={assessmentBreakdownOpen}
+                aria-controls="profile-assessment-skill-breakdown"
+                id="profile-assessment-skill-breakdown-trigger"
+                className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-right transition-colors duration-300 ease-out hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2146f5]/30 motion-reduce:transition-none ${assessmentBreakdownOpen ? "border-b border-slate-100 bg-slate-50/50" : ""
+                  }`}
+              >
+                <span className="text-sm font-semibold text-slate-900">
+                  {assessmentBreakdownOpen ? t("hideBreakdown") : t("viewBreakdown")}
+                </span>
+                <ChevronDown
+                  className={`h-5 w-5 shrink-0 text-slate-600 transition-transform duration-300 ease-out motion-reduce:transition-none ${assessmentBreakdownOpen ? "rotate-180" : ""}`}
+                  aria-hidden
+                />
+              </button>
+              <div
+                className={`grid overflow-hidden transition-[grid-template-rows] duration-300 ease-in-out motion-reduce:transition-none ${assessmentBreakdownOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+                  }`}
+              >
+                <div className="min-h-0 overflow-hidden">
+                  <div
+                    id="profile-assessment-skill-breakdown"
+                    role="region"
+                    aria-labelledby="profile-assessment-skill-breakdown-trigger"
+                    aria-hidden={!assessmentBreakdownOpen}
+                    inert={!assessmentBreakdownOpen ? true : undefined}
+                    className="bg-slate-50/30 px-5 pb-5 pt-4 text-right"
+                  >
+                    <p className="text-xs text-slate-600">
+                      {t("breakdownHint", { percent: passingAveragePercent })}
+                    </p>
+                    {assessmentBreakdownOpen ? (
+                      <SalesAssessmentScoresBreakdown
+                        variant={assessmentBlueBadgeEarned ? "badge_earned" : "badge_not_earned"}
+                        scores={assessmentScores}
+                        averageScore={assessmentAverageScore}
+                        passingAveragePercent={passingAveragePercent}
+                        className="mt-3"
+                      />
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </section>
+
+        <div className="flex items-center justify-start gap-3">
+          <button
+            type="button"
+            onClick={saveChanges}
+            disabled={saving || !isDirty}
+            className="flex min-w-[120px] h-[38px] items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
+          >
+            {saving ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            ) : (
+              t("saveUpdates")
+            )}
+          </button>
+        </div>
+        <div
+          className="pointer-events-none fixed bottom-6 left-10 z-40 h-14 w-14 overflow-visible"
+          aria-live="polite"
+        >
+          <div
+            className={`absolute bottom-0 left-0 w-[360px] max-w-[calc(100vw-3rem)] origin-bottom-left overflow-hidden rounded-2xl border border-slate-300/80 bg-slate-50 p-5 text-slate-900 shadow-[0_18px_45px_rgba(15,23,42,0.16)] backdrop-blur transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${profileChecklistExpanded
+              ? "pointer-events-auto z-20 translate-y-0 scale-100 opacity-100"
+              : "pointer-events-none z-0 translate-y-2 scale-[0.94] opacity-0"
+              }`}
+            role="region"
+            aria-label="רשימת השלמת פרופיל"
+            aria-hidden={!profileChecklistExpanded}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-xl font-semibold leading-tight text-slate-900">{t("checklistTitle")}</p>
+                <p className="mt-1 text-xs font-medium text-slate-500">
+                  {t("profileScoreHint")}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setProfileChecklistExpanded(false)}
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40"
+                aria-expanded="true"
+                aria-controls="candidate-profile-checklist-panel"
+                title="הסתר רשימה"
+              >
+                <Minus className="h-4 w-4" aria-hidden />
+                <span className="sr-only">הסתר רשימת השלמת פרופיל</span>
+              </button>
+            </div>
+            <div className="mt-4 flex flex-col items-center gap-1">
+              <ProfileScoreRing score={candidateProfileScore} label={t("profileScoreLabel")} />
+              <p className="text-xs font-medium text-slate-500">{t("profileScoreLabel")}</p>
+            </div>
+            <div id="candidate-profile-checklist-panel" className="mt-4 space-y-2">
+              {candidateChecklistItems.map((item, index) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => {
+                    if (item.navigate) {
+                      router.push(item.navigate);
+                      return;
+                    }
+                    const el = document.getElementById(item.target);
+                    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                  className={`group flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-right transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40 ${item.completed
+                    ? "border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100/80"
+                    : "border-slate-200 bg-slate-50/90 hover:border-[#2146f5]/40 hover:bg-white"
+                    }`}
+                >
+                  <p className={`text-sm ${item.completed ? "font-semibold text-slate-900" : "text-slate-600 group-hover:text-slate-900"}`}>
+                    {index + 1}. {item.label}
+                  </p>
+                  {item.completed ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  ) : (
+                    <Circle className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-[#2146f5]" />
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setProfileChecklistExpanded(true)}
+            className={`absolute bottom-0 left-0 flex h-14 w-14 items-center justify-center rounded-full border border-slate-300/80 bg-white text-slate-900 shadow-[0_18px_45px_rgba(15,23,42,0.16)] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40 cursor-pointer ${profileChecklistExpanded
+              ? "pointer-events-none z-0 scale-90 opacity-0"
+              : "pointer-events-auto z-20 scale-100 opacity-100"
+              }`}
+            aria-expanded="false"
+            aria-label="הצג רשימת השלמת פרופיל"
+            title="הצג רשימת השלמת פרופיל"
+          >
+            <ListChecks className="h-6 w-6" aria-hidden />
+            {candidateChecklistCompletedCount < candidateChecklistItems.length ? (
+              <span className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2146f5] px-1 text-[10px] font-bold leading-none text-white">
+                {candidateChecklistItems.length - candidateChecklistCompletedCount}
+              </span>
+            ) : null}
+          </button>
+        </div>
+      </div>
+
+      {cropModalOpen ? (
+        <ImageCropDialog
+          open={cropModalOpen}
+          imageSrc={cropImageSrc}
+          sourceFileName={pendingCropNameRef.current}
+          onDismiss={closePhotoCropModal}
+          onConfirm={handleCropConfirmProfilePhoto}
+          title={tOnbCommon("cropAdjustImage")}
+          zoomLabel={tOnbCommon("cropZoom")}
+          applyLabel={tOnbCommon("cropApply")}
+          cancelLabel={tOnbCommon("cropCancel")}
+          uploadingLabel={tOnbCommon("uploading")}
+          dir="rtl"
+          titleId="candidate-profile-photo-crop-title"
+        />
+      ) : null}
+    </>
+  );
+}

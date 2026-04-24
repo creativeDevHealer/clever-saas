@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   BriefcaseBusiness,
@@ -10,7 +10,9 @@ import {
   Phone,
   Search,
   ShoppingBag,
+  SlidersHorizontal,
   User,
+  X,
 } from "lucide-react";
 
 import { type EmployerAgentFilter, type EmployerAgentType, AGENT_MSG_KEY } from "./ads-types";
@@ -92,6 +94,30 @@ export default function EmployerSearchToolbar({
   const t = useTranslations("employerSearch");
   const tm = useTranslations("matchingCriteria");
   const tAds = useTranslations("employerAds");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+
+  const activeAdvancedCount =
+    (employmentType !== "all" ? 1 : 0) +
+    (geographicFocus !== "all" ? 1 : 0) +
+    (languages !== "all" ? 1 : 0) +
+    (employmentExtent !== "all" ? 1 : 0) +
+    (leadTypes !== "all" ? 1 : 0) +
+    (experienceBracket !== "all" ? 1 : 0) +
+    (customerTypes !== "all" ? 1 : 0) +
+    (minSalary.trim().length > 0 ? 1 : 0) +
+    (maxSalary.trim().length > 0 ? 1 : 0);
+
+  const clearAdvanced = () => {
+    onEmploymentTypeChange("all");
+    onGeographicFocusChange("all");
+    onLanguagesChange("all");
+    onEmploymentExtentChange("all");
+    onLeadTypesChange("all");
+    onExperienceBracketChange("all");
+    onCustomerTypesChange("all");
+    onMinSalaryChange("");
+    onMaxSalaryChange("");
+  };
 
   const employmentTypeOptions = useMemo(
     () => [{ value: "all", label: t("optionAll") }, ...EMPLOYMENT_TYPE_OPTIONS],
@@ -152,6 +178,18 @@ export default function EmployerSearchToolbar({
   return (
     <section className="space-y-4 px-6 py-4 text-slate-900">
       <div className="flex flex-wrap items-center gap-2">
+        <button
+          className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${allSelected
+            ? "border-slate-700 bg-slate-700 text-white"
+            : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+            }`}
+          type="button"
+          onClick={() => onAgentFilterChange("all")}
+          aria-pressed={allSelected}
+        >
+          <span className="text-sm">{t("allAgents")}</span>
+          <LayoutGrid className="h-4 w-4" />
+        </button>
         {agentButtons.map(({ key, Icon }) => {
           const selected = agentFilter === key;
           return (
@@ -170,18 +208,6 @@ export default function EmployerSearchToolbar({
             </button>
           );
         })}
-        <button
-          className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${allSelected
-            ? "border-slate-700 bg-slate-700 text-white"
-            : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
-            }`}
-          type="button"
-          onClick={() => onAgentFilterChange("all")}
-          aria-pressed={allSelected}
-        >
-          <span className="text-sm">{t("allAgents")}</span>
-          <LayoutGrid className="h-4 w-4" />
-        </button>
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-[#f3f4f6] p-3" dir="rtl">
@@ -190,127 +216,155 @@ export default function EmployerSearchToolbar({
             <p className="text-lg font-semibold text-slate-900">{t("title")}</p>
             <p className="text-xs text-slate-500">{t("matchingProfiles", { count: resultsCount })}</p>
           </div>
-          <label className="inline-flex items-center gap-2 rounded-[10px] border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-600">
-            <input
-              type="checkbox"
-              checked={shortlistedOnly}
-              onChange={(event) => onShortlistedOnlyChange(event.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
-            />
-            {t("shortlistedOnly")}
-          </label>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3 xl:col-span-1">
-            <p className="mb-2 flex items-center justify-end gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-              {t("searchLabel")}
-              <Search className="h-3.5 w-3.5" />
-            </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search
+              className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 end-3"
+              aria-hidden
+            />
             <input
+              type="search"
               value={query}
               onChange={(event) => onQueryChange(event.target.value)}
-              className="h-11 w-full rounded-[10px] border border-slate-300 bg-[#FCFCFD] px-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
+              className="h-9 w-full rounded-lg border border-slate-200 bg-white ps-3 pe-9 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
               placeholder={t("searchPlaceholder")}
               dir="rtl"
             />
           </div>
-
-          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
-            <FilterSelect
-              label={t("filterEmploymentType")}
-              value={employmentType}
-              options={employmentTypeOptions}
-              onChange={onEmploymentTypeChange}
-              placeholder={t("filterSelectPlaceholder")}
+          <label className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600">
+            <input
+              type="checkbox"
+              checked={shortlistedOnly}
+              onChange={(event) => onShortlistedOnlyChange(event.target.checked)}
+              className="h-3.5 w-3.5 shrink-0"
             />
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
-            <FilterSelect
-              label={t("filterEmploymentExtent")}
-              value={employmentExtent}
-              options={employmentExtentOptions}
-              onChange={onEmploymentExtentChange}
-              placeholder={t("filterSelectPlaceholder")}
-            />
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
-            <FilterSelect
-              label={t("filterGeographicFocus")}
-              value={geographicFocus}
-              options={geographicFocusOptions}
-              onChange={onGeographicFocusChange}
-              placeholder={t("filterSelectPlaceholder")}
-            />
-          </div>
+            {t("shortlistedOnly")}
+          </label>
+          <button
+            type="button"
+            onClick={() => setAdvancedOpen((open) => !open)}
+            aria-expanded={advancedOpen}
+            aria-controls="employer-candidate-search-advanced-filters"
+            className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors cursor-pointer ${activeAdvancedCount > 0 || advancedOpen
+              ? "border-[#2146f5]/40 bg-[#2146f5]/5 text-[#2146f5]"
+              : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+              }`}
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden />
+            {t("advancedFilters")}
+            {activeAdvancedCount > 0 ? (
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2146f5] px-1.5 text-[10px] font-bold leading-none text-white">
+                {activeAdvancedCount}
+              </span>
+            ) : null}
+          </button>
         </div>
 
-        <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
-            <FilterSelect
-              label={t("filterLanguages")}
-              value={languages}
-              options={languageOptions}
-              onChange={onLanguagesChange}
-              placeholder={t("filterSelectPlaceholder")}
-            />
+        {advancedOpen ? (
+          <div
+            id="employer-candidate-search-advanced-filters"
+            className="mt-3 border-t border-slate-200 pt-3"
+          >
+            <div className="grid gap-2 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+              <FilterSelect
+                size="compact"
+                label={t("filterEmploymentType")}
+                value={employmentType}
+                options={employmentTypeOptions}
+                onChange={onEmploymentTypeChange}
+                placeholder={t("filterSelectPlaceholder")}
+              />
+              <FilterSelect
+                size="compact"
+                label={t("filterEmploymentExtent")}
+                value={employmentExtent}
+                options={employmentExtentOptions}
+                onChange={onEmploymentExtentChange}
+                placeholder={t("filterSelectPlaceholder")}
+              />
+              <FilterSelect
+                size="compact"
+                label={t("filterGeographicFocus")}
+                value={geographicFocus}
+                options={geographicFocusOptions}
+                onChange={onGeographicFocusChange}
+                placeholder={t("filterSelectPlaceholder")}
+              />
+              <FilterSelect
+                size="compact"
+                label={t("filterLanguages")}
+                value={languages}
+                options={languageOptions}
+                onChange={onLanguagesChange}
+                placeholder={t("filterSelectPlaceholder")}
+              />
+              <FilterSelect
+                size="compact"
+                label={t("filterLeadTypes")}
+                value={leadTypes}
+                options={leadTypeOptions}
+                onChange={onLeadTypesChange}
+                placeholder={t("filterSelectPlaceholder")}
+              />
+              <FilterSelect
+                size="compact"
+                label={t("filterExperience")}
+                value={experienceBracket}
+                options={experienceOptions}
+                onChange={onExperienceBracketChange}
+                placeholder={t("filterSelectPlaceholder")}
+              />
+              <FilterSelect
+                size="compact"
+                label={t("filterCustomerTypes")}
+                value={customerTypes}
+                options={customerTypeOptions}
+                onChange={onCustomerTypesChange}
+                placeholder={t("filterSelectPlaceholder")}
+              />
+              <div className="text-right">
+                <p className="mb-1.5 flex items-center justify-end gap-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                  {t("minSalary")}
+                </p>
+                <input
+                  value={minSalary}
+                  onChange={(event) => onMinSalaryChange(event.target.value)}
+                  className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                  placeholder={t("salaryPlaceholderExample")}
+                  inputMode="numeric"
+                  dir="rtl"
+                />
+              </div>
+              <div className="text-right">
+                <p className="mb-1.5 flex items-center justify-end gap-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                  {t("maxSalary")}
+                </p>
+                <input
+                  value={maxSalary}
+                  onChange={(event) => onMaxSalaryChange(event.target.value)}
+                  className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                  placeholder={t("salaryPlaceholderExampleMax")}
+                  inputMode="numeric"
+                  dir="rtl"
+                />
+              </div>
+            </div>
+            {activeAdvancedCount > 0 ? (
+              <div className="mt-3 flex justify-end">
+                <button
+                  type="button"
+                  onClick={clearAdvanced}
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                  {t("clearAdvancedFilters")}
+                </button>
+              </div>
+            ) : null}
           </div>
-          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
-            <FilterSelect
-              label={t("filterLeadTypes")}
-              value={leadTypes}
-              options={leadTypeOptions}
-              onChange={onLeadTypesChange}
-              placeholder={t("filterSelectPlaceholder")}
-            />
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
-            <FilterSelect
-              label={t("filterExperience")}
-              value={experienceBracket}
-              options={experienceOptions}
-              onChange={onExperienceBracketChange}
-              placeholder={t("filterSelectPlaceholder")}
-            />
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
-            <FilterSelect
-              label={t("filterCustomerTypes")}
-              value={customerTypes}
-              options={customerTypeOptions}
-              onChange={onCustomerTypesChange}
-              placeholder={t("filterSelectPlaceholder")}
-            />
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
-            <p className="mb-2 flex items-center justify-end gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-              {t("minSalary")}
-            </p>
-            <input
-              value={minSalary}
-              onChange={(event) => onMinSalaryChange(event.target.value)}
-              className="h-11 w-full rounded-[10px] border border-slate-300 bg-[#FCFCFD] px-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
-              placeholder={t("salaryPlaceholderExample")}
-              inputMode="numeric"
-              dir="rtl"
-            />
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
-            <p className="mb-2 flex items-center justify-end gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-              {t("maxSalary")}
-            </p>
-            <input
-              value={maxSalary}
-              onChange={(event) => onMaxSalaryChange(event.target.value)}
-              className="h-11 w-full rounded-[10px] border border-slate-300 bg-[#FCFCFD] px-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
-              placeholder={t("salaryPlaceholderExampleMax")}
-              inputMode="numeric"
-              dir="rtl"
-            />
-          </div>
-        </div>
+        ) : null}
       </div>
 
       <div

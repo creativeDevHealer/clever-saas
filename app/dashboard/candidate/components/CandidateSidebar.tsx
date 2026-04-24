@@ -97,7 +97,6 @@ export default function CandidateSidebar() {
   const [profilePhotoUrl, setProfilePhotoUrl] = useState("");
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [userId, setUserId] = useState<string | null>(null);
-  const [candidateId, setCandidateId] = useState<string | null>(null);
   const [hasUnreadMessages, setHasUnreadMessages] = useState(false);
   const channelRef = useRef<RealtimeChannel | null>(null);
   const conversationUnreadChannelRef = useRef<RealtimeChannel | null>(null);
@@ -117,7 +116,6 @@ export default function CandidateSidebar() {
       | null;
     if (candidate) {
       setProfilePhotoUrl(candidate.profilePictureUrl ?? "");
-      if (candidate.id) setCandidateId(candidate.id);
     }
   }, [session]);
 
@@ -150,11 +148,11 @@ export default function CandidateSidebar() {
 
   const fetchUnreadSummary = useCallback(async () => {
     try {
-      const res = await fetch("/api/conversations/unread-summary", { cache: "no-store" });
+      const res = await fetch("/api/support/unread", { cache: "no-store" });
       if (res.status === 401) return;
       if (!res.ok) return;
-      const data = (await res.json()) as { hasUnread?: boolean };
-      setHasUnreadMessages(Boolean(data.hasUnread));
+      const data = (await res.json()) as { unread?: number };
+      setHasUnreadMessages(Number(data.unread ?? 0) > 0);
     } catch {
       /* ignore */
     }
@@ -189,17 +187,16 @@ export default function CandidateSidebar() {
   }, [pathname, fetchUnreadSummary]);
 
   useEffect(() => {
-    if (!candidateId) return;
+    if (!userId) return;
     const supabase = getSupabaseClient();
     const channel = supabase
-      .channel(`sidebar-conv-candidate:${candidateId}`)
+      .channel(`sidebar-support-candidate:${userId}`)
       .on(
         "postgres_changes",
         {
-          event: "*",
+          event: "INSERT",
           schema: "public",
-          table: "Conversation",
-          filter: `candidateId=eq.${candidateId}`,
+          table: "SupportMessage",
         },
         () => {
           void fetchUnreadSummary();
@@ -211,7 +208,7 @@ export default function CandidateSidebar() {
       void supabase.removeChannel(channel);
       conversationUnreadChannelRef.current = null;
     };
-  }, [candidateId, fetchUnreadSummary]);
+  }, [userId, fetchUnreadSummary]);
 
   useEffect(() => {
     if (!userId) return;

@@ -95,9 +95,33 @@ export async function GET(_request: Request, { params }: Params) {
       auth.user.role === "CANDIDATE" &&
       (job.adVisibility === "Anonymous" || job.employer.companyAnonymous === true);
 
+    // Hydrate the candidate's "not relevant" flag + applied flag so the
+    // details modal can show the toggle state + Apply button correctly on
+    // open.
+    let candidateNotRelevant = false;
+    let candidateApplied = false;
+    if (auth.user.role === "CANDIDATE" && auth.user.candidate) {
+      const [marked, application] = await Promise.all([
+        (prisma as any).candidateJobNotRelevant.findUnique({
+          where: {
+            candidateId_jobId: { candidateId: auth.user.candidate.id, jobId: job.id },
+          },
+          select: { id: true },
+        }),
+        prisma.application.findFirst({
+          where: { candidateId: auth.user.candidate.id, jobId: job.id },
+          select: { id: true },
+        }),
+      ]);
+      candidateNotRelevant = Boolean(marked);
+      candidateApplied = Boolean(application);
+    }
+
     const jobResponse: any = {
       ...job,
       missingMandatoryCriteria: validateMandatoryCriteria(job).missing,
+      notRelevant: candidateNotRelevant,
+      appliedByCurrentCandidate: candidateApplied,
     };
 
     if (isAnonymous) {

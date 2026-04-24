@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { Briefcase, CircleDollarSign, MessageSquare, User } from "lucide-react";
+import { Briefcase, CircleDollarSign, User } from "lucide-react";
 
 import { type EmployerAgentType, AGENT_MSG_KEY } from "./ads-types";
 import { REQUIRED_EXPERIENCE_OPTIONS } from "@/lib/matching-criteria";
@@ -18,13 +18,11 @@ export type SearchCandidateCard = {
   agentType: EmployerAgentType;
   fitPercent: number;
   shortlisted: boolean;
-  hasConversation?: boolean;
 };
 
 type EmployerSearchResultsProps = {
   candidates: SearchCandidateCard[];
   onToggleShortlist: (id: string) => void;
-  onMessage: (id: string) => void;
   onReport: (id: string) => void;
 };
 
@@ -35,7 +33,6 @@ function optionLabel(options: Array<{ value: string; label: string }>, value: st
 export default function EmployerSearchResults({
   candidates,
   onToggleShortlist,
-  onMessage,
   onReport,
 }: EmployerSearchResultsProps) {
   const t = useTranslations("employerSearch");
@@ -113,21 +110,11 @@ export default function EmployerSearchResults({
               ) : null}
             </div>
 
-            <div className="mt-4 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => onMessage(candidate.id)}
-                disabled={Boolean(candidate.hasConversation)}
-                title={candidate.hasConversation ? t("titleAlreadyMessaged") : t("titleMessageCandidate")}
-                className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <MessageSquare className="h-3.5 w-3.5" />
-                {candidate.hasConversation ? t("messaged") : t("message")}
-              </button>
+            <div className="mt-4 flex items-center justify-end">
               <button
                 type="button"
                 onClick={() => onToggleShortlist(candidate.id)}
-                className="inline-flex flex-1 items-center justify-center rounded-lg bg-[#2146f5] px-3 py-2 text-xs font-semibold text-white"
+                className="inline-flex flex-1 items-center justify-center rounded-lg bg-[#2146f5] px-3 py-2 text-xs font-semibold text-white cursor-pointer"
               >
                 {candidate.shortlisted ? t("remove") : t("shortlist")}
               </button>

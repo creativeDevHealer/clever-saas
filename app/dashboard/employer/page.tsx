@@ -1,17 +1,19 @@
 "use client";
 
-import { ExternalLink, Loader2, Mail, Rocket, Trash2, UserPlus, UserX, X } from "lucide-react";
+import { ExternalLink, Loader2, Mail, Phone, Rocket, Trash2, UserPlus, UserX, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import { buildWhatsAppMessage, buildWhatsAppUrl } from "@/lib/whatsapp";
 
 import EmployerAdsGrid from "./components/EmployerAdsGrid";
 import EmployerAdsToolbar from "./components/EmployerAdsToolbar";
 import DashboardToolbarSlot from "../components/DashboardToolbarSlot";
 import EmployerJobPostingViewModal from "./components/EmployerJobPostingViewModal";
+import ConfirmDialog from "../components/ConfirmDialog";
 import {
   type EmployerAdsSort,
   type EmployerAgentFilter,
@@ -260,6 +262,9 @@ export default function EmployerDashboard() {
       candidateEmail?: string | null;
       candidatePhone?: string | null;
       rejected?: boolean;
+      applied?: boolean;
+      invited?: boolean;
+      notRelevant?: boolean;
     }>
   >([]);
   const [candidatesModalRefresh, setCandidatesModalRefresh] = useState(0);
@@ -267,6 +272,12 @@ export default function EmployerDashboard() {
   const [candidateProfileModalOpen, setCandidateProfileModalOpen] = useState(false);
   const [candidateProfileModalCandidateId, setCandidateProfileModalCandidateId] = useState<string | null>(null);
   const [viewPostingId, setViewPostingId] = useState<string | null>(null);
+  const [pendingContact, setPendingContact] = useState<{
+    kind: "email" | "whatsapp";
+    candidateName: string;
+    email?: string | null;
+    whatsappUrl?: string | null;
+  } | null>(null);
 
   const openCandidateProfileModal = useCallback((candidateId: string) => {
     setCandidateProfileModalCandidateId(candidateId);
@@ -284,6 +295,38 @@ export default function EmployerDashboard() {
     setCandidatesModalSource("matched");
     setCandidatesModalOpen(true);
   }, []);
+
+  /**
+   * Quick toggle the "not relevant" marker on a candidate for the currently
+   * open job. Optimistic: flips the local row immediately and reverts on
+   * error. Candidate is never notified.
+   */
+  const toggleCandidateNotRelevantInList = useCallback(
+    async (candidateId: string, nextValue: boolean) => {
+      if (!candidatesModalJobId) return;
+      setCandidatesModalList((prev) =>
+        prev.map((c) =>
+          c.candidateId === candidateId ? { ...c, notRelevant: nextValue } : c,
+        ),
+      );
+      try {
+        const res = await fetch("/api/employer/candidates/not-relevant", {
+          method: nextValue ? "POST" : "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jobId: candidatesModalJobId, candidateId }),
+        });
+        if (!res.ok) throw new Error("failed");
+      } catch {
+        // Revert optimistic change on failure.
+        setCandidatesModalList((prev) =>
+          prev.map((c) =>
+            c.candidateId === candidateId ? { ...c, notRelevant: !nextValue } : c,
+          ),
+        );
+      }
+    },
+    [candidatesModalJobId],
+  );
 
   const closeCandidatesModal = useCallback(() => {
     setCandidatesModalOpen(false);
@@ -459,6 +502,9 @@ export default function EmployerDashboard() {
           candidateEmail?: string | null;
           candidatePhone?: string | null;
           rejected?: boolean;
+          applied?: boolean;
+          invited?: boolean;
+          notRelevant?: boolean;
         }>;
       }) => {
         if (!active) return;
@@ -928,6 +974,7 @@ export default function EmployerDashboard() {
         onClose={closePosting}
         onViewCandidates={openViewCandidates}
         onViewPosting={openViewPosting}
+        onCreate={openCreateEditor}
       />
 
       {editorOpen ? (
@@ -1088,9 +1135,19 @@ export default function EmployerDashboard() {
                                 <div className="min-w-0">
                                   <div className="flex flex-wrap items-center justify-start gap-2">
                                     <p className="truncate text-sm font-semibold text-slate-900">{c.candidateName}</p>
+                                    {candidatesModalSource === "matched" && c.applied ? (
+                                      <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                                        {tCand("appliedBadge")}
+                                      </span>
+                                    ) : null}
                                     {c.rejected ? (
                                       <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-800">
                                         {tCand("rejected")}
+                                      </span>
+                                    ) : null}
+                                    {c.notRelevant ? (
+                                      <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                                        {tCand("notRelevantBadge")}
                                       </span>
                                     ) : null}
                                   </div>
@@ -1103,12 +1160,18 @@ export default function EmployerDashboard() {
                                         amount: formatCurrency(c.totalSalaryExpectation ?? null),
                                       })}
                                     </span>
+                                    {candidatesModalSource === "applied" && c.candidatePhone ? (
+                                      <a
+                                        href={`tel:${c.candidatePhone}`}
+                                        onClick={(event) => event.stopPropagation()}
+                                        className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                        dir="ltr"
+                                      >
+                                        <Phone className="h-3 w-3" aria-hidden />
+                                        {c.candidatePhone}
+                                      </a>
+                                    ) : null}
                                   </div>
-                                  {candidatesModalSource === "applied" ? (
-                                    <p className="mt-1 text-xs text-slate-600">
-                                      {tCand("candidatePhoneLabel")}: {c.candidatePhone?.trim() ? c.candidatePhone : "—"}
-                                    </p>
-                                  ) : null}
                                 </div>
 
                                 <div className="flex shrink-0 flex-col items-end gap-2">
@@ -1124,44 +1187,101 @@ export default function EmployerDashboard() {
                                     </button>
                                     {candidatesModalSource === "matched" ? (
                                       <>
+                                        {/* Invite to Apply — hidden when
+                                            the candidate already applied
+                                            (16/04 addendum). Disabled with
+                                            "Sent" state once invited. The
+                                            button opens the drill-down
+                                            profile modal where the note
+                                            form lives. */}
+                                        {!c.applied ? (
+                                          <button
+                                            type="button"
+                                            disabled={Boolean(c.invited)}
+                                            onClick={() => openCandidateProfileModal(c.candidateId)}
+                                            className={`inline-flex h-9 w-9 items-center justify-center rounded-full border shadow-sm ${c.invited
+                                              ? "border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed"
+                                              : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                                              }`}
+                                            aria-label={tCand("actionInviteToApply")}
+                                            title={c.invited ? tCand("inviteSent") : tCand("actionInviteToApply")}
+                                          >
+                                            <UserPlus className="h-4 w-4" />
+                                          </button>
+                                        ) : null}
                                         <button
                                           type="button"
-                                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm cursor-pointer"
-                                          aria-label={tCand("actionInviteToApply")}
-                                          title={tCand("actionInviteToApply")}
-                                        >
-                                          <UserPlus className="h-4 w-4" />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          aria-pressed={Boolean(c.rejected)}
-                                          className={`inline-flex h-9 w-9 items-center justify-center rounded-full border shadow-sm cursor-pointer ${c.rejected
-                                            ? "border-rose-300 bg-rose-50 text-rose-700"
+                                          aria-pressed={Boolean(c.notRelevant)}
+                                          onClick={() => void toggleCandidateNotRelevantInList(c.candidateId, !c.notRelevant)}
+                                          className={`inline-flex h-9 w-9 items-center justify-center rounded-full border shadow-sm cursor-pointer ${c.notRelevant
+                                            ? "border-amber-300 bg-amber-50 text-amber-700"
                                             : "border-slate-200 bg-white text-slate-700"
                                             }`}
                                           aria-label={tCand("actionMarkNotRelevant")}
-                                          title={tCand("actionMarkNotRelevant")}
+                                          title={c.notRelevant ? tCand("actionMarkRelevant") : tCand("actionMarkNotRelevant")}
                                         >
                                           <UserX className="h-4 w-4" />
                                         </button>
                                       </>
                                     ) : (
                                       <>
+                                        {c.candidatePhone ? (() => {
+                                          const waUrl = buildWhatsAppUrl(
+                                            c.candidatePhone,
+                                            buildWhatsAppMessage({
+                                              kind: "postApplication",
+                                              candidateFirstName: c.candidateName.split(/\s+/)[0] ?? null,
+                                              jobTitle: candidatesModalJobTitle,
+                                            }),
+                                          );
+                                          if (!waUrl) return null;
+                                          return (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                setPendingContact({
+                                                  kind: "whatsapp",
+                                                  candidateName: c.candidateName,
+                                                  whatsappUrl: waUrl,
+                                                })
+                                              }
+                                              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm hover:bg-emerald-100 cursor-pointer"
+                                              aria-label={tCand("actionWhatsApp")}
+                                              title={tCand("actionWhatsApp")}
+                                            >
+                                              <WhatsAppIcon className="h-4 w-4" />
+                                            </button>
+                                          );
+                                        })() : null}
+                                        {c.candidateEmail ? (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setPendingContact({
+                                                kind: "email",
+                                                candidateName: c.candidateName,
+                                                email: c.candidateEmail,
+                                              })
+                                            }
+                                            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50 cursor-pointer"
+                                            aria-label={tCand("actionSendEmail")}
+                                            title={tCand("actionSendEmail")}
+                                          >
+                                            <Mail className="h-4 w-4" />
+                                          </button>
+                                        ) : null}
                                         <button
                                           type="button"
-                                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm cursor-pointer"
-                                          aria-label={tCand("actionSendEmail")}
-                                          title={tCand("actionSendEmail")}
+                                          aria-pressed={Boolean(c.notRelevant)}
+                                          onClick={() => void toggleCandidateNotRelevantInList(c.candidateId, !c.notRelevant)}
+                                          className={`inline-flex h-9 w-9 items-center justify-center rounded-full border shadow-sm cursor-pointer ${c.notRelevant
+                                            ? "border-amber-300 bg-amber-50 text-amber-700"
+                                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                                            }`}
+                                          aria-label={tCand("actionMarkNotRelevant")}
+                                          title={c.notRelevant ? tCand("actionMarkRelevant") : tCand("actionMarkNotRelevant")}
                                         >
-                                          <Mail className="h-4 w-4" />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm cursor-pointer"
-                                          aria-label={tCand("actionWhatsApp")}
-                                          title={tCand("actionWhatsApp")}
-                                        >
-                                            <WhatsAppIcon className="h-4 w-4" />
+                                          <UserX className="h-4 w-4" />
                                         </button>
                                       </>
                                     )}
@@ -1227,6 +1347,46 @@ export default function EmployerDashboard() {
           onRejectionRecorded={() => setCandidatesModalRefresh((n) => n + 1)}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={pendingContact?.kind === "whatsapp"}
+        title={tCand("confirmWhatsappTitle")}
+        body={
+          pendingContact?.kind === "whatsapp"
+            ? tCand("confirmWhatsappBody", { name: pendingContact.candidateName })
+            : ""
+        }
+        confirmLabel={tCand("confirmWhatsappCta")}
+        cancelLabel={tCand("confirmCancel")}
+        tone="success"
+        onConfirm={() => {
+          const url = pendingContact?.whatsappUrl ?? null;
+          setPendingContact(null);
+          if (url) window.open(url, "_blank", "noopener,noreferrer");
+        }}
+        onCancel={() => setPendingContact(null)}
+      />
+
+      <ConfirmDialog
+        open={pendingContact?.kind === "email"}
+        title={tCand("confirmEmailTitle")}
+        body={
+          pendingContact?.kind === "email"
+            ? tCand("confirmEmailBody", {
+                name: pendingContact.candidateName,
+                email: pendingContact.email ?? "",
+              })
+            : ""
+        }
+        confirmLabel={tCand("confirmEmailCta")}
+        cancelLabel={tCand("confirmCancel")}
+        onConfirm={() => {
+          const email = pendingContact?.email ?? null;
+          setPendingContact(null);
+          if (email) window.location.href = `mailto:${email}`;
+        }}
+        onCancel={() => setPendingContact(null)}
+      />
 
       <EmployerJobPostingViewModal
         open={Boolean(currentViewingPosting)}

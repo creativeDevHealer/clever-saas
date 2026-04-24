@@ -11,6 +11,7 @@ import {
 } from "@/lib/auth";
 import { computeCustomerTypes, computeExperienceBracket } from "@/lib/experience";
 import { recalculateCandidateMatches } from "@/lib/match-service";
+import { normalizePhoneForStorage } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 import {
   averageProfessionalSalesModelScores,
@@ -193,7 +194,10 @@ export async function PATCH(request: Request) {
       } = {};
       if (firstName !== undefined) userUpdate.firstName = firstName || null;
       if (lastName !== undefined) userUpdate.lastName = lastName || null;
-      if (phone !== undefined) userUpdate.phone = phone || null;
+      // Normalize phone to E.164 on save so downstream consumers (WhatsApp
+      // deep links, SMS/WhatsApp outbound providers) always see the same
+      // shape regardless of how the user typed it.
+      if (phone !== undefined) userUpdate.phone = normalizePhoneForStorage(phone);
       if (email !== undefined && email !== null) userUpdate.email = email;
 
       updatePromises.push(

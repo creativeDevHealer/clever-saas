@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowRight, Eye, FileText, MessageSquare, Phone } from "lucide-react";
+import { ArrowRight, Eye, FileText, Phone } from "lucide-react";
 
 import { type EmployerAgentType } from "./ads-types";
 import {
@@ -70,10 +70,8 @@ type EmployerCandidatesGridProps = {
   candidates: EmployerCandidateRow[];
   loading?: boolean;
   onAdvanceStage: (id: string) => void;
-  onMessage: (id: string) => void;
   onViewDetails: (candidateId: string, jobId: string) => void;
   onViewJob: (jobId: string) => void;
-  processingMessageId?: string | null;
 };
 
 const stageClassName: Record<EmployerCandidateStage, string> = {
@@ -123,23 +121,20 @@ function getInitials(name: string): string {
 function CandidateCard({
   candidate,
   onAdvanceStage,
-  onMessage,
   onViewDetails,
   onViewJob,
-  processingMessageId,
 }: {
   candidate: EmployerCandidateRow & {
     candidateId?: string;
     profilePictureUrl?: string | null;
-    hasConversation?: boolean;
     jobId?: string;
     rejected?: boolean;
+    invited?: boolean;
+    notRelevant?: boolean;
   };
   onAdvanceStage: (id: string) => void;
-  onMessage: (id: string) => void;
   onViewDetails: (candidateId: string, jobId: string) => void;
   onViewJob: (jobId: string) => void;
-  processingMessageId?: string | null;
 }) {
   const t = useTranslations("employerCandidates");
   const tAds = useTranslations("employerAds");
@@ -155,8 +150,7 @@ function CandidateCard({
     [t],
   );
 
-  const isProcessing = processingMessageId === candidate.id;
-  const hasConversation = candidate.hasConversation ?? false;
+  const isProcessing = false;
   const stageLabel = stageLabels[candidate.stage];
   const stageClass = stageClassName[candidate.stage];
   const initials = getInitials(candidate.fullName);
@@ -173,26 +167,6 @@ function CandidateCard({
   return (
     <div className="group relative rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-shadow hover:shadow-[0_18px_40px_rgba(15,23,42,0.1)] overflow-hidden">
       <div className="absolute inset-0 bg-slate-100/20 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity duration-200 rounded-2xl z-10 flex items-center justify-center gap-3">
-        <div className="relative group/btn">
-          <button
-            type="button"
-            onClick={() => onMessage(candidate.id)}
-            disabled={isProcessing || hasConversation}
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing || hasConversation
-                ? "opacity-50 cursor-not-allowed"
-                : "hover:bg-slate-50 cursor-pointer"
-              }`}
-            aria-label={t("messageCandidate")}
-          >
-            <MessageSquare className="h-4 w-4" />
-          </button>
-          {!isProcessing && !hasConversation ? (
-            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
-              {t("messageTooltip")}
-              <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
-            </div>
-          ) : null}
-        </div>
         <div className="relative group/btn">
           <button
             type="button"
@@ -256,6 +230,21 @@ function CandidateCard({
       </div>
 
       <div className="flex items-center justify-end mb-3 gap-2">
+        {candidate.notRelevant ? (
+          <span className="rounded-full bg-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 flex-shrink-0">
+            {t("notRelevantBadge")}
+          </span>
+        ) : null}
+        {candidate.invited && !candidate.applied ? (
+          <span className="rounded-full bg-[#EEF1FF] px-3 py-1.5 text-xs font-semibold text-[#2146f5] flex-shrink-0">
+            {t("invitedBadge")}
+          </span>
+        ) : null}
+        {candidate.applied ? (
+          <span className="rounded-full bg-[#E7F8EA] px-3 py-1.5 text-xs font-semibold text-[#2F7D3B] flex-shrink-0">
+            {t("appliedBadge")}
+          </span>
+        ) : null}
         {candidate.rejected ? (
           <span className="rounded-full bg-rose-100 px-3 py-1.5 text-xs font-semibold text-rose-800 flex-shrink-0">
             {t("rejected")}
@@ -325,10 +314,8 @@ export default function EmployerCandidatesGrid({
   candidates,
   loading = false,
   onAdvanceStage,
-  onMessage,
   onViewDetails,
   onViewJob,
-  processingMessageId,
 }: EmployerCandidatesGridProps) {
   const t = useTranslations("employerCandidates");
 
@@ -363,10 +350,8 @@ export default function EmployerCandidatesGrid({
             key={candidate.id}
             candidate={candidate}
             onAdvanceStage={onAdvanceStage}
-            onMessage={onMessage}
             onViewDetails={onViewDetails}
             onViewJob={onViewJob}
-            processingMessageId={processingMessageId}
           />
         ))}
       </div>
