@@ -303,58 +303,64 @@ export default function CandidateJobsPage() {
 
   return (
     <div className="space-y-4 px-4 py-4 sm:px-6 sm:py-6 md:px-8 md:py-8" dir="rtl">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="text-right">
-            <h1 className="text-xl font-semibold text-slate-900">{t("title")}</h1>
-            <p className="text-sm text-slate-600">{t("subtitle")}</p>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="text-right">
+              <h1 className="text-lg font-semibold text-slate-900 sm:text-xl">{t("title")}</h1>
+              <p className="text-xs text-slate-600 sm:text-sm">{t("subtitle")}</p>
+            </div>
+            <div className="flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5" role="group" aria-label={t("modeToggleAria")}>
+              <button
+                type="button"
+                aria-pressed={mode === "applied"}
+                onClick={() => setMode("applied")}
+                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer ${mode === "applied" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+              >
+                {t("modeApplied")}
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === "invites"}
+                onClick={() => setMode("invites")}
+                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer ${mode === "invites" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+              >
+                {t("modeInvites")}
+                {invites.length > 0 ? (
+                  <span className="ms-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#2146f5] px-1 text-[10px] font-bold leading-none text-white">
+                    {invites.length}
+                  </span>
+                ) : null}
+              </button>
+            </div>
           </div>
-          <div className="flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5" role="group" aria-label={t("modeToggleAria")}>
-            <button
-              type="button"
-              aria-pressed={mode === "applied"}
-              onClick={() => setMode("applied")}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer ${mode === "applied" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
-            >
-              {t("modeApplied")}
-            </button>
-            <button
-              type="button"
-              aria-pressed={mode === "invites"}
-              onClick={() => setMode("invites")}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer ${mode === "invites" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
-            >
-              {t("modeInvites")}
-              {invites.length > 0 ? (
-                <span className="ms-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#2146f5] px-1 text-[10px] font-bold leading-none text-white">
-                  {invites.length}
-                </span>
-              ) : null}
-            </button>
-          </div>
-          <div className={`flex flex-wrap items-center gap-2 ${mode !== "applied" ? "hidden" : ""}`}>
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className="h-10 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-              placeholder={t("searchPlaceholder")}
-            />
-            <CandidateFilterSelect
-              value={statusFilter}
-              onChange={(value) => setStatusFilter(value as ApplicationStatus | "all")}
-              options={statusFilterOptions}
-              placeholder={t("filterAll")}
-              className="w-[180px]"
-            />
-            <label className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-600">
+          {mode === "applied" ? (
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
               <input
-                type="checkbox"
-                checked={bookmarkedOnly}
-                onChange={(event) => setBookmarkedOnly(event.target.checked)}
-                className="h-4 w-4"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 sm:w-auto sm:flex-1 sm:min-w-[220px]"
+                placeholder={t("searchPlaceholder")}
               />
-              {t("starredOnly")}
-            </label>
-          </div>
+              <div className="flex items-center gap-2">
+                <CandidateFilterSelect
+                  value={statusFilter}
+                  onChange={(value) => setStatusFilter(value as ApplicationStatus | "all")}
+                  options={statusFilterOptions}
+                  placeholder={t("filterAll")}
+                  className="flex-1 sm:w-[180px] sm:flex-none"
+                />
+                <label className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={bookmarkedOnly}
+                    onChange={(event) => setBookmarkedOnly(event.target.checked)}
+                    className="h-4 w-4"
+                  />
+                  {t("starredOnly")}
+                </label>
+              </div>
+            </div>
+          ) : null}
         </div>
 
         {error ? (

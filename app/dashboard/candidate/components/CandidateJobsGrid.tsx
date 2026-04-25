@@ -226,7 +226,7 @@ function JobCard({
           openDetails();
         }
       }}
-      className={`relative flex h-full min-w-0 cursor-pointer flex-col rounded-2xl border p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_24px_48px_rgba(15,23,42,0.12)] ${
+      className={`relative flex h-full min-w-0 cursor-pointer flex-col rounded-2xl border p-4 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_24px_48px_rgba(15,23,42,0.12)] sm:p-5 ${
         job.notRelevant
           ? "border-amber-200 bg-amber-50/40 opacity-80 hover:border-amber-300"
           : "border-slate-200 bg-white hover:border-slate-300"
@@ -416,8 +416,8 @@ export default function CandidateJobsGrid({
 
   if (loading) {
     return (
-      <section className="flex flex-col h-full rounded-xl border border-slate-200 bg-white overflow-hidden">
-        <div className="flex-shrink-0 border-b border-slate-200 px-5 py-4">
+      <section className="flex flex-col h-full overflow-hidden bg-transparent sm:rounded-xl sm:border sm:border-slate-200 sm:bg-white">
+        <div className="flex-shrink-0 px-0 py-3 sm:border-b sm:border-slate-200 sm:px-5 sm:py-4">
           {showProfileCompletionPrompt ? (
             <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-md font-medium text-amber-800">
               {t("profilePrompt")}
@@ -428,7 +428,7 @@ export default function CandidateJobsGrid({
             <p className="text-xs text-slate-500">{subtitle}</p>
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <div className="flex-1 overflow-y-auto p-0 sm:p-6">
           <div className="grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" dir="rtl">
             {Array.from({ length: 8 }).map((_, index) => (
               <JobCardSkeleton key={index} />
@@ -441,8 +441,8 @@ export default function CandidateJobsGrid({
 
   if (jobs.length === 0) {
     return (
-      <section className="flex flex-col h-full rounded-xl border border-slate-200 bg-white overflow-hidden">
-        <div className="flex-shrink-0 border-b border-slate-200 px-5 py-4">
+      <section className="flex flex-col h-full overflow-hidden bg-transparent sm:rounded-xl sm:border sm:border-slate-200 sm:bg-white">
+        <div className="flex-shrink-0 px-0 py-3 sm:border-b sm:border-slate-200 sm:px-5 sm:py-4">
           {showProfileCompletionPrompt ? (
             <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-md font-medium text-amber-800">
               {t("profilePrompt")}
@@ -453,7 +453,7 @@ export default function CandidateJobsGrid({
             <p className="text-xs text-slate-500">{subtitle}</p>
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto p-12 text-center">
+        <div className="flex-1 overflow-y-auto p-6 text-center sm:p-12">
           <p className="text-lg font-semibold text-slate-900">{emptyTitle}</p>
           <p className="mt-2 text-sm text-slate-600">{emptySubtitle}</p>
         </div>
@@ -462,8 +462,8 @@ export default function CandidateJobsGrid({
   }
 
   return (
-    <section className="flex flex-col h-full rounded-xl border border-slate-200 bg-white overflow-hidden">
-      <div className="flex-shrink-0 border-b border-slate-200 px-5 py-4">
+    <section className="flex flex-col h-full overflow-hidden bg-transparent sm:rounded-xl sm:border sm:border-slate-200 sm:bg-white">
+      <div className="flex-shrink-0 px-0 py-3 sm:border-b sm:border-slate-200 sm:px-5 sm:py-4">
         {showProfileCompletionPrompt ? (
           <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-md font-medium text-amber-800">
             {t("profilePrompt")}
@@ -474,8 +474,8 @@ export default function CandidateJobsGrid({
           <p className="text-xs text-slate-500">{subtitle}</p>
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto p-6">
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" dir="rtl">
+      <div className="flex-1 overflow-y-auto p-0 sm:p-6">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" dir="rtl">
           {jobs.map((job) => (
             <JobCard
               key={job.id}

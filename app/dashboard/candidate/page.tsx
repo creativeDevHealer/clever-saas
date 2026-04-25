@@ -833,7 +833,7 @@ export default function CandidateDashboardPage() {
 
   return (
     <>
-      <div className="flex flex-col gap-6 h-full px-4 py-4 text-slate-900 sm:px-6 sm:py-6 md:px-8 md:py-8">
+      <div className="flex flex-col gap-4 h-full px-3 py-3 text-slate-900 sm:gap-6 sm:px-6 sm:py-6 md:px-8 md:py-8">
         <div className="flex-shrink-0 space-y-6">
           <section className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-right">
@@ -871,7 +871,32 @@ export default function CandidateDashboardPage() {
             </div>
           </section>
 
-          <section className="grid gap-4 md:grid-cols-4">
+          {/* Mobile: compact horizontal scroll strip of stat chips. */}
+          <section className="-mx-3 flex items-center gap-2 overflow-x-auto px-3 pb-1 sm:hidden [&::-webkit-scrollbar]:hidden">
+            <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5">
+              <span className="text-[11px] text-slate-500">{t("statsMatched")}</span>
+              <span className="text-sm font-semibold text-slate-900">{jobs.length}</span>
+            </div>
+            <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5">
+              <span className="text-[11px] text-slate-500">{t("statsHigh")}</span>
+              <span className="text-sm font-semibold text-slate-900">
+                {jobs.filter((job) => job.match >= 70).length}
+              </span>
+            </div>
+            <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5">
+              <span className="text-[11px] text-slate-500">{t("statsApplied")}</span>
+              <span className="text-sm font-semibold text-slate-900">{appliedCount}</span>
+            </div>
+            <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5">
+              <span className="text-[11px] text-slate-500">{t("statsAssessment")}</span>
+              <span className="text-xs font-semibold text-[#1c3ed6]">
+                {assessmentCompleted ? t("assessmentCompleted") : t("assessmentNotDone")}
+              </span>
+            </div>
+          </section>
+
+          {/* Desktop: full stat cards. */}
+          <section className="hidden grid-cols-2 gap-4 sm:grid md:grid-cols-4">
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
                 {t("statsMatched")}
@@ -927,9 +952,9 @@ export default function CandidateDashboardPage() {
               setMaxSalaryFilter("");
             };
             return (
-              <section className="rounded-xl border border-slate-200 bg-white p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative flex-1 min-w-[220px]">
+              <section className="rounded-xl border border-slate-200 bg-white p-2 sm:p-3">
+                <div className="flex items-center gap-2 sm:flex-wrap">
+                  <div className="relative flex-1 sm:min-w-[220px]">
                     <Search className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 end-3" aria-hidden />
                     <input
                       type="search"
@@ -939,7 +964,7 @@ export default function CandidateDashboardPage() {
                       className="h-9 w-full rounded-lg border border-slate-200 bg-white ps-3 pe-9 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                     />
                   </div>
-                  <div className="w-[180px]">
+                  <div className="hidden w-[180px] sm:block">
                     <CandidateFilterSelect
                       size="compact"
                       value={sortValue}
@@ -948,7 +973,7 @@ export default function CandidateDashboardPage() {
                       onChange={(value) => setSortValue(value as typeof sortValue)}
                     />
                   </div>
-                  <label className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600">
+                  <label className="hidden h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 sm:inline-flex">
                     <input
                       type="checkbox"
                       checked={favoritesOnly}
@@ -962,13 +987,14 @@ export default function CandidateDashboardPage() {
                     onClick={() => setAdvancedFiltersOpen((open) => !open)}
                     aria-expanded={advancedFiltersOpen}
                     aria-controls="candidate-jobs-advanced-filters"
-                    className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors ${activeAdvancedCount > 0 || advancedFiltersOpen
+                    className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors ${activeAdvancedCount > 0 || advancedFiltersOpen
                       ? "border-[#2146f5]/40 bg-[#2146f5]/5 text-[#2146f5]"
                       : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
                       }`}
                   >
                     <SlidersHorizontal className="h-4 w-4" aria-hidden />
-                    {t("advancedFilters")}
+                    <span className="hidden sm:inline">{t("advancedFilters")}</span>
+                    <span className="sm:hidden">{tc("filters")}</span>
                     {activeAdvancedCount > 0 ? (
                       <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2146f5] px-1.5 text-[10px] font-bold leading-none text-white">
                         {activeAdvancedCount}
@@ -976,6 +1002,27 @@ export default function CandidateDashboardPage() {
                     ) : null}
                   </button>
                 </div>
+                {/* Mobile: sort + starred-only revealed when advanced is open. */}
+                {advancedFiltersOpen ? (
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:hidden">
+                    <CandidateFilterSelect
+                      size="compact"
+                      value={sortValue}
+                      options={sortOptions}
+                      placeholder={t("sortPlaceholder")}
+                      onChange={(value) => setSortValue(value as typeof sortValue)}
+                    />
+                    <label className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600">
+                      <input
+                        type="checkbox"
+                        checked={favoritesOnly}
+                        onChange={(event) => setFavoritesOnly(event.target.checked)}
+                        className="h-3.5 w-3.5 shrink-0"
+                      />
+                      {t("starredOnly")}
+                    </label>
+                  </div>
+                ) : null}
 
                 {advancedFiltersOpen ? (
                   <div
