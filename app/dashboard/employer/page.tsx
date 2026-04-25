@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Loader2, Mail, Phone, Rocket, Trash2, UserPlus, UserX, X } from "lucide-react";
+import { CreditCard, ExternalLink, Loader2, Mail, Phone, Rocket, Trash2, UserPlus, UserX, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -235,6 +235,10 @@ export default function EmployerDashboard() {
     durationWeeks: 2 | 4;
   } | null>(null);
   const [subscription, setSubscription] = useState<EmployerSubscription>(fallbackSubscription);
+  const [postBuckets, setPostBuckets] = useState({
+    twoWeek: 0,
+    fourWeek: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [employerId, setEmployerId] = useState<string | null>(null);
@@ -247,8 +251,11 @@ export default function EmployerDashboard() {
   // const [purchaseOpen, setPurchaseOpen] = useState(false); // Commented out - purchase feature skipped
   // const [packagePostings, setPackagePostings] = useState(3); // Commented out - purchase feature skipped
   // const [packageDuration, setPackageDuration] = useState<2 | 4>(2); // Commented out - purchase feature skipped
-  const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
-  const [postingToPublish, setPostingToPublish] = useState<string | null>(null);
+  const [publishChoice, setPublishChoice] = useState<{
+    jobId: string;
+    durationWeeks: 2 | 4;
+    availableCount: number;
+  } | null>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [postingToDelete, setPostingToDelete] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -430,6 +437,10 @@ export default function EmployerDashboard() {
           tokensRemaining?: number;
           durationWeeks?: number;
           expiresAt?: string | null;
+          postsTwoWeekOneTime?: number;
+          postsTwoWeekMonthly?: number;
+          postsFourWeekOneTime?: number;
+          postsFourWeekMonthly?: number;
         } | null;
       };
 
@@ -461,6 +472,14 @@ export default function EmployerDashboard() {
         tokens: packageSize,
         durationWeeks: durationWeeks === 4 ? 4 : 2,
         expiresAt: subscriptionData?.expiresAt ?? null,
+      });
+      setPostBuckets({
+        twoWeek:
+          (subscriptionData?.postsTwoWeekOneTime ?? 0) +
+          (subscriptionData?.postsTwoWeekMonthly ?? 0),
+        fourWeek:
+          (subscriptionData?.postsFourWeekOneTime ?? 0) +
+          (subscriptionData?.postsFourWeekMonthly ?? 0),
       });
     } catch {
       toast.error("Unexpected network error while loading dashboard data.");
@@ -875,50 +894,21 @@ export default function EmployerDashboard() {
     });
   };
 
-  const handlePublish = async (postingId: string) => {
-    if (submitting) {
-      return;
-    }
-
-    void runAction(async () => {
+  const openPublishChoice = useCallback(
+    (postingId: string) => {
       const posting = postings.find((p) => p.id === postingId);
-      const durationWeeks = posting?.adDuration === 4 ? 4 : 2;
-      const response = await fetch(`/api/jobs/${postingId}/publish`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ durationWeeks }),
-      });
+      const durationWeeks: 2 | 4 = posting?.adDuration === 4 ? 4 : 2;
+      const availableCount =
+        durationWeeks === 4 ? postBuckets.fourWeek : postBuckets.twoWeek;
+      setPublishChoice({ jobId: postingId, durationWeeks, availableCount });
+    },
+    [postings, postBuckets],
+  );
 
-      const payload = (await response.json()) as {
-        error?: string;
-        reason?: string;
-        durationWeeks?: 2 | 4;
-        jobId?: string;
-      };
-
-      if (response.status === 401) {
-        window.location.href = "/";
-        return;
-      }
-
-      if (response.status === 402 && payload.reason === "insufficient_credits") {
-        rememberAutoPublishIntent(postingId, durationWeeks);
-        setNeedCreditsDialog({ jobId: postingId, durationWeeks });
-        await fetchData();
-        return;
-      }
-
-      if (!response.ok) {
-        toast.error(payload.error ?? "Failed to publish posting.");
-        return;
-      }
-
-      setEditorOpen(false);
-      setEditingPostingId(null);
-      toast.success("Job posting published successfully.");
-      await fetchData();
-      window.dispatchEvent(new Event("clever-billing-updated"));
-    });
+  const handlePublish = async (postingId: string) => {
+    setEditorOpen(false);
+    setEditingPostingId(null);
+    openPublishChoice(postingId);
   };
 
   const deletePosting = (id: string) => {
@@ -955,22 +945,18 @@ export default function EmployerDashboard() {
   };
 
   const publishPosting = (id: string) => {
-    setPostingToPublish(id);
-    setPublishConfirmOpen(true);
+    openPublishChoice(id);
   };
 
-  const confirmPublishPosting = () => {
-    if (!postingToPublish) {
-      return;
-    }
+  const confirmPublishWithExisting = () => {
+    const choice = publishChoice;
+    if (!choice) return;
 
     void runAction(async () => {
-      const posting = postings.find((p) => p.id === postingToPublish);
-      const durationWeeks = posting?.adDuration === 4 ? 4 : 2;
-      const response = await fetch(`/api/jobs/${postingToPublish}/publish`, {
+      const response = await fetch(`/api/jobs/${choice.jobId}/publish`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ durationWeeks }),
+        body: JSON.stringify({ durationWeeks: choice.durationWeeks }),
       });
 
       const payload = (await response.json()) as {
@@ -986,10 +972,9 @@ export default function EmployerDashboard() {
       }
 
       if (response.status === 402 && payload.reason === "insufficient_credits") {
-        rememberAutoPublishIntent(postingToPublish, durationWeeks);
-        setPublishConfirmOpen(false);
-        setPostingToPublish(null);
-        setNeedCreditsDialog({ jobId: postingToPublish, durationWeeks });
+        rememberAutoPublishIntent(choice.jobId, choice.durationWeeks);
+        setPublishChoice(null);
+        setNeedCreditsDialog({ jobId: choice.jobId, durationWeeks: choice.durationWeeks });
         await fetchData();
         return;
       }
@@ -999,12 +984,19 @@ export default function EmployerDashboard() {
         return;
       }
 
-      setPublishConfirmOpen(false);
-      setPostingToPublish(null);
+      setPublishChoice(null);
       toast.success("Job posting published.");
       await fetchData();
       window.dispatchEvent(new Event("clever-billing-updated"));
     });
+  };
+
+  const switchToBuyFlow = () => {
+    const choice = publishChoice;
+    if (!choice) return;
+    rememberAutoPublishIntent(choice.jobId, choice.durationWeeks);
+    setPublishChoice(null);
+    setNeedCreditsDialog({ jobId: choice.jobId, durationWeeks: choice.durationWeeks });
   };
 
   const renewPosting = (id: string) => {
@@ -1573,41 +1565,62 @@ export default function EmployerDashboard() {
       ) : null}
       */}
 
-      {publishConfirmOpen ? (
+      {publishChoice ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b102c]/55 p-4">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]" dir="rtl">
             <div className="flex flex-col items-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-purple-400 to-blue-500">
                 <Rocket className="h-8 w-8 text-white" />
               </div>
-              <h2 className="mt-4 text-center text-lg font-semibold">{tAds("publishConfirmTitle")}</h2>
+              <h2 className="mt-4 text-center text-lg font-semibold">{tAds("publishChoiceTitle")}</h2>
               <p className="mt-2 text-center text-sm text-slate-600">
-                {tAds("publishConfirmBody")}
+                {publishChoice.availableCount > 0
+                  ? tAds("publishChoiceBodyAvailable", {
+                      count: publishChoice.availableCount,
+                      weeks: publishChoice.durationWeeks,
+                    })
+                  : tAds("publishChoiceBodyEmpty", { weeks: publishChoice.durationWeeks })}
               </p>
             </div>
 
-            <div className="mt-6 flex items-center justify-center gap-3">
+            <div className="mt-6 flex flex-col gap-2">
+              {publishChoice.availableCount > 0 ? (
+                <button
+                  type="button"
+                  onClick={confirmPublishWithExisting}
+                  disabled={submitting}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  {submitting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <>
+                      <Rocket className="h-4 w-4" aria-hidden />
+                      {tAds("publishChoiceUseExisting")}
+                    </>
+                  )}
+                </button>
+              ) : null}
               <button
                 type="button"
-                onClick={() => {
-                  setPublishConfirmOpen(false);
-                  setPostingToPublish(null);
-                }}
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-600 cursor-pointer"
+                onClick={switchToBuyFlow}
+                disabled={submitting}
+                className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 ${
+                  publishChoice.availableCount > 0
+                    ? "border border-[#2146f5]/30 bg-white text-[#2146f5] hover:bg-[#2146f5]/5"
+                    : "bg-[#2146f5] text-white"
+                }`}
               >
-                {tAds("publishConfirmCancel")}
+                <CreditCard className="h-4 w-4" aria-hidden />
+                {tAds("publishChoiceBuyNew")}
               </button>
               <button
                 type="button"
-                onClick={confirmPublishPosting}
+                onClick={() => setPublishChoice(null)}
                 disabled={submitting}
-                className="inline-flex min-w-[90px] min-h-[40px] items-center justify-center rounded-xl bg-[#2146f5] px-4 py-2 text-sm font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+                className="mt-1 inline-flex min-h-[40px] items-center justify-center rounded-xl px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-700 cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
               >
-                {submitting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  tAds("publishConfirmCta")
-                )}
+                {tAds("publishConfirmCancel")}
               </button>
             </div>
           </div>

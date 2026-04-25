@@ -184,13 +184,6 @@ export default function EmployerBillingPage() {
 
   const sub = state?.subscription ?? null;
   const subscriptionActive = Boolean(sub?.active && sub?.expiresAt && new Date(sub.expiresAt) > new Date());
-  const tokensRemaining = sub?.tokensRemaining ?? 0;
-  const postBuckets = {
-    postsTwoWeekOneTime: sub?.postsTwoWeekOneTime ?? 0,
-    postsTwoWeekMonthly: sub?.postsTwoWeekMonthly ?? 0,
-    postsFourWeekOneTime: sub?.postsFourWeekOneTime ?? 0,
-    postsFourWeekMonthly: sub?.postsFourWeekMonthly ?? 0,
-  };
   const subExpiresAt = sub?.expiresAt ? new Date(sub.expiresAt) : null;
 
   const dateFormatter = useMemo(
@@ -228,37 +221,9 @@ export default function EmployerBillingPage() {
         <>
           {/* Credits */}
           <section id="credits" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900">{t("creditsTitle")}</h2>
-                <p className="mt-1 text-sm text-slate-600">{t("creditsSubtitle")}</p>
-              </div>
-              <div className="rounded-xl bg-[#EEF1FF] p-4">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  {t("creditsRemainingLabel")}
-                </p>
-                <table className="text-xs text-slate-700">
-                  <thead>
-                    <tr className="text-slate-500">
-                      <th className="px-2 py-1 text-right font-medium"></th>
-                      <th className="px-3 py-1 text-center font-medium">{t("postsColOneTime")}</th>
-                      <th className="px-3 py-1 text-center font-medium">{t("postsColMonthly")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="border-t border-[#2146f5]/15">
-                      <td className="px-2 py-1 text-right font-medium text-slate-500">{t("postsRowTwoWeeks")}</td>
-                      <td className="px-3 py-1 text-center text-base font-bold text-[#2146f5]">{postBuckets.postsTwoWeekOneTime}</td>
-                      <td className="px-3 py-1 text-center text-base font-bold text-[#2146f5]">{postBuckets.postsTwoWeekMonthly}</td>
-                    </tr>
-                    <tr className="border-t border-[#2146f5]/15">
-                      <td className="px-2 py-1 text-right font-medium text-slate-500">{t("postsRowFourWeeks")}</td>
-                      <td className="px-3 py-1 text-center text-base font-bold text-[#2146f5]">{postBuckets.postsFourWeekOneTime}</td>
-                      <td className="px-3 py-1 text-center text-base font-bold text-[#2146f5]">{postBuckets.postsFourWeekMonthly}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">{t("creditsTitle")}</h2>
+              <p className="mt-1 text-sm text-slate-600">{t("creditsSubtitle")}</p>
             </div>
 
             <div className="mt-5 flex flex-wrap items-center gap-5">
@@ -387,7 +352,7 @@ export default function EmployerBillingPage() {
 
           {/* Subscription */}
           <section id="subscription" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm">
-            <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900">{t("subscriptionTitle")}</h2>
                 <p className="mt-1 text-sm text-slate-600">{t("subscriptionSubtitle")}</p>

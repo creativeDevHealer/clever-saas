@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { Menu } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -18,7 +17,7 @@ export default function MobileTopBar() {
 
   return (
     <div
-      className="flex items-center justify-between border-b border-slate-200 bg-white px-3 py-2.5 md:hidden"
+      className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-3 md:hidden"
       dir="rtl"
     >
       <button
@@ -29,13 +28,13 @@ export default function MobileTopBar() {
       >
         <Menu className="h-5 w-5" aria-hidden />
       </button>
-      <Image
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
         src="/images/logo-black.svg"
         alt="clever."
-        width={96}
-        height={28}
+        width={102}
+        height={24}
         className="h-6 w-auto"
-        priority
       />
       {/* Spacer to balance the hamburger so the logo is centered visually. */}
       <span className="h-10 w-10" aria-hidden />

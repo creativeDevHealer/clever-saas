@@ -10,7 +10,7 @@ export function OnboardingLanguageToggle() {
 
   return (
     <div
-      className="pointer-events-auto fixed bottom-6 left-6 z-[100] flex items-center justify-center gap-1 rounded-xl border border-slate-200/90 bg-white/95 px-2 py-2 shadow-[0_12px_40px_rgba(15,23,42,0.12)] backdrop-blur-sm"
+      className="pointer-events-auto fixed top-4 left-4 z-[100] flex items-center justify-center gap-1 rounded-xl border border-slate-200/90 bg-white/95 px-2 py-2 shadow-[0_12px_40px_rgba(15,23,42,0.12)] backdrop-blur-sm sm:top-auto sm:bottom-6 sm:left-6"
       role="group"
       aria-label={t("switchAria")}
     >

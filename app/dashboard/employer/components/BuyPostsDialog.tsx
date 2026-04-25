@@ -195,27 +195,13 @@ export default function BuyPostsDialog({ open, durationWeeks, onClose }: Props) 
               ? CREDIT_PACKAGES.filter((pkg) => pkg.weeks === durationWeeks)
               : AD_SUBSCRIPTION_PACKAGES.filter((pkg) => pkg.weeks === durationWeeks);
             const popularAds = isOneTime ? POPULAR_ONE_TIME_ADS : POPULAR_MONTHLY_ADS;
-            const popular = allPackages.find((pkg) => pkg.ads === popularAds) ?? null;
-            const sidePackages = allPackages.filter((pkg) => pkg.ads !== popularAds);
-            // Four corner positions on a 3×2 grid; the popular card lives in
-            // the centre column and spans both rows for visual emphasis.
-            const cornerPositions = [
-              "sm:col-start-1 sm:row-start-1",
-              "sm:col-start-3 sm:row-start-1",
-              "sm:col-start-1 sm:row-start-2",
-              "sm:col-start-3 sm:row-start-2",
-            ];
-            const popularPosition = "sm:col-start-2 sm:row-start-1 sm:row-span-2 sm:self-center sm:order-none order-first";
 
-            const renderCard = (
-              pkg: (typeof allPackages)[number],
-              isPopular: boolean,
-              positionClass: string,
-            ) => {
+            const renderCard = (pkg: (typeof allPackages)[number], isPopular: boolean) => {
               const priceLabel = currencyFormatter.format(pkg.priceIls);
               const perAdLabel = t("perAdPrice", {
                 price: currencyFormatter.format(Math.round(pkg.priceIls / pkg.ads)),
               });
+              const cardClass = "w-[220px] flex-shrink-0";
               if (isOneTime) {
                 return (
                   <CreditPackageCard
@@ -246,7 +232,7 @@ export default function BuyPostsDialog({ open, durationWeeks, onClose }: Props) 
                       t("creditsPackageSummary", { ads: n, weeks: w })
                     }
                     savingsLabel={(percent: number) => t("savingsBadge", { percent })}
-                    className={positionClass}
+                    className={cardClass}
                   />
                 );
               }
@@ -280,17 +266,16 @@ export default function BuyPostsDialog({ open, durationWeeks, onClose }: Props) 
                   }
                   pricePerMonthLabel={t("perMonth")}
                   savingsLabel={(percent: number) => t("savingsBadge", { percent })}
-                  className={positionClass}
+                  className={cardClass}
                 />
               );
             };
 
             return (
-              <div className="mt-7 grid gap-4 sm:grid-cols-3 sm:auto-rows-fr">
-                {sidePackages.map((pkg, index) =>
-                  renderCard(pkg, false, cornerPositions[index] ?? ""),
-                )}
-                {popular ? renderCard(popular, true, popularPosition) : null}
+              <div className="mt-7 overflow-x-auto pb-2">
+                <div className="flex items-stretch gap-4 min-w-max pt-3">
+                  {allPackages.map((pkg) => renderCard(pkg, pkg.ads === popularAds))}
+                </div>
               </div>
             );
           })()}
