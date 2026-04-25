@@ -1,4 +1,4 @@
-import { UserRole } from "@prisma/client";
+import { JobStatus, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
@@ -161,7 +161,10 @@ export async function GET(request: Request) {
           },
         }),
         prisma.jobPosting.count({
-          where: { employerId: auth.user.employer.id },
+          where: {
+            employerId: auth.user.employer.id,
+            status: { in: [JobStatus.LIVE, JobStatus.CLOSED, JobStatus.EXPIRED] },
+          },
         }),
       ]);
 

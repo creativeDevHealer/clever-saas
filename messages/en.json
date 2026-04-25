@@ -70,6 +70,8 @@
   },
   "candidateSidebar": {
     "portalTitle": "Candidate Portal",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
     "nav": {
       "search": "Job Search",
       "jobs": "My Applications",
@@ -93,6 +95,8 @@
   },
   "employerSidebar": {
     "portalTitle": "Employer Portal",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
     "nav": {
       "ads": "My Job Postings",
       "candidates": "My Candidates",
@@ -111,6 +115,7 @@
     "postsColMonthly": "Monthly",
     "postsRowTwoWeeks": "2 weeks",
     "postsRowFourWeeks": "4 weeks",
+    "buyPostsCta": "Buy posts",
     "profileEdit": "Edit profile",
     "signOut": "Sign out",
     "notifications": "Notifications",
@@ -139,7 +144,10 @@
     "promptReportWhy": "Why are you reporting this job?",
     "promptReportDetails": "Additional details (optional)",
     "loadMore": "Load more",
-    "loadingMore": "Loading..."
+    "loadingMore": "Loading...",
+    "requiredFieldsHint": "Fields marked with * are required",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
   },
   "matchingCriteria": {
     "employmentType": {
@@ -408,7 +416,18 @@
     "needCreditsTitle": "You need more posts",
     "needCreditsBody": "You're out of {weeks}-week posts. The job was saved as a draft. Purchase posts or activate a monthly subscription and we'll publish it automatically.",
     "needCreditsCta": "Go to Billing",
-    "needCreditsLater": "Later"
+    "needCreditsLater": "Later",
+    "buyPostsDialogTitle": "Buy posts to publish",
+    "buyPostsDialogSubtitle": "Your job is saved as a draft. Pick a plan below — we'll publish it automatically once payment is confirmed.",
+    "publishConfirmTitle": "Are you sure you want to publish this job posting?",
+    "publishConfirmBody": "Once published, it will be visible to candidates and go live automatically.",
+    "publishConfirmCta": "Yes, publish",
+    "publishConfirmCancel": "Cancel",
+    "deleteConfirmTitle": "Are you sure you want to delete this job posting?",
+    "deleteConfirmBody": "This action cannot be undone.",
+    "deleteConfirmCta": "Delete",
+    "deleteConfirmCancel": "Cancel",
+    "viewCandidatesDisabledHint": "Available after publishing"
   },
   "employerCandidates": {
     "myCandidates": "My candidates ({count})",
@@ -470,6 +489,8 @@
     "ariaViewProfile": "View candidate profile",
     "actionViewCandidateProfile": "View profile",
     "actionInviteToApply": "Invite to apply",
+    "toastInviteSent": "Invitation sent.",
+    "toastInviteFailed": "Could not send invitation.",
     "actionMarkNotRelevant": "Mark as not relevant",
     "actionSendEmail": "Send email",
     "actionWhatsApp": "WhatsApp",
@@ -570,7 +591,25 @@
     "reportPromptDetailsOptional": "Additional details (optional)",
     "reportErrorSubmit": "Failed to submit report.",
     "reportThankYouAlert": "Report submitted. Thank you.",
-    "reportErrorNetwork": "Unexpected network error while submitting report."
+    "reportErrorNetwork": "Unexpected network error while submitting report.",
+    "reportDialogTitle": "Report candidate",
+    "reportDialogReasonLabel": "Reason",
+    "reportDialogReasonPlaceholder": "Briefly describe the issue",
+    "reportDialogDetailsLabel": "Additional details",
+    "reportDialogDetailsPlaceholder": "Anything else we should know? (optional)",
+    "reportDialogSubmit": "Submit report",
+    "reportDialogCancel": "Cancel",
+    "paywallTitle": "Unlock the candidate database",
+    "paywallSubtitle": "Activate a Candidate Database subscription to find and contact sales talent that hasn't applied to your jobs yet.",
+    "paywallFeatureSearch": "Search the full opted-in candidate database with rich filters (agent type, region, languages, experience, salary).",
+    "paywallFeatureContacts": "See full contact details — name, email, and phone — for every candidate.",
+    "paywallFeatureChannels": "Reach out directly via email or WhatsApp without waiting for them to apply.",
+    "paywallFeatureProfile": "Open the full profile — work history, assessment scores, intro video, files.",
+    "paywallFeatureShortlist": "Shortlist promising candidates and revisit them anytime from your saved list.",
+    "paywallFeatureInvite": "Invite candidates to apply to a specific job posting with a personal note.",
+    "paywallCta": "Buy a plan",
+    "paywallDialogTitle": "Candidate database subscription",
+    "paywallDialogSubtitle": "Activate a plan to search the candidate database and view full contact details."
   },
   "employerCandidateProfileModal": {
     "modalTitle": "Candidate profile",
@@ -728,9 +767,15 @@
     "purchaseTypeGroupAria": "Purchase type",
     "purchaseTypeOneTime": "One-time purchase",
     "purchaseTypeMonthly": "Monthly subscription",
+    "purchaseTypeOneTimeTooltip": "Pay once. Posts never expire — use them whenever you publish a new job.",
+    "purchaseTypeMonthlyTooltip": "Recharges every month. Unused posts reset at the start of the next billing cycle.",
+    "purchaseTypeTooltip": "One-time: pay once and the posts never expire. Monthly subscription: recharges every month and unused posts reset at the start of the next cycle.",
     "durationGroupAria": "Ad duration",
     "duration4Weeks": "4 weeks",
     "duration2Weeks": "2 weeks",
+    "duration4WeeksTooltip": "Each published job stays live for 4 weeks.",
+    "duration2WeeksTooltip": "Each published job stays live for 2 weeks.",
+    "durationTooltip": "Choose how long each published job stays live: 2 weeks or 4 weeks.",
     "adSubscriptionPackageSummary": "{ads, plural, one {# ad} other {# ads}} / month",
     "perAdPrice": "{price} per post",
     "popularBadge": "Most popular",
@@ -742,6 +787,7 @@
   "employerJobView": {
     "loadError": "Could not load job posting.",
     "close": "Close",
+    "edit": "Edit",
     "sectionOverview": "Overview",
     "sectionRole": "Role & requirements",
     "sectionMarket": "Target market & region",

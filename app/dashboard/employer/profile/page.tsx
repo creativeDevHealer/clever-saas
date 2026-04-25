@@ -19,6 +19,8 @@ import { toast } from "sonner";
 import { ImageCropDialog } from "@/app/components/ImageCropDialog";
 import { ProfileSelect } from "@/app/components/ProfileSelect";
 import { EmployerProfileSkeleton } from "@/app/components/ProfilePageSkeleton";
+import RequiredAsterisk from "@/app/components/RequiredAsterisk";
+import RequiredFieldsHint from "@/app/components/RequiredFieldsHint";
 import ProfileScoreRing from "../../components/ProfileScoreRing";
 
 const INDUSTRY_META = [
@@ -572,8 +574,13 @@ export default function EmployerProfilePage() {
         ) : null}
 
         <section id="profile-company" className="scroll-mt-6 rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="text-base font-semibold text-slate-900">{t("companySectionTitle")}</h2>
-          <p className="mt-1 text-sm text-slate-600">{t("companySectionHint")}</p>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">{t("companySectionTitle")}</h2>
+              <p className="mt-1 text-sm text-slate-600">{t("companySectionHint")}</p>
+            </div>
+            <RequiredFieldsHint />
+          </div>
 
           <div className="mt-4 flex flex-col items-center">
             <div className="relative group h-24 w-24">
@@ -630,7 +637,7 @@ export default function EmployerProfilePage() {
 
           <div className="mt-6 grid gap-4 md:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">
-              {t("labelCompanyName")} <span className="text-rose-500" aria-hidden>*</span>
+              {t("labelCompanyName")} <RequiredAsterisk />
               <input
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}

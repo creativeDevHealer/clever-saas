@@ -3,7 +3,7 @@
 import { ExternalLink, Loader2, Mail, Phone, Rocket, Trash2, UserPlus, UserX, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -15,6 +15,7 @@ import EmployerAdsGrid from "./components/EmployerAdsGrid";
 import EmployerAdsToolbar from "./components/EmployerAdsToolbar";
 import DashboardToolbarSlot from "../components/DashboardToolbarSlot";
 import EmployerJobPostingViewModal from "./components/EmployerJobPostingViewModal";
+import BuyPostsDialog from "./components/BuyPostsDialog";
 import ConfirmDialog from "../components/ConfirmDialog";
 import {
   type EmployerAdsSort,
@@ -228,7 +229,6 @@ function mapPostingFromApi(job: JobApiItem): EmployerPosting {
 export default function EmployerDashboard() {
   const tCand = useTranslations("employerCandidates");
   const tAds = useTranslations("employerAds");
-  const router = useRouter();
   const [postings, setPostings] = useState<EmployerPosting[]>([]);
   const [needCreditsDialog, setNeedCreditsDialog] = useState<{
     jobId: string;
@@ -256,6 +256,10 @@ export default function EmployerDashboard() {
   const [editingPostingId, setEditingPostingId] = useState<string | null>(null);
   const [editorError, setEditorError] = useState("");
   const [candidatesModalOpen, setCandidatesModalOpen] = useState(false);
+  // Drives the slide animation independently of `candidatesModalOpen`
+  // so the drawer can fade/slide out before unmounting.
+  const [candidatesDrawerMounted, setCandidatesDrawerMounted] = useState(false);
+  const [candidatesDrawerVisible, setCandidatesDrawerVisible] = useState(false);
   const [candidatesModalJobId, setCandidatesModalJobId] = useState<string | null>(null);
   const [candidatesModalJobTitle, setCandidatesModalJobTitle] = useState("");
   const [candidatesModalSource, setCandidatesModalSource] = useState<"matched" | "applied">("matched");
@@ -277,6 +281,7 @@ export default function EmployerDashboard() {
   >([]);
   const [candidatesModalRefresh, setCandidatesModalRefresh] = useState(0);
   const [candidatesModalLoading, setCandidatesModalLoading] = useState(false);
+  const [candidatesModalSubscriptionRequired, setCandidatesModalSubscriptionRequired] = useState(false);
   const [candidateProfileModalOpen, setCandidateProfileModalOpen] = useState(false);
   const [candidateProfileModalCandidateId, setCandidateProfileModalCandidateId] = useState<string | null>(null);
   const [viewPostingId, setViewPostingId] = useState<string | null>(null);
@@ -334,6 +339,35 @@ export default function EmployerDashboard() {
       }
     },
     [candidatesModalJobId],
+  );
+
+  const [invitingCandidateId, setInvitingCandidateId] = useState<string | null>(null);
+  const inviteCandidateInList = useCallback(
+    async (candidateId: string) => {
+      if (!candidatesModalJobId || invitingCandidateId) return;
+      setInvitingCandidateId(candidateId);
+      try {
+        const res = await fetch("/api/employer/invites", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jobId: candidatesModalJobId, candidateId }),
+        });
+        const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+        if (!res.ok) {
+          toast.error(payload?.error ?? tCand("toastInviteFailed"));
+          return;
+        }
+        toast.success(tCand("toastInviteSent"));
+        setCandidatesModalList((prev) =>
+          prev.map((c) => (c.candidateId === candidateId ? { ...c, invited: true } : c)),
+        );
+      } catch {
+        toast.error(tCand("toastInviteFailed"));
+      } finally {
+        setInvitingCandidateId(null);
+      }
+    },
+    [candidatesModalJobId, invitingCandidateId, tCand],
   );
 
   const closeCandidatesModal = useCallback(() => {
@@ -439,6 +473,17 @@ export default function EmployerDashboard() {
     void fetchData();
   }, [fetchData]);
 
+  // Refetch postings when other parts of the app signal that billing
+  // (and therefore status) has changed — e.g. an auto-publish kicked off
+  // by `BuyPostsDialog` after a successful Stripe payment.
+  useEffect(() => {
+    const handler = () => {
+      void fetchData();
+    };
+    window.addEventListener("clever-billing-updated", handler);
+    return () => window.removeEventListener("clever-billing-updated", handler);
+  }, [fetchData]);
+
   useEffect(() => {
     if (!employerId) return;
 
@@ -495,29 +540,35 @@ export default function EmployerDashboard() {
     }
     let active = true;
     setCandidatesModalLoading(true);
+    setCandidatesModalSubscriptionRequired(false);
     const url = `/api/employer/candidates?jobId=${encodeURIComponent(candidatesModalJobId)}&source=${encodeURIComponent(candidatesModalSource)}`;
     fetch(url, { cache: "no-store" })
-      .then((res) => res.json())
-      .then((payload: {
-        error?: string;
-        candidates?: Array<{
-          candidateId: string;
-          candidateName: string;
-          fitPercent: number;
-          profilePictureUrl?: string | null;
-          experienceMonths?: number | null;
-          totalSalaryExpectation?: number | null;
-          candidateEmail?: string | null;
-          candidatePhone?: string | null;
-          rejected?: boolean;
-          applied?: boolean;
-          invited?: boolean;
-          notRelevant?: boolean;
-        }>;
-      }) => {
+      .then(async (res) => {
+        const payload = (await res.json().catch(() => null)) as {
+          error?: string;
+          candidates?: Array<{
+            candidateId: string;
+            candidateName: string;
+            fitPercent: number;
+            profilePictureUrl?: string | null;
+            experienceMonths?: number | null;
+            totalSalaryExpectation?: number | null;
+            candidateEmail?: string | null;
+            candidatePhone?: string | null;
+            rejected?: boolean;
+            applied?: boolean;
+            invited?: boolean;
+            notRelevant?: boolean;
+          }>;
+        } | null;
         if (!active) return;
         setCandidatesModalLoading(false);
-        if (payload.candidates) setCandidatesModalList(payload.candidates);
+        if (res.status === 402) {
+          setCandidatesModalSubscriptionRequired(true);
+          setCandidatesModalList([]);
+          return;
+        }
+        if (payload?.candidates) setCandidatesModalList(payload.candidates);
         else setCandidatesModalList([]);
       })
       .catch(() => {
@@ -528,6 +579,22 @@ export default function EmployerDashboard() {
       active = false;
     };
   }, [candidatesModalOpen, candidatesModalJobId, candidatesModalSource, candidatesModalRefresh]);
+
+  // Drives the candidates drawer's slide-in / slide-out animation. On
+  // open: mount immediately, then flip `visible` next frame so the
+  // panel transitions from `-translate-x-full` to `translate-x-0`. On
+  // close: drop `visible` first, then unmount once the slide-out
+  // animation finishes.
+  useEffect(() => {
+    if (candidatesModalOpen) {
+      setCandidatesDrawerMounted(true);
+      const raf = requestAnimationFrame(() => setCandidatesDrawerVisible(true));
+      return () => cancelAnimationFrame(raf);
+    }
+    setCandidatesDrawerVisible(false);
+    const timer = setTimeout(() => setCandidatesDrawerMounted(false), 220);
+    return () => clearTimeout(timer);
+  }, [candidatesModalOpen]);
 
   // Checklist deep-link: employer profile's "Post your first ad" item
   // routes here with ?createJob=1. Open the editor once, then strip the
@@ -1041,16 +1108,18 @@ export default function EmployerDashboard() {
         />
       ) : null}
 
-      {candidatesModalOpen && (
+      {candidatesDrawerMounted && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          className={`fixed inset-0 z-50 bg-slate-900/50 transition-opacity duration-200 ease-out ${candidatesDrawerVisible ? "opacity-100" : "opacity-0"
+            }`}
           onClick={closeCandidatesModal}
           role="dialog"
           aria-modal="true"
           aria-labelledby="candidates-modal-title"
         >
           <div
-            className="w-full max-w-lg max-h-[85vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-xl"
+            className={`fixed inset-y-0 left-0 flex h-full w-full max-w-lg flex-col border-r border-slate-200 bg-white shadow-xl transition-transform duration-200 ease-out ${candidatesDrawerVisible ? "translate-x-0" : "-translate-x-full"
+              }`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4" dir="rtl">
@@ -1137,6 +1206,24 @@ export default function EmployerDashboard() {
                       </li>
                     ))}
                   </ul>
+                ) : candidatesModalSubscriptionRequired ? (
+                  <div
+                    className="flex flex-col items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-8 text-center"
+                    dir="rtl"
+                  >
+                    <p className="text-sm font-semibold text-amber-900">
+                      {tCand("subscriptionRequiredTitle")}
+                    </p>
+                    <p className="text-sm text-amber-800">
+                      {tCand("subscriptionRequiredBody")}
+                    </p>
+                    <Link
+                      href="/dashboard/employer/billing#subscription"
+                      className="inline-flex h-10 items-center rounded-full bg-[#2146f5] px-5 text-sm font-semibold text-white transition hover:brightness-110 cursor-pointer"
+                    >
+                      {tCand("subscriptionRequiredCta")}
+                    </Link>
+                  </div>
                 ) : candidatesModalList.length === 0 ? (
                   <p className="text-sm text-center text-slate-500 py-6" dir="rtl">
                     {candidatesModalSource === "matched"
@@ -1157,7 +1244,16 @@ export default function EmployerDashboard() {
                         <li
                           key={c.candidateId}
                           dir="rtl"
-                          className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.08)] transition"
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => openCandidateProfileModal(c.candidateId)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              openCandidateProfileModal(c.candidateId);
+                            }
+                          }}
+                          className="group relative cursor-pointer overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.08)] transition hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40"
                         >
                           <div className="absolute inset-0 bg-gradient-to-l from-slate-50/70 via-white to-white" aria-hidden />
                           <div className="relative flex items-start gap-3 px-4 pt-4 pb-3">
@@ -1226,53 +1322,30 @@ export default function EmployerDashboard() {
 
                                 <div className="flex shrink-0 flex-col items-end gap-2">
                                   <div className="flex items-center gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={() => openCandidateProfileModal(c.candidateId)}
-                                      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
-                                      aria-label={tCand("ariaViewProfile")}
-                                      title={tCand("ariaViewProfile")}
-                                    >
-                                      <ExternalLink className="h-4 w-4" />
-                                    </button>
                                     {candidatesModalSource === "matched" ? (
-                                      <>
-                                        {/* Invite to Apply — hidden when
-                                            the candidate already applied
-                                            (16/04 addendum). Disabled with
-                                            "Sent" state once invited. The
-                                            button opens the drill-down
-                                            profile modal where the note
-                                            form lives. */}
-                                        {!c.applied ? (
-                                          <button
-                                            type="button"
-                                            disabled={Boolean(c.invited)}
-                                            onClick={() => openCandidateProfileModal(c.candidateId)}
-                                            className={`inline-flex h-9 w-9 items-center justify-center rounded-full border shadow-sm ${c.invited
-                                              ? "border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed"
-                                              : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
-                                              }`}
-                                            aria-label={tCand("actionInviteToApply")}
-                                            title={c.invited ? tCand("inviteSent") : tCand("actionInviteToApply")}
-                                          >
-                                            <UserPlus className="h-4 w-4" />
-                                          </button>
-                                        ) : null}
+                                      !c.applied ? (
                                         <button
                                           type="button"
-                                          aria-pressed={Boolean(c.notRelevant)}
-                                          onClick={() => void toggleCandidateNotRelevantInList(c.candidateId, !c.notRelevant)}
-                                          className={`inline-flex h-9 w-9 items-center justify-center rounded-full border shadow-sm cursor-pointer ${c.notRelevant
-                                            ? "border-amber-300 bg-amber-50 text-amber-700"
-                                            : "border-slate-200 bg-white text-slate-700"
+                                          disabled={Boolean(c.invited) || invitingCandidateId === c.candidateId}
+                                          onClick={(event) => {
+                                            event.stopPropagation();
+                                            void inviteCandidateInList(c.candidateId);
+                                          }}
+                                          className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-70 ${c.invited
+                                            ? "bg-slate-100 text-slate-500"
+                                            : "bg-[#2146f5] text-white hover:brightness-110 cursor-pointer"
                                             }`}
-                                          aria-label={tCand("actionMarkNotRelevant")}
-                                          title={c.notRelevant ? tCand("actionMarkRelevant") : tCand("actionMarkNotRelevant")}
+                                          aria-label={tCand("actionInviteToApply")}
+                                          title={c.invited ? tCand("inviteSent") : tCand("actionInviteToApply")}
                                         >
-                                          <UserX className="h-4 w-4" />
+                                          {invitingCandidateId === c.candidateId ? (
+                                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                                          ) : (
+                                            <UserPlus className="h-3.5 w-3.5" aria-hidden />
+                                          )}
+                                          {c.invited ? tCand("inviteSent") : tCand("actionInviteToApply")}
                                         </button>
-                                      </>
+                                      ) : null
                                     ) : (
                                       <>
                                         {c.candidatePhone ? (() => {
@@ -1288,13 +1361,14 @@ export default function EmployerDashboard() {
                                           return (
                                             <button
                                               type="button"
-                                              onClick={() =>
+                                              onClick={(event) => {
+                                                event.stopPropagation();
                                                 setPendingContact({
                                                   kind: "whatsapp",
                                                   candidateName: c.candidateName,
                                                   whatsappUrl: waUrl,
-                                                })
-                                              }
+                                                });
+                                              }}
                                               className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm hover:bg-emerald-100 cursor-pointer"
                                               aria-label={tCand("actionWhatsApp")}
                                               title={tCand("actionWhatsApp")}
@@ -1306,13 +1380,14 @@ export default function EmployerDashboard() {
                                         {c.candidateEmail ? (
                                           <button
                                             type="button"
-                                            onClick={() =>
+                                            onClick={(event) => {
+                                              event.stopPropagation();
                                               setPendingContact({
                                                 kind: "email",
                                                 candidateName: c.candidateName,
                                                 email: c.candidateEmail,
-                                              })
-                                            }
+                                              });
+                                            }}
                                             className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50 cursor-pointer"
                                             aria-label={tCand("actionSendEmail")}
                                             title={tCand("actionSendEmail")}
@@ -1320,19 +1395,6 @@ export default function EmployerDashboard() {
                                             <Mail className="h-4 w-4" />
                                           </button>
                                         ) : null}
-                                        <button
-                                          type="button"
-                                          aria-pressed={Boolean(c.notRelevant)}
-                                          onClick={() => void toggleCandidateNotRelevantInList(c.candidateId, !c.notRelevant)}
-                                          className={`inline-flex h-9 w-9 items-center justify-center rounded-full border shadow-sm cursor-pointer ${c.notRelevant
-                                            ? "border-amber-300 bg-amber-50 text-amber-700"
-                                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                                            }`}
-                                          aria-label={tCand("actionMarkNotRelevant")}
-                                          title={c.notRelevant ? tCand("actionMarkRelevant") : tCand("actionMarkNotRelevant")}
-                                        >
-                                          <UserX className="h-4 w-4" />
-                                        </button>
                                       </>
                                     )}
                                   </div>
@@ -1395,24 +1457,14 @@ export default function EmployerDashboard() {
           jobId={candidatesModalJobId}
           jobTitle={candidatesModalJobTitle}
           onRejectionRecorded={() => setCandidatesModalRefresh((n) => n + 1)}
+          variant="drawer"
         />
       ) : null}
 
-      <ConfirmDialog
+      <BuyPostsDialog
         open={needCreditsDialog !== null}
-        title={tAds("needCreditsTitle")}
-        body={
-          needCreditsDialog
-            ? tAds("needCreditsBody", { weeks: needCreditsDialog.durationWeeks })
-            : ""
-        }
-        confirmLabel={tAds("needCreditsCta")}
-        cancelLabel={tAds("needCreditsLater")}
-        onConfirm={() => {
-          setNeedCreditsDialog(null);
-          router.push("/dashboard/employer/billing");
-        }}
-        onCancel={() => setNeedCreditsDialog(null)}
+        durationWeeks={needCreditsDialog?.durationWeeks ?? 4}
+        onClose={() => setNeedCreditsDialog(null)}
       />
 
       <ConfirmDialog
@@ -1459,6 +1511,10 @@ export default function EmployerDashboard() {
         open={Boolean(currentViewingPosting)}
         posting={currentViewingPosting}
         onClose={closeViewPosting}
+        onEdit={(jobId) => {
+          closeViewPosting();
+          openEditEditor(jobId);
+        }}
       />
 
       {/* Purchase modal commented out - purchase feature skipped
@@ -1519,14 +1575,14 @@ export default function EmployerDashboard() {
 
       {publishConfirmOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b102c]/55 p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]" dir="rtl">
             <div className="flex flex-col items-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-purple-400 to-blue-500">
                 <Rocket className="h-8 w-8 text-white" />
               </div>
-              <h2 className="mt-4 text-center text-lg font-semibold">Are You Sure You Want To Publish The Job Posting?</h2>
+              <h2 className="mt-4 text-center text-lg font-semibold">{tAds("publishConfirmTitle")}</h2>
               <p className="mt-2 text-center text-sm text-slate-600">
-                Once published, it will be visible to candidates and go live automatically.
+                {tAds("publishConfirmBody")}
               </p>
             </div>
 
@@ -1537,9 +1593,9 @@ export default function EmployerDashboard() {
                   setPublishConfirmOpen(false);
                   setPostingToPublish(null);
                 }}
-                className="rounded-xl border border-[#2146f5] bg-white px-4 py-2 text-sm font-semibold text-[#2146f5] cursor-pointer"
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-600 cursor-pointer"
               >
-                Go back to editing
+                {tAds("publishConfirmCancel")}
               </button>
               <button
                 type="button"
@@ -1550,7 +1606,7 @@ export default function EmployerDashboard() {
                 {submitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  "Yes, publish"
+                  tAds("publishConfirmCta")
                 )}
               </button>
             </div>
@@ -1560,14 +1616,14 @@ export default function EmployerDashboard() {
 
       {deleteConfirmOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b102c]/55 p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]" dir="rtl">
             <div className="flex flex-col items-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-pink-500">
                 <Trash2 className="h-8 w-8 text-white" />
               </div>
-              <h2 className="mt-4 text-center text-lg font-semibold">Are You Sure You Want To Delete The Job Posting?</h2>
+              <h2 className="mt-4 text-center text-lg font-semibold">{tAds("deleteConfirmTitle")}</h2>
               <p className="mt-2 text-center text-sm text-slate-600">
-                This action cannot be undone.
+                {tAds("deleteConfirmBody")}
               </p>
             </div>
 
@@ -1580,7 +1636,7 @@ export default function EmployerDashboard() {
                 }}
                 className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-600 cursor-pointer"
               >
-                Cancel
+                {tAds("deleteConfirmCancel")}
               </button>
               <button
                 type="button"
@@ -1591,7 +1647,7 @@ export default function EmployerDashboard() {
                 {submitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  "Delete"
+                  tAds("deleteConfirmCta")
                 )}
               </button>
             </div>

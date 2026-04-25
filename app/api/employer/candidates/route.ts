@@ -135,6 +135,14 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: "jobId is required" }, { status: 400 });
       }
 
+      // System Recommendations are part of the standard job-posting
+      // flow — employers can see candidates the matcher scored against
+      // their own job. PRD §2's paid feature is the *standalone*
+      // candidate-database search at /api/candidates/search, not this
+      // per-job matched view. Identity (name/email/phone) here is
+      // still masked until the candidate actually applies; only
+      // applicants get unmasked data.
+
       const job = await prisma.jobPosting.findFirst({
         where: { id: jobId, employerId: auth.user.employer.id },
         select: { id: true, title: true },

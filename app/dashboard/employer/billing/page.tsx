@@ -3,22 +3,31 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { CheckCircle2, CircleDashed, CreditCard, Loader2, ShoppingCart } from "lucide-react";
+import { CheckCircle2, CircleDashed, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
   AD_SUBSCRIPTION_PACKAGES,
   CREDIT_PACKAGES,
   SUBSCRIPTION_PACKAGES,
-  type AdSubscriptionPackage,
-  type CreditPackage,
-  type SubscriptionPackage,
 } from "@/lib/billing-packages";
 import ConfirmDialog from "@/app/dashboard/components/ConfirmDialog";
 import {
   clearAutoPublishIntent,
   readAutoPublishIntent,
 } from "@/lib/auto-publish";
+import {
+  AdSubscriptionPackageCard,
+  CreditPackageCard,
+  POPULAR_MONTHLY_ADS,
+  POPULAR_ONE_TIME_ADS,
+  SubscriptionPackageCard,
+  buildPerAdBaseline,
+  buildStrikethrough,
+  computeSavingsPercent,
+} from "../components/PostPackageCards";
+import StripeEmbeddedCheckoutDialog from "../components/StripeEmbeddedCheckoutDialog";
+import HelpHint from "../components/HelpHint";
 
 type BillingState = {
   subscription: {
@@ -52,6 +61,7 @@ export default function EmployerBillingPage() {
   } | null>(null);
   const [creditsPurchaseType, setCreditsPurchaseType] = useState<"oneTime" | "monthly">("oneTime");
   const [creditsDurationWeeks, setCreditsDurationWeeks] = useState<2 | 4>(4);
+  const [checkoutClientSecret, setCheckoutClientSecret] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -156,14 +166,13 @@ export default function EmployerBillingPage() {
           body: JSON.stringify({ orderType, packageCode }),
         });
         const payload = (await res.json().catch(() => null)) as
-          | { error?: string; redirectUrl?: string }
+          | { error?: string; clientSecret?: string }
           | null;
-        if (!res.ok || !payload?.redirectUrl) {
+        if (!res.ok || !payload?.clientSecret) {
           toast.error(payload?.error ?? t("toastCheckoutFailed"));
           return;
         }
-        // Stripe hosted checkout can't be iframed — full-page redirect.
-        window.location.href = payload.redirectUrl;
+        setCheckoutClientSecret(payload.clientSecret);
       } catch {
         toast.error(t("toastCheckoutFailed"));
       } finally {
@@ -198,66 +207,11 @@ export default function EmployerBillingPage() {
     [locale],
   );
 
-  // Per-ad baseline = smallest pack's per-ad price (per duration + type).
-  // Used to produce a strikethrough "before discount" label on bigger
-  // packs, highlighting how much buying a larger tier saves the employer.
-  const creditPerAdBaseline = useMemo(() => {
-    const map = new Map<number, number>();
-    for (const weeks of [2, 4]) {
-      const smallest = CREDIT_PACKAGES.filter((p) => p.weeks === weeks)
-        .reduce<CreditPackage | null>(
-          (acc, p) => (acc === null || p.ads < acc.ads ? p : acc),
-          null,
-        );
-      if (smallest) map.set(weeks, smallest.priceIls / smallest.ads);
-    }
-    return map;
-  }, []);
-  const adSubscriptionPerAdBaseline = useMemo(() => {
-    const map = new Map<number, number>();
-    for (const weeks of [2, 4]) {
-      const smallest = AD_SUBSCRIPTION_PACKAGES.filter((p) => p.weeks === weeks)
-        .reduce<AdSubscriptionPackage | null>(
-          (acc, p) => (acc === null || p.ads < acc.ads ? p : acc),
-          null,
-        );
-      if (smallest) map.set(weeks, smallest.priceIls / smallest.ads);
-    }
-    return map;
-  }, []);
-
-  const buildStrikethrough = (
-    baseline: Map<number, number>,
-    ads: number,
-    weeks: number,
-    actualPrice: number,
-  ): string | null => {
-    const perAd = baseline.get(weeks);
-    if (!perAd) return null;
-    const projected = Math.round(perAd * ads);
-    if (projected <= actualPrice) return null;
-    return currencyFormatter.format(projected);
-  };
-
-  const computeSavingsPercent = (
-    baseline: Map<number, number>,
-    ads: number,
-    weeks: number,
-    actualPrice: number,
-  ): number | null => {
-    const perAd = baseline.get(weeks);
-    if (!perAd) return null;
-    const projected = Math.round(perAd * ads);
-    if (projected <= actualPrice) return null;
-    return Math.round(((projected - actualPrice) / projected) * 100);
-  };
-
-  // Highlight the "popular" tier — the middle ad-count for the
-  // selected purchase type. For one-time that's 5 posts, for monthly
-  // that's 8 ads. Picking the middle gives social proof to the most
-  // common buying decision.
-  const popularOneTimeAds = 5;
-  const popularMonthlyAds = 8;
+  const creditPerAdBaseline = useMemo(() => buildPerAdBaseline(CREDIT_PACKAGES), []);
+  const adSubscriptionPerAdBaseline = useMemo(
+    () => buildPerAdBaseline(AD_SUBSCRIPTION_PACKAGES),
+    [],
+  );
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6 px-6 py-6 md:py-8" dir="rtl">
@@ -307,63 +261,75 @@ export default function EmployerBillingPage() {
               </div>
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-              <div
-                className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1"
-                role="group"
-                aria-label={t("purchaseTypeGroupAria")}
-              >
-                <button
-                  type="button"
-                  onClick={() => setCreditsPurchaseType("oneTime")}
-                  aria-pressed={creditsPurchaseType === "oneTime"}
-                  className={`rounded-full px-4 py-1.5 text-xs font-semibold transition cursor-pointer ${creditsPurchaseType === "oneTime"
-                    ? "bg-white text-slate-900 shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                    }`}
+            <div className="mt-5 flex flex-wrap items-center gap-5">
+              <div className="relative inline-block pt-3">
+                <HelpHint
+                  hint={t("purchaseTypeTooltip")}
+                  className="absolute -top-1 left-0 z-10"
+                />
+                <div
+                  className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1"
+                  role="group"
+                  aria-label={t("purchaseTypeGroupAria")}
                 >
-                  {t("purchaseTypeOneTime")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCreditsPurchaseType("monthly")}
-                  aria-pressed={creditsPurchaseType === "monthly"}
-                  className={`rounded-full px-4 py-1.5 text-xs font-semibold transition cursor-pointer ${creditsPurchaseType === "monthly"
-                    ? "bg-white text-slate-900 shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                    }`}
-                >
-                  {t("purchaseTypeMonthly")}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setCreditsPurchaseType("oneTime")}
+                    aria-pressed={creditsPurchaseType === "oneTime"}
+                    className={`rounded-full px-4 py-1.5 text-xs font-semibold transition cursor-pointer ${creditsPurchaseType === "oneTime"
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                      }`}
+                  >
+                    {t("purchaseTypeOneTime")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCreditsPurchaseType("monthly")}
+                    aria-pressed={creditsPurchaseType === "monthly"}
+                    className={`rounded-full px-4 py-1.5 text-xs font-semibold transition cursor-pointer ${creditsPurchaseType === "monthly"
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                      }`}
+                  >
+                    {t("purchaseTypeMonthly")}
+                  </button>
+                </div>
               </div>
 
-              <div
-                className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1"
-                role="group"
-                aria-label={t("durationGroupAria")}
-              >
-                <button
-                  type="button"
-                  onClick={() => setCreditsDurationWeeks(4)}
-                  aria-pressed={creditsDurationWeeks === 4}
-                  className={`rounded-full px-4 py-1.5 text-xs font-semibold transition cursor-pointer ${creditsDurationWeeks === 4
-                    ? "bg-white text-slate-900 shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                    }`}
+              <div className="relative inline-block pt-3">
+                <HelpHint
+                  hint={t("durationTooltip")}
+                  className="absolute -top-1 left-0 z-10"
+                />
+                <div
+                  className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1"
+                  role="group"
+                  aria-label={t("durationGroupAria")}
                 >
-                  {t("duration4Weeks")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCreditsDurationWeeks(2)}
-                  aria-pressed={creditsDurationWeeks === 2}
-                  className={`rounded-full px-4 py-1.5 text-xs font-semibold transition cursor-pointer ${creditsDurationWeeks === 2
-                    ? "bg-white text-slate-900 shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                    }`}
-                >
-                  {t("duration2Weeks")}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setCreditsDurationWeeks(4)}
+                    aria-pressed={creditsDurationWeeks === 4}
+                    className={`rounded-full px-4 py-1.5 text-xs font-semibold transition cursor-pointer ${creditsDurationWeeks === 4
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                      }`}
+                  >
+                    {t("duration4Weeks")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCreditsDurationWeeks(2)}
+                    aria-pressed={creditsDurationWeeks === 2}
+                    className={`rounded-full px-4 py-1.5 text-xs font-semibold transition cursor-pointer ${creditsDurationWeeks === 2
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                      }`}
+                  >
+                    {t("duration2Weeks")}
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -375,9 +341,9 @@ export default function EmployerBillingPage() {
                     pkg={pkg}
                     priceLabel={currencyFormatter.format(pkg.priceIls)}
                     perAdLabel={t("perAdPrice", { price: currencyFormatter.format(Math.round(pkg.priceIls / pkg.ads)) })}
-                    strikethroughLabel={buildStrikethrough(creditPerAdBaseline, pkg.ads, pkg.weeks, pkg.priceIls)}
+                    strikethroughLabel={buildStrikethrough(creditPerAdBaseline, pkg.ads, pkg.weeks, pkg.priceIls, currencyFormatter.format.bind(currencyFormatter))}
                     savingsPercent={computeSavingsPercent(creditPerAdBaseline, pkg.ads, pkg.weeks, pkg.priceIls)}
-                    popular={pkg.ads === popularOneTimeAds}
+                    popular={pkg.ads === POPULAR_ONE_TIME_ADS}
                     popularLabel={t("popularBadge")}
                     loading={buyingCode === pkg.code}
                     disabled={Boolean(buyingCode)}
@@ -398,9 +364,9 @@ export default function EmployerBillingPage() {
                     pkg={pkg}
                     priceLabel={currencyFormatter.format(pkg.priceIls)}
                     perAdLabel={t("perAdPrice", { price: currencyFormatter.format(Math.round(pkg.priceIls / pkg.ads)) })}
-                    strikethroughLabel={buildStrikethrough(adSubscriptionPerAdBaseline, pkg.ads, pkg.weeks, pkg.priceIls)}
+                    strikethroughLabel={buildStrikethrough(adSubscriptionPerAdBaseline, pkg.ads, pkg.weeks, pkg.priceIls, currencyFormatter.format.bind(currencyFormatter))}
                     savingsPercent={computeSavingsPercent(adSubscriptionPerAdBaseline, pkg.ads, pkg.weeks, pkg.priceIls)}
-                    popular={pkg.ads === popularMonthlyAds}
+                    popular={pkg.ads === POPULAR_MONTHLY_ADS}
                     popularLabel={t("popularBadge")}
                     loading={buyingCode === pkg.code}
                     disabled={Boolean(buyingCode)}
@@ -497,188 +463,21 @@ export default function EmployerBillingPage() {
         onCancel={() => setPendingPurchase(null)}
       />
 
+      <StripeEmbeddedCheckoutDialog
+        open={checkoutClientSecret !== null}
+        clientSecret={checkoutClientSecret}
+        onClose={() => setCheckoutClientSecret(null)}
+        onComplete={() => {
+          setCheckoutClientSecret(null);
+          toast.success(t("toastPurchaseSuccess"));
+          // The existing state-watcher effect will fire the queued
+          // publish (if any) once the refetch reflects new credits.
+          window.dispatchEvent(new Event("clever-billing-updated"));
+        }}
+        ariaLabel={t("confirmPurchaseTitle")}
+      />
     </div>
   );
 }
 
-function CreditPackageCard({
-  pkg,
-  priceLabel,
-  perAdLabel,
-  strikethroughLabel,
-  savingsPercent,
-  popular,
-  popularLabel,
-  loading,
-  disabled,
-  onBuy,
-  labelBuy,
-  labelUnits,
-  savingsLabel,
-}: {
-  pkg: CreditPackage;
-  priceLabel: string;
-  perAdLabel: string;
-  strikethroughLabel: string | null;
-  savingsPercent: number | null;
-  popular: boolean;
-  popularLabel: string;
-  loading: boolean;
-  disabled: boolean;
-  onBuy: () => void;
-  labelBuy: string;
-  labelUnits: (ads: number, weeks: number) => string;
-  savingsLabel: (percent: number) => string;
-}) {
-  return (
-    <div
-      className={`relative flex flex-col rounded-2xl border bg-white p-5 transition shadow-sm hover:shadow-md ${popular
-        ? "border-[#2146f5] ring-2 ring-[#2146f5]/20"
-        : "border-slate-200 hover:border-[#2146f5]/40"
-        }`}
-    >
-      {popular ? (
-        <span className="absolute -top-3 left-1/2 -translate-x-1/2 inline-flex items-center whitespace-nowrap rounded-full bg-[#2146f5] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-sm">
-          {popularLabel}
-        </span>
-      ) : null}
-      <p className="text-sm font-semibold text-slate-900">{labelUnits(pkg.ads, pkg.weeks)}</p>
-      <p className="mt-0.5 text-[11px] text-slate-500">{perAdLabel}</p>
-      <div className="mt-auto pt-5">
-        {strikethroughLabel ? (
-          <div className="flex items-baseline gap-2">
-            <p className="text-xs font-medium text-slate-400 line-through">{strikethroughLabel}</p>
-            {savingsPercent !== null ? (
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                {savingsLabel(savingsPercent)}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
-        <p className="text-3xl font-bold text-[#2146f5]">{priceLabel}</p>
-      </div>
-      <button
-        type="button"
-        onClick={onBuy}
-        disabled={disabled}
-        className={`mt-4 inline-flex h-10 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer ${popular
-          ? "bg-[#2146f5] text-white hover:brightness-110"
-          : "border border-[#2146f5] bg-white text-[#2146f5] hover:bg-[#EEF1FF]"
-          }`}
-      >
-        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShoppingCart className="h-4 w-4" />}
-        {labelBuy}
-      </button>
-    </div>
-  );
-}
-
-function AdSubscriptionPackageCard({
-  pkg,
-  priceLabel,
-  perAdLabel,
-  strikethroughLabel,
-  savingsPercent,
-  popular,
-  popularLabel,
-  loading,
-  disabled,
-  onBuy,
-  labelBuy,
-  labelUnits,
-  pricePerMonthLabel,
-  savingsLabel,
-}: {
-  pkg: AdSubscriptionPackage;
-  priceLabel: string;
-  perAdLabel: string;
-  strikethroughLabel: string | null;
-  savingsPercent: number | null;
-  popular: boolean;
-  popularLabel: string;
-  loading: boolean;
-  disabled: boolean;
-  onBuy: () => void;
-  labelBuy: string;
-  labelUnits: (ads: number, weeks: number) => string;
-  pricePerMonthLabel: string;
-  savingsLabel: (percent: number) => string;
-}) {
-  return (
-    <div
-      className={`relative flex flex-col rounded-2xl border bg-white p-5 transition shadow-sm hover:shadow-md ${popular
-        ? "border-[#2146f5] ring-2 ring-[#2146f5]/20"
-        : "border-slate-200 hover:border-[#2146f5]/40"
-        }`}
-    >
-      {popular ? (
-        <span className="absolute -top-3 left-1/2 -translate-x-1/2 inline-flex items-center whitespace-nowrap rounded-full bg-[#2146f5] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-sm">
-          {popularLabel}
-        </span>
-      ) : null}
-      <p className="text-sm font-semibold text-slate-900">{labelUnits(pkg.ads, pkg.weeks)}</p>
-      <p className="mt-0.5 text-[11px] text-slate-500">{perAdLabel}</p>
-      <div className="mt-auto pt-5">
-        {strikethroughLabel ? (
-          <div className="flex items-baseline gap-2">
-            <p className="text-xs font-medium text-slate-400 line-through">{strikethroughLabel}</p>
-            {savingsPercent !== null ? (
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                {savingsLabel(savingsPercent)}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
-        <p className="text-3xl font-bold text-[#2146f5]">{priceLabel}</p>
-        <p className="mt-0.5 text-[11px] font-medium text-slate-500">{pricePerMonthLabel}</p>
-      </div>
-      <button
-        type="button"
-        onClick={onBuy}
-        disabled={disabled}
-        className={`mt-4 inline-flex h-10 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer ${popular
-          ? "bg-[#2146f5] text-white hover:brightness-110"
-          : "border border-[#2146f5] bg-white text-[#2146f5] hover:bg-[#EEF1FF]"
-          }`}
-      >
-        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
-        {labelBuy}
-      </button>
-    </div>
-  );
-}
-
-function SubscriptionPackageCard({
-  pkg,
-  priceLabel,
-  loading,
-  disabled,
-  onBuy,
-  labelBuy,
-  labelUnits,
-}: {
-  pkg: SubscriptionPackage;
-  priceLabel: string;
-  loading: boolean;
-  disabled: boolean;
-  onBuy: () => void;
-  labelBuy: string;
-  labelUnits: (weeks: number) => string;
-}) {
-  return (
-    <div className="flex flex-col rounded-xl border border-slate-200 bg-slate-50/60 p-4 transition hover:border-[#2146f5]/40">
-      <p className="text-sm font-semibold text-slate-900">{labelUnits(pkg.weeks)}</p>
-      <p className="mt-auto pt-4 text-2xl font-bold text-[#2146f5]">{priceLabel}</p>
-      <button
-        type="button"
-        onClick={onBuy}
-        disabled={disabled}
-        className="mt-3 inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#2146f5] px-4 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
-      >
-        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
-        {labelBuy}
-      </button>
-    </div>
-  );
-}
 

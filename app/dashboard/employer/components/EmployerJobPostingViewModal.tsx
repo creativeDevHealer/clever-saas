@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarDays, Circle, Users, X } from "lucide-react";
+import { CalendarDays, Circle, Pencil, Users, X } from "lucide-react";
 
 import { AGENT_MSG_KEY, type EmployerPosting } from "./ads-types";
 import { translateCriterionList, translateCriterionValue } from "@/lib/matching-criteria-labels";
@@ -26,6 +26,9 @@ type EmployerJobPostingViewModalProps = {
   open: boolean;
   posting: EmployerPosting | null;
   onClose: () => void;
+  /** Optional. When provided, an Edit button shows next to Close and
+   *  fires this with the current posting's id. */
+  onEdit?: (jobId: string) => void;
   loading?: boolean;
 };
 
@@ -326,6 +329,7 @@ export default function EmployerJobPostingViewModal({
   open,
   posting,
   onClose,
+  onEdit,
   loading = false,
 }: EmployerJobPostingViewModalProps) {
   const tView = useTranslations("employerJobView");
@@ -377,14 +381,14 @@ export default function EmployerJobPostingViewModal({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/55 p-4"
+      className="fixed inset-0 z-[70] flex items-stretch justify-center bg-slate-950/55 sm:items-center sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="job-view-modal-title"
     >
       <div
-        className="w-full max-w-3xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_28px_80px_rgba(15,23,42,0.35)]"
+        className="flex h-full w-full flex-col overflow-hidden bg-white shadow-[0_28px_80px_rgba(15,23,42,0.35)] sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-3xl sm:border sm:border-slate-200"
         onClick={(event) => event.stopPropagation()}
         dir="rtl"
       >
@@ -420,6 +424,17 @@ export default function EmployerJobPostingViewModal({
               ) : null}
             </div>
           </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {onEdit && posting ? (
+              <button
+                type="button"
+                onClick={() => onEdit(posting.id)}
+                className="inline-flex h-10 items-center gap-2 rounded-full bg-[#2146f5] px-4 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 cursor-pointer"
+              >
+                <Pencil className="h-4 w-4" aria-hidden />
+                {tView("edit")}
+              </button>
+            ) : null}
           <button
             type="button"
             onClick={onClose}
@@ -428,6 +443,7 @@ export default function EmployerJobPostingViewModal({
           >
             <X className="h-5 w-5" />
           </button>
+          </div>
         </div>
 
         <div className="max-h-[78vh] overflow-y-auto px-6 py-5">

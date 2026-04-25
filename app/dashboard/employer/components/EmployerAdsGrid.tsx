@@ -468,17 +468,29 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
 
       {handlers.onViewCandidates ? (
         <div className="mt-auto w-full pt-4">
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              handlers.onViewCandidates?.(posting.id, posting.title);
-            }}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 cursor-pointer"
-          >
-            <Users className="h-4 w-4 shrink-0" />
-            {t("viewCandidates")}
-          </button>
+          {posting.status === "draft" || posting.status === "pending_payment" ? (
+            <button
+              type="button"
+              disabled
+              title={t("viewCandidatesDisabledHint")}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-400 cursor-not-allowed"
+            >
+              <Users className="h-4 w-4 shrink-0" />
+              {t("viewCandidates")}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                handlers.onViewCandidates?.(posting.id, posting.title);
+              }}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 cursor-pointer"
+            >
+              <Users className="h-4 w-4 shrink-0" />
+              {t("viewCandidates")}
+            </button>
+          )}
         </div>
       ) : null}
     </div>

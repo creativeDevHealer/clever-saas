@@ -10,6 +10,8 @@ import { useMemo } from "react";
 import * as Yup from "yup";
 
 import AuthSocialSection from "./AuthSocialSection";
+import RequiredAsterisk from "./RequiredAsterisk";
+import RequiredFieldsHint from "./RequiredFieldsHint";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 type SignInCardProps = {
@@ -113,9 +115,10 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
           className="mt-10 flex flex-col gap-6"
           onSubmit={formik.handleSubmit}
         >
+          <RequiredFieldsHint className="self-start" />
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
             <span>
-              {t("emailLabel")} <span className="text-rose-500" aria-hidden>*</span>
+              {t("emailLabel")} <RequiredAsterisk />
             </span>
             <input
               type="email"
@@ -138,7 +141,7 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
 
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
             <span>
-              {t("passwordLabel")} <span className="text-rose-500" aria-hidden>*</span>
+              {t("passwordLabel")} <RequiredAsterisk />
             </span>
             <input
               type="password"

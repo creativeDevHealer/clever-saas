@@ -123,13 +123,21 @@ export async function POST(request: Request) {
     // (candidate-database access) are now Stripe recurring
     // subscriptions. CREDITS remains a one-time charge.
     const isSubscription = orderType === "AD_SUBSCRIPTION" || orderType === "SUBSCRIPTION";
+    // Embedded Checkout: Stripe renders inside our dialog via an iframe
+    // it controls. `redirect_on_completion: "if_required"` keeps the user
+    // in our dialog on success — Stripe only redirects when a payment
+    // method genuinely requires it (e.g. some non-card flows). The
+    // `return_url` is the fallback for that rare path.
     const session = await stripe.checkout.sessions.create({
+      ui_mode: "embedded",
+      redirect_on_completion: "if_required",
       mode: isSubscription ? "subscription" : "payment",
       customer: stripeCustomerId,
       client_reference_id: order.id,
       line_items: [{ price: stripePriceId, quantity: 1 }],
-      success_url: appUrl(`/dashboard/employer/billing?purchase=success&order=${order.id}`),
-      cancel_url: appUrl(`/dashboard/employer/billing?purchase=cancelled&order=${order.id}`),
+      return_url: appUrl(
+        `/dashboard/employer/billing?purchase=success&order=${order.id}&session_id={CHECKOUT_SESSION_ID}`,
+      ),
       // Stripe auto-creates an invoice for both payment and subscription
       // modes — we just flag invoice_creation on one-time payments so we
       // get the PDF URL in the webhook too.
@@ -157,11 +165,11 @@ export async function POST(request: Request) {
       allow_promotion_codes: true,
     });
 
-    if (!session.url) {
-      return jsonError(context, 500, "Stripe session did not return a URL.");
+    if (!session.client_secret) {
+      return jsonError(context, 500, "Stripe session did not return a client secret.");
     }
 
-    return NextResponse.json({ orderId: order.id, redirectUrl: session.url });
+    return NextResponse.json({ orderId: order.id, clientSecret: session.client_secret });
   } catch (error) {
     logApiError(context, error);
     return serverErrorResponse();

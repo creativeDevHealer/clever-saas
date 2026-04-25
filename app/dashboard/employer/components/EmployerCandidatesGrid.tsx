@@ -250,9 +250,6 @@ function CandidateCard({
             {t("rejected")}
           </span>
         ) : null}
-        <span className={`rounded-full px-3 py-1.5 text-xs font-semibold flex-shrink-0 ${stageClass}`}>
-          {stageLabel}
-        </span>
       </div>
 
       <div className="flex items-start justify-between mb-3">

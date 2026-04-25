@@ -70,6 +70,8 @@
   },
   "candidateSidebar": {
     "portalTitle": "פורטל סוכני מכירות",
+    "openMenu": "פתיחת תפריט",
+    "closeMenu": "סגירת תפריט",
     "nav": {
       "search": "חיפוש משרות",
       "jobs": "המועמדויות שלי",
@@ -93,6 +95,8 @@
   },
   "employerSidebar": {
     "portalTitle": "פורטל מעסיקים",
+    "openMenu": "פתיחת תפריט",
+    "closeMenu": "סגירת תפריט",
     "nav": {
       "ads": "המשרות שלי",
       "candidates": "המועמדים שלי",
@@ -111,6 +115,7 @@
     "postsColMonthly": "מנוי",
     "postsRowTwoWeeks": "שבועיים",
     "postsRowFourWeeks": "חודש",
+    "buyPostsCta": "רכישת פוסטים",
     "profileEdit": "עריכת פרופיל",
     "signOut": "התנתקות",
     "notifications": "התראות",
@@ -139,7 +144,10 @@
     "promptReportWhy": "מדוע אתה מדווח על משרה זו?",
     "promptReportDetails": "פרטים נוספים (אופציונלי)",
     "loadMore": "טען עוד",
-    "loadingMore": "טוען..."
+    "loadingMore": "טוען...",
+    "requiredFieldsHint": "שדות המסומנים בכוכבית (*) הם שדות חובה",
+    "openMenu": "פתיחת תפריט",
+    "closeMenu": "סגירת תפריט"
   },
   "matchingCriteria": {
     "employmentType": {
@@ -408,7 +416,18 @@
     "needCreditsTitle": "נדרשים פוסטים נוספים",
     "needCreditsBody": "אין יתרה לפוסטים של {weeks} שבועות. המשרה נשמרה כטיוטה. רכשו פוסטים או הפעילו מנוי חודשי ואנחנו נפרסם אותה אוטומטית.",
     "needCreditsCta": "מעבר לחיוב",
-    "needCreditsLater": "מאוחר יותר"
+    "needCreditsLater": "מאוחר יותר",
+    "buyPostsDialogTitle": "רכישת פוסטים לפרסום",
+    "buyPostsDialogSubtitle": "המשרה נשמרה כטיוטה. בחרו חבילה למטה — נפרסם אותה אוטומטית לאחר אישור התשלום.",
+    "publishConfirmTitle": "האם לפרסם את המשרה?",
+    "publishConfirmBody": "לאחר הפרסום, המשרה תהיה גלויה למועמדים ותעלה לאוויר באופן אוטומטי.",
+    "publishConfirmCta": "כן, פרסום",
+    "publishConfirmCancel": "ביטול",
+    "deleteConfirmTitle": "האם למחוק את המשרה?",
+    "deleteConfirmBody": "לא ניתן לבטל פעולה זו.",
+    "deleteConfirmCta": "מחיקה",
+    "deleteConfirmCancel": "ביטול",
+    "viewCandidatesDisabledHint": "זמין לאחר פרסום"
   },
   "employerCandidates": {
     "myCandidates": "המועמדים שלי ({count})",
@@ -470,6 +489,8 @@
     "ariaViewProfile": "צפה בפרופיל המועמד",
     "actionViewCandidateProfile": "צפייה בפרופיל",
     "actionInviteToApply": "הזמנה להגשת מועמדות",
+    "toastInviteSent": "ההזמנה נשלחה.",
+    "toastInviteFailed": "שליחת ההזמנה נכשלה.",
     "actionMarkNotRelevant": "סימון כלא רלוונטי",
     "actionSendEmail": "שליחת אימייל",
     "actionWhatsApp": "וואטסאפ",
@@ -570,7 +591,25 @@
     "reportPromptDetailsOptional": "פרטים נוספים (אופציונלי)",
     "reportErrorSubmit": "שליחת הדיווח נכשלה.",
     "reportThankYouAlert": "הדיווח נשלח. תודה.",
-    "reportErrorNetwork": "שגיאת רשת בלתי צפויה בעת שליחת הדיווח."
+    "reportErrorNetwork": "שגיאת רשת בלתי צפויה בעת שליחת הדיווח.",
+    "reportDialogTitle": "דיווח על מועמד",
+    "reportDialogReasonLabel": "סיבה",
+    "reportDialogReasonPlaceholder": "תארו בקצרה את הבעיה",
+    "reportDialogDetailsLabel": "פרטים נוספים",
+    "reportDialogDetailsPlaceholder": "משהו נוסף שכדאי לנו לדעת? (אופציונלי)",
+    "reportDialogSubmit": "שליחת דיווח",
+    "reportDialogCancel": "ביטול",
+    "paywallTitle": "פתחו את מאגר המועמדים",
+    "paywallSubtitle": "הפעילו מנוי למאגר המועמדים כדי למצוא ולפנות לסוכני מכירות שעדיין לא הגישו מועמדות למשרות שלכם.",
+    "paywallFeatureSearch": "חיפוש בכל מאגר המועמדים שביקשו להיכלל, עם מסננים עשירים (סוג סוכן, אזור, שפות, ניסיון, שכר).",
+    "paywallFeatureContacts": "צפייה בפרטי התקשרות מלאים — שם, אימייל וטלפון — של כל מועמד.",
+    "paywallFeatureChannels": "פנייה ישירה למועמד באימייל או בוואטסאפ, גם אם לא הגיש מועמדות.",
+    "paywallFeatureProfile": "צפייה בפרופיל המלא — היסטוריית תעסוקה, ציוני הערכה, סרטון היכרות, קבצים.",
+    "paywallFeatureShortlist": "שמירת מועמדים מבטיחים ברשימה מקוצרת לחזרה אליהם בהמשך.",
+    "paywallFeatureInvite": "הזמנת מועמדים להגיש מועמדות למשרה ספציפית עם הודעה אישית.",
+    "paywallCta": "רכישת מסלול",
+    "paywallDialogTitle": "מנוי למאגר המועמדים",
+    "paywallDialogSubtitle": "הפעילו מסלול כדי לחפש במאגר המועמדים ולצפות בפרטי התקשרות מלאים."
   },
   "employerCandidateProfileModal": {
     "modalTitle": "פרופיל מועמד",
@@ -728,9 +767,15 @@
     "purchaseTypeGroupAria": "סוג רכישה",
     "purchaseTypeOneTime": "רכישה חד פעמית",
     "purchaseTypeMonthly": "מנוי מתחדש",
+    "purchaseTypeOneTimeTooltip": "תשלום חד-פעמי. הפוסטים לא פגים — השתמשו בהם בכל פעם שתפרסמו משרה חדשה.",
+    "purchaseTypeMonthlyTooltip": "טעינה אוטומטית בכל חודש. פוסטים שלא נוצלו מתאפסים בתחילת מחזור החיוב הבא.",
+    "purchaseTypeTooltip": "חד-פעמי: תשלום פעם אחת והפוסטים לא פגים. מנוי מתחדש: טעינה אוטומטית בכל חודש, פוסטים שלא נוצלו מתאפסים בתחילת המחזור הבא.",
     "durationGroupAria": "תקופת המודעה",
     "duration4Weeks": "חודש",
     "duration2Weeks": "שבועיים",
+    "duration4WeeksTooltip": "כל משרה שמתפרסמת נשארת באוויר במשך 4 שבועות.",
+    "duration2WeeksTooltip": "כל משרה שמתפרסמת נשארת באוויר במשך שבועיים.",
+    "durationTooltip": "בחרו לכמה זמן כל משרה שמתפרסמת תישאר פעילה: שבועיים או חודש.",
     "adSubscriptionPackageSummary": "{ads, plural, one {מודעה אחת} two {שתי מודעות} other {# מודעות}} לחודש",
     "perAdPrice": "{price} לפוסט",
     "popularBadge": "הכי פופולרי",
@@ -742,6 +787,7 @@
   "employerJobView": {
     "loadError": "לא ניתן לטעון את פרטי המשרה.",
     "close": "סגור",
+    "edit": "עריכה",
     "sectionOverview": "סקירה",
     "sectionRole": "תפקיד ודרישות",
     "sectionMarket": "שוק יעד ואזור",

@@ -8,6 +8,8 @@ import { useMemo, useState } from "react";
 import * as Yup from "yup";
 
 import AuthSocialSection from "./AuthSocialSection";
+import RequiredAsterisk from "./RequiredAsterisk";
+import RequiredFieldsHint from "./RequiredFieldsHint";
 import { splitFullNameForSignup, writeSignupDraft } from "@/lib/onboarding-draft";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
@@ -150,9 +152,10 @@ export default function SignUpCard({
           className="mt-10 flex flex-col gap-6"
           onSubmit={formik.handleSubmit}
         >
+          <RequiredFieldsHint className="self-start" />
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
             <span>
-              {t("fullNameLabel")} <span className="text-rose-500" aria-hidden>*</span>
+              {t("fullNameLabel")} <RequiredAsterisk />
             </span>
             <input
               type="text"
@@ -175,7 +178,7 @@ export default function SignUpCard({
 
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
             <span>
-              {t("emailLabel")} <span className="text-rose-500" aria-hidden>*</span>
+              {t("emailLabel")} <RequiredAsterisk />
             </span>
             <input
               type="email"
@@ -198,7 +201,7 @@ export default function SignUpCard({
 
           <label className="flex flex-col gap-3 text-right text-sm font-medium text-slate-700">
             <span>
-              {t("passwordLabel")} <span className="text-rose-500" aria-hidden>*</span>
+              {t("passwordLabel")} <RequiredAsterisk />
             </span>
             <div className="relative">
               <input
@@ -233,7 +236,7 @@ export default function SignUpCard({
           <div className="flex flex-col gap-2">
             <label className="flex justify-start items-center gap-3 text-sm text-slate-500 cursor-pointer">
               <span>
-                {t("termsLabel")} <span className="text-rose-500" aria-hidden>*</span>
+                {t("termsLabel")} <RequiredAsterisk />
               </span>
               <input
                 type="checkbox"

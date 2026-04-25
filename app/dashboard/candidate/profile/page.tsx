@@ -31,6 +31,8 @@ import { MultiSelect } from "@/app/components/MultiSelect";
 import { ProfileSelect } from "@/app/components/ProfileSelect";
 import { EmploymentHistoryTableHead, EmploymentHistoryTableRow } from "@/app/components/EmploymentHistoryTable";
 import { CandidateProfileSkeleton } from "@/app/components/ProfilePageSkeleton";
+import RequiredAsterisk from "@/app/components/RequiredAsterisk";
+import RequiredFieldsHint from "@/app/components/RequiredFieldsHint";
 import { PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT } from "@/lib/static-professional-sales-assessment";
 import { getIsraeliCityAutocompleteOptions } from "@/lib/israeli-cities";
 import {
@@ -1725,9 +1727,12 @@ export default function CandidateProfilePage() {
                   noValidate
                 >
                   <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+                    <div className="mb-3 flex justify-end">
+                      <RequiredFieldsHint />
+                    </div>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <label className="text-sm font-medium text-slate-700">
-                        {t("jobTitle")} <span className="text-rose-500" aria-hidden>*</span>
+                        {t("jobTitle")} <RequiredAsterisk />
                         <input
                           {...historyFormik.getFieldProps("roleTitle")}
                           className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.roleTitle && historyFormik.errors.roleTitle
@@ -1740,7 +1745,7 @@ export default function CandidateProfilePage() {
                         ) : null}
                       </label>
                       <label className="text-sm font-medium text-slate-700">
-                        {t("companyName")} <span className="text-rose-500" aria-hidden>*</span>
+                        {t("companyName")} <RequiredAsterisk />
                         <input
                           {...historyFormik.getFieldProps("companyName")}
                           className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.companyName && historyFormik.errors.companyName
@@ -1753,7 +1758,7 @@ export default function CandidateProfilePage() {
                         ) : null}
                       </label>
                       <label className="text-sm font-medium text-slate-700 sm:col-span-2">
-                        {t("companySells")} <span className="text-rose-500" aria-hidden>*</span>
+                        {t("companySells")} <RequiredAsterisk />
                         <input
                           {...historyFormik.getFieldProps("companySells")}
                           className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.companySells && historyFormik.errors.companySells
@@ -1766,7 +1771,7 @@ export default function CandidateProfilePage() {
                         ) : null}
                       </label>
                       <label className="text-sm font-medium text-slate-700">
-                        {t("averageDealSize")} <span className="text-rose-500" aria-hidden>*</span>
+                        {t("averageDealSize")} <RequiredAsterisk />
                         <input
                           {...historyFormik.getFieldProps("averageDealSize")}
                           className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.averageDealSize && historyFormik.errors.averageDealSize

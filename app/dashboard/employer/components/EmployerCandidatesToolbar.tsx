@@ -142,7 +142,7 @@ export default function EmployerCandidatesToolbar({
 
         <div className="grid gap-3 md:grid-cols-3">
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3 md:col-span-3 xl:col-span-1">
-            <p className="mb-2 flex items-center justify-end gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+            <p className="mb-2 flex items-center justify-start gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
               {t("searchLabel")}
               <Search className="h-3.5 w-3.5" />
             </p>
@@ -175,25 +175,6 @@ export default function EmployerCandidatesToolbar({
         </div>
       </div>
 
-      <div
-        className="rounded-2xl border border-[#dbe4ff] bg-[#f8faff] px-4 py-3 text-right"
-        dir="rtl"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold text-slate-900">{t("pipelineTitle")}</p>
-            <p className="text-xs text-slate-600">{t("pipelineHint")}</p>
-          </div>
-          <div className="flex items-center gap-2 text-xs">
-            <span className="rounded-full bg-white px-3 py-1 font-semibold text-slate-700">
-              {t("currentFilter", { stage: stageLabel })}
-            </span>
-            <span className="rounded-full bg-[#E6F8F5] px-3 py-1 font-semibold text-[#0f8f7d]">
-              {t("totalInPipeline", { total: stats.total })}
-            </span>
-          </div>
-        </div>
-      </div>
     </section>
   );
 }

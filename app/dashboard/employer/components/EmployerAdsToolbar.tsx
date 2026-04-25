@@ -98,7 +98,7 @@ export default function EmployerAdsToolbar({
   );
 
   return (
-    <section className="space-y-4 px-6 py-4 text-slate-900">
+    <section className="space-y-4 px-4 py-4 text-slate-900 sm:px-6">
       <div className="flex flex-wrap items-center gap-2">
         <button
           className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${allSelected
@@ -165,7 +165,7 @@ export default function EmployerAdsToolbar({
 
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3 xl:col-span-2">
-            <p className="mb-2 flex items-center justify-end gap-1 text-[13px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+            <p className="mb-2 flex items-center justify-start gap-1 text-[13px] font-semibold uppercase tracking-[0.08em] text-slate-500">
               {t("searchLabel")}
               <Search className="h-3.5 w-3.5" />
             </p>
@@ -198,35 +198,6 @@ export default function EmployerAdsToolbar({
         </div>
       </div>
 
-      <div
-        className="rounded-2xl border border-[#dbe4ff] bg-[#f8faff] px-4 py-3 text-right"
-        dir="rtl"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-lg font-semibold text-slate-900">
-              {t("subscriptionPlan", { plan: subscription.planName })}
-            </p>
-            <p className="text-sm text-slate-600">{t("publishHint")}</p>
-          </div>
-          <div className="flex items-center gap-2 text-sm">
-            <span
-              className={`rounded-full px-3 py-1 font-semibold ${subscription.active
-                ? "bg-[#E6F8F5] text-[#0f8f7d]"
-                : "bg-[#FCE9E7] text-[#b5534b]"
-                }`}
-            >
-              {subscription.active ? t("active") : t("inactive")}
-            </span>
-            <span className="rounded-full bg-white px-3 py-1 font-semibold text-slate-700">
-              {t("remainingPostings", { count: subscription.tokens })}
-            </span>
-            <span className="rounded-full bg-white px-3 py-1 font-semibold text-slate-700">
-              {t("durationWeeks", { weeks: subscription.durationWeeks })}
-            </span>
-          </div>
-        </div>
-      </div>
     </section>
   );
 }

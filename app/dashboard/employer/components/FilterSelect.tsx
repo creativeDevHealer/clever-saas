@@ -54,7 +54,7 @@ export default function FilterSelect({
   return (
     <div ref={containerRef} className={`relative text-right ${className}`} dir="rtl">
       <p
-        className={`mb-1.5 flex items-center justify-end gap-1 font-semibold uppercase tracking-[0.08em] text-slate-500 ${compact ? "text-[10px]" : "mb-2 text-[13px]"}`}
+        className={`mb-1.5 flex items-center justify-start gap-1 font-semibold uppercase tracking-[0.08em] text-slate-500 ${compact ? "text-[10px]" : "mb-2 text-[13px]"}`}
       >
         {label}
         {LeadingIcon ? <LeadingIcon className="h-3.5 w-3.5" /> : null}

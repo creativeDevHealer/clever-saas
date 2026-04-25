@@ -224,7 +224,7 @@ export default function CandidateJobDetailsModal({
   } | null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-stretch justify-center sm:items-center sm:p-4">
       <button
         className={`absolute inset-0 cursor-default bg-[#0b102c]/55 transition-opacity duration-300 ${visible ? "opacity-100" : "opacity-0"}`}
         type="button"
@@ -232,9 +232,9 @@ export default function CandidateJobDetailsModal({
         aria-label={t("closeModal")}
       />
       <div
-        className={`relative z-10 flex h-full max-h-[90vh] w-full max-w-4xl flex-col rounded-[32px] bg-white text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)] overflow-hidden transition-all duration-300 ${visible
-          ? "translate-y-0 scale-100 opacity-100"
-          : "translate-y-4 scale-95 opacity-0"
+        className={`relative z-10 flex h-full w-full flex-col bg-white text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)] overflow-hidden transition-all duration-300 sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-[32px] ${visible
+          ? "translate-y-0 sm:scale-100 opacity-100"
+          : "translate-y-4 sm:scale-95 opacity-0"
           }`}
         onClick={(event) => event.stopPropagation()}
       >

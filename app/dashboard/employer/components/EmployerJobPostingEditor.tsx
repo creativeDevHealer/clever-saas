@@ -8,6 +8,8 @@ import { useFormik } from "formik";
 import * as Yup from "yup";
 
 import type { EmployerJobPostingPayload, EmployerPosting } from "./ads-types";
+import RequiredAsterisk from "@/app/components/RequiredAsterisk";
+import RequiredFieldsHint from "@/app/components/RequiredFieldsHint";
 import {
   CUSTOMER_TYPE_OPTIONS,
   EMPLOYMENT_TYPE_OPTIONS,
@@ -346,9 +348,7 @@ function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-1">
       <span className="text-sm font-medium text-slate-700 mt-0.5">{children}</span>
-      <span className="text-sm font-semibold text-rose-500" aria-hidden>
-        *
-      </span>
+      <RequiredAsterisk className="text-sm font-semibold text-rose-500" />
     </div>
   );
 }
@@ -1063,7 +1063,7 @@ export default function EmployerJobPostingEditor({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-stretch justify-center sm:items-center sm:p-4">
       <button
         className={`absolute inset-0 cursor-default bg-[#0b102c]/55 transition-opacity duration-300 ${isVisible ? "opacity-100" : "opacity-0"
           }`}
@@ -1072,9 +1072,9 @@ export default function EmployerJobPostingEditor({
         aria-label={t("closeDialog")}
       />
       <div
-        className={`relative z-10 flex h-full max-h-[90vh] w-full max-w-4xl flex-col rounded-[32px] bg-white text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)] transition-all duration-300 ${isVisible
-          ? "translate-y-0 scale-100 opacity-100"
-          : "translate-y-4 scale-95 opacity-0"
+        className={`relative z-10 flex h-full w-full flex-col bg-white text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)] transition-all duration-300 sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-[32px] ${isVisible
+          ? "translate-y-0 sm:scale-100 opacity-100"
+          : "translate-y-4 sm:scale-95 opacity-0"
           }`}
         role="dialog"
         aria-modal="true"
@@ -1134,6 +1134,9 @@ export default function EmployerJobPostingEditor({
 
         <div className="flex-1 overflow-y-auto p-6">
           <form id="job-posting-form" className="space-y-5" onSubmit={formik.handleSubmit} dir="rtl">
+            <div className="flex justify-start">
+              <RequiredFieldsHint />
+            </div>
             {editorView === "regular" && (
               <div className="grid gap-4 md:grid-cols-2">
                 <label>
@@ -1339,21 +1342,31 @@ export default function EmployerJobPostingEditor({
                 </label>
                 <label>
                   <RequiredFieldLabel>{t("labelBaseSalary")}</RequiredFieldLabel>
-                  <input
-                    value={formik.values.noBaseSalary ? "" : formik.values.baseSalary}
-                    onChange={async (e) => {
-                      formik.handleChange(e);
-                      formik.setFieldTouched("baseSalary", true);
-                      await formik.validateField("baseSalary");
-                      if (e.target.value.trim()) formik.setFieldError("baseSalary", undefined);
-                    }}
-                    onBlur={formik.handleBlur}
-                    name="baseSalary"
-                    disabled={formik.values.noBaseSalary}
-                    className={`mt-2 h-11 w-full rounded-xl border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 disabled:cursor-not-allowed disabled:opacity-60 ${formik.touched.baseSalary && formik.errors.baseSalary ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"}`}
-                    inputMode="numeric"
-                    placeholder={phHere}
-                  />
+                  <div
+                    className={`mt-2 flex h-11 items-stretch overflow-hidden rounded-xl border focus-within:ring-2 focus-within:ring-[#2146f5]/20 ${formik.touched.baseSalary && formik.errors.baseSalary ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"} ${formik.values.noBaseSalary ? "opacity-60" : ""}`}
+                  >
+                    <input
+                      value={formik.values.noBaseSalary ? "" : formik.values.baseSalary}
+                      onChange={async (e) => {
+                        formik.handleChange(e);
+                        formik.setFieldTouched("baseSalary", true);
+                        await formik.validateField("baseSalary");
+                        if (e.target.value.trim()) formik.setFieldError("baseSalary", undefined);
+                      }}
+                      onBlur={formik.handleBlur}
+                      name="baseSalary"
+                      disabled={formik.values.noBaseSalary}
+                      className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm focus:outline-none disabled:cursor-not-allowed"
+                      inputMode="numeric"
+                      placeholder={phHere}
+                    />
+                    <span
+                      className={`flex shrink-0 items-center border-s border-slate-200 px-3 text-sm font-semibold ${formik.values.noBaseSalary ? "text-slate-300" : "text-slate-500"}`}
+                      aria-hidden
+                    >
+                      ₪
+                    </span>
+                  </div>
                   <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600">
                     <input
                       type="checkbox"
@@ -1377,20 +1390,30 @@ export default function EmployerJobPostingEditor({
                 </label>
                 <label>
                   <RequiredFieldLabel>{t("labelAverageTotalCompensation")}</RequiredFieldLabel>
-                  <input
-                    value={formik.values.averageTotalCompensation}
-                    onChange={async (e) => {
-                      formik.handleChange(e);
-                      formik.setFieldTouched("averageTotalCompensation", true);
-                      await formik.validateField("averageTotalCompensation");
-                      if (e.target.value.trim()) formik.setFieldError("averageTotalCompensation", undefined);
-                    }}
-                    onBlur={formik.handleBlur}
-                    name="averageTotalCompensation"
-                    className={`mt-2 h-11 w-full rounded-xl border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${formik.touched.averageTotalCompensation && formik.errors.averageTotalCompensation ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"}`}
-                    inputMode="numeric"
-                    placeholder={phHere}
-                  />
+                  <div
+                    className={`mt-2 flex h-11 items-stretch overflow-hidden rounded-xl border focus-within:ring-2 focus-within:ring-[#2146f5]/20 ${formik.touched.averageTotalCompensation && formik.errors.averageTotalCompensation ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"}`}
+                  >
+                    <input
+                      value={formik.values.averageTotalCompensation}
+                      onChange={async (e) => {
+                        formik.handleChange(e);
+                        formik.setFieldTouched("averageTotalCompensation", true);
+                        await formik.validateField("averageTotalCompensation");
+                        if (e.target.value.trim()) formik.setFieldError("averageTotalCompensation", undefined);
+                      }}
+                      onBlur={formik.handleBlur}
+                      name="averageTotalCompensation"
+                      className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm focus:outline-none"
+                      inputMode="numeric"
+                      placeholder={phHere}
+                    />
+                    <span
+                      className="flex shrink-0 items-center border-s border-slate-200 px-3 text-sm font-semibold text-slate-500"
+                      aria-hidden
+                    >
+                      ₪
+                    </span>
+                  </div>
                   {formik.touched.averageTotalCompensation && formik.errors.averageTotalCompensation && (
                     <p className="mt-1 text-xs text-red-600">{formik.errors.averageTotalCompensation}</p>
                   )}
@@ -1769,26 +1792,33 @@ export default function EmployerJobPostingEditor({
 
                   <label>
                     <RequiredFieldLabel>{t("labelBaseSalary")}</RequiredFieldLabel>
-                    <input
-                      value={formik.values.noBaseSalary ? "" : formik.values.baseSalary}
-                      onChange={async (e) => {
-                        formik.handleChange(e);
-                        formik.setFieldTouched("baseSalary", true);
-                        await formik.validateField("baseSalary");
-                        if (e.target.value.trim()) {
-                          formik.setFieldError("baseSalary", undefined);
-                        }
-                      }}
-                      onBlur={formik.handleBlur}
-                      name="baseSalary"
-                      disabled={formik.values.noBaseSalary}
-                      className={`mt-2 h-11 w-full rounded-xl border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 disabled:cursor-not-allowed disabled:opacity-60 ${formik.touched.baseSalary && formik.errors.baseSalary
-                        ? "border-red-300 bg-red-50"
-                        : "border-slate-200 bg-[#F6F8FC]"
-                        }`}
-                      inputMode="numeric"
-                      placeholder={phHere}
-                    />
+                    <div
+                      className={`mt-2 flex h-11 items-stretch overflow-hidden rounded-xl border focus-within:ring-2 focus-within:ring-[#2146f5]/20 ${formik.touched.baseSalary && formik.errors.baseSalary ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"} ${formik.values.noBaseSalary ? "opacity-60" : ""}`}
+                    >
+                      <input
+                        value={formik.values.noBaseSalary ? "" : formik.values.baseSalary}
+                        onChange={async (e) => {
+                          formik.handleChange(e);
+                          formik.setFieldTouched("baseSalary", true);
+                          await formik.validateField("baseSalary");
+                          if (e.target.value.trim()) {
+                            formik.setFieldError("baseSalary", undefined);
+                          }
+                        }}
+                        onBlur={formik.handleBlur}
+                        name="baseSalary"
+                        disabled={formik.values.noBaseSalary}
+                        className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm focus:outline-none disabled:cursor-not-allowed"
+                        inputMode="numeric"
+                        placeholder={phHere}
+                      />
+                      <span
+                        className={`flex shrink-0 items-center border-s border-slate-200 px-3 text-sm font-semibold ${formik.values.noBaseSalary ? "text-slate-300" : "text-slate-500"}`}
+                        aria-hidden
+                      >
+                        ₪
+                      </span>
+                    </div>
                     <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600">
                       <input
                         type="checkbox"
@@ -1813,40 +1843,55 @@ export default function EmployerJobPostingEditor({
 
                   <label>
                     <RequiredFieldLabel>{t("labelAverageTotalCompensation")}</RequiredFieldLabel>
-                    <input
-                      value={formik.values.averageTotalCompensation}
-                      onChange={async (e) => {
-                        formik.handleChange(e);
-                        formik.setFieldTouched("averageTotalCompensation", true);
-                        await formik.validateField("averageTotalCompensation");
-                        if (e.target.value.trim()) {
-                          formik.setFieldError("averageTotalCompensation", undefined);
-                        }
-                      }}
-                      onBlur={formik.handleBlur}
-                      name="averageTotalCompensation"
-                      className={`mt-2 h-11 w-full rounded-xl border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${formik.touched.averageTotalCompensation && formik.errors.averageTotalCompensation
-                        ? "border-red-300 bg-red-50"
-                        : "border-slate-200 bg-[#F6F8FC]"
-                        }`}
-                      inputMode="numeric"
-                      placeholder={phHere}
-                    />
+                    <div
+                      className={`mt-2 flex h-11 items-stretch overflow-hidden rounded-xl border focus-within:ring-2 focus-within:ring-[#2146f5]/20 ${formik.touched.averageTotalCompensation && formik.errors.averageTotalCompensation ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"}`}
+                    >
+                      <input
+                        value={formik.values.averageTotalCompensation}
+                        onChange={async (e) => {
+                          formik.handleChange(e);
+                          formik.setFieldTouched("averageTotalCompensation", true);
+                          await formik.validateField("averageTotalCompensation");
+                          if (e.target.value.trim()) {
+                            formik.setFieldError("averageTotalCompensation", undefined);
+                          }
+                        }}
+                        onBlur={formik.handleBlur}
+                        name="averageTotalCompensation"
+                        className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm focus:outline-none"
+                        inputMode="numeric"
+                        placeholder={phHere}
+                      />
+                      <span
+                        className="flex shrink-0 items-center border-s border-slate-200 px-3 text-sm font-semibold text-slate-500"
+                        aria-hidden
+                      >
+                        ₪
+                      </span>
+                    </div>
                     {formik.touched.averageTotalCompensation && formik.errors.averageTotalCompensation && (
                       <p className="mt-1 text-xs text-red-600">{formik.errors.averageTotalCompensation}</p>
                     )}
                   </label>
                   <label>
                     <span className="text-sm font-medium text-slate-700">{t("labelMaximumTotalCompensation")}</span>
-                    <input
-                      value={formik.values.maximumTotalCompensation}
-                      onChange={formik.handleChange}
-                      onBlur={formik.handleBlur}
-                      name="maximumTotalCompensation"
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                      inputMode="numeric"
-                      placeholder={phHere}
-                    />
+                    <div className="mt-2 flex h-11 items-stretch overflow-hidden rounded-xl border border-slate-200 bg-[#F6F8FC] focus-within:ring-2 focus-within:ring-[#2146f5]/20">
+                      <input
+                        value={formik.values.maximumTotalCompensation}
+                        onChange={formik.handleChange}
+                        onBlur={formik.handleBlur}
+                        name="maximumTotalCompensation"
+                        className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm focus:outline-none"
+                        inputMode="numeric"
+                        placeholder={phHere}
+                      />
+                      <span
+                        className="flex shrink-0 items-center border-s border-slate-200 px-3 text-sm font-semibold text-slate-500"
+                        aria-hidden
+                      >
+                        ₪
+                      </span>
+                    </div>
                   </label>
                 </div>
               </>

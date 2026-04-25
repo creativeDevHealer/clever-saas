@@ -8,6 +8,8 @@ import { Camera, Check, ChevronDown, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { ImageCropDialog } from "@/app/components/ImageCropDialog";
+import RequiredAsterisk from "@/app/components/RequiredAsterisk";
+import RequiredFieldsHint from "@/app/components/RequiredFieldsHint";
 import { useOnboardingFiles } from "@/app/onboarding/components/OnboardingFilesContext";
 import {
   buildEmployerOnboardingPatchBody,
@@ -404,7 +406,10 @@ export default function EmployerOnboardingStepTwoPage() {
 
           <div className="mx-auto mt-8 grid w-full max-w-[760px] gap-6">
             <div className="onboarding-form-card rounded-2xl border border-slate-200 bg-white p-6">
-              <h2 className="text-lg font-semibold text-slate-900">{t("employerStep2.companyDetails")}</h2>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold text-slate-900">{t("employerStep2.companyDetails")}</h2>
+                <RequiredFieldsHint />
+              </div>
 
               <div className="mt-4 flex flex-col items-start gap-6">
                 <div className="flex w-full justify-center">
@@ -465,7 +470,7 @@ export default function EmployerOnboardingStepTwoPage() {
 
                 <div className="grid w-full gap-4 sm:grid-cols-2">
                   <label className="text-md font-medium text-slate-700">
-                    {t("employerStep2.companyName")} <span className="text-rose-500" aria-hidden>*</span>
+                    {t("employerStep2.companyName")} <RequiredAsterisk />
                     <input
                       value={companyName}
                       onChange={(e) => setCompanyName(e.target.value)}
@@ -482,7 +487,7 @@ export default function EmployerOnboardingStepTwoPage() {
                     />
                   </label>
                   <label className="text-md font-medium text-slate-700">
-                    {t("employerStep2.industry")} <span className="text-rose-500" aria-hidden>*</span>
+                    {t("employerStep2.industry")} <RequiredAsterisk />
                     <AnimatedSelect
                       value={industry}
                       options={industryOptions}
@@ -492,7 +497,7 @@ export default function EmployerOnboardingStepTwoPage() {
                     />
                   </label>
                   <label className="text-md font-medium text-slate-700">
-                    {t("employerStep2.companySize")} <span className="text-rose-500" aria-hidden>*</span>
+                    {t("employerStep2.companySize")} <RequiredAsterisk />
                     <AnimatedSelect
                       value={companySize}
                       options={companySizeOptions}
@@ -517,14 +522,6 @@ export default function EmployerOnboardingStepTwoPage() {
           <div className="onboarding-actions mx-auto mt-10 flex w-full max-w-[760px] justify-end items-center gap-4">
             <button
               type="button"
-              onClick={handleComplete}
-              disabled={saving}
-              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer transition-all duration-200 ease-out hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:brightness-100 disabled:active:scale-100"
-            >
-              {saving ? t("common.saving") : t("common.continue")}
-            </button>
-            <button
-              type="button"
               disabled={saving}
               onClick={() => {
                 mergeEmployerDraft({
@@ -540,6 +537,14 @@ export default function EmployerOnboardingStepTwoPage() {
               className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer transition-all duration-200 ease-out hover:bg-[#2146f5]/5 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
             >
               {t("common.back")}
+            </button>
+            <button
+              type="button"
+              onClick={handleComplete}
+              disabled={saving}
+              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer transition-all duration-200 ease-out hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:brightness-100 disabled:active:scale-100"
+            >
+              {saving ? t("common.saving") : t("common.continue")}
             </button>
           </div>
         </section>

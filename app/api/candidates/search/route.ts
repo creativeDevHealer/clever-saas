@@ -280,12 +280,17 @@ export async function GET(request: Request) {
         }));
         const experienceBracket = computeExperienceBracket(history);
         const customerTypes = computeCustomerTypes(history);
+        // PRD §2.1: subscribers get full identity for opted-in
+        // candidates. The route is already gated on
+        // `subscription.active`, and the search filter requires
+        // `databaseOptIn: true`, so reaching this point implies both.
         return {
           id: candidate.id,
           userId: candidate.user.id,
           fullName: candidate.user.fullName,
           email: candidate.user.email,
           phone: candidate.user.phone,
+          profilePictureUrl: candidate.profilePictureUrl ?? null,
           agentType: candidate.agentType,
           availability: candidate.availability,
           baseSalaryExpectation: candidate.baseSalaryExpectation,

@@ -27,6 +27,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
 import { LanguageToggle } from "../../components/LanguageToggle";
+import { useMobileNav } from "../../components/MobileNavContext";
 import { useSession } from "../../components/SessionProvider";
 import LoadMoreButton from "../../components/LoadMoreButton";
 
@@ -64,6 +65,7 @@ export default function CandidateSidebar() {
   const pathname = usePathname();
   const t = useTranslations("candidateSidebar");
   const tCommon = useTranslations("common");
+  const { open: mobileNavOpen, closeNav } = useMobileNav();
 
   const navItems = useMemo(
     () => [
@@ -401,7 +403,18 @@ export default function CandidateSidebar() {
 
   return (
     <>
-      <aside className="hidden md:block w-[230px] border-l border-white/10 bg-[#020617] text-white" dir="rtl">
+      <div
+        className={`fixed inset-0 z-40 bg-slate-950/55 transition-opacity duration-200 md:hidden ${mobileNavOpen ? "opacity-100" : "pointer-events-none opacity-0"
+          }`}
+        onClick={closeNav}
+        aria-hidden
+      />
+      <aside
+        className={`fixed inset-y-0 right-0 z-50 flex w-[280px] max-w-[85vw] shrink-0 flex-col border-l border-white/10 bg-[#020617] text-white shadow-2xl transition-transform duration-200 ease-out md:relative md:z-40 md:w-[230px] md:max-w-none md:translate-x-0 md:shadow-none ${mobileNavOpen ? "translate-x-0" : "translate-x-full"
+          }`}
+        dir="rtl"
+        aria-hidden={!mobileNavOpen ? undefined : false}
+      >
         <div className="flex h-full flex-col">
           <div className="flex h-16 items-start justify-between px-4 mt-4">
             <div className="flex flex-col items-center gap-2">
@@ -415,17 +428,27 @@ export default function CandidateSidebar() {
               />
               <p className="text-sm text-white/60">{t("portalTitle")}</p>
             </div>
-            <button
-              className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer"
-              type="button"
-              aria-label={t("notificationsAria")}
-              onClick={toggleNotifications}
-            >
-              <Bell className="h-4 w-4" />
-              {unreadNotifications > 0 ? (
-                <span className="absolute right-2 top-1 h-2 w-2 rounded-full bg-pink-500" />
-              ) : null}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer"
+                type="button"
+                aria-label={t("notificationsAria")}
+                onClick={toggleNotifications}
+              >
+                <Bell className="h-4 w-4" />
+                {unreadNotifications > 0 ? (
+                  <span className="absolute right-2 top-1 h-2 w-2 rounded-full bg-pink-500" />
+                ) : null}
+              </button>
+              <button
+                type="button"
+                onClick={closeNav}
+                aria-label={tCommon("closeMenu")}
+                className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer md:hidden"
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
           </div>
 
           <nav className="flex-1 min-h-0 space-y-1 overflow-y-auto px-3 py-4 text-right">

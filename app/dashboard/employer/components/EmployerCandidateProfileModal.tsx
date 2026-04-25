@@ -7,6 +7,7 @@ import {
   Activity,
   Award,
   BrainCircuit,
+  ChevronRight,
   ClipboardCheck,
   ExternalLink,
   FileText,
@@ -460,6 +461,13 @@ export type EmployerCandidateProfileModalProps = {
   jobId?: string | null;
   jobTitle?: string | null;
   onRejectionRecorded?: () => void;
+  /**
+   * `"modal"` (default) — centered dialog. `"drawer"` — slides in
+   * from the visual left, full-height, with a back arrow instead of
+   * an X. Used when the profile is opened on top of another drawer
+   * so the user has a clear way back to the previous list.
+   */
+  variant?: "modal" | "drawer";
 };
 
 export function EmployerCandidateProfileModal({
@@ -471,6 +479,7 @@ export function EmployerCandidateProfileModal({
   jobId = null,
   jobTitle = null,
   onRejectionRecorded,
+  variant = "modal",
 }: EmployerCandidateProfileModalProps) {
   const t = useTranslations("employerCandidateProfileModal");
   const [profileModalData, setProfileModalData] = useState<Record<string, unknown> | null>(null);
@@ -687,21 +696,41 @@ export function EmployerCandidateProfileModal({
 
   if (!open) return null;
 
+  const isDrawer = variant === "drawer";
+  const overlayClass = isDrawer
+    ? `fixed inset-0 ${overlayZClass} bg-slate-900/50`
+    : `fixed inset-0 ${overlayZClass} flex items-stretch justify-center bg-slate-900/50 sm:items-center sm:p-4`;
+  const panelClass = isDrawer
+    ? "fixed inset-y-0 left-0 flex h-full w-full flex-col border-r border-slate-200 bg-white shadow-xl sm:max-w-lg"
+    : "flex h-full w-full flex-col bg-white shadow-xl sm:h-auto sm:max-h-[90vh] sm:max-w-2xl sm:rounded-2xl sm:border sm:border-slate-200";
+
   return (
     <div
-      className={`fixed inset-0 ${overlayZClass} flex items-center justify-center bg-slate-900/50 p-4`}
+      className={overlayClass}
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="employer-candidate-profile-modal-title"
     >
       <div
-        className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-xl"
+        className={panelClass}
         dir="rtl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 flex-shrink-0 gap-2">
           <div className="flex items-center gap-2">
+            {isDrawer ? (
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                aria-label={t("closeAria")}
+              >
+                {/* RTL "back" — pointer should face the visual right (where the
+                    user reads from / where the previous list was). */}
+                <ChevronRight className="h-5 w-5" aria-hidden />
+              </button>
+            ) : null}
             <h2 id="employer-candidate-profile-modal-title" className="text-lg font-semibold text-slate-900 truncate">
               {modalHeading}
             </h2>
@@ -711,14 +740,16 @@ export function EmployerCandidateProfileModal({
               </span>
             ) : null}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-            aria-label={t("closeAria")}
-          >
-            <X className="h-5 w-5" />
-          </button>
+          {isDrawer ? null : (
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+              aria-label={t("closeAria")}
+            >
+              <X className="h-5 w-5" />
+            </button>
+          )}
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">
           {profileModalLoading ? (

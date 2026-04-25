@@ -8,6 +8,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ImageCropDialog } from "@/app/components/ImageCropDialog";
+import RequiredAsterisk from "@/app/components/RequiredAsterisk";
+import RequiredFieldsHint from "@/app/components/RequiredFieldsHint";
 import { useOnboardingFiles } from "@/app/onboarding/components/OnboardingFilesContext";
 import {
   mergeCandidateDraft,
@@ -20,9 +22,7 @@ function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-1">
       <span className="text-md font-medium text-slate-700 mt-0.5">{children}</span>
-      <span className="text-md font-semibold text-rose-500" aria-hidden>
-        *
-      </span>
+      <RequiredAsterisk className="text-md font-semibold text-rose-500" />
     </div>
   );
 }
@@ -219,6 +219,9 @@ export default function CandidateOnboardingStepTwoPage() {
           <div className="mx-auto mt-8 w-full max-w-[760px]">
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_12px_35px_rgba(15,23,42,0.08)]">
               <div className="onboarding-form-card p-8">
+                <div className="mb-4 flex justify-end">
+                  <RequiredFieldsHint />
+                </div>
                 <div className="space-y-6">
                   <div>
                     <div className="flex justify-center items-center gap-2">

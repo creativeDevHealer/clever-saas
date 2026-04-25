@@ -325,7 +325,7 @@ export default function EmployerSearchToolbar({
                 placeholder={t("filterSelectPlaceholder")}
               />
               <div className="text-right">
-                <p className="mb-1.5 flex items-center justify-end gap-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                <p className="mb-1.5 flex items-center justify-start gap-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
                   {t("minSalary")}
                 </p>
                 <input
@@ -338,7 +338,7 @@ export default function EmployerSearchToolbar({
                 />
               </div>
               <div className="text-right">
-                <p className="mb-1.5 flex items-center justify-end gap-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                <p className="mb-1.5 flex items-center justify-start gap-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
                   {t("maxSalary")}
                 </p>
                 <input

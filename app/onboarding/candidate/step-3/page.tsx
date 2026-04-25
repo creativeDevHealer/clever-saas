@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { MultiSelect } from "@/app/components/MultiSelect";
+import RequiredAsterisk from "@/app/components/RequiredAsterisk";
+import RequiredFieldsHint from "@/app/components/RequiredFieldsHint";
 import {
   EMPLOYMENT_SCOPE_OPTIONS,
   JOB_REGION_OPTIONS,
@@ -17,9 +19,7 @@ function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-1">
       <span className="text-md font-medium text-slate-700 mt-0.5">{children}</span>
-      <span className="text-md font-semibold text-rose-500" aria-hidden>
-        *
-      </span>
+      <RequiredAsterisk className="text-md font-semibold text-rose-500" />
     </div>
   );
 }
@@ -156,6 +156,9 @@ export default function CandidateOnboardingStepThreePage() {
           <div className="mx-auto mt-8 w-full max-w-[760px]">
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_12px_35px_rgba(15,23,42,0.08)]">
               <div className="onboarding-form-card p-8">
+                <div className="mb-4 flex justify-end">
+                  <RequiredFieldsHint />
+                </div>
                 <div className="space-y-6">
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>

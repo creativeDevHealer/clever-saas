@@ -182,9 +182,52 @@ export async function GET(request: Request, { params }: Params) {
     const employerHasActiveSubscription = Boolean(
       auth.user.employer.subscription?.active,
     );
-    const identityRevealed =
-      applicationForContext != null ||
-      (employerHasActiveSubscription && candidateOptedInToDatabase);
+
+    // System Recommendations (per-job matched candidates) are part of
+    // the standard job-posting flow, so an employer can always view
+    // candidates that the matcher scored against any of their own
+    // jobs — even without the candidate-DB subscription. Identity
+    // stays masked though; full unmask still requires either an
+    // application OR (active sub AND opted-in candidate).
+    const matchedToOwnJob = await prisma.candidateJobMatch.findFirst({
+      where: {
+        candidateId: candidate.id,
+        job: { employerId: auth.user.employer.id },
+      },
+      select: { id: true },
+    });
+
+    // Hard gate: allow access when (a) the candidate applied to one
+    // of the employer's jobs, (b) the candidate is matched to any of
+    // the employer's jobs (System Recommendations), or (c) the
+    // employer has an active candidate-DB subscription AND the
+    // candidate is opted-in. Otherwise 402 → paywall.
+    if (
+      !applicationForContext &&
+      !matchedToOwnJob &&
+      !(employerHasActiveSubscription && candidateOptedInToDatabase)
+    ) {
+      return NextResponse.json(
+        { error: "Active subscription required for candidate database access" },
+        { status: 402 },
+      );
+    }
+    // PRD §2.1: paid subscribers see full identity for opted-in
+    // candidates. Identity is also revealed when the candidate has
+    // applied to one of the employer's jobs (always free).
+    //
+    // BUT — when the request carries a `jobId`, the employer is
+    // viewing the candidate in the context of a specific job (System
+    // Recommendations / per-job pipeline). In that mode, identity is
+    // ONLY revealed if the candidate actually applied to that job;
+    // subscription-based unmask is reserved for the standalone
+    // Candidate Database Search (no `jobId`) so the matched preview
+    // stays anonymous until the candidate opts in by applying.
+    const inJobContext = Boolean(jobIdParam);
+    const identityRevealed = inJobContext
+      ? applicationForContext != null
+      : applicationForContext != null ||
+        (employerHasActiveSubscription && candidateOptedInToDatabase);
 
     const userSlice = {
       fullName: candidate.user.fullName,

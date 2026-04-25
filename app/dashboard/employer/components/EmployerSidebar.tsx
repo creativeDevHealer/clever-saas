@@ -28,6 +28,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
 import { LanguageToggle } from "../../components/LanguageToggle";
+import { useMobileNav } from "../../components/MobileNavContext";
 import { useSession } from "../../components/SessionProvider";
 import LoadMoreButton from "../../components/LoadMoreButton";
 
@@ -64,6 +65,8 @@ export default function EmployerSidebar() {
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("employerSidebar");
+  const tCommon = useTranslations("common");
+  const { open: mobileNavOpen, closeNav } = useMobileNav();
 
   const navItems = useMemo(
     () => [
@@ -85,12 +88,6 @@ export default function EmployerSidebar() {
         label: t("nav.messages"),
         href: "/dashboard/employer/messages",
         Icon: MessageSquare,
-      },
-      {
-        id: "billing",
-        label: t("nav.billing"),
-        href: "/dashboard/employer/billing",
-        Icon: CreditCard,
       },
     ],
     [t],
@@ -117,8 +114,6 @@ export default function EmployerSidebar() {
   const [profileName, setProfileName] = useState("Employer");
   const [profileEmail, setProfileEmail] = useState("employer@clever.co");
   const [profileLogoUrl, setProfileLogoUrl] = useState("");
-  const [liveJobs, setLiveJobs] = useState(0);
-  const [remainingQuota, setRemainingQuota] = useState(0);
   const [postBuckets, setPostBuckets] = useState({
     postsTwoWeekOneTime: 0,
     postsTwoWeekMonthly: 0,
@@ -140,39 +135,26 @@ export default function EmployerSidebar() {
   }, [session]);
 
   const loadBillingSummary = useCallback(async () => {
-    const [jobsResponse, onboardingResponse] = await Promise.all([
-      fetch("/api/jobs", { cache: "no-store" }),
-      fetch("/api/onboarding/employer", { cache: "no-store" }),
-    ]);
+    const onboardingResponse = await fetch("/api/onboarding/employer", { cache: "no-store" });
+    if (!onboardingResponse.ok) return;
 
-    if (jobsResponse.ok) {
-      const jobsPayload = (await jobsResponse.json()) as {
-        jobs?: Array<{ status: "DRAFT" | "PENDING_PAYMENT" | "LIVE" | "EXPIRED" }>;
-      };
-      setLiveJobs((jobsPayload.jobs ?? []).filter((job) => job.status === "LIVE").length);
-    }
-
-    if (onboardingResponse.ok) {
-      const onboardingPayload = (await onboardingResponse.json()) as {
-        subscription?: {
-          tokensRemaining?: number;
-          postsTwoWeekOneTime?: number;
-          postsTwoWeekMonthly?: number;
-          postsFourWeekOneTime?: number;
-          postsFourWeekMonthly?: number;
-        } | null;
-        employer?: { logoUrl?: string | null } | null;
-      };
-      const sub = onboardingPayload.subscription;
-      setRemainingQuota(sub?.tokensRemaining ?? 0);
-      setPostBuckets({
-        postsTwoWeekOneTime: sub?.postsTwoWeekOneTime ?? 0,
-        postsTwoWeekMonthly: sub?.postsTwoWeekMonthly ?? 0,
-        postsFourWeekOneTime: sub?.postsFourWeekOneTime ?? 0,
-        postsFourWeekMonthly: sub?.postsFourWeekMonthly ?? 0,
-      });
-      setProfileLogoUrl(onboardingPayload.employer?.logoUrl ?? "");
-    }
+    const onboardingPayload = (await onboardingResponse.json()) as {
+      subscription?: {
+        postsTwoWeekOneTime?: number;
+        postsTwoWeekMonthly?: number;
+        postsFourWeekOneTime?: number;
+        postsFourWeekMonthly?: number;
+      } | null;
+      employer?: { logoUrl?: string | null } | null;
+    };
+    const sub = onboardingPayload.subscription;
+    setPostBuckets({
+      postsTwoWeekOneTime: sub?.postsTwoWeekOneTime ?? 0,
+      postsTwoWeekMonthly: sub?.postsTwoWeekMonthly ?? 0,
+      postsFourWeekOneTime: sub?.postsFourWeekOneTime ?? 0,
+      postsFourWeekMonthly: sub?.postsFourWeekMonthly ?? 0,
+    });
+    setProfileLogoUrl(onboardingPayload.employer?.logoUrl ?? "");
   }, []);
 
   useEffect(() => {
@@ -483,9 +465,18 @@ export default function EmployerSidebar() {
 
   return (
     <>
+      {/* Mobile backdrop — only when drawer is open on small screens. */}
+      <div
+        className={`fixed inset-0 z-40 bg-slate-950/55 transition-opacity duration-200 md:hidden ${mobileNavOpen ? "opacity-100" : "pointer-events-none opacity-0"
+          }`}
+        onClick={closeNav}
+        aria-hidden
+      />
       <aside
-        className="hidden w-[240px] border-l border-white/10 bg-[#020617] text-white md:block"
+        className={`fixed inset-y-0 right-0 z-50 flex w-[280px] max-w-[85vw] shrink-0 flex-col border-l border-white/10 bg-[#020617] text-white shadow-2xl transition-transform duration-200 ease-out md:relative md:z-40 md:w-[240px] md:max-w-none md:translate-x-0 md:shadow-none ${mobileNavOpen ? "translate-x-0" : "translate-x-full"
+          }`}
         dir="rtl"
+        aria-hidden={!mobileNavOpen ? undefined : false}
       >
         <div className="flex h-full flex-col">
           <div className="flex h-16 items-start justify-between px-4 mt-4">
@@ -500,17 +491,27 @@ export default function EmployerSidebar() {
               />
               <p className="text-sm text-white/60">{t("portalTitle")}</p>
             </div>
-            <button
-              className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer"
-              type="button"
-              aria-label={t("notificationsAria")}
-              onClick={toggleNotifications}
-            >
-              <Bell className="h-4 w-4" />
-              {unreadNotifications > 0 ? (
-                <span className="absolute right-2 top-1 h-2 w-2 rounded-full bg-pink-500" />
-              ) : null}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer"
+                type="button"
+                aria-label={t("notificationsAria")}
+                onClick={toggleNotifications}
+              >
+                <Bell className="h-4 w-4" />
+                {unreadNotifications > 0 ? (
+                  <span className="absolute right-2 top-1 h-2 w-2 rounded-full bg-pink-500" />
+                ) : null}
+              </button>
+              <button
+                type="button"
+                onClick={closeNav}
+                aria-label={tCommon("closeMenu")}
+                className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer md:hidden"
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
           </div>
 
           <nav className="flex-1 min-h-0 space-y-1 overflow-y-auto px-3 py-4 text-right">
@@ -544,30 +545,7 @@ export default function EmployerSidebar() {
             <LanguageToggle />
           </div>
 
-          <div className="border-t border-white/10 px-4 py-3 flex-shrink-0">
-            <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3 text-right">
-              <p className="text-[15px] font-semibold uppercase tracking-[0.14em] text-white/45">
-                {t("postingRules")}
-              </p>
-              <div className="mt-3 space-y-2 text-sm text-white/65">
-                <p>{t("rule1")}</p>
-                <p>{t("rule2")}</p>
-                <p>{t("rule3")}</p>
-              </div>
-            </div>
-          </div>
-
           <div className="border-t border-white/10 px-4 py-3 space-y-3">
-            <div className="flex items-center justify-between text-xs text-white/70">
-              <div className="text-right">
-                <p className="text-sm text-white/60">{t("liveJobs")}</p>
-                <p className="text-lg font-semibold text-white">{liveJobs}</p>
-              </div>
-              <div className="text-right">
-                <p className="text-sm text-white/60">{t("remainingQuota")}</p>
-                <p className="text-lg font-semibold text-white">{remainingQuota}</p>
-              </div>
-            </div>
             <div>
               <p className="mb-1 text-[11px] uppercase tracking-wider text-white/45 text-right">
                 {t("postsByType")}
@@ -594,6 +572,13 @@ export default function EmployerSidebar() {
                 </tbody>
               </table>
             </div>
+            <Link
+              href="/dashboard/employer/billing"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#2146f5] px-3 py-2 text-sm font-semibold text-white transition hover:brightness-110 cursor-pointer"
+            >
+              <CreditCard className="h-4 w-4" aria-hidden />
+              {t("buyPostsCta")}
+            </Link>
           </div>
 
           <div className="relative border-t border-white/10 p-4">
