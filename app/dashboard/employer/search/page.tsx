@@ -434,7 +434,7 @@ export default function EmployerSearchPage() {
           </section>
         </div>
       ) : error ? (
-        <div className="px-6 pt-6">
+        <div className="px-4 pt-6 sm:px-6">
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
             {error}
           </div>
@@ -443,7 +443,7 @@ export default function EmployerSearchPage() {
 
       {subscriptionRequired ? null : loading ? (
         <div
-          className="flex items-center justify-center px-6 py-12"
+          className="flex items-center justify-center px-4 py-12 sm:px-6"
           role="status"
           aria-label={tSearch("loadingResults")}
         >

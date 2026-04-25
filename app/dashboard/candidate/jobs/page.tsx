@@ -302,7 +302,7 @@ export default function CandidateJobsPage() {
   };
 
   return (
-    <div className="space-y-4 px-6 py-6 md:px-8 md:py-8" dir="rtl">
+    <div className="space-y-4 px-4 py-4 sm:px-6 sm:py-6 md:px-8 md:py-8" dir="rtl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-right">
             <h1 className="text-xl font-semibold text-slate-900">{t("title")}</h1>

@@ -318,7 +318,7 @@ export default function EmployerCandidatesGrid({
 
   if (loading) {
     return (
-      <section className="px-6 py-6" dir="rtl">
+      <section className="px-4 py-6 sm:px-6" dir="rtl">
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 8 }).map((_, index) => (
             <CandidateCardSkeleton key={index} />
@@ -330,7 +330,7 @@ export default function EmployerCandidatesGrid({
 
   if (candidates.length === 0) {
     return (
-      <section className="px-6 py-6" dir="rtl">
+      <section className="px-4 py-6 sm:px-6" dir="rtl">
         <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-[0_18px_40px_rgba(15,23,42,0.05)]">
           <p className="text-lg font-semibold text-slate-900">{t("emptyTitle")}</p>
           <p className="mt-2 text-sm text-slate-600">{t("emptySubtitle")}</p>

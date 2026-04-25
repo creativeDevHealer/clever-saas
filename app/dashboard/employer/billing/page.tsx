@@ -214,7 +214,7 @@ export default function EmployerBillingPage() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 px-6 py-6 md:py-8" dir="rtl">
+    <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-4 sm:px-6 sm:py-6 md:py-8" dir="rtl">
       <header className="text-right">
         <h1 className="text-xl font-semibold text-slate-900">{t("pageTitle")}</h1>
         <p className="mt-1 text-sm text-slate-600">{t("pageSubtitle")}</p>
@@ -227,7 +227,7 @@ export default function EmployerBillingPage() {
       ) : (
         <>
           {/* Credits */}
-          <section id="credits" className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <section id="credits" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900">{t("creditsTitle")}</h2>
@@ -386,7 +386,7 @@ export default function EmployerBillingPage() {
           </section>
 
           {/* Subscription */}
-          <section id="subscription" className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <section id="subscription" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900">{t("subscriptionTitle")}</h2>

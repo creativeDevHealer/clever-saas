@@ -833,7 +833,7 @@ export default function CandidateDashboardPage() {
 
   return (
     <>
-      <div className="flex flex-col gap-6 h-full px-6 py-6 text-slate-900 md:px-8 md:py-8">
+      <div className="flex flex-col gap-6 h-full px-4 py-4 text-slate-900 sm:px-6 sm:py-6 md:px-8 md:py-8">
         <div className="flex-shrink-0 space-y-6">
           <section className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-right">

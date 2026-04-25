@@ -514,7 +514,7 @@ export default function EmployerAdsGrid({
 
   if (loading) {
     return (
-      <section className="px-6 py-6" dir="rtl">
+      <section className="px-4 py-6 sm:px-6" dir="rtl">
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 8 }).map((_, index) => (
             <JobCardSkeleton key={index} />
@@ -526,7 +526,7 @@ export default function EmployerAdsGrid({
 
   if (postings.length === 0) {
     return (
-      <section className="px-6 py-6" dir="rtl">
+      <section className="px-4 py-6 sm:px-6" dir="rtl">
         <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-[0_18px_40px_rgba(15,23,42,0.05)]">
           <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#EEF1FF] text-[#2146f5]">
             <Briefcase className="h-7 w-7" aria-hidden />
@@ -549,8 +549,8 @@ export default function EmployerAdsGrid({
   }
 
   return (
-    <section className="px-6 py-6" dir="rtl">
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <section className="px-4 py-6 sm:px-6" dir="rtl">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {postings.map((posting) => (
           <JobCard
             key={posting.id}

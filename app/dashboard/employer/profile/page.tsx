@@ -561,7 +561,7 @@ export default function EmployerProfilePage() {
 
   return (
     <>
-      <div className="space-y-6 px-6 py-6 md:px-8 md:py-8" dir="rtl">
+      <div className="space-y-6 px-4 py-4 sm:px-6 sm:py-6 md:px-8 md:py-8" dir="rtl">
         <div className="text-right">
           <h1 className="text-xl font-semibold text-slate-900">{t("pageTitle")}</h1>
           <p className="text-sm text-slate-600">{t("pageSubtitle")}</p>

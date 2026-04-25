@@ -84,10 +84,10 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
 
   return (
     <section
-      className="w-full max-w-[560px] max-h-[calc(100vh-2rem)] rounded-[36px] border border-slate-100 bg-white shadow-[0_30px_80px_rgba(15,23,42,0.18)] overflow-hidden flex flex-col"
+      className="flex w-full max-w-[560px] flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-[0_30px_80px_rgba(15,23,42,0.18)] sm:max-h-[calc(100vh-2rem)] sm:rounded-[36px]"
       dir="rtl"
     >
-      <div className="flex-1 overflow-y-auto p-10 sm:p-12 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+      <div className="flex-1 overflow-y-auto p-6 sm:p-10 md:p-12 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
         <div className="flex items-center justify-start gap-3">
           <h2 className="text-3xl font-semibold text-slate-800">{t("signInTitle")}</h2>
           <button

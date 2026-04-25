@@ -9,9 +9,10 @@ import {
   Phone,
   Search,
   ShoppingBag,
+  SlidersHorizontal,
   User,
 } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import {
   type EmployerAgentFilter,
@@ -68,7 +69,9 @@ export default function EmployerCandidatesToolbar({
 }: EmployerCandidatesToolbarProps) {
   const t = useTranslations("employerCandidates");
   const tAds = useTranslations("employerAds");
+  const tCommon = useTranslations("common");
   const allSelected = agentFilter === "all";
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const sortOptions = useMemo(
     () =>
@@ -98,10 +101,11 @@ export default function EmployerCandidatesToolbar({
       : stageOptions.find((option) => option.value === stageFilter)?.label ?? t("stageAll");
 
   return (
-    <section className="space-y-4 px-6 py-4 text-slate-900">
-      <div className="flex flex-wrap items-center gap-2">
+    <section className="space-y-4 px-4 py-4 text-slate-900 sm:px-6">
+      {/* Mobile: horizontal scroll strip; desktop: natural wrap. */}
+      <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
         <button
-          className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${allSelected
+          className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${allSelected
             ? "border-slate-700 bg-slate-700 text-white"
             : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
             }`}
@@ -109,7 +113,7 @@ export default function EmployerCandidatesToolbar({
           onClick={() => onAgentFilterChange("all")}
           aria-pressed={allSelected}
         >
-          <span className="text-sm">{tAds("allAgents")}</span>
+          <span className="whitespace-nowrap text-sm">{tAds("allAgents")}</span>
           <LayoutGrid className="h-4 w-4" />
         </button>
         {agentButtons.map(({ key, Icon }) => {
@@ -117,7 +121,7 @@ export default function EmployerCandidatesToolbar({
           return (
             <button
               key={key}
-              className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${selected
+              className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${selected
                 ? "border-slate-700 bg-slate-700 text-white"
                 : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
                 }`}
@@ -125,7 +129,7 @@ export default function EmployerCandidatesToolbar({
               onClick={() => onAgentFilterChange(key)}
               aria-pressed={selected}
             >
-              <span className="text-sm">{tAds(AGENT_MSG_KEY[key])}</span>
+              <span className="whitespace-nowrap text-sm">{tAds(AGENT_MSG_KEY[key])}</span>
               <Icon className="h-4 w-4" />
             </button>
           );
@@ -134,15 +138,63 @@ export default function EmployerCandidatesToolbar({
 
       <div className="rounded-2xl border border-slate-200 bg-[#f3f4f6] p-3" dir="rtl">
         <div className="mb-3 text-right">
-          <p className="text-lg font-semibold text-slate-900">
+          <p className="text-base font-semibold text-slate-900 sm:text-lg">
             {t("myCandidates", { count: stats.total })}
           </p>
           <p className="text-xs text-slate-500">{t("newCandidates", { count: stats.newCount })}</p>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-3">
+        {/* Mobile: search + filters toggle on one row; sort/status
+            collapsed behind the button. Desktop: 3-col grid. */}
+        <div className="flex items-center gap-2 sm:hidden">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+            <input
+              value={searchValue}
+              onChange={(event) => onSearchChange(event.target.value)}
+              className="h-11 w-full rounded-[10px] border border-slate-300 bg-white px-3 pe-9 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
+              placeholder={t("searchPlaceholder")}
+              dir="rtl"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen((prev) => !prev)}
+            aria-pressed={mobileFiltersOpen}
+            className={`inline-flex h-11 shrink-0 items-center gap-1 rounded-[10px] border px-3 text-xs font-semibold transition ${mobileFiltersOpen
+              ? "border-[#2146f5] bg-[#2146f5]/5 text-[#2146f5]"
+              : "border-slate-300 bg-white text-slate-700"
+              }`}
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden />
+            {tCommon("filters")}
+          </button>
+        </div>
+        {mobileFiltersOpen ? (
+          <div className="grid grid-cols-2 gap-2 sm:hidden">
+            <div className="rounded-xl bg-[#eef1f5] p-2">
+              <FilterSelect
+                label={t("sortBy")}
+                value={sortValue}
+                options={sortOptions}
+                onChange={(value) => onSortChange(value as CandidateSort)}
+              />
+            </div>
+            <div className="rounded-xl bg-[#eef1f5] p-2">
+              <FilterSelect
+                label={t("status")}
+                value={stageFilter}
+                options={stageOptions}
+                onChange={(value) => onStageFilterChange(value as CandidateStageFilter)}
+              />
+            </div>
+          </div>
+        ) : null}
+
+        {/* Desktop layout — search + sort + status as labelled cards. */}
+        <div className="hidden grid-cols-1 gap-3 sm:grid md:grid-cols-3">
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3 md:col-span-3 xl:col-span-1">
-            <p className="mb-2 flex items-center justify-start gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+            <p className="mb-1.5 flex items-center justify-start gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
               {t("searchLabel")}
               <Search className="h-3.5 w-3.5" />
             </p>
@@ -154,7 +206,6 @@ export default function EmployerCandidatesToolbar({
               dir="rtl"
             />
           </div>
-
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
             <FilterSelect
               label={t("sortBy")}
@@ -163,7 +214,6 @@ export default function EmployerCandidatesToolbar({
               onChange={(value) => onSortChange(value as CandidateSort)}
             />
           </div>
-
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3">
             <FilterSelect
               label={t("status")}

@@ -1,0 +1,234 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { CheckCircle2, Circle, ListChecks, Minus } from "lucide-react";
+
+import ProfileScoreRing from "./ProfileScoreRing";
+
+type Role = "CANDIDATE" | "EMPLOYER";
+
+type ItemKey =
+  // Candidate
+  | "mandatory"
+  | "experience"
+  | "assessment"
+  | "introVideo"
+  // Employer
+  | "companyProfile"
+  | "uploadLogo"
+  | "companyRegistration"
+  | "postFirstAd";
+
+type PayloadItem = {
+  key: ItemKey;
+  completed: boolean;
+};
+
+type Payload = {
+  role: Role;
+  items: PayloadItem[];
+  completed: number;
+  total: number;
+  score: number;
+};
+
+type Props = {
+  /** Role of the current user. Widget does nothing if role doesn't match its fetched payload. */
+  role: Role;
+  /** Paths on which the widget should hide (e.g. profile pages that render an inline version). */
+  hideOnPaths?: string[];
+};
+
+const CANDIDATE_LABEL_KEYS: Record<string, string> = {
+  mandatory: "checklistMandatory",
+  experience: "checklistExperience",
+  assessment: "checklistAssessment",
+  introVideo: "checklistIntroVideo",
+};
+
+const EMPLOYER_LABEL_KEYS: Record<string, string> = {
+  companyProfile: "checklistCompanyProfile",
+  uploadLogo: "checklistUploadLogo",
+  companyRegistration: "checklistCompanyRegistration",
+  postFirstAd: "checklistPostFirstAd",
+};
+
+// Each item maps to a profile page URL plus an in-page hash that matches an
+// `id="profile-…"` anchor on the destination page. Clicking the item navigates
+// there and the profile page scrolls to the anchor on hashchange.
+const CANDIDATE_ITEM_HREFS: Record<string, string> = {
+  mandatory: "/dashboard/candidate/profile#profile-mandatory",
+  experience: "/dashboard/candidate/profile#profile-experience",
+  assessment: "/dashboard/candidate/assessment",
+  introVideo: "/dashboard/candidate/profile#profile-intro-video",
+};
+
+const EMPLOYER_ITEM_HREFS: Record<string, string> = {
+  companyProfile: "/dashboard/employer/profile#profile-company",
+  uploadLogo: "/dashboard/employer/profile#profile-company",
+  companyRegistration: "/dashboard/employer/profile#profile-registration",
+  postFirstAd: "/dashboard/employer?createJob=1",
+};
+
+export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props) {
+  const pathname = usePathname() ?? "";
+  const router = useRouter();
+  const tCandidate = useTranslations("candidateProfile");
+  const tEmployer = useTranslations("employerProfile");
+
+  const labelKeys = role === "CANDIDATE" ? CANDIDATE_LABEL_KEYS : EMPLOYER_LABEL_KEYS;
+  const itemHrefs = role === "CANDIDATE" ? CANDIDATE_ITEM_HREFS : EMPLOYER_ITEM_HREFS;
+  const t = role === "CANDIDATE" ? tCandidate : tEmployer;
+
+  const [payload, setPayload] = useState<Payload | null>(null);
+  // Always default to expanded — we intentionally don't persist the
+  // collapsed state across page loads so the checklist nudges users every
+  // time they arrive on the dashboard. Minimise for the current session
+  // only.
+  const [expanded, setExpanded] = useState(true);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch("/api/profile-completion", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as Payload;
+      if (data.role === role) {
+        setPayload(data);
+      }
+    } catch {
+      /* silently ignore network errors */
+    }
+  }, [role]);
+
+  useEffect(() => {
+    void load();
+    // Also refetch on path changes — the shell persists across navigations,
+    // so completion status must refresh as user moves between pages.
+  }, [load, pathname]);
+
+  // Refetch when profile/onboarding/assessment writes happen elsewhere.
+  useEffect(() => {
+    const handler = () => {
+      void load();
+    };
+    window.addEventListener("clever-profile-updated", handler);
+    return () => window.removeEventListener("clever-profile-updated", handler);
+  }, [load]);
+
+  // Hide on explicit paths (e.g. profile page renders its own inline widget).
+  const shouldHide = hideOnPaths.some((prefix) => pathname.startsWith(prefix));
+  if (shouldHide) return null;
+
+  if (!payload) return null;
+
+  const score = Math.max(0, Math.min(100, payload.score ?? 0));
+  // Hide only when the score is maxed out — a candidate can have every
+  // checklist item ticked and still be at ~55/100 because the score also
+  // weighs photo, extra history entries, about/achievements, etc. We want
+  // the widget to keep nudging them until they truly can't improve more.
+  if (score >= 100) return null;
+
+  const remaining = payload.total - payload.completed;
+
+  const handleItemClick = (key: ItemKey) => {
+    const href = itemHrefs[key];
+    if (!href) return;
+    router.push(href);
+  };
+
+  return (
+    <div
+      className="pointer-events-none fixed bottom-4 left-4 z-40 h-14 w-14 overflow-visible sm:bottom-6 sm:left-10"
+      aria-live="polite"
+    >
+      <div
+        className={`absolute bottom-0 left-0 w-[360px] max-w-[calc(100vw-3rem)] origin-bottom-left overflow-hidden rounded-2xl border border-slate-300/80 bg-slate-50 p-5 text-slate-900 shadow-[0_18px_45px_rgba(15,23,42,0.16)] backdrop-blur transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+          expanded
+            ? "pointer-events-auto z-20 translate-y-0 scale-100 opacity-100"
+            : "pointer-events-none z-0 translate-y-2 scale-[0.94] opacity-0"
+        }`}
+        role="region"
+        aria-label={t("checklistTitle")}
+        aria-hidden={!expanded}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-xl font-semibold leading-tight text-slate-900">
+              {t("checklistTitle")}
+            </p>
+            <p className="mt-1 text-xs font-medium text-slate-500">
+              {t("profileScoreHint")}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setExpanded(false)}
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40"
+            aria-label="Collapse"
+          >
+            <Minus className="h-4 w-4" aria-hidden />
+          </button>
+        </div>
+
+        <div className="mt-4 flex flex-col items-center gap-1">
+          <ProfileScoreRing score={score} label={t("profileScoreLabel")} />
+          <p className="text-xs font-medium text-slate-500">{t("profileScoreLabel")}</p>
+        </div>
+
+        <div className="mt-4 space-y-2">
+          {payload.items.map((item, index) => {
+            const labelKey = labelKeys[item.key];
+            const label = labelKey ? t(labelKey) : item.key;
+            const clickable = Boolean(itemHrefs[item.key]);
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => handleItemClick(item.key)}
+                disabled={!clickable}
+                className={`group flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-right transition-colors ${
+                  item.completed
+                    ? "border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100/80"
+                    : "border-slate-200 bg-slate-50/90 hover:border-[#2146f5]/40 hover:bg-white"
+                } ${clickable ? "cursor-pointer" : "cursor-default"} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40`}
+              >
+                <p
+                  className={`text-sm ${
+                    item.completed ? "font-semibold text-slate-900" : "text-slate-600 group-hover:text-slate-900"
+                  }`}
+                >
+                  {index + 1}. {label}
+                </p>
+                {item.completed ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                ) : (
+                  <Circle className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-[#2146f5]" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setExpanded(true)}
+        className={`absolute bottom-0 left-0 flex h-14 w-14 items-center justify-center rounded-full border border-slate-300/80 bg-white text-slate-900 shadow-[0_18px_45px_rgba(15,23,42,0.16)] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40 cursor-pointer ${
+          expanded
+            ? "pointer-events-none z-0 scale-90 opacity-0"
+            : "pointer-events-auto z-20 scale-100 opacity-100"
+        }`}
+        aria-label={t("checklistTitle")}
+      >
+        <ListChecks className="h-6 w-6" aria-hidden />
+        {remaining > 0 ? (
+          <span className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2146f5] px-1 text-[10px] font-bold leading-none text-white">
+            {remaining}
+          </span>
+        ) : null}
+      </button>
+    </div>
+  );
+}

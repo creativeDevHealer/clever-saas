@@ -362,7 +362,7 @@ export default function EmployerOnboardingStepTwoPage() {
   return (
     <div className="onboarding-shell min-h-screen bg-[#F7F8FB] text-slate-900">
       <div className="flex min-h-screen flex-col lg:flex-row" dir="rtl">
-        <section className="onboarding-main-col flex flex-1 flex-col px-8 py-10 sm:px-14 lg:px-16">
+        <section className="onboarding-main-col flex flex-1 flex-col px-4 py-6 sm:px-14 sm:py-10 lg:px-16">
           <div className="flex items-center justify-start">
             <Image
               loading="eager"
@@ -549,7 +549,7 @@ export default function EmployerOnboardingStepTwoPage() {
           </div>
         </section>
 
-        <aside className="onboarding-aside-col relative flex min-h-[320px] flex-[0_0_38%] items-start justify-end overflow-hidden bg-gradient-to-b from-[#171a3f] to-[#0c1030] px-10 py-12 text-white lg:sticky lg:top-0 lg:self-start lg:h-screen lg:min-h-0">
+        <aside className="onboarding-aside-col relative hidden min-h-[320px] flex-[0_0_38%] items-start justify-end overflow-hidden bg-gradient-to-b from-[#171a3f] to-[#0c1030] px-10 py-12 text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:min-h-0 lg:self-start">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(96,106,194,0.45),transparent_55%)]" />
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
           <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">

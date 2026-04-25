@@ -147,7 +147,8 @@
     "loadingMore": "טוען...",
     "requiredFieldsHint": "שדות המסומנים בכוכבית (*) הם שדות חובה",
     "openMenu": "פתיחת תפריט",
-    "closeMenu": "סגירת תפריט"
+    "closeMenu": "סגירת תפריט",
+    "filters": "מסננים"
   },
   "matchingCriteria": {
     "employmentType": {

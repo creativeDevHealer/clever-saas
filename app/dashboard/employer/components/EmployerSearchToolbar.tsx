@@ -176,10 +176,11 @@ export default function EmployerSearchToolbar({
     (query.trim().length > 0 ? 1 : 0);
 
   return (
-    <section className="space-y-4 px-6 py-4 text-slate-900">
-      <div className="flex flex-wrap items-center gap-2">
+    <section className="space-y-4 px-4 py-4 text-slate-900 sm:px-6">
+      {/* Mobile: horizontal scroll strip; desktop: natural wrap. */}
+      <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
         <button
-          className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${allSelected
+          className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${allSelected
             ? "border-slate-700 bg-slate-700 text-white"
             : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
             }`}
@@ -187,7 +188,7 @@ export default function EmployerSearchToolbar({
           onClick={() => onAgentFilterChange("all")}
           aria-pressed={allSelected}
         >
-          <span className="text-sm">{t("allAgents")}</span>
+          <span className="whitespace-nowrap text-sm">{t("allAgents")}</span>
           <LayoutGrid className="h-4 w-4" />
         </button>
         {agentButtons.map(({ key, Icon }) => {
@@ -195,7 +196,7 @@ export default function EmployerSearchToolbar({
           return (
             <button
               key={key}
-              className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${selected
+              className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${selected
                 ? "border-slate-700 bg-slate-700 text-white"
                 : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
                 }`}
@@ -203,7 +204,7 @@ export default function EmployerSearchToolbar({
               onClick={() => onAgentFilterChange(key)}
               aria-pressed={selected}
             >
-              <span className="text-sm">{tAds(AGENT_MSG_KEY[key])}</span>
+              <span className="whitespace-nowrap text-sm">{tAds(AGENT_MSG_KEY[key])}</span>
               <Icon className="h-4 w-4" />
             </button>
           );
@@ -213,7 +214,7 @@ export default function EmployerSearchToolbar({
       <div className="rounded-2xl border border-slate-200 bg-[#f3f4f6] p-3" dir="rtl">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div className="text-right">
-            <p className="text-lg font-semibold text-slate-900">{t("title")}</p>
+            <p className="text-base font-semibold text-slate-900 sm:text-lg">{t("title")}</p>
             <p className="text-xs text-slate-500">{t("matchingProfiles", { count: resultsCount })}</p>
           </div>
         </div>

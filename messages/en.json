@@ -147,7 +147,8 @@
     "loadingMore": "Loading...",
     "requiredFieldsHint": "Fields marked with * are required",
     "openMenu": "Open menu",
-    "closeMenu": "Close menu"
+    "closeMenu": "Close menu",
+    "filters": "Filters"
   },
   "matchingCriteria": {
     "employmentType": {

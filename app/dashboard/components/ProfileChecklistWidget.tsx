@@ -140,7 +140,7 @@ export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props
 
   return (
     <div
-      className="pointer-events-none fixed bottom-6 left-10 z-40 h-14 w-14 overflow-visible"
+      className="pointer-events-none fixed bottom-4 left-4 z-40 h-14 w-14 overflow-visible sm:bottom-6 sm:left-10"
       aria-live="polite"
     >
       <div

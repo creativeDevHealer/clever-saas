@@ -1080,12 +1080,12 @@ export default function EmployerJobPostingEditor({
         aria-modal="true"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 p-6" dir="rtl">
-          <div className="text-right">
-            <h2 className="text-xl font-semibold">
+        <div className="flex flex-col items-start gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:p-6" dir="rtl">
+          <div className="min-w-0 flex-1 text-right">
+            <h2 className="text-lg font-semibold sm:text-xl">
               {mode === "create" ? t("titleCreate") : t("titleEdit")}
             </h2>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-xs text-slate-600 sm:text-sm">
               {editorView === "regular"
                 ? t("subtitleRegular")
                 : t("subtitleAdvanced", {
@@ -1095,7 +1095,7 @@ export default function EmployerJobPostingEditor({
                 })}
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex w-full items-center gap-2 sm:w-auto sm:gap-3">
             <button
               type="button"
               onClick={() => setAiFillModalOpen(true)}
@@ -1103,20 +1103,20 @@ export default function EmployerJobPostingEditor({
               dir="rtl"
             >
               <Sparkles className="h-4 w-4" />
-              {t("fillWithAi")}
+              <span className="hidden sm:inline">{t("fillWithAi")}</span>
             </button>
             <div className="flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5" role="group" aria-label={t("editorViewAria")}>
               <button
                 type="button"
                 onClick={() => setEditorView("regular")}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer ${editorView === "regular" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer sm:text-sm ${editorView === "regular" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
               >
                 {t("regular")}
               </button>
               <button
                 type="button"
                 onClick={() => setEditorView("advanced")}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer ${editorView === "advanced" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer sm:text-sm ${editorView === "advanced" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
               >
                 {t("advanced")}
               </button>
@@ -1124,15 +1124,15 @@ export default function EmployerJobPostingEditor({
             <button
               type="button"
               onClick={onClose}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+              className="ms-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer sm:ms-0 sm:h-8 sm:w-8"
               aria-label={t("closeDialog")}
             >
-              <X className="h-4 w-4" />
+              <X className="h-5 w-5 sm:h-4 sm:w-4" />
             </button>
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
           <form id="job-posting-form" className="space-y-5" onSubmit={formik.handleSubmit} dir="rtl">
             <div className="flex justify-start">
               <RequiredFieldsHint />
@@ -2026,7 +2026,7 @@ export default function EmployerJobPostingEditor({
           </form>
         </div>
 
-        <div className="border-t border-slate-200 p-6">
+        <div className="border-t border-slate-200 p-4 sm:p-6">
           <div className="mb-4" dir="rtl">
             <div className="flex items-center justify-between gap-4">
               <p className="text-sm font-medium text-slate-600">

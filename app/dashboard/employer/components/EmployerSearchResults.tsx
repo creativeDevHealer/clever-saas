@@ -55,7 +55,7 @@ export default function EmployerSearchResults({
     }).format(value);
 
   return (
-    <section className="px-6 py-6">
+    <section className="px-4 py-6 sm:px-6">
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {candidates.map((candidate) => {
           const isUpdating = shortlistUpdatingId === candidate.id;
