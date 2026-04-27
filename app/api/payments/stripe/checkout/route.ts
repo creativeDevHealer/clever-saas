@@ -161,7 +161,10 @@ export async function POST(request: Request) {
             },
           }
         : {}),
-      payment_method_types: ["card"],
+      // No `payment_method_types` here — Stripe falls back to whatever
+      // is enabled in Dashboard → Settings → Payment methods (card +
+      // Apple Pay + Google Pay etc). The wallet buttons appear inside
+      // the embedded checkout when the buyer's browser supports them.
       allow_promotion_codes: true,
     });
 
