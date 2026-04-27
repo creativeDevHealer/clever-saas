@@ -88,8 +88,28 @@ export async function POST(request: Request) {
     const stripe = getStripe();
 
     // Reuse an existing Customer if we have one; otherwise create a new
-    // Customer tied to this employer and save the ID.
+    // Customer tied to this employer and save the ID. If the stored ID
+    // is stale (e.g. created in Test mode while we now run in Live, or
+    // deleted in Dashboard), Stripe throws "No such customer" — drop
+    // the bad ID and recreate transparently.
     let stripeCustomerId = employer.stripeCustomerId;
+    if (stripeCustomerId) {
+      try {
+        const existing = await stripe.customers.retrieve(stripeCustomerId);
+        if ((existing as { deleted?: boolean }).deleted) {
+          stripeCustomerId = null;
+        }
+      } catch (err) {
+        if (
+          err instanceof Error &&
+          /no such customer/i.test(err.message)
+        ) {
+          stripeCustomerId = null;
+        } else {
+          throw err;
+        }
+      }
+    }
     if (!stripeCustomerId) {
       const customer = await stripe.customers.create({
         email: employer.billingEmail ?? auth.user.email,
