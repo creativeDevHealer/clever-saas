@@ -351,6 +351,157 @@ export async function GET(request: Request) {
       return NextResponse.json({ candidates: rows });
     }
 
+    if (source === "invited") {
+      // Surface candidates the employer has personally invited but who
+      // haven't necessarily applied yet — backs the Applied/Invited
+      // toggle on the My Candidates page so the employer can see what
+      // they've already reached out about.
+      const invitations = await (prisma as any).invitation.findMany({
+        where: {
+          employerId: auth.user.employer.id,
+          ...(jobId ? { jobId } : {}),
+          candidate: {
+            agentType: agentType
+              ? { contains: agentType, mode: "insensitive" as const }
+              : undefined,
+          },
+          OR: q
+            ? [
+                { candidate: { user: { fullName: { contains: q, mode: "insensitive" } } } },
+                { job: { title: { contains: q, mode: "insensitive" } } },
+              ]
+            : undefined,
+        },
+        include: {
+          candidate: {
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  firstName: true,
+                  lastName: true,
+                  email: true,
+                  phone: true,
+                },
+              },
+              employmentHistory: {
+                select: {
+                  startMonth: true,
+                  startYear: true,
+                  endMonth: true,
+                  endYear: true,
+                  isCurrent: true,
+                },
+              },
+            },
+          },
+          job: {
+            select: { id: true, title: true },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+      });
+
+      type InviteRow = {
+        id: string;
+        candidateId: string;
+        jobId: string;
+        createdAt: Date;
+        candidate: {
+          id: string;
+          agentType: string | null;
+          profilePictureUrl: string | null;
+          totalSalaryExpectation: number | null;
+          user: {
+            id: string;
+            fullName: string;
+            firstName: string | null;
+            lastName: string | null;
+            email: string;
+            phone: string | null;
+          };
+          employmentHistory: Array<{
+            startMonth: number;
+            startYear: number;
+            endMonth: number | null;
+            endYear: number | null;
+            isCurrent: boolean;
+          }>;
+        };
+        job: { id: string; title: string };
+      };
+      const invList = invitations as InviteRow[];
+
+      const inviteCandidateIds = invList.map((i) => i.candidateId);
+      const inviteJobIds = invList.map((i) => i.jobId);
+      const [matchesForInvites, applicationsForInvites] = await Promise.all([
+        inviteCandidateIds.length
+          ? prisma.candidateJobMatch.findMany({
+              where: {
+                candidateId: { in: inviteCandidateIds },
+                jobId: { in: inviteJobIds },
+              },
+              select: { candidateId: true, jobId: true, scorePercent: true },
+            })
+          : Promise.resolve([] as Array<{ candidateId: string; jobId: string; scorePercent: number }>),
+        inviteCandidateIds.length
+          ? prisma.application.findMany({
+              where: {
+                employerId: auth.user.employer.id,
+                candidateId: { in: inviteCandidateIds },
+                jobId: { in: inviteJobIds },
+              },
+              select: { candidateId: true, jobId: true },
+            })
+          : Promise.resolve([] as Array<{ candidateId: string; jobId: string }>),
+      ]);
+      const matchByPair = new Map<string, number>();
+      for (const m of matchesForInvites) {
+        matchByPair.set(`${m.candidateId}:${m.jobId}`, m.scorePercent);
+      }
+      const appliedKeys = new Set(
+        applicationsForInvites.map((a) => `${a.candidateId}:${a.jobId}`),
+      );
+
+      const inviteRows: CandidateRow[] = invList.map((inv) => {
+        const pairKey = `${inv.candidateId}:${inv.jobId}`;
+        const applied = appliedKeys.has(pairKey);
+        const identityRevealed = applied;
+        const candidateName = identityRevealed
+          ? inv.candidate.user.fullName
+          : buildEmployerMaskedIdentity({
+              fullName: inv.candidate.user.fullName,
+              firstName: inv.candidate.user.firstName,
+              lastName: inv.candidate.user.lastName,
+            }).fullName;
+        return {
+          candidateId: inv.candidate.id,
+          candidateUserId: inv.candidate.user.id,
+          candidateName,
+          candidateEmail: redactEmailForEmployer(inv.candidate.user.email, !identityRevealed),
+          candidatePhone: identityRevealed ? inv.candidate.user.phone : null,
+          agentType: inv.candidate.agentType,
+          profilePictureUrl: inv.candidate.profilePictureUrl,
+          experienceMonths: computeExperienceMonths(inv.candidate.employmentHistory ?? []),
+          totalSalaryExpectation: inv.candidate.totalSalaryExpectation,
+          jobId: inv.job.id,
+          jobTitle: inv.job.title,
+          stage: "NEW",
+          fitPercent: matchByPair.get(pairKey) ?? 0,
+          updatedAt: inv.createdAt,
+          invited: true,
+          applied,
+          // We pass the invitation id as `applicationId` so React keys
+          // are unique. The page disables stage advance for invited-only
+          // rows since there's no Application to PATCH.
+          applicationId: inv.id,
+        };
+      });
+
+      return NextResponse.json({ candidates: inviteRows });
+    }
+
     const applications = await prisma.application.findMany({
       where: {
         employerId: auth.user.employer.id,

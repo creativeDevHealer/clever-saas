@@ -22,6 +22,7 @@ import FilterSelect from "./FilterSelect";
 
 type CandidateSort = "match" | "recent" | "name";
 type CandidateStageFilter = "all" | "new" | "contacted" | "interview" | "hired";
+type CandidateSource = "applied" | "invited";
 
 type EmployerCandidatesToolbarProps = {
   searchValue: string;
@@ -32,6 +33,8 @@ type EmployerCandidatesToolbarProps = {
   onStageFilterChange: (value: CandidateStageFilter) => void;
   agentFilter: EmployerAgentFilter;
   onAgentFilterChange: (value: EmployerAgentFilter) => void;
+  source: CandidateSource;
+  onSourceChange: (value: CandidateSource) => void;
   stats: {
     total: number;
     newCount: number;
@@ -65,6 +68,8 @@ export default function EmployerCandidatesToolbar({
   onStageFilterChange,
   agentFilter,
   onAgentFilterChange,
+  source,
+  onSourceChange,
   stats,
 }: EmployerCandidatesToolbarProps) {
   const t = useTranslations("employerCandidates");
@@ -137,11 +142,43 @@ export default function EmployerCandidatesToolbar({
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-[#f3f4f6] p-3" dir="rtl">
-        <div className="mb-3 text-right">
-          <p className="text-base font-semibold text-slate-900 sm:text-lg">
-            {t("myCandidates", { count: stats.total })}
-          </p>
-          <p className="text-xs text-slate-500">{t("newCandidates", { count: stats.newCount })}</p>
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-3 text-right">
+          <div>
+            <p className="text-base font-semibold text-slate-900 sm:text-lg">
+              {t("myCandidates", { count: stats.total })}
+            </p>
+            <p className="text-xs text-slate-500">{t("newCandidates", { count: stats.newCount })}</p>
+          </div>
+          <div
+            className="inline-flex rounded-full border border-slate-200 bg-white p-1"
+            role="group"
+            aria-label={t("sourceApplied")}
+          >
+            <button
+              type="button"
+              onClick={() => onSourceChange("applied")}
+              aria-pressed={source === "applied"}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                source === "applied"
+                  ? "bg-[#2146f5] text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              {t("sourceApplied")}
+            </button>
+            <button
+              type="button"
+              onClick={() => onSourceChange("invited")}
+              aria-pressed={source === "invited"}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                source === "invited"
+                  ? "bg-[#2146f5] text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              {t("sourceInvited")}
+            </button>
+          </div>
         </div>
 
         {/* Mobile: search + filters toggle on one row; sort/status

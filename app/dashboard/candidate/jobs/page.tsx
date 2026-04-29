@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { FileCheck, FileEdit, FileUp, Loader2, Star, Wallet } from "lucide-react";
+import { toast } from "sonner";
+import { translateCriterionValue } from "@/lib/matching-criteria-labels";
 
 import LoadMoreButton from "../../components/LoadMoreButton";
 import CandidateApplicationsGrid from "../components/CandidateApplicationsGrid";
@@ -17,11 +20,18 @@ type JobApplication = {
   jobId: string;
   title: string;
   company: string;
+  logoUrl: string | null;
   employerAnonymous?: boolean;
+  description: string | null;
+  baseSalary: number | null;
+  averageTotalCompensation: number | null;
+  languagesRequired: string | null;
+  publishedAt: string | null;
   matchPercent: number;
   status: ApplicationStatus;
   updatedAt: string;
   bookmarked: boolean;
+  invited: boolean;
   note: string | null;
 };
 
@@ -31,13 +41,20 @@ type InviteCard = {
   note: string | null;
   createdAt: string;
   notRelevant: boolean;
+  favorited: boolean;
+  match: number;
   job: {
     id: string;
     title: string;
-    company: string;
+    description: string | null;
+    baseSalary: number | null;
+    averageTotalCompensation: number | null;
+    languagesRequired: string | null;
+    publishedAt: string | null;
     status: string;
     employer: {
       companyName: string | null;
+      logoUrl: string | null;
       companyAnonymous?: boolean | null;
     } | null;
   };
@@ -47,6 +64,8 @@ type Mode = "applied" | "invites";
 
 export default function CandidateJobsPage() {
   const t = useTranslations("candidateApplications");
+  const tHome = useTranslations("candidateHome");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const [applications, setApplications] = useState<JobApplication[]>([]);
   const [page, setPage] = useState(1);
@@ -68,6 +87,11 @@ export default function CandidateJobsPage() {
   const [invites, setInvites] = useState<InviteCard[]>([]);
   const [invitesLoading, setInvitesLoading] = useState(false);
   const [togglingInviteJobId, setTogglingInviteJobId] = useState<string | null>(null);
+  const [inviteSearch, setInviteSearch] = useState("");
+  const [inviteStarredOnly, setInviteStarredOnly] = useState(false);
+  const [applyJobId, setApplyJobId] = useState<string | null>(null);
+  const [applyNote, setApplyNote] = useState("");
+  const [applySubmitting, setApplySubmitting] = useState(false);
 
   const fetchInvites = useCallback(async () => {
     setInvitesLoading(true);
@@ -86,8 +110,8 @@ export default function CandidateJobsPage() {
   }, []);
 
   useEffect(() => {
-    if (mode === "invites") void fetchInvites();
-  }, [mode, fetchInvites]);
+    void fetchInvites();
+  }, [fetchInvites]);
 
   const toggleInviteNotRelevant = useCallback(
     async (jobId: string, nextValue: boolean) => {
@@ -117,6 +141,40 @@ export default function CandidateJobsPage() {
     [],
   );
 
+  const openApplyModal = useCallback((jobId: string) => {
+    setApplyJobId(jobId);
+    setApplyNote("");
+  }, []);
+
+  const closeApplyModal = useCallback(() => {
+    setApplyJobId(null);
+    setApplyNote("");
+  }, []);
+
+  const toggleInviteFavorite = useCallback(async (jobId: string, nextValue: boolean) => {
+    setTogglingInviteJobId(jobId);
+    setInvites((prev) =>
+      prev.map((inv) => (inv.jobId === jobId ? { ...inv, favorited: nextValue } : inv)),
+    );
+    try {
+      const res = await fetch(
+        `/api/candidate/favorites${nextValue ? "" : `?jobId=${encodeURIComponent(jobId)}`}`,
+        {
+          method: nextValue ? "POST" : "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: nextValue ? JSON.stringify({ jobId }) : undefined,
+        },
+      );
+      if (!res.ok) throw new Error("failed");
+    } catch {
+      setInvites((prev) =>
+        prev.map((inv) => (inv.jobId === jobId ? { ...inv, favorited: !nextValue } : inv)),
+      );
+    } finally {
+      setTogglingInviteJobId(null);
+    }
+  }, []);
+
   const fetchApplications = useCallback(async (pageNum: number, append: boolean) => {
     if (append) {
       setLoadingMore(true);
@@ -138,14 +196,21 @@ export default function CandidateJobsPage() {
           fitPercent: number;
           stage: "NEW" | "CONTACTED" | "INTERVIEW" | "HIRED";
           bookmarked: boolean;
+          invited?: boolean;
           note: string | null;
           updatedAt: string;
           job: {
             id: string;
             title: string;
+            description: string | null;
+            baseSalary: number | null;
+            averageTotalCompensation: number | null;
+            languagesRequired: string | null;
+            publishedAt: string | null;
           };
           employer: {
             name: string;
+            logoUrl: string | null;
             employerAnonymous?: boolean;
           };
         }>;
@@ -171,11 +236,18 @@ export default function CandidateJobsPage() {
         jobId: application.job.id,
         title: application.job.title,
         company: application.employer.name,
+        logoUrl: application.employer.logoUrl,
         employerAnonymous: Boolean(application.employer.employerAnonymous),
+        description: application.job.description,
+        baseSalary: application.job.baseSalary,
+        averageTotalCompensation: application.job.averageTotalCompensation,
+        languagesRequired: application.job.languagesRequired,
+        publishedAt: application.job.publishedAt,
         matchPercent: application.fitPercent,
         status: application.stage.toLowerCase() as ApplicationStatus,
         updatedAt: formatter.format(new Date(application.updatedAt)),
         bookmarked: application.bookmarked,
+        invited: Boolean(application.invited),
         note: application.note,
       }));
 
@@ -197,6 +269,41 @@ export default function CandidateJobsPage() {
   const handleLoadMore = useCallback(() => {
     void fetchApplications(page + 1, true);
   }, [fetchApplications, page]);
+
+  const submitApply = useCallback(async () => {
+    if (!applyJobId || applySubmitting) return;
+    setApplySubmitting(true);
+    try {
+      const res = await fetch(`/api/jobs/${applyJobId}/apply`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note: applyNote.trim() || null }),
+      });
+      if (res.status === 401) {
+        window.location.href = "/";
+        return;
+      }
+      if (!res.ok) {
+        const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+        toast.error(payload?.error ?? tCommon("errorApply"));
+        return;
+      }
+      toast.success(tCommon("applySuccess"));
+      const appliedJobId = applyJobId;
+      setApplyJobId(null);
+      setApplyNote("");
+      // The invite (if any) should disappear from the invites list, and
+      // a new application row should appear in the applied list.
+      setInvites((prev) => prev.filter((inv) => inv.jobId !== appliedJobId));
+      void fetchApplications(1, false);
+      // Close the job-details modal too if it was open for this job.
+      setJobDetailsJobId((current) => (current === appliedJobId ? null : current));
+    } catch {
+      toast.error(tCommon("errorApply"));
+    } finally {
+      setApplySubmitting(false);
+    }
+  }, [applyJobId, applyNote, applySubmitting, fetchApplications, tCommon]);
 
   const statusFilterOptions = useMemo(
     () => [
@@ -224,6 +331,16 @@ export default function CandidateJobsPage() {
       return `${job.title} ${job.company}`.toLowerCase().includes(q);
     });
   }, [applications, statusFilter, search, bookmarkedOnly]);
+
+  const visibleInvites = useMemo(() => {
+    const q = inviteSearch.trim().toLowerCase();
+    return invites.filter((inv) => {
+      if (inviteStarredOnly && !inv.favorited) return false;
+      if (!q) return true;
+      const company = inv.job.employer?.companyName ?? "";
+      return `${inv.job.title} ${company}`.toLowerCase().includes(q);
+    });
+  }, [invites, inviteStarredOnly, inviteSearch]);
 
   const withdraw = async (id: string): Promise<boolean> => {
     if (withdrawingId) {
@@ -360,7 +477,25 @@ export default function CandidateJobsPage() {
                 </label>
               </div>
             </div>
-          ) : null}
+          ) : (
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+              <input
+                value={inviteSearch}
+                onChange={(event) => setInviteSearch(event.target.value)}
+                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 sm:w-auto sm:flex-1 sm:min-w-[220px]"
+                placeholder={t("inviteSearchPlaceholder")}
+              />
+              <label className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={inviteStarredOnly}
+                  onChange={(event) => setInviteStarredOnly(event.target.checked)}
+                  className="h-4 w-4"
+                />
+                {t("starredOnly")}
+              </label>
+            </div>
+          )}
         </div>
 
         {error ? (
@@ -433,69 +568,25 @@ export default function CandidateJobsPage() {
               <p className="text-base font-semibold text-slate-900">{t("invitesEmptyTitle")}</p>
               <p className="mt-1 text-sm text-slate-600">{t("invitesEmptyBody")}</p>
             </div>
+          ) : visibleInvites.length === 0 ? (
+            <div className="rounded-xl border border-slate-200 bg-white px-4 py-10 text-center">
+              <p className="text-base font-semibold text-slate-900">{t("inviteFilterEmptyTitle")}</p>
+              <p className="mt-1 text-sm text-slate-600">{t("inviteFilterEmptyBody")}</p>
+            </div>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {invites.map((inv) => {
-                const companyName = inv.job.employer?.companyAnonymous
-                  ? t("anonymousEmployer")
-                  : inv.job.employer?.companyName ?? inv.job.company;
-                const disabled = inv.notRelevant;
-                return (
-                  <div
-                    key={inv.id}
-                    className={`rounded-2xl border bg-white p-4 shadow-sm transition ${inv.notRelevant ? "border-slate-200 opacity-75" : "border-slate-200"
-                      }`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-slate-900">{inv.job.title}</p>
-                        <p className="mt-0.5 truncate text-xs text-slate-500">{companyName}</p>
-                      </div>
-                      {inv.notRelevant ? (
-                        <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                          {t("inviteNotRelevantBadge")}
-                        </span>
-                      ) : null}
-                    </div>
-
-                    {inv.note ? (
-                      <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 line-clamp-4">
-                        {inv.note}
-                      </p>
-                    ) : null}
-
-                    <div className="mt-4 flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setJobDetailsJobId(inv.jobId)}
-                        className="inline-flex h-9 flex-1 items-center justify-center rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 cursor-pointer"
-                      >
-                        {t("inviteViewJob")}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={disabled}
-                        onClick={() => setJobDetailsJobId(inv.jobId)}
-                        className="inline-flex h-9 flex-1 items-center justify-center rounded-full bg-[#2146f5] px-3 text-xs font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-                      >
-                        {t("inviteApply")}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={togglingInviteJobId === inv.jobId}
-                        onClick={() => void toggleInviteNotRelevant(inv.jobId, !inv.notRelevant)}
-                        aria-pressed={inv.notRelevant}
-                        className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-medium transition ${inv.notRelevant
-                          ? "border-amber-300 bg-amber-50 text-amber-700"
-                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                          }`}
-                      >
-                        {inv.notRelevant ? t("inviteMarkRelevant") : t("inviteMarkNotRelevant")}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4" dir="rtl">
+              {visibleInvites.map((inv) => (
+                <InviteJobCard
+                  key={inv.id}
+                  invite={inv}
+                  togglingInviteJobId={togglingInviteJobId}
+                  onToggleFavorite={(jobId, nextValue) =>
+                    void toggleInviteFavorite(jobId, nextValue)
+                  }
+                  onOpen={(jobId) => setJobDetailsJobId(jobId)}
+                  onApply={openApplyModal}
+                />
+              ))}
             </div>
           )
         ) : null}
@@ -508,6 +599,7 @@ export default function CandidateJobsPage() {
             setInvites((prev) => prev.filter((inv) => inv.jobId !== appliedJobId));
             void fetchApplications(1, false);
           }}
+          onApply={openApplyModal}
           onNotRelevantChange={(changedJobId, nextValue) => {
             setInvites((prev) =>
               prev.map((inv) =>
@@ -551,6 +643,325 @@ export default function CandidateJobsPage() {
             </div>
           </div>
         ) : null}
+
+        {applyJobId ? (
+          <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+            <button
+              className="absolute inset-0 cursor-default bg-[#0b102c]/55"
+              type="button"
+              onClick={() => {
+                if (applySubmitting) return;
+                closeApplyModal();
+              }}
+              aria-label={tHome("closeModal")}
+            />
+            <div
+              className="relative z-10 w-full max-w-lg rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]"
+              dir="rtl"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="flex flex-col items-center text-center">
+                <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-[#02A391]">
+                  <FileCheck className="h-8 w-8 text-white" />
+                </div>
+                <h2 className="text-xl font-semibold text-slate-900">{tHome("applyModalTitle")}</h2>
+                <p className="mt-2 text-sm text-slate-600">{tHome("applyModalHint")}</p>
+              </div>
+              <textarea
+                value={applyNote}
+                onChange={(event) => setApplyNote(event.target.value)}
+                className="mt-6 min-h-[140px] w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-[#2146f5] focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                placeholder={tHome("applyModalPlaceholder")}
+              />
+              <div className="mt-2 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={closeApplyModal}
+                  disabled={applySubmitting}
+                  className="rounded-xl border border-[#2146f5] bg-white px-6 py-2.5 text-sm font-semibold text-[#2146f5] transition-colors hover:bg-blue-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {tHome("cancel")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void submitApply()}
+                  disabled={applySubmitting}
+                  className="inline-flex min-w-[100px] items-center justify-center rounded-xl bg-[#2146f5] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1a3ae0] cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  {applySubmitting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    tHome("send")
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+    </div>
+  );
+}
+
+function formatPostedAt(value: string | null): string {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(date);
+}
+
+function parseLanguages(value: string | null): string[] {
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [value];
+  } catch {
+    return value.split(",").map((s) => s.trim()).filter(Boolean);
+  }
+}
+
+function formatSalary(amount: number | null, locale: string): string {
+  if (amount == null) return "-";
+  return new Intl.NumberFormat(locale === "he" ? "he-IL" : "en-GB", {
+    style: "currency",
+    currency: "ILS",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+function InviteMatchProgressBar({ match, label }: { match: number; label: string }) {
+  const matchPercent = Math.max(0, Math.min(100, match));
+  let borderColor = "#02A391";
+  if (matchPercent <= 33.33) borderColor = "#FF98BD";
+  else if (matchPercent <= 66.66) borderColor = "#FFB561";
+
+  return (
+    <div className="mt-4 pt-4 border-t border-slate-200">
+      <div className="relative h-2 w-full overflow-visible">
+        <div
+          className="absolute left-0 top-0 h-full bg-[#FF98BD] rounded-full"
+          style={{ width: "calc(33.33% - 2px)" }}
+        />
+        <div
+          className="absolute left-0 top-0 h-full bg-[#FFB561] rounded-full"
+          style={{ left: "calc(33.33% + 2px)", width: "calc(33.33% - 4px)" }}
+        />
+        <div
+          className="absolute left-0 top-0 h-full bg-[#02A391] rounded-full"
+          style={{ left: "calc(66.66% + 2px)", width: "calc(33.34% - 2px)" }}
+        />
+        <div
+          className="absolute top-1/2 -translate-y-1/2 h-4 w-4 rounded-full bg-white border-2 shadow-md transition-all duration-300 z-10"
+          style={{ left: `calc(${matchPercent}% - 10px)`, borderColor }}
+        />
+      </div>
+      <div className="mt-2 w-full text-right">
+        <span className="text-sm font-semibold text-slate-900">{label}</span>
+      </div>
+    </div>
+  );
+}
+
+function InviteJobCard({
+  invite,
+  togglingInviteJobId,
+  onToggleFavorite,
+  onOpen,
+  onApply,
+}: {
+  invite: InviteCard;
+  togglingInviteJobId: string | null;
+  onToggleFavorite: (jobId: string, nextValue: boolean) => void;
+  onOpen: (jobId: string) => void;
+  onApply: (jobId: string) => void;
+}) {
+  const t = useTranslations("candidateApplications");
+  const tg = useTranslations("candidateJobsGrid");
+  const tm = useTranslations("matchingCriteria");
+  const locale = useLocale();
+  const isAnonymous = Boolean(invite.job.employer?.companyAnonymous);
+  const companyName = isAnonymous
+    ? t("anonymousEmployer")
+    : invite.job.employer?.companyName ?? "—";
+  const logoUrl = isAnonymous ? null : invite.job.employer?.logoUrl ?? null;
+  const description = invite.job.description ?? null;
+  const descriptionPreview = description
+    ? description.length > 100
+      ? `${description.substring(0, 100)}...`
+      : description
+    : null;
+  const languages = parseLanguages(invite.job.languagesRequired);
+  const matchPercent = Math.max(0, Math.min(100, invite.match ?? 0));
+  const matchLabel = tg("matchPercent", { n: matchPercent });
+  const isToggling = togglingInviteJobId === invite.jobId;
+
+  const open = () => onOpen(invite.jobId);
+
+  return (
+    <div
+      dir="rtl"
+      role="button"
+      tabIndex={0}
+      onClick={open}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          open();
+        }
+      }}
+      className={`relative flex h-full min-w-0 cursor-pointer flex-col rounded-2xl border p-4 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_24px_48px_rgba(15,23,42,0.12)] sm:p-5 ${
+        invite.notRelevant
+          ? "border-amber-200 bg-amber-50/40 opacity-80 hover:border-amber-300"
+          : "border-slate-200 bg-white hover:border-slate-300"
+      }`}
+    >
+      {invite.notRelevant ? (
+        <span className="absolute right-3 top-3 inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+          {t("inviteNotRelevantBadge")}
+        </span>
+      ) : null}
+
+      <div className="flex items-start justify-between mb-3">
+        <div className="flex items-center gap-1 flex-shrink-0">
+          {!isAnonymous && logoUrl ? (
+            <div className="h-12 w-12 rounded-full overflow-hidden border-2 border-slate-200 flex-shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={logoUrl}
+                alt={companyName}
+                className="h-full w-full object-cover"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src =
+                    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect fill='%23e9d5ff' width='48' height='48'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2394a3b8' font-size='10'%3ELogo%3C/text%3E%3C/svg%3E";
+                }}
+              />
+            </div>
+          ) : !isAnonymous ? (
+            <div className="h-12 w-12 rounded-full bg-gradient-to-br from-purple-100 to-purple-200 border-2 border-purple-200 flex items-center justify-center flex-shrink-0">
+              <span className="text-xs font-medium text-purple-300">
+                {companyName.charAt(0).toUpperCase()}
+              </span>
+            </div>
+          ) : (
+            <div
+              className="h-12 w-12 shrink-0 rounded-full border-2 border-dashed border-slate-200 bg-slate-50"
+              aria-hidden
+            />
+          )}
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleFavorite(invite.jobId, !invite.favorited);
+            }}
+            disabled={isToggling}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            title={invite.favorited ? tg("favoriteRemoveTitle") : tg("favoriteAddTitle")}
+            aria-pressed={invite.favorited}
+          >
+            <Star
+              className={`h-4 w-4 ${
+                invite.favorited
+                  ? "fill-[#F5B942] text-[#F5B942]"
+                  : "text-slate-500"
+              }`}
+            />
+          </button>
+        </div>
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="h-2 w-2 rounded-full bg-teal-500 flex-shrink-0" />
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <span className="text-xs text-slate-600">
+              {tg("publicationDate")} {formatPostedAt(invite.job.publishedAt)}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <p className="mb-2 text-xs text-slate-500">{companyName}</p>
+
+      <h3
+        className="mb-3 min-w-0 truncate text-base font-semibold text-slate-900"
+        title={invite.job.title}
+      >
+        {invite.job.title}
+      </h3>
+
+      {descriptionPreview ? (
+        <p className="mb-4 min-h-[3.75rem] text-sm text-slate-600 line-clamp-3">{descriptionPreview}</p>
+      ) : null}
+
+      {invite.note ? (
+        <p className="mb-4 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2 text-xs leading-relaxed text-slate-600 line-clamp-4">
+          {invite.note}
+        </p>
+      ) : null}
+
+      <div className="border-t border-slate-200 my-4" />
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
+        {invite.job.averageTotalCompensation != null && (
+          <div className="flex items-center gap-1.5">
+            <FileUp className="h-4 w-4 text-slate-500 shrink-0" />
+            <div>
+              <p className="text-xs text-slate-500">{tg("averageSalary")}</p>
+              <p className="text-sm font-semibold text-slate-900">
+                {formatSalary(invite.job.averageTotalCompensation, locale)}
+              </p>
+            </div>
+          </div>
+        )}
+        {invite.job.baseSalary != null && (
+          <div className="flex items-center gap-1.5">
+            <Wallet className="h-4 w-4 text-slate-500 shrink-0" />
+            <div>
+              <p className="text-xs text-slate-500">{tg("baseSalary")}</p>
+              <p className="text-sm font-semibold text-slate-900">
+                {formatSalary(invite.job.baseSalary, locale)}
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {languages.length > 0 && (
+        <div className="flex items-center gap-2 flex-wrap mb-4">
+          {languages.slice(0, 3).map((lang, index) => (
+            <span
+              key={index}
+              className="inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700"
+            >
+              {translateCriterionValue(tm, "language", lang)}
+            </span>
+          ))}
+          {languages.length > 3 && (
+            <span className="inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700">
+              +{languages.length - 3}
+            </span>
+          )}
+        </div>
+      )}
+
+      <InviteMatchProgressBar match={matchPercent} label={matchLabel} />
+
+      <div className="mt-auto w-full pt-4">
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onApply(invite.jobId);
+          }}
+          disabled={invite.notRelevant}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#2146f5]/40 bg-white px-4 py-2.5 text-sm font-semibold text-[#2146f5] transition-colors hover:border-[#2146f5] hover:bg-blue-50/80 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <FileEdit className="h-4 w-4 shrink-0" />
+          {tg("applyJob")}
+        </button>
+      </div>
     </div>
   );
 }

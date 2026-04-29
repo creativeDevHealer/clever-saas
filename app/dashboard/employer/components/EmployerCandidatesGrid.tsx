@@ -130,6 +130,7 @@ function CandidateCard({
     jobId?: string;
     rejected?: boolean;
     invited?: boolean;
+    applied?: boolean;
     notRelevant?: boolean;
   };
   onAdvanceStage: (id: string) => void;
@@ -151,6 +152,7 @@ function CandidateCard({
   );
 
   const isProcessing = false;
+  const isInvitedOnly = Boolean(candidate.invited && !candidate.applied);
   const stageLabel = stageLabels[candidate.stage];
   const stageClass = stageClassName[candidate.stage];
   const initials = getInitials(candidate.fullName);
@@ -171,8 +173,8 @@ function CandidateCard({
           <button
             type="button"
             onClick={() => onAdvanceStage(candidate.id)}
-            disabled={candidate.stage === "hired" || isProcessing}
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-[#2146f5] shadow-md transition-colors ${candidate.stage === "hired" || isProcessing
+            disabled={candidate.stage === "hired" || isProcessing || isInvitedOnly}
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-[#2146f5] shadow-md transition-colors ${candidate.stage === "hired" || isProcessing || isInvitedOnly
                 ? "opacity-50 cursor-not-allowed"
                 : "hover:bg-blue-50 cursor-pointer"
               }`}

@@ -12,6 +12,13 @@ type CandidateJobDetailsModalProps = {
   jobId: string | null;
   onClose: () => void;
   onApplied?: (jobId: string) => void;
+  /**
+   * Optional override for the Apply button. When provided, the parent
+   * is expected to handle the apply flow (typically by opening an
+   * apply-with-note modal). When omitted, the modal falls back to its
+   * internal direct-apply implementation that posts with `note: null`.
+   */
+  onApply?: (jobId: string) => void;
   onNotRelevantChange?: (jobId: string, notRelevant: boolean) => void;
 };
 
@@ -20,6 +27,7 @@ export default function CandidateJobDetailsModal({
   jobId,
   onClose,
   onApplied,
+  onApply,
   onNotRelevantChange,
 }: CandidateJobDetailsModalProps) {
   const t = useTranslations("candidateJobDetails");
@@ -531,7 +539,13 @@ export default function CandidateJobDetailsModal({
             <button
               type="button"
               disabled={applying || applied || notRelevant}
-              onClick={() => void apply()}
+              onClick={() => {
+                if (onApply && jobId) {
+                  onApply(jobId);
+                  return;
+                }
+                void apply();
+              }}
               className={`inline-flex h-10 items-center gap-2 rounded-full px-5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${applied
                 ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                 : "bg-[#2146f5] text-white hover:brightness-110"

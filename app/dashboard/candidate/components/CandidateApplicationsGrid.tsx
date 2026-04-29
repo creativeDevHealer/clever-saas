@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useTranslations } from "next-intl";
-import { Eye, Loader2, Mail, Star, X } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { FileUp, Loader2, Mail, Star, Wallet, X } from "lucide-react";
 import { toast } from "sonner";
+import { translateCriterionValue } from "@/lib/matching-criteria-labels";
 
 type ApplicationStatus = "new" | "contacted" | "interview" | "hired";
 
@@ -12,13 +13,51 @@ type JobApplication = {
   jobId: string;
   title: string;
   company: string;
+  logoUrl: string | null;
   employerAnonymous?: boolean;
+  description: string | null;
+  baseSalary: number | null;
+  averageTotalCompensation: number | null;
+  languagesRequired: string | null;
+  publishedAt: string | null;
   matchPercent: number;
   status: ApplicationStatus;
   updatedAt: string;
   bookmarked: boolean;
+  invited?: boolean;
   note: string | null;
 };
+
+function formatPostedAt(value: string | null): string {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(date);
+}
+
+function parseLanguages(value: string | null): string[] {
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [value];
+  } catch {
+    return value.split(",").map((s) => s.trim()).filter(Boolean);
+  }
+}
+
+function formatSalary(amount: number | null, locale: string): string {
+  if (amount == null) return "-";
+  return new Intl.NumberFormat(locale === "he" ? "he-IL" : "en-GB", {
+    style: "currency",
+    currency: "ILS",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
 
 type CandidateApplicationsGridProps = {
   applications: JobApplication[];
@@ -131,6 +170,9 @@ function ApplicationCard({
   bookmarkingId: string | null;
 }) {
   const t = useTranslations("candidateApplications");
+  const tg = useTranslations("candidateJobsGrid");
+  const tm = useTranslations("matchingCriteria");
+  const locale = useLocale();
 
   const statusLabel = useMemo(() => {
     const labels: Record<ApplicationStatus, string> = {
@@ -145,105 +187,195 @@ function ApplicationCard({
   const statusClass = statusClassName[application.status];
   const isWithdrawing = withdrawingId === application.id;
   const isBookmarking = bookmarkingId === application.id;
-  const isProcessing = isWithdrawing || isBookmarking;
   const matchLabel = t("matchPercent", { percent: application.matchPercent });
+  const hideEmployer = Boolean(application.employerAnonymous);
+  const description = application.description ?? null;
+  const descriptionPreview = description
+    ? description.length > 100
+      ? `${description.substring(0, 100)}...`
+      : description
+    : null;
+  const languages = parseLanguages(application.languagesRequired);
+
+  const open = () => onViewJobDetails(application.jobId);
 
   return (
-    <div className="group relative rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-shadow hover:shadow-[0_18px_40px_rgba(15,23,42,0.1)] overflow-hidden">
-      <div className="absolute inset-0 bg-slate-100/20 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity duration-200 rounded-2xl z-10 flex items-center justify-center gap-3">
-        <div className="relative group/btn">
+    <div
+      dir="rtl"
+      role="button"
+      tabIndex={0}
+      onClick={open}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          open();
+        }
+      }}
+      className="relative flex h-full min-w-0 cursor-pointer flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_24px_48px_rgba(15,23,42,0.12)] sm:p-5"
+    >
+      <div className="flex items-start justify-between mb-3">
+        <div className="flex items-center gap-1 flex-shrink-0">
+          {!hideEmployer && application.logoUrl ? (
+            <div className="h-12 w-12 rounded-full overflow-hidden border-2 border-slate-200 flex-shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={application.logoUrl}
+                alt={application.company}
+                className="h-full w-full object-cover"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src =
+                    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect fill='%23e9d5ff' width='48' height='48'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2394a3b8' font-size='10'%3ELogo%3C/text%3E%3C/svg%3E";
+                }}
+              />
+            </div>
+          ) : !hideEmployer ? (
+            <div className="h-12 w-12 rounded-full bg-gradient-to-br from-purple-100 to-purple-200 border-2 border-purple-200 flex items-center justify-center flex-shrink-0">
+              <span className="text-xs font-medium text-purple-300">
+                {(application.company || "?").charAt(0).toUpperCase()}
+              </span>
+            </div>
+          ) : (
+            <div
+              className="h-12 w-12 shrink-0 rounded-full border-2 border-dashed border-slate-200 bg-slate-50"
+              aria-hidden
+            />
+          )}
           <button
             type="button"
-            onClick={() => onViewJobDetails(application.jobId)}
-            disabled={isProcessing}
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing ? "opacity-50 cursor-not-allowed" : "hover:bg-slate-50 cursor-pointer"
-              }`}
-            aria-label={t("viewJobDetails")}
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleBookmark(application.id);
+            }}
+            disabled={isBookmarking}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            title={application.bookmarked ? t("bookmarkRemove") : t("bookmarkAdd")}
+            aria-label={application.bookmarked ? t("removeBookmark") : t("addBookmark")}
           >
-            <Eye className="h-4 w-4" />
+            {isBookmarking ? (
+              <Loader2 className="h-5 w-5 animate-spin text-slate-500" />
+            ) : (
+              <Star
+                className={`h-4 w-4 ${application.bookmarked ? "fill-[#F5B942] text-[#F5B942]" : "text-slate-500"}`}
+              />
+            )}
           </button>
-          {!isProcessing ? (
-            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
-              {t("viewJobDetailsTooltip")}
-              <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
-            </div>
-          ) : null}
         </div>
-        {application.note ? (
-          <div className="relative group/btn">
+        <div className="flex items-center gap-2 min-w-0">
+          {application.invited ? (
+            <span className="rounded-full bg-[#EEF1FF] px-3 py-1.5 text-xs font-semibold text-[#2146f5] flex-shrink-0">
+              {t("invitedBadge")}
+            </span>
+          ) : null}
+          <span
+            className={`rounded-full px-3 py-1.5 text-xs font-semibold flex-shrink-0 ${statusClass}`}
+          >
+            {statusLabel}
+          </span>
+        </div>
+      </div>
+
+      <p className="mb-2 text-xs text-slate-500">
+        {hideEmployer ? t("anonymousEmployer") : application.company || "—"}
+      </p>
+
+      <h3
+        className="mb-3 min-w-0 truncate text-base font-semibold text-slate-900"
+        title={application.title}
+      >
+        {application.title}
+      </h3>
+
+      {descriptionPreview ? (
+        <p className="mb-4 min-h-[3.75rem] text-sm text-slate-600 line-clamp-3">
+          {descriptionPreview}
+        </p>
+      ) : null}
+
+      <div className="border-t border-slate-200 my-4" />
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
+        {application.averageTotalCompensation != null && (
+          <div className="flex items-center gap-1.5">
+            <FileUp className="h-4 w-4 text-slate-500 shrink-0" />
+            <div>
+              <p className="text-xs text-slate-500">{tg("averageSalary")}</p>
+              <p className="text-sm font-semibold text-slate-900">
+                {formatSalary(application.averageTotalCompensation, locale)}
+              </p>
+            </div>
+          </div>
+        )}
+        {application.baseSalary != null && (
+          <div className="flex items-center gap-1.5">
+            <Wallet className="h-4 w-4 text-slate-500 shrink-0" />
+            <div>
+              <p className="text-xs text-slate-500">{tg("baseSalary")}</p>
+              <p className="text-sm font-semibold text-slate-900">
+                {formatSalary(application.baseSalary, locale)}
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {languages.length > 0 && (
+        <div className="flex items-center gap-2 flex-wrap mb-4">
+          {languages.slice(0, 3).map((lang, index) => (
+            <span
+              key={index}
+              className="inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700"
+            >
+              {translateCriterionValue(tm, "language", lang)}
+            </span>
+          ))}
+          {languages.length > 3 && (
+            <span className="inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700">
+              +{languages.length - 3}
+            </span>
+          )}
+        </div>
+      )}
+
+      <MatchProgressBar match={application.matchPercent} label={matchLabel} />
+
+      <div className="mt-auto flex items-center justify-between gap-2 pt-4">
+        <p className="text-xs text-slate-400">
+          {t("updated", { date: application.updatedAt })}
+        </p>
+        <div className="flex items-center gap-1">
+          {application.note ? (
             <button
               type="button"
-              onClick={() => onViewNote(application.id)}
-              disabled={isProcessing}
-              className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 shadow-md transition-colors ${isProcessing ? "opacity-50 cursor-not-allowed" : "hover:bg-slate-50 cursor-pointer"
-                }`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onViewNote(application.id);
+              }}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
               aria-label={t("viewNote")}
+              title={t("viewNoteTooltip")}
             >
               <Mail className="h-4 w-4" />
             </button>
-            {!isProcessing ? (
-              <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
-                {t("viewNoteTooltip")}
-                <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-        <div className="relative group/btn">
-          <button
-            type="button"
-            onClick={() => onToggleBookmark(application.id)}
-            disabled={isBookmarking}
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 shadow-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${application.bookmarked ? "text-[#F5B942] hover:bg-yellow-50" : "text-slate-500 hover:bg-slate-50"
-              }`}
-            aria-label={application.bookmarked ? t("removeBookmark") : t("addBookmark")}
-          >
-            <Star
-              className={`h-4 w-4 ${application.bookmarked ? "fill-[#F5B942] text-[#F5B942]" : ""}`}
-            />
-          </button>
-          {!isBookmarking ? (
-            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
-              {application.bookmarked ? t("bookmarkRemove") : t("bookmarkAdd")}
-              <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
-            </div>
           ) : null}
-        </div>
-        <div className="relative group/btn">
           <button
             type="button"
-            onClick={() => onWithdraw(application.id)}
+            onClick={(event) => {
+              event.stopPropagation();
+              onWithdraw(application.id);
+            }}
             disabled={isWithdrawing}
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-slate-200 text-red-600 shadow-md transition-colors cursor-pointer ${isWithdrawing ? "opacity-50 cursor-not-allowed" : "hover:bg-red-50 cursor-pointer"
-              }`}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-rose-500 transition-colors hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
             aria-label={t("withdrawAria")}
+            title={t("withdrawTooltip")}
           >
-            <X className="h-4 w-4" />
+            {isWithdrawing ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <X className="h-4 w-4" />
+            )}
           </button>
-          {!isWithdrawing ? (
-            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
-              {t("withdrawTooltip")}
-              <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
-            </div>
-          ) : null}
         </div>
       </div>
-
-      <div className="flex items-center justify-end mb-3">
-        <span className={`rounded-full px-3 py-1.5 text-xs font-semibold flex-shrink-0 ${statusClass}`}>
-          {statusLabel}
-        </span>
-      </div>
-
-      <div className="mb-3">
-        <h3 className="text-base font-semibold text-slate-900 truncate mb-1">{application.title}</h3>
-        {!application.employerAnonymous && application.company ? (
-          <p className="text-xs text-slate-500 truncate">{application.company}</p>
-        ) : null}
-        <p className="text-xs text-slate-400 mt-1">{t("updated", { date: application.updatedAt })}</p>
-      </div>
-
-      <MatchProgressBar match={application.matchPercent} label={matchLabel} />
     </div>
   );
 }

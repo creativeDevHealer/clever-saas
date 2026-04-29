@@ -30,7 +30,7 @@ export async function GET(request: Request) {
   const candidateId = auth.user.candidate.id;
 
   try {
-    const [invites, applications, notRelevant] = await Promise.all([
+    const [invites, applications, notRelevant, favorites] = await Promise.all([
       (prisma as any).invitation.findMany({
         where: { candidateId },
         include: {
@@ -38,13 +38,14 @@ export async function GET(request: Request) {
             select: {
               id: true,
               title: true,
-              company: true,
+              description: true,
               jobRegion: true,
               salesInteractionFormat: true,
               employmentType: true,
               baseSalary: true,
               averageTotalCompensation: true,
-              postedAt: true,
+              languagesRequired: true,
+              publishedAt: true,
               status: true,
               employer: {
                 select: { companyName: true, logoUrl: true, companyAnonymous: true },
@@ -62,6 +63,10 @@ export async function GET(request: Request) {
         where: { candidateId },
         select: { jobId: true },
       }),
+      prisma.candidateJobFavorite.findMany({
+        where: { candidateId },
+        select: { jobId: true },
+      }),
     ]);
 
     const appliedJobIds = new Set(
@@ -70,6 +75,9 @@ export async function GET(request: Request) {
     const notRelevantJobIds = new Set(
       (notRelevant as Array<{ jobId: string }>).map((n) => n.jobId),
     );
+    const favoritedJobIds = new Set(
+      (favorites as Array<{ jobId: string }>).map((f) => f.jobId),
+    );
 
     // Per PRD: once the candidate applies from an invite, the invite
     // disappears from Invites mode and appears in Applied mode instead.
@@ -77,12 +85,29 @@ export async function GET(request: Request) {
       (inv) => !appliedJobIds.has(inv.jobId),
     );
 
+    // Pull match scores so the invite cards can show the match meter
+    // (mirrors the recommended job card UX).
+    const filteredJobIds = filtered.map((inv) => inv.jobId);
+    const matches = filteredJobIds.length
+      ? await prisma.candidateJobMatch.findMany({
+          where: {
+            candidateId,
+            jobId: { in: filteredJobIds },
+          },
+          select: { jobId: true, scorePercent: true },
+        })
+      : [];
+    const matchByJob = new Map<string, number>();
+    for (const m of matches) matchByJob.set(m.jobId, m.scorePercent);
+
     const rows = filtered.map((inv: any) => ({
       id: inv.id,
       jobId: inv.jobId,
       note: inv.note,
       createdAt: inv.createdAt,
       notRelevant: notRelevantJobIds.has(inv.jobId),
+      favorited: favoritedJobIds.has(inv.jobId),
+      match: matchByJob.get(inv.jobId) ?? 0,
       job: inv.job,
     }));
 

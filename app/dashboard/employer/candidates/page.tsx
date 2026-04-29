@@ -33,6 +33,7 @@ const EmployerCandidateProfileModal = dynamic(
 
 type CandidateSort = "match" | "recent" | "name";
 type CandidateStageFilter = "all" | "new" | "contacted" | "interview" | "hired";
+type CandidateSource = "applied" | "invited";
 type PipelineStageApi = "NEW" | "CONTACTED" | "INTERVIEW" | "HIRED";
 
 type CandidateRowWithMeta = EmployerCandidateRow & {
@@ -82,6 +83,7 @@ export default function EmployerCandidatesPage() {
   const [sortValue, setSortValue] = useState<CandidateSort>("match");
   const [stageFilter, setStageFilter] = useState<CandidateStageFilter>("all");
   const [agentFilter, setAgentFilter] = useState<EmployerAgentFilter>("all");
+  const [source, setSource] = useState<CandidateSource>("applied");
   const [publicProfileModalOpen, setPublicProfileModalOpen] = useState(false);
   const [publicProfileModalCandidateId, setPublicProfileModalCandidateId] = useState<string | null>(null);
   const [viewPostingId, setViewPostingId] = useState<string | null>(null);
@@ -219,6 +221,7 @@ export default function EmployerCandidatesPage() {
 
     try {
       const params = new URLSearchParams();
+      params.set("source", source);
       if (searchValue.trim()) {
         params.set("q", searchValue.trim());
       }
@@ -294,7 +297,7 @@ export default function EmployerCandidatesPage() {
     } finally {
       setLoading(false);
     }
-  }, [searchValue, stageFilter, agentFilter, locale, t]);
+  }, [searchValue, stageFilter, agentFilter, source, locale, t]);
 
   useEffect(() => {
     void fetchRows();
@@ -390,6 +393,8 @@ export default function EmployerCandidatesPage() {
           onStageFilterChange={setStageFilter}
           agentFilter={agentFilter}
           onAgentFilterChange={setAgentFilter}
+          source={source}
+          onSourceChange={setSource}
           stats={stats}
         />
       </DashboardToolbarSlot>
