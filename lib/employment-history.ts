@@ -1,7 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 
 import { computeCustomerTypes, computeExperienceBracket } from "./experience";
-import { recalculateCandidateMatches } from "./match-service";
 
 /** Maximum employment history rows per candidate (most recent roles). */
 export const MAX_CANDIDATE_EMPLOYMENT_HISTORY = 3;
@@ -49,6 +48,13 @@ type HistoryInput = {
   customerTypes: string;
 };
 
+/**
+ * Compute the candidate's derived experience fields (used by the UI
+ * immediately after a save). Does NOT recalculate matches — that's
+ * slow (scans every live job + rewrites the candidate's match table)
+ * and is the caller's responsibility to schedule via `after()` so the
+ * API can respond without waiting.
+ */
 export async function refreshCandidateExperience(
   prisma: PrismaClient,
   candidateId: string,
@@ -68,8 +74,6 @@ export async function refreshCandidateExperience(
 
   const experienceBracket = computeExperienceBracket(history);
   const customerTypes = computeCustomerTypes(history);
-
-  await recalculateCandidateMatches(prisma, candidateId);
 
   return { experienceBracket, customerTypes };
 }

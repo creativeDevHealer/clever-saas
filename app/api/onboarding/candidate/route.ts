@@ -1,5 +1,5 @@
 import { UserRole } from "@prisma/client";
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, jsonError, logApiError } from "@/lib/api-logger";
@@ -222,8 +222,21 @@ export async function PATCH(request: Request) {
 
     const [, updated] = await Promise.all(updatePromises);
 
-    await recalculateCandidateMatches(prisma, auth.user.candidate.id);
     if (auth.user.authUserId) invalidateSessionCache(auth.user.authUserId);
+
+    // Match recalculation scans every live job + rewrites this candidate's
+    // entire match table inside a transaction — slow on data-heavy
+    // accounts. The candidate doesn't need fresh matches synchronously
+    // to advance to the next onboarding step, so defer it via `after()`
+    // and let the response return immediately.
+    const candidateId = auth.user.candidate.id;
+    after(async () => {
+      try {
+        await recalculateCandidateMatches(prisma, candidateId);
+      } catch (error) {
+        logApiError(context, error, { phase: "post-response-match-recalc" });
+      }
+    });
 
     return NextResponse.json({ candidate: updated });
   } catch (error) {

@@ -1,5 +1,5 @@
 import { UserRole } from "@prisma/client";
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
 import {
@@ -13,6 +13,7 @@ import {
   unauthorizedResponse,
 } from "@/lib/auth";
 import { refreshCandidateExperience } from "@/lib/employment-history";
+import { recalculateCandidateMatches } from "@/lib/match-service";
 import { serializeMultiSelect } from "@/lib/matching-criteria";
 import { prisma } from "@/lib/prisma";
 import { employmentHistoryUpdateSchema } from "@/lib/validators";
@@ -162,6 +163,15 @@ export async function PATCH(request: Request, { params }: Params) {
       auth.user.candidate.id,
     );
 
+    const candidateId = auth.user.candidate.id;
+    after(async () => {
+      try {
+        await recalculateCandidateMatches(prisma, candidateId);
+      } catch (error) {
+        logApiError(context, error, { phase: "post-response-match-recalc" });
+      }
+    });
+
     return NextResponse.json({
       entry: updated,
       experienceBracket: derived.experienceBracket,
@@ -209,6 +219,15 @@ export async function DELETE(_request: Request, { params }: Params) {
       prisma,
       auth.user.candidate.id,
     );
+
+    const candidateId = auth.user.candidate.id;
+    after(async () => {
+      try {
+        await recalculateCandidateMatches(prisma, candidateId);
+      } catch (error) {
+        logApiError(context, error, { phase: "post-response-match-recalc" });
+      }
+    });
 
     return NextResponse.json({
       success: true,
