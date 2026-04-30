@@ -267,7 +267,13 @@ export async function GET(request: Request, { params }: Params) {
         profilePictureUrl: candidate.profilePictureUrl ?? null,
         resumeUrl: candidate.resumeUrl,
         coverLetterUrl: candidate.coverLetterUrl,
-        introVideoUrl: candidate.introVideoUrl,
+        // Intro videos identify the candidate by face/voice. Only expose
+        // them when identity is revealed — i.e. the candidate applied (in
+        // both System Recommendations and Database Search contexts) or, in
+        // standalone Database Search, the employer has an active sub and
+        // the candidate has opted in. Anonymous/masked candidates have
+        // their video withheld so a Recommendations preview can't doxx them.
+        introVideoUrl: identityRevealed ? candidate.introVideoUrl : null,
         salesCallRecordingUrl: candidate.salesCallRecordingUrl,
         otherFileUrl: candidate.otherFileUrl,
         about: candidate.about,

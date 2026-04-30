@@ -4,14 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import {
-  Check,
-  Facebook,
-  ChevronDown,
-  Instagram,
-  Music2,
-  Youtube,
-} from "lucide-react";
+import { ArrowDown2, Facebook, Instagram, Music, TickSquare, Youtube } from "@/lib/iconsax";
 
 type LandingVariant = "candidate" | "employer";
 
@@ -140,7 +133,7 @@ export default function LandingPage({
                       לורם איפסום לורם
                     </span>
                     <span className="inline-flex h-9 w-9 items-center justify-center rounded-full border-2 border-[#75DBE1] bg-[#10A397] text-white">
-                      <Check className="h-5 w-5" strokeWidth={3} />
+                      <TickSquare className="h-5 w-5" strokeWidth={3} />
                     </span>
                   </div>
                 ))}
@@ -163,7 +156,7 @@ export default function LandingPage({
                   <div className="mt-2 flex items-center justify-between">
                     <p className="footer-title-regular text-base text-[#D8DCF2]">לורם איפסום לורם</p>
                     <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#10A397] text-white">
-                      <Check className="h-4 w-4" strokeWidth={3} />
+                      <TickSquare className="h-4 w-4" strokeWidth={3} />
                     </span>
                   </div>
                 </div>
@@ -244,7 +237,7 @@ export default function LandingPage({
                     <span className="employer-faq-question">
                       {item.question}
                     </span>
-                    <ChevronDown
+                    <ArrowDown2
                       className={`h-[18px] w-[18px] flex-none text-[#FAFDFF] transition-transform ${isOpen ? "rotate-180" : ""
                         }`}
                     />
@@ -359,7 +352,7 @@ export default function LandingPage({
                 aria-label="TikTok"
                 className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#DFE1EC] text-[#050b2b] transition-opacity hover:opacity-85"
               >
-                <Music2 className="h-3.5 w-3.5" />
+                <Music className="h-3.5 w-3.5" />
               </a>
               <a
                 href="#"

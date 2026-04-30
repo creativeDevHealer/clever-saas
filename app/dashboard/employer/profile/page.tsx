@@ -3,17 +3,8 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Camera,
-  CheckCircle2,
-  Circle,
-  ExternalLink,
-  ListChecks,
-  Loader2,
-  Minus,
-  UploadCloud,
-  X,
-} from "lucide-react";
+import { Camera, ExportCircle, Minus, Status, TaskSquare, TickCircle } from "@/lib/iconsax";
+import { Loader2, UploadCloud, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { ImageCropDialog } from "@/app/components/ImageCropDialog";
@@ -834,7 +825,7 @@ export default function EmployerProfilePage() {
                           className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-[#2146f5] hover:underline"
                         >
                           <span className="mt-1">{t("registrationViewFile")}</span>
-                          <ExternalLink className="h-3.5 w-3.5" />
+                          <ExportCircle className="h-3.5 w-3.5" />
                         </a>
                       </div>
                     ))}
@@ -860,12 +851,12 @@ export default function EmployerProfilePage() {
           ) : null}
         </section>
 
-        <div className="flex items-center justify-start gap-3">
+        <div className="sticky bottom-4 z-30 mt-6 flex items-center justify-start gap-3">
           <button
             type="button"
             onClick={saveChanges}
             disabled={saving || !isDirty}
-            className="flex min-w-[120px] h-[38px] items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
+            className="flex min-w-[140px] h-[44px] items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-5 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(33,70,245,0.35)] transition hover:bg-[#1b39c7] disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
           >
             {saving ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -939,9 +930,9 @@ export default function EmployerProfilePage() {
                     {index + 1}. {item.label}
                   </p>
                   {item.completed ? (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <TickCircle className="h-4 w-4 shrink-0 text-emerald-600" />
                   ) : (
-                    <Circle className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-[#2146f5]" />
+                    <Status className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-[#2146f5]" />
                   )}
                 </button>
               ))}
@@ -959,7 +950,7 @@ export default function EmployerProfilePage() {
             aria-label={t("checklistShowAria")}
             title={t("checklistShowTitle")}
           >
-            <ListChecks className="h-6 w-6" aria-hidden />
+            <TaskSquare className="h-6 w-6" aria-hidden />
             {employerChecklistCompletedCount < employerChecklistItems.length ? (
               <span className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2146f5] px-1 text-[10px] font-bold leading-none text-white">
                 {employerChecklistItems.length - employerChecklistCompletedCount}

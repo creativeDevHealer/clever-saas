@@ -1,14 +1,8 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import {
-  CheckCircle,
-  FileEdit,
-  FileUp,
-  Loader2,
-  Star,
-  Wallet,
-} from "lucide-react";
+import { DocumentText, DocumentUpload, Star, TickCircle, Wallet } from "@/lib/iconsax";
+import { Loader2 } from "lucide-react";
 import { translateCriterionValue } from "@/lib/matching-criteria-labels";
 
 export type RecommendedJob = {
@@ -312,7 +306,7 @@ function JobCard({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
         {job.averageTotalCompensation != null && (
           <div className="flex items-center gap-1.5">
-            <FileUp className="h-4 w-4 text-slate-500 shrink-0" />
+            <DocumentUpload className="h-4 w-4 text-slate-500 shrink-0" />
             <div>
               <p className="text-xs text-slate-500">{t("averageSalary")}</p>
               <p className="text-sm font-semibold text-slate-900">
@@ -378,12 +372,12 @@ function JobCard({
             </>
           ) : job.applied ? (
             <>
-              <CheckCircle className="h-4 w-4 shrink-0" />
+              <TickCircle className="h-4 w-4 shrink-0" />
               {t("applicationSubmitted")}
             </>
           ) : (
             <>
-              <FileEdit className="h-4 w-4 shrink-0" />
+              <DocumentText className="h-4 w-4 shrink-0" />
               {t("applyJob")}
             </>
           )}

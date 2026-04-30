@@ -86,6 +86,7 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: "Candidate profile missing" }, { status: 404 });
       }
 
+      const profilePhotoComplete = isNonEmptyString(candidate.profilePictureUrl);
       const mandatoryComplete =
         isNonEmptyString(candidate.jobRegion) &&
         isNonEmptyString(candidate.agentType) &&
@@ -101,6 +102,7 @@ export async function GET(request: Request) {
       const introVideoComplete = isNonEmptyString(candidate.introVideoUrl);
 
       const items: ProfileCompletionItem[] = [
+        { key: "profilePhoto", completed: profilePhotoComplete },
         { key: "mandatory", completed: mandatoryComplete },
         { key: "experience", completed: experienceComplete },
         { key: "assessment", completed: assessmentComplete },

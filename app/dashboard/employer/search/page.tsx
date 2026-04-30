@@ -3,16 +3,8 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import {
-  CheckCircle2,
-  Database,
-  Loader2,
-  Mail,
-  MessageSquare,
-  Send,
-  Star,
-  UserCircle2,
-} from "lucide-react";
+import { Message, ProfileCircle, Send2, Sms, Star, TickCircle } from "@/lib/iconsax";
+import { Database, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import LoadMoreButton from "../../components/LoadMoreButton";
@@ -402,12 +394,12 @@ export default function EmployerSearchPage() {
 
               <ul className="mt-6 grid gap-3 sm:mt-8 sm:grid-cols-2">
                 {[
-                  { Icon: CheckCircle2, key: "paywallFeatureSearch" as const },
-                  { Icon: UserCircle2, key: "paywallFeatureContacts" as const },
-                  { Icon: Mail, key: "paywallFeatureChannels" as const },
-                  { Icon: MessageSquare, key: "paywallFeatureProfile" as const },
+                  { Icon: TickCircle, key: "paywallFeatureSearch" as const },
+                  { Icon: ProfileCircle, key: "paywallFeatureContacts" as const },
+                  { Icon: Sms, key: "paywallFeatureChannels" as const },
+                  { Icon: Message, key: "paywallFeatureProfile" as const },
                   { Icon: Star, key: "paywallFeatureShortlist" as const },
-                  { Icon: Send, key: "paywallFeatureInvite" as const },
+                  { Icon: Send2, key: "paywallFeatureInvite" as const },
                 ].map(({ Icon, key }) => (
                   <li
                     key={key}

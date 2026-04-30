@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowRight, Eye, FileText, Phone } from "lucide-react";
+import { ArrowRight, Call, DocumentText, Eye } from "@/lib/iconsax";
 
 import { type EmployerAgentType } from "./ads-types";
 import {
@@ -219,7 +219,7 @@ function CandidateCard({
                 }`}
               aria-label={t("viewJobPosting")}
             >
-              <FileText className="h-4 w-4" />
+              <DocumentText className="h-4 w-4" />
             </button>
             {!isProcessing ? (
               <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
@@ -291,7 +291,7 @@ function CandidateCard({
 
       <div className="flex items-center gap-2 flex-wrap mb-4">
         <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-700">
-          <Phone className="h-3.5 w-3.5 text-slate-500" />
+          <Call className="h-3.5 w-3.5 text-slate-500" />
           {tAds(AGENT_MSG_KEY[candidate.agentType])}
         </span>
       </div>

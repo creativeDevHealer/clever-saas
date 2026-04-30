@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, ChevronDown } from "lucide-react";
+import { ArrowDown2, Notification } from "@/lib/iconsax";
 import { useMemo, useState } from "react";
 
 const tabs = [
@@ -62,7 +62,7 @@ export default function EmployerTopNav() {
           className="relative inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white"
           aria-label="Notifications"
         >
-          <Bell className="h-4 w-4" />
+          <Notification className="h-4 w-4" />
           <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-pink-500" />
         </button>
         <button
@@ -71,7 +71,7 @@ export default function EmployerTopNav() {
           className="inline-flex items-center gap-2 rounded-full border border-white/20 px-3 py-1.5 text-sm text-white/90"
         >
           Maya Danino
-          <ChevronDown className={`h-4 w-4 transition ${profileOpen ? "rotate-180" : ""}`} />
+          <ArrowDown2 className={`h-4 w-4 transition ${profileOpen ? "rotate-180" : ""}`} />
         </button>
 
         {profileOpen ? (

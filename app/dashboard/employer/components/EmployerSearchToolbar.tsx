@@ -2,18 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import {
-  BriefcaseBusiness,
-  Car,
-  LayoutGrid,
-  Monitor,
-  Phone,
-  Search,
-  ShoppingBag,
-  SlidersHorizontal,
-  User,
-  X,
-} from "lucide-react";
+import { Briefcase, Call, Car, Element4, Monitor, SearchNormal, Setting4, ShoppingBag, User } from "@/lib/iconsax";
+import { X } from "lucide-react";
 
 import { type EmployerAgentFilter, type EmployerAgentType, AGENT_MSG_KEY } from "./ads-types";
 import FilterSelect from "./FilterSelect";
@@ -55,13 +45,13 @@ type EmployerSearchToolbarProps = {
   onShortlistedOnlyChange: (next: boolean) => void;
 };
 
-const agentButtons: Array<{ key: EmployerAgentType; Icon: typeof Phone }> = [
-  { key: "phone", Icon: Phone },
+const agentButtons: Array<{ key: EmployerAgentType; Icon: typeof Call }> = [
+  { key: "phone", Icon: Call },
   { key: "frontline", Icon: User },
   { key: "hybrid", Icon: Monitor },
   { key: "field", Icon: Car },
   { key: "retail_floor", Icon: ShoppingBag },
-  { key: "manager", Icon: BriefcaseBusiness },
+  { key: "manager", Icon: Briefcase },
 ];
 
 export default function EmployerSearchToolbar({
@@ -189,7 +179,7 @@ export default function EmployerSearchToolbar({
           aria-pressed={allSelected}
         >
           <span className="whitespace-nowrap text-sm">{t("allAgents")}</span>
-          <LayoutGrid className="h-4 w-4" />
+          <Element4 className="h-4 w-4" />
         </button>
         {agentButtons.map(({ key, Icon }) => {
           const selected = agentFilter === key;
@@ -221,7 +211,7 @@ export default function EmployerSearchToolbar({
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[220px]">
-            <Search
+            <SearchNormal
               className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 end-3"
               aria-hidden
             />
@@ -253,7 +243,7 @@ export default function EmployerSearchToolbar({
               : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
               }`}
           >
-            <SlidersHorizontal className="h-4 w-4" aria-hidden />
+            <Setting4 className="h-4 w-4" aria-hidden />
             {t("advancedFilters")}
             {activeAdvancedCount > 0 ? (
               <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2146f5] px-1.5 text-[10px] font-bold leading-none text-white">

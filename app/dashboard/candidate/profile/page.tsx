@@ -6,23 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import * as Yup from "yup";
-import {
-  Award,
-  Camera,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  Circle,
-  ExternalLink,
-  FileText,
-  Upload,
-  ListChecks,
-  Loader2,
-  FileEdit,
-  Minus,
-  Trash2,
-  X,
-} from "lucide-react";
+import { ArrowDown2, Award, Camera, DocumentText, DocumentUpload, ExportCircle, Minus, Status, TaskSquare, TickCircle, TickSquare, Trash } from "@/lib/iconsax";
+import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Autocomplete } from "@/app/components/Autocomplete";
@@ -342,7 +327,7 @@ export default function CandidateProfilePage() {
   // Paid-database opt-in. Default true — existing candidates stay
   // discoverable; only explicit opt-out hides them from search entirely.
   const [databaseOptIn, setDatabaseOptIn] = useState(true);
-  const [whatsappConsent, setWhatsappConsent] = useState(false);
+  const [whatsappConsent, setWhatsappConsent] = useState(true);
   const [assessmentStatus, setAssessmentStatus] = useState<"NOT_STARTED" | "PASSED">("NOT_STARTED");
   const [assessmentRetakeAvailableAt, setAssessmentRetakeAvailableAt] = useState<string | null>(null);
   const [assessmentBlueBadgeEarned, setAssessmentBlueBadgeEarned] = useState(false);
@@ -476,6 +461,12 @@ export default function CandidateProfilePage() {
   );
   const candidateChecklistItems = useMemo(
     () => [
+      {
+        label: t("checklistProfilePhoto"),
+        completed: profilePictureUrl.trim().length > 0,
+        target: "profile-personal",
+        navigate: null as string | null,
+      },
       { label: t("checklistMandatory"), completed: mandatoryEightCriteriaComplete, target: "profile-mandatory", navigate: null as string | null },
       {
         label: t("checklistExperience"),
@@ -506,6 +497,7 @@ export default function CandidateProfilePage() {
       historyEntries.length,
       introVideoUrl,
       mandatoryEightCriteriaComplete,
+      profilePictureUrl,
       t,
     ],
   );
@@ -762,7 +754,7 @@ export default function CandidateProfilePage() {
         // Default to opt-in when the field is absent (older rows) so we
         // don't accidentally hide people from search.
         setDatabaseOptIn(candidate.databaseOptIn !== false);
-        setWhatsappConsent(Boolean(candidate.whatsappConsent));
+        setWhatsappConsent(candidate.whatsappConsent !== false);
         setOnboardingCompleted(Boolean(candidate.onboardingCompleted));
         setAssessmentStatus(candidate.assessmentScores ? "PASSED" : "NOT_STARTED");
         setAssessmentRetakeAvailableAt(candidate.assessmentRetakeAvailableAt ?? null);
@@ -1135,7 +1127,7 @@ export default function CandidateProfilePage() {
       });
       if (!response.ok) {
         const data = (await response.json()) as { error?: string };
-        throw new Error(data.error ?? "Upload failed");
+        throw new Error(data.error ?? "DocumentUpload failed");
       }
       const data = (await response.json()) as { url: string };
       setProfilePictureUrl(data.url);
@@ -1205,7 +1197,7 @@ export default function CandidateProfilePage() {
           </div>
         ) : null}
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section id="profile-personal" className="scroll-mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">{t("personalInfo")}</h2>
           <p className="mt-1 text-sm text-slate-600">{t("personalInfoHint")}</p>
           <div className="mt-4 flex flex-col items-center">
@@ -1321,6 +1313,102 @@ export default function CandidateProfilePage() {
               />
             </label>
           </div>
+        </section>
+
+        <section id="profile-assessment" className="scroll-mt-6 overflow-hidden rounded-2xl border border-[#2146f5]/30 bg-gradient-to-br from-[#eef2ff] via-[#f8f9ff] to-white p-5 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-3">
+              <span className="inline-flex items-center rounded-full border border-[#2146f5]/20 bg-white px-3 py-1 text-xs font-semibold text-[#2146f5]">
+                {t("exclusiveBadge")}
+              </span>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-base font-semibold text-slate-900">{t("assessmentTitle")}</p>
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${assessmentStatusBadge.className}`}
+                  >
+                    {assessmentStatusBadge.label}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-slate-600">
+                  {t("assessmentIntro")} <br />
+                  {t("assessmentBadgeBlue")}
+                </p>
+              </div>
+            </div>
+            {!assessmentBlueBadgeEarned ? (
+              <button
+                type="button"
+                disabled={assessmentCooldownActive}
+                onClick={() => {
+                  if (assessmentCooldownActive) return;
+                  router.push("/dashboard/candidate/assessment");
+                }}
+                className={`rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition ${assessmentCooldownActive
+                  ? "cursor-not-allowed bg-slate-400"
+                  : "cursor-pointer bg-[#2146f5] hover:bg-[#1b39c7]"
+                  }`}
+              >
+                {t("startAssessment")}
+              </button>
+            ) : null}
+          </div>
+          <div className="mt-4">
+            <div className="rounded-xl border border-[#2146f5]/20 bg-white/90 px-3 py-2 text-xs font-medium text-slate-700">
+              {assessmentCooldownActive
+                ? t("cooldownLine", { label: assessmentRemainingLabel })
+                : t("availabilityEvery3")}
+            </div>
+          </div>
+          {assessmentScores != null && assessmentAverageScore != null ? (
+            <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <button
+                type="button"
+                onClick={() => setAssessmentBreakdownOpen((open) => !open)}
+                aria-expanded={assessmentBreakdownOpen}
+                aria-controls="profile-assessment-skill-breakdown"
+                id="profile-assessment-skill-breakdown-trigger"
+                className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-right transition-colors duration-300 ease-out hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2146f5]/30 motion-reduce:transition-none ${assessmentBreakdownOpen ? "border-b border-slate-100 bg-slate-50/50" : ""
+                  }`}
+              >
+                <span className="text-sm font-semibold text-slate-900">
+                  {assessmentBreakdownOpen ? t("hideBreakdown") : t("viewBreakdown")}
+                </span>
+                <ArrowDown2
+                  className={`h-5 w-5 shrink-0 text-slate-600 transition-transform duration-300 ease-out motion-reduce:transition-none ${assessmentBreakdownOpen ? "rotate-180" : ""}`}
+                  aria-hidden
+                />
+              </button>
+              <div
+                className={`grid overflow-hidden transition-[grid-template-rows] duration-300 ease-in-out motion-reduce:transition-none ${assessmentBreakdownOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+                  }`}
+              >
+                <div className="min-h-0 overflow-hidden">
+                  <div
+                    id="profile-assessment-skill-breakdown"
+                    role="region"
+                    aria-labelledby="profile-assessment-skill-breakdown-trigger"
+                    aria-hidden={!assessmentBreakdownOpen}
+                    inert={!assessmentBreakdownOpen ? true : undefined}
+                    className="bg-slate-50/30 px-5 pb-5 pt-4 text-right"
+                  >
+                    <p className="text-xs text-slate-600">
+                      {t("breakdownHint", { percent: passingAveragePercent })}
+                    </p>
+                    {assessmentBreakdownOpen ? (
+                      <SalesAssessmentScoresBreakdown
+                        variant={assessmentBlueBadgeEarned ? "badge_earned" : "badge_not_earned"}
+                        scores={assessmentScores}
+                        averageScore={assessmentAverageScore}
+                        passingAveragePercent={passingAveragePercent}
+                        className="mt-3"
+                      />
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : null}
         </section>
 
         <section id="profile-mandatory" className="scroll-mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -1503,7 +1591,7 @@ export default function CandidateProfilePage() {
                         {uploadingAttachmentKind === item.kind ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
-                          <Upload className="h-3.5 w-3.5" />
+                          <DocumentUpload className="h-3.5 w-3.5" />
                         )}
                         {t("uploadFile")}
                       </button>
@@ -1516,16 +1604,16 @@ export default function CandidateProfilePage() {
                           rel="noopener noreferrer"
                           className="flex min-w-0 items-center gap-2 text-sm text-[#2146f5] hover:underline"
                         >
-                          <FileText className="h-4 w-4 shrink-0" />
+                          <DocumentText className="h-4 w-4 shrink-0" />
                           <span className="truncate">{fileNameFromUrl(item.url) || item.label}</span>
-                          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                          <ExportCircle className="h-3.5 w-3.5 shrink-0" />
                         </a>
                         <button
                           type="button"
                           onClick={() => item.setUrl("")}
                           className="inline-flex items-center gap-1 rounded-md border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash className="h-3.5 w-3.5" />
                           {t("removeFile")}
                         </button>
                       </div>
@@ -1563,7 +1651,7 @@ export default function CandidateProfilePage() {
                     {uploadingAttachmentKind === "introVideo" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <Upload className="h-3.5 w-3.5" />
+                      <DocumentUpload className="h-3.5 w-3.5" />
                     )}
                     {t("introVideoReplaceCta")}
                   </button>
@@ -1573,7 +1661,7 @@ export default function CandidateProfilePage() {
                     disabled={uploadingAttachmentKind === "introVideo"}
                     className="inline-flex items-center gap-1 rounded-md border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash className="h-3.5 w-3.5" />
                     {t("introVideoRemoveCta")}
                   </button>
                 </div>
@@ -1592,7 +1680,7 @@ export default function CandidateProfilePage() {
                   </>
                 ) : (
                   <>
-                    <Upload className="h-4 w-4" />
+                    <DocumentUpload className="h-4 w-4" />
                     {t("introVideoUploadCta")}
                   </>
                 )}
@@ -1936,7 +2024,7 @@ export default function CandidateProfilePage() {
                             }`}
                           aria-hidden
                         >
-                          <Check className="h-3 w-3 stroke-[2.5]" />
+                          <TickSquare className="h-3 w-3 stroke-[2.5]" />
                         </span>
                         <span className="text-sm font-medium text-slate-700">
                           {t("currentlyEmployed")}
@@ -1982,7 +2070,7 @@ export default function CandidateProfilePage() {
               >
                 <div className="flex flex-col items-center">
                   <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-pink-500">
-                    <Trash2 className="h-8 w-8 text-white" />
+                    <Trash className="h-8 w-8 text-white" />
                   </div>
                   <h2 id="delete-history-confirm-title" className="mt-4 text-center text-lg font-semibold">
                     {t("deleteConfirmTitle")}
@@ -2041,7 +2129,7 @@ export default function CandidateProfilePage() {
                               aria-label={t("editEntry")}
                               title={t("editEntry")}
                             >
-                              <FileEdit className="h-4 w-4" />
+                              <DocumentText className="h-4 w-4" />
                             </button>
                             <button
                               type="button"
@@ -2050,7 +2138,7 @@ export default function CandidateProfilePage() {
                               aria-label={t("deleteEntry")}
                               title={t("deleteEntry")}
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Trash className="h-4 w-4" />
                             </button>
                           </div>
                         }
@@ -2063,108 +2151,12 @@ export default function CandidateProfilePage() {
           </div>
         </section>
 
-        <section id="profile-assessment" className="scroll-mt-6 mt-4 overflow-hidden rounded-2xl border border-[#2146f5]/30 bg-gradient-to-br from-[#eef2ff] via-[#f8f9ff] to-white p-5 shadow-sm">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="space-y-3">
-              <span className="inline-flex items-center rounded-full border border-[#2146f5]/20 bg-white px-3 py-1 text-xs font-semibold text-[#2146f5]">
-                {t("exclusiveBadge")}
-              </span>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-base font-semibold text-slate-900">{t("assessmentTitle")}</p>
-                  <span
-                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${assessmentStatusBadge.className}`}
-                  >
-                    {assessmentStatusBadge.label}
-                  </span>
-                </div>
-                <p className="mt-1 text-sm text-slate-600">
-                  {t("assessmentIntro")} <br />
-                  {t("assessmentBadgeBlue")}
-                </p>
-              </div>
-            </div>
-            {!assessmentBlueBadgeEarned ? (
-              <button
-                type="button"
-                disabled={assessmentCooldownActive}
-                onClick={() => {
-                  if (assessmentCooldownActive) return;
-                  router.push("/dashboard/candidate/assessment");
-                }}
-                className={`rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition ${assessmentCooldownActive
-                  ? "cursor-not-allowed bg-slate-400"
-                  : "cursor-pointer bg-[#2146f5] hover:bg-[#1b39c7]"
-                  }`}
-              >
-                {t("startAssessment")}
-              </button>
-            ) : null}
-          </div>
-          <div className="mt-4">
-            <div className="rounded-xl border border-[#2146f5]/20 bg-white/90 px-3 py-2 text-xs font-medium text-slate-700">
-              {assessmentCooldownActive
-                ? t("cooldownLine", { label: assessmentRemainingLabel })
-                : t("availabilityEvery3")}
-            </div>
-          </div>
-          {assessmentScores != null && assessmentAverageScore != null ? (
-            <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <button
-                type="button"
-                onClick={() => setAssessmentBreakdownOpen((open) => !open)}
-                aria-expanded={assessmentBreakdownOpen}
-                aria-controls="profile-assessment-skill-breakdown"
-                id="profile-assessment-skill-breakdown-trigger"
-                className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-right transition-colors duration-300 ease-out hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2146f5]/30 motion-reduce:transition-none ${assessmentBreakdownOpen ? "border-b border-slate-100 bg-slate-50/50" : ""
-                  }`}
-              >
-                <span className="text-sm font-semibold text-slate-900">
-                  {assessmentBreakdownOpen ? t("hideBreakdown") : t("viewBreakdown")}
-                </span>
-                <ChevronDown
-                  className={`h-5 w-5 shrink-0 text-slate-600 transition-transform duration-300 ease-out motion-reduce:transition-none ${assessmentBreakdownOpen ? "rotate-180" : ""}`}
-                  aria-hidden
-                />
-              </button>
-              <div
-                className={`grid overflow-hidden transition-[grid-template-rows] duration-300 ease-in-out motion-reduce:transition-none ${assessmentBreakdownOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-                  }`}
-              >
-                <div className="min-h-0 overflow-hidden">
-                  <div
-                    id="profile-assessment-skill-breakdown"
-                    role="region"
-                    aria-labelledby="profile-assessment-skill-breakdown-trigger"
-                    aria-hidden={!assessmentBreakdownOpen}
-                    inert={!assessmentBreakdownOpen ? true : undefined}
-                    className="bg-slate-50/30 px-5 pb-5 pt-4 text-right"
-                  >
-                    <p className="text-xs text-slate-600">
-                      {t("breakdownHint", { percent: passingAveragePercent })}
-                    </p>
-                    {assessmentBreakdownOpen ? (
-                      <SalesAssessmentScoresBreakdown
-                        variant={assessmentBlueBadgeEarned ? "badge_earned" : "badge_not_earned"}
-                        scores={assessmentScores}
-                        averageScore={assessmentAverageScore}
-                        passingAveragePercent={passingAveragePercent}
-                        className="mt-3"
-                      />
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : null}
-        </section>
-
-        <div className="flex items-center justify-start gap-3">
+        <div className="sticky bottom-4 z-30 mt-6 flex items-center justify-start gap-3">
           <button
             type="button"
             onClick={saveChanges}
             disabled={saving || !isDirty}
-            className="flex min-w-[120px] h-[38px] items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
+            className="flex min-w-[140px] h-[44px] items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-5 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(33,70,245,0.35)] transition hover:bg-[#1b39c7] disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
           >
             {saving ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -2231,9 +2223,9 @@ export default function CandidateProfilePage() {
                     {index + 1}. {item.label}
                   </p>
                   {item.completed ? (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <TickCircle className="h-4 w-4 shrink-0 text-emerald-600" />
                   ) : (
-                    <Circle className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-[#2146f5]" />
+                    <Status className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-[#2146f5]" />
                   )}
                 </button>
               ))}
@@ -2251,7 +2243,7 @@ export default function CandidateProfilePage() {
             aria-label="הצג רשימת השלמת פרופיל"
             title="הצג רשימת השלמת פרופיל"
           >
-            <ListChecks className="h-6 w-6" aria-hidden />
+            <TaskSquare className="h-6 w-6" aria-hidden />
             {candidateChecklistCompletedCount < candidateChecklistItems.length ? (
               <span className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2146f5] px-1 text-[10px] font-bold leading-none text-white">
                 {candidateChecklistItems.length - candidateChecklistCompletedCount}

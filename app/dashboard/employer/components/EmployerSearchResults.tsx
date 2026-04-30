@@ -1,7 +1,8 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { Briefcase, Loader2, User, Wallet } from "lucide-react";
+import { Briefcase, User, Wallet } from "@/lib/iconsax";
+import { Loader2 } from "lucide-react";
 
 import { type EmployerAgentType, AGENT_MSG_KEY } from "./ads-types";
 import { REQUIRED_EXPERIENCE_OPTIONS } from "@/lib/matching-criteria";

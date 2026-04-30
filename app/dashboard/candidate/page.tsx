@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { CheckCircle, FileCheck, Loader2, Search, SlidersHorizontal, X } from "lucide-react";
+import { DocumentText, SearchNormal, Setting4, TickCircle } from "@/lib/iconsax";
+import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
@@ -955,7 +956,7 @@ export default function CandidateDashboardPage() {
               <section className="rounded-xl border border-slate-200 bg-white p-2 sm:p-3">
                 <div className="flex items-center gap-2 sm:flex-wrap">
                   <div className="relative flex-1 sm:min-w-[220px]">
-                    <Search className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 end-3" aria-hidden />
+                    <SearchNormal className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 end-3" aria-hidden />
                     <input
                       type="search"
                       value={query}
@@ -992,7 +993,7 @@ export default function CandidateDashboardPage() {
                       : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
                       }`}
                   >
-                    <SlidersHorizontal className="h-4 w-4" aria-hidden />
+                    <Setting4 className="h-4 w-4" aria-hidden />
                     <span className="hidden sm:inline">{t("advancedFilters")}</span>
                     <span className="sm:hidden">{tc("filters")}</span>
                     {activeAdvancedCount > 0 ? (
@@ -1155,7 +1156,7 @@ export default function CandidateDashboardPage() {
             >
               <div className="flex flex-col items-center text-center">
                 <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-[#02A391]">
-                  <FileCheck className="h-8 w-8 text-white" />
+                  <DocumentText className="h-8 w-8 text-white" />
                 </div>
                 <h2 className="text-xl font-semibold text-slate-900">
                   {t("applyModalTitle")}

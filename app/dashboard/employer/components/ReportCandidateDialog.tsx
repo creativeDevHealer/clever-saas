@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { AlertTriangle, Loader2, X } from "lucide-react";
+import { Warning2 } from "@/lib/iconsax";
+import { Loader2, X } from "lucide-react";
 
 type Props = {
   open: boolean;
@@ -75,7 +76,7 @@ export default function ReportCandidateDialog({
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
-              <AlertTriangle className="h-5 w-5" aria-hidden />
+              <Warning2 className="h-5 w-5" aria-hidden />
             </span>
             <h3
               id="report-candidate-dialog-title"

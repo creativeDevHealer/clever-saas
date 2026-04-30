@@ -43,6 +43,7 @@ export async function POST(request: Request) {
               create: {
                 onboardingStep: 1,
                 onboardingCompleted: false,
+                whatsappConsent: true,
               },
             }
             : undefined,

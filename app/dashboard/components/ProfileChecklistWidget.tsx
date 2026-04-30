@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { CheckCircle2, Circle, ListChecks, Minus } from "lucide-react";
+import { Minus, Status, TaskSquare, TickCircle } from "@/lib/iconsax";
 
 import ProfileScoreRing from "./ProfileScoreRing";
 
@@ -11,6 +11,7 @@ type Role = "CANDIDATE" | "EMPLOYER";
 
 type ItemKey =
   // Candidate
+  | "profilePhoto"
   | "mandatory"
   | "experience"
   | "assessment"
@@ -42,6 +43,7 @@ type Props = {
 };
 
 const CANDIDATE_LABEL_KEYS: Record<string, string> = {
+  profilePhoto: "checklistProfilePhoto",
   mandatory: "checklistMandatory",
   experience: "checklistExperience",
   assessment: "checklistAssessment",
@@ -59,6 +61,7 @@ const EMPLOYER_LABEL_KEYS: Record<string, string> = {
 // `id="profile-…"` anchor on the destination page. Clicking the item navigates
 // there and the profile page scrolls to the anchor on hashchange.
 const CANDIDATE_ITEM_HREFS: Record<string, string> = {
+  profilePhoto: "/dashboard/candidate/profile#profile-personal",
   mandatory: "/dashboard/candidate/profile#profile-mandatory",
   experience: "/dashboard/candidate/profile#profile-experience",
   assessment: "/dashboard/candidate/assessment",
@@ -202,9 +205,9 @@ export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props
                   {index + 1}. {label}
                 </p>
                 {item.completed ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <TickCircle className="h-4 w-4 shrink-0 text-emerald-600" />
                 ) : (
-                  <Circle className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-[#2146f5]" />
+                  <Status className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-[#2146f5]" />
                 )}
               </button>
             );
@@ -222,7 +225,7 @@ export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props
         }`}
         aria-label={t("checklistTitle")}
       >
-        <ListChecks className="h-6 w-6" aria-hidden />
+        <TaskSquare className="h-6 w-6" aria-hidden />
         {remaining > 0 ? (
           <span className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2146f5] px-1 text-[10px] font-bold leading-none text-white">
             {remaining}

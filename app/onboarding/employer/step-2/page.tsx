@@ -4,7 +4,8 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, Check, ChevronDown, X } from "lucide-react";
+import { ArrowDown2, Camera, TickSquare } from "@/lib/iconsax";
+import { X } from "lucide-react";
 import { toast } from "sonner";
 
 import { ImageCropDialog } from "@/app/components/ImageCropDialog";
@@ -131,7 +132,7 @@ function AnimatedSelect({
         >
           {displayValue}
         </span>
-        <ChevronDown
+        <ArrowDown2
           className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
         />
       </button>
@@ -156,7 +157,7 @@ function AnimatedSelect({
                 className={`flex w-full items-center justify-between px-4 py-2.5 text-right text-sm transition-colors ${selected ? "bg-[#F4F7FF] text-slate-900 font-medium" : "bg-white text-slate-700 hover:bg-slate-50"}`}
               >
                 <span>{option.label}</span>
-                {selected && <Check className="h-4 w-4 text-[#2146f5] shrink-0" />}
+                {selected && <TickSquare className="h-4 w-4 text-[#2146f5] shrink-0" />}
               </button>
             );
           })}

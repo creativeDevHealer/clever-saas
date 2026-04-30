@@ -1,17 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import {
-  BriefcaseBusiness,
-  Car,
-  LayoutGrid,
-  Monitor,
-  Phone,
-  Search,
-  ShoppingBag,
-  SlidersHorizontal,
-  User,
-} from "lucide-react";
+import { Briefcase, Call, Car, Element4, Monitor, SearchNormal, Setting4, ShoppingBag, User } from "@/lib/iconsax";
 import { useMemo, useState } from "react";
 
 import {
@@ -41,13 +31,13 @@ type EmployerCandidatesToolbarProps = {
   };
 };
 
-const agentButtons: Array<{ key: EmployerAgentType; Icon: typeof Phone }> = [
-  { key: "phone", Icon: Phone },
+const agentButtons: Array<{ key: EmployerAgentType; Icon: typeof Call }> = [
+  { key: "phone", Icon: Call },
   { key: "frontline", Icon: User },
   { key: "hybrid", Icon: Monitor },
   { key: "field", Icon: Car },
   { key: "retail_floor", Icon: ShoppingBag },
-  { key: "manager", Icon: BriefcaseBusiness },
+  { key: "manager", Icon: Briefcase },
 ];
 
 const AGENT_MSG_KEY: Record<EmployerAgentType, `agents.${EmployerAgentType}`> = {
@@ -119,7 +109,7 @@ export default function EmployerCandidatesToolbar({
           aria-pressed={allSelected}
         >
           <span className="whitespace-nowrap text-sm">{tAds("allAgents")}</span>
-          <LayoutGrid className="h-4 w-4" />
+          <Element4 className="h-4 w-4" />
         </button>
         {agentButtons.map(({ key, Icon }) => {
           const selected = agentFilter === key;
@@ -185,7 +175,7 @@ export default function EmployerCandidatesToolbar({
             collapsed behind the button. Desktop: 3-col grid. */}
         <div className="flex items-center gap-2 sm:hidden">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+            <SearchNormal className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
             <input
               value={searchValue}
               onChange={(event) => onSearchChange(event.target.value)}
@@ -203,7 +193,7 @@ export default function EmployerCandidatesToolbar({
               : "border-slate-300 bg-white text-slate-700"
               }`}
           >
-            <SlidersHorizontal className="h-4 w-4" aria-hidden />
+            <Setting4 className="h-4 w-4" aria-hidden />
             {tCommon("filters")}
           </button>
         </div>
@@ -233,7 +223,7 @@ export default function EmployerCandidatesToolbar({
           <div className="rounded-xl border border-slate-200 bg-[#eef1f5] p-3 md:col-span-3 xl:col-span-1">
             <p className="mb-1.5 flex items-center justify-start gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
               {t("searchLabel")}
-              <Search className="h-3.5 w-3.5" />
+              <SearchNormal className="h-3.5 w-3.5" />
             </p>
             <input
               value={searchValue}

@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Loader2, Mail } from "lucide-react";
+import { Sms } from "@/lib/iconsax";
+import { Loader2 } from "lucide-react";
 
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { LandingI18nProvider } from "@/app/components/LandingI18nProvider";
@@ -65,7 +66,7 @@ function ForgotPasswordFormInner() {
         {sentTo ? (
           <div className="mt-8 flex flex-col items-center gap-4 rounded-2xl bg-emerald-50 px-6 py-8 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-              <Mail className="h-6 w-6" aria-hidden />
+              <Sms className="h-6 w-6" aria-hidden />
             </div>
             <div>
               <p className="text-base font-semibold text-slate-900">

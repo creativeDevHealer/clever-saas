@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { FileCheck, FileEdit, FileUp, Loader2, Star, Wallet } from "lucide-react";
+import { DocumentText, DocumentUpload, Star, Wallet } from "@/lib/iconsax";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { translateCriterionValue } from "@/lib/matching-criteria-labels";
 
@@ -662,7 +663,7 @@ export default function CandidateJobsPage() {
             >
               <div className="flex flex-col items-center text-center">
                 <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-[#02A391]">
-                  <FileCheck className="h-8 w-8 text-white" />
+                  <DocumentText className="h-8 w-8 text-white" />
                 </div>
                 <h2 className="text-xl font-semibold text-slate-900">{tHome("applyModalTitle")}</h2>
                 <p className="mt-2 text-sm text-slate-600">{tHome("applyModalHint")}</p>
@@ -906,7 +907,7 @@ function InviteJobCard({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
         {invite.job.averageTotalCompensation != null && (
           <div className="flex items-center gap-1.5">
-            <FileUp className="h-4 w-4 text-slate-500 shrink-0" />
+            <DocumentUpload className="h-4 w-4 text-slate-500 shrink-0" />
             <div>
               <p className="text-xs text-slate-500">{tg("averageSalary")}</p>
               <p className="text-sm font-semibold text-slate-900">
@@ -958,7 +959,7 @@ function InviteJobCard({
           disabled={invite.notRelevant}
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#2146f5]/40 bg-white px-4 py-2.5 text-sm font-semibold text-[#2146f5] transition-colors hover:border-[#2146f5] hover:bg-blue-50/80 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <FileEdit className="h-4 w-4 shrink-0" />
+          <DocumentText className="h-4 w-4 shrink-0" />
           {tg("applyJob")}
         </button>
       </div>

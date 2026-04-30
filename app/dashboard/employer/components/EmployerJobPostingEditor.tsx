@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, ChevronDown, Loader2, Rocket, Sparkles, X } from "lucide-react";
+import { ArrowDown2, MagicStar, TickSquare } from "@/lib/iconsax";
+import { Loader2, Rocket, X } from "lucide-react";
 import { toast } from "sonner";
 import { useFormik } from "formik";
 import * as Yup from "yup";
@@ -445,7 +446,7 @@ function AnimatedSelect({
         <span className={selectedOption ? "text-slate-900" : "text-slate-500"}>
           {displayValue}
         </span>
-        <ChevronDown
+        <ArrowDown2
           className={`h-4 w-4 text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""
             }`}
         />
@@ -477,7 +478,7 @@ function AnimatedSelect({
                 aria-selected={selected}
               >
                 <span>{option.label}</span>
-                {selected && <Check className="h-4 w-4 text-[#2146f5]" />}
+                {selected && <TickSquare className="h-4 w-4 text-[#2146f5]" />}
               </button>
             );
           })}
@@ -621,7 +622,7 @@ function AnimatedMultiSelect({
             {placeholderText}
           </span>
         )}
-        <ChevronDown
+        <ArrowDown2
           className={`ms-auto h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""
             }`}
         />
@@ -657,7 +658,7 @@ function AnimatedMultiSelect({
                     }`}
                   aria-hidden
                 >
-                  {selected ? <Check className="h-3 w-3 text-white" strokeWidth={3} /> : null}
+                  {selected ? <TickSquare className="h-3 w-3 text-white" strokeWidth={3} /> : null}
                 </span>
                 <span className="flex-1 text-right">{option.label}</span>
               </button>
@@ -1102,7 +1103,7 @@ export default function EmployerJobPostingEditor({
               className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-100/80 px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-200/80 hover:border-slate-300 cursor-pointer"
               dir="rtl"
             >
-              <Sparkles className="h-4 w-4" />
+              <MagicStar className="h-4 w-4" />
               <span className="hidden sm:inline">{t("fillWithAi")}</span>
             </button>
             <div className="flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5" role="group" aria-label={t("editorViewAria")}>
@@ -2684,7 +2685,7 @@ export default function EmployerJobPostingEditor({
           <div className="w-full max-w-3xl rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]" dir="rtl">
             <div className="flex items-center gap-3 border-b border-slate-200 pb-4">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F4F7FF]">
-                <Sparkles className="h-5 w-5 text-[#2146f5]" />
+                <MagicStar className="h-5 w-5 text-[#2146f5]" />
               </div>
               <h2 className="text-lg font-semibold">{t("aiModalTitle")}</h2>
             </div>

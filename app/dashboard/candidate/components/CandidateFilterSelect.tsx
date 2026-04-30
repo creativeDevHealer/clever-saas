@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown } from "lucide-react";
+import { ArrowDown2, TickSquare } from "@/lib/iconsax";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 type Option = {
@@ -72,7 +72,7 @@ export default function CandidateFilterSelect({
         <span className={`min-w-0 truncate ${value && value !== "all" ? "text-slate-700" : "text-slate-400"}`}>
           {selectedLabel}
         </span>
-        <ChevronDown className={chevronClass} />
+        <ArrowDown2 className={chevronClass} />
       </button>
 
       {open ? (
@@ -95,7 +95,7 @@ export default function CandidateFilterSelect({
                 aria-selected={selected}
               >
                 <span className="min-w-0 text-right">{option.label}</span>
-                {selected ? <Check className={checkClass} /> : null}
+                {selected ? <TickSquare className={checkClass} /> : null}
               </button>
             );
           })}

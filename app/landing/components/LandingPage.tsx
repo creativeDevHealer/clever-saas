@@ -4,13 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
-import {
-  Check,
-  ChevronDown,
-  Instagram,
-  Youtube,
-  Search
-} from "lucide-react";
+import { ArrowDown2, Instagram, SearchNormal, TickSquare, Youtube } from "@/lib/iconsax";
 
 type LandingVariant = "candidate" | "employer";
 
@@ -297,7 +291,7 @@ export default function LandingPage({
     const triggerAnimation = (element: HTMLElement) => {
       let animationType = element.dataset.animation || "fade-up";
 
-      // Check for custom opacity from data attribute
+      // TickSquare for custom opacity from data attribute
       const finalOpacity = element.dataset.finalOpacity;
       if (finalOpacity === "0.2" && animationType === "fade-in") {
         animationType = "fade-in-opacity-20";
@@ -504,7 +498,7 @@ export default function LandingPage({
                   className="order-last inline-flex h-[46px] w-full items-center justify-center rounded-full border border-[#AEB4D6] bg-[#323760] text-white transition-colors hover:bg-[#3B4170] sm:order-first sm:h-[54px] sm:w-[54px]"
                   aria-label="חיפוש"
                 >
-                  <Search className="h-5 w-5 sm:h-7 sm:w-7" />
+                  <SearchNormal className="h-5 w-5 sm:h-7 sm:w-7" />
                 </button>
 
                 {selectedRole === "agent" ? (
@@ -520,7 +514,7 @@ export default function LandingPage({
                         }
                         className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] transition-colors hover:bg-[#555B86] focus:outline-none focus:ring-2 focus:ring-[#8EA6FF]/45 sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
                       >
-                        <ChevronDown
+                        <ArrowDown2
                           className={`h-4 w-4 text-[#EEF1FF] transition-transform ${openHeroDropdown === "audienceType" ? "rotate-180" : ""
                             }`}
                         />
@@ -564,7 +558,7 @@ export default function LandingPage({
                         }
                         className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] transition-colors hover:bg-[#555B86] focus:outline-none focus:ring-2 focus:ring-[#8EA6FF]/45 sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
                       >
-                        <ChevronDown
+                        <ArrowDown2
                           className={`h-4 w-4 text-[#EEF1FF] transition-transform ${openHeroDropdown === "leadType" ? "rotate-180" : ""
                             }`}
                         />
@@ -608,7 +602,7 @@ export default function LandingPage({
                         }
                         className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] transition-colors hover:bg-[#555B86] focus:outline-none focus:ring-2 focus:ring-[#8EA6FF]/45 sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
                       >
-                        <ChevronDown
+                        <ArrowDown2
                           className={`h-4 w-4 text-[#EEF1FF] transition-transform ${openHeroDropdown === "agentType" ? "rotate-180" : ""
                             }`}
                         />
@@ -654,7 +648,7 @@ export default function LandingPage({
                         }
                         className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] transition-colors hover:bg-[#555B86] focus:outline-none focus:ring-2 focus:ring-[#8EA6FF]/45 sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
                       >
-                        <ChevronDown
+                        <ArrowDown2
                           className={`h-4 w-4 text-[#EEF1FF] transition-transform ${openHeroDropdown === "goodAt" ? "rotate-180" : ""
                             }`}
                         />
@@ -698,7 +692,7 @@ export default function LandingPage({
                         }
                         className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] transition-colors hover:bg-[#555B86] focus:outline-none focus:ring-2 focus:ring-[#8EA6FF]/45 sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
                       >
-                        <ChevronDown
+                        <ArrowDown2
                           className={`h-4 w-4 text-[#EEF1FF] transition-transform ${openHeroDropdown === "experience" ? "rotate-180" : ""
                             }`}
                         />
@@ -742,7 +736,7 @@ export default function LandingPage({
                         }
                         className="inline-flex h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-full bg-[#4A4E73] px-4 text-[14px] leading-[20px] text-[#EEF1FF] transition-colors hover:bg-[#555B86] focus:outline-none focus:ring-2 focus:ring-[#8EA6FF]/45 sm:h-[46px] sm:px-5 sm:text-[16px] sm:leading-[22px]"
                       >
-                        <ChevronDown
+                        <ArrowDown2
                           className={`h-4 w-4 text-[#EEF1FF] transition-transform ${openHeroDropdown === "areaOfResidence" ? "rotate-180" : ""
                             }`}
                         />
@@ -1116,7 +1110,7 @@ export default function LandingPage({
                           {row.clever}
                         </span>
                         <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#75DBE1] bg-[#10A397] text-white">
-                          <Check className="h-5 w-5" strokeWidth={3} />
+                          <TickSquare className="h-5 w-5" strokeWidth={3} />
                         </span>
                       </div>
                     ))}
@@ -1141,7 +1135,7 @@ export default function LandingPage({
                   <div className="mt-2 flex items-center justify-between gap-3">
                     <p className="footer-title-regular text-right text-base text-[#D8DCF2]">{row.value}</p>
                     <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#10A397] text-white">
-                      <Check className="h-4 w-4" strokeWidth={3} />
+                      <TickSquare className="h-4 w-4" strokeWidth={3} />
                     </span>
                   </div>
                 </div>
@@ -1255,7 +1249,7 @@ export default function LandingPage({
                     <span className="employer-faq-question">
                       {item.question}
                     </span>
-                    <ChevronDown
+                    <ArrowDown2
                       className={`h-4 w-4 flex-none text-[#FAFDFF] transition-transform sm:h-[18px] sm:w-[18px] ${isOpen ? "rotate-180" : ""
                         }`}
                     />

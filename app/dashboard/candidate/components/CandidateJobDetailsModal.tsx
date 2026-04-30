@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { CheckCircle2, Loader2, MinusCircle, PlusCircle, Send, X } from "lucide-react";
+import { AddCircle, MinusCirlce, Send2, TickCircle } from "@/lib/iconsax";
+import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { translateCriterionList, translateCriterionValue } from "@/lib/matching-criteria-labels";
@@ -526,9 +527,9 @@ export default function CandidateJobDetailsModal({
               {togglingNotRelevant ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
               ) : notRelevant ? (
-                <PlusCircle className="h-4 w-4" />
+                <AddCircle className="h-4 w-4" />
               ) : (
-                <MinusCircle className="h-4 w-4" />
+                <MinusCirlce className="h-4 w-4" />
               )}
               {notRelevant ? t("markRelevant") : t("markNotRelevant")}
             </button>
@@ -554,9 +555,9 @@ export default function CandidateJobDetailsModal({
               {applying ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
               ) : applied ? (
-                <CheckCircle2 className="h-4 w-4" aria-hidden />
+                <TickCircle className="h-4 w-4" aria-hidden />
               ) : (
-                <Send className="h-4 w-4" aria-hidden />
+                <Send2 className="h-4 w-4" aria-hidden />
               )}
               {applied ? t("applied") : t("apply")}
             </button>

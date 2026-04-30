@@ -1,6 +1,7 @@
 "use client";
 
-import { Loader2, Paperclip, Send, X } from "lucide-react";
+import { Paperclip, Send2 } from "@/lib/iconsax";
+import { Loader2, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -373,7 +374,7 @@ export default function SupportChat({ mode, threadId, operatorUserName }: Props)
             disabled={sending || (!draft.trim() && pendingAttachments.length === 0)}
             className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#2146f5] px-5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
           >
-            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send2 className="h-4 w-4" />}
             {t("sendButton")}
           </button>
         </div>

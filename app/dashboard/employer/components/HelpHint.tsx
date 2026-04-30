@@ -1,6 +1,6 @@
 "use client";
 
-import { HelpCircle } from "lucide-react";
+import { MessageQuestion } from "@/lib/iconsax";
 
 type Props = {
   hint: string;
@@ -21,7 +21,7 @@ export default function HelpHint({ hint, className }: Props) {
         aria-label={hint}
         className="inline-flex h-5 w-5 cursor-help items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-[#2146f5]/40 hover:text-[#2146f5] focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
       >
-        <HelpCircle className="h-3 w-3" aria-hidden />
+        <MessageQuestion className="h-3 w-3" aria-hidden />
       </span>
       <span
         role="tooltip"

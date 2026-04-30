@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { AlertCircle, X } from "lucide-react";
+import { InfoCircle } from "@/lib/iconsax";
+import { X } from "lucide-react";
 
 /**
  * Reads the `?auth_error=<code>` query param that `/api/auth/callback` and
@@ -58,7 +59,7 @@ export default function AuthErrorBanner() {
       className="fixed top-4 left-1/2 z-[60] w-[min(calc(100vw-2rem),560px)] -translate-x-1/2"
     >
       <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 shadow-[0_18px_45px_rgba(127,29,29,0.2)]">
-        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-500" aria-hidden />
+        <InfoCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-500" aria-hidden />
         <p className="flex-1 font-medium">{message}</p>
         <button
           type="button"

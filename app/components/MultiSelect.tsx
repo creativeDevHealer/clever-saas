@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, ChevronDown } from "lucide-react";
+import { ArrowDown2, TickSquare } from "@/lib/iconsax";
+import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 
@@ -44,8 +45,10 @@ export function MultiSelect({
     }
   };
   const selectedOptions = options.filter((opt) => value.includes(opt.value));
-  const displayValue =
-    selectedOptions.length > 0 ? selectedOptions.map((opt) => optionLabel(opt)).join(", ") : placeholder;
+  const displayTitle =
+    selectedOptions.length > 0
+      ? selectedOptions.map((opt) => optionLabel(opt)).join(", ")
+      : placeholder;
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -113,21 +116,52 @@ export function MultiSelect({
       <button
         type="button"
         onClick={handleToggle}
-        className={`flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border px-3 text-sm text-slate-700 transition-colors focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 focus:ring-offset-0 cursor-pointer ${error ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"}`}
+        dir="rtl"
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+        title={displayTitle}
+        className={`flex min-h-11 w-full min-w-0 flex-wrap items-center justify-start gap-1.5 rounded-xl border px-3 py-1.5 text-sm text-slate-700 transition-colors focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 focus:ring-offset-0 cursor-pointer ${error ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"}`}
       >
-        <span
-          className={`min-w-0 flex-1 truncate text-right ${selectedOptions.length > 0 ? "text-slate-700" : "text-slate-400"}`}
-          title={displayValue}
-        >
-          {displayValue}
-        </span>
-        <ChevronDown
-          className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+        {selectedOptions.length > 0 ? (
+          selectedOptions.map((opt) => (
+            <span
+              key={opt.value}
+              dir="rtl"
+              className="inline-flex items-center gap-1 rounded-md bg-[#EEF1FF] px-2 py-0.5 text-xs font-medium text-[#2146f5]"
+            >
+              {optionLabel(opt)}
+              <span
+                role="button"
+                tabIndex={0}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  toggleOption(opt.value);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    toggleOption(opt.value);
+                  }
+                }}
+                aria-label={`remove ${optionLabel(opt)}`}
+                className="inline-flex h-4 w-4 items-center justify-center rounded-full text-[#2146f5]/70 transition hover:bg-[#2146f5]/15 hover:text-[#2146f5] cursor-pointer"
+              >
+                <X className="h-3 w-3" />
+              </span>
+            </span>
+          ))
+        ) : (
+          <span className="min-w-0 flex-1 truncate text-right text-slate-400">{placeholder}</span>
+        )}
+        <ArrowDown2
+          className={`ms-auto h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
         />
       </button>
       {shouldRender && (
         <div
           role="listbox"
+          aria-multiselectable="true"
           dir="rtl"
           className={`absolute inset-x-0 z-40 max-h-60 w-full overflow-y-auto overflow-x-hidden rounded-xl border border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.15)] transition-all duration-200 ${openUp ? "bottom-full mb-1" : "top-full mt-1"} ${isVisible ? "translate-y-0 opacity-100" : openUp ? "translate-y-2 opacity-0" : "-translate-y-2 opacity-0"}`}
         >
@@ -140,10 +174,15 @@ export function MultiSelect({
                 role="option"
                 aria-selected={selected}
                 onClick={() => toggleOption(option.value)}
-                className={`flex w-full items-center justify-between px-3 py-2.5 text-right text-sm cursor-pointer transition-colors ${selected ? "bg-[#F4F7FF] text-slate-900 font-medium" : "bg-white text-slate-700 hover:bg-slate-50"}`}
+                className={`flex w-full items-center gap-2 px-3 py-2.5 text-sm transition-colors cursor-pointer ${selected ? "bg-[#F4F7FF] text-slate-900 font-medium" : "bg-white text-slate-700 hover:bg-slate-50"}`}
               >
-                <span>{optionLabel(option)}</span>
-                {selected ? <Check className="h-4 w-4 shrink-0 text-[#2146f5]" /> : null}
+                <span
+                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${selected ? "border-[#2146f5] bg-[#2146f5]" : "border-slate-300 bg-white"}`}
+                  aria-hidden
+                >
+                  {selected ? <TickSquare className="h-3 w-3 text-white" strokeWidth={3} /> : null}
+                </span>
+                <span className="flex-1 text-right">{optionLabel(option)}</span>
               </button>
             );
           })}

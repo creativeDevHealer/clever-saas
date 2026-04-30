@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { CheckCircle2, CircleDashed, Loader2 } from "lucide-react";
+import { Status, TickCircle } from "@/lib/iconsax";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -11,7 +12,6 @@ import {
   CREDIT_PACKAGES,
   SUBSCRIPTION_PACKAGES,
 } from "@/lib/billing-packages";
-import ConfirmDialog from "@/app/dashboard/components/ConfirmDialog";
 import {
   clearAutoPublishIntent,
   readAutoPublishIntent,
@@ -50,15 +50,6 @@ export default function EmployerBillingPage() {
   const [state, setState] = useState<BillingState | null>(null);
   const [loading, setLoading] = useState(true);
   const [buyingCode, setBuyingCode] = useState<string | null>(null);
-  // Pending purchase state — set when the employer clicks a Buy button,
-  // cleared on cancel or after the Tranzila redirect kicks off. Drives
-  // the confirmation dialog.
-  const [pendingPurchase, setPendingPurchase] = useState<{
-    orderType: "CREDITS" | "SUBSCRIPTION" | "AD_SUBSCRIPTION";
-    packageCode: string;
-    title: string;
-    priceLabel: string;
-  } | null>(null);
   const [creditsPurchaseType, setCreditsPurchaseType] = useState<"oneTime" | "monthly">("oneTime");
   const [creditsDurationWeeks, setCreditsDurationWeeks] = useState<2 | 4>(4);
   const [checkoutClientSecret, setCheckoutClientSecret] = useState<string | null>(null);
@@ -312,12 +303,7 @@ export default function EmployerBillingPage() {
                     popularLabel={t("popularBadge")}
                     loading={buyingCode === pkg.code}
                     disabled={Boolean(buyingCode)}
-                    onBuy={() => setPendingPurchase({
-                      orderType: "CREDITS",
-                      packageCode: pkg.code,
-                      title: t("creditsPackageSummary", { ads: pkg.ads, weeks: pkg.weeks }),
-                      priceLabel: currencyFormatter.format(pkg.priceIls),
-                    })}
+                    onBuy={() => void buy("CREDITS", pkg.code)}
                     labelBuy={t("buyCredits")}
                     labelUnits={(n: number, w: number) => t("creditsPackageSummary", { ads: n, weeks: w })}
                     savingsLabel={(percent: number) => t("savingsBadge", { percent })}
@@ -335,12 +321,7 @@ export default function EmployerBillingPage() {
                     popularLabel={t("popularBadge")}
                     loading={buyingCode === pkg.code}
                     disabled={Boolean(buyingCode)}
-                    onBuy={() => setPendingPurchase({
-                      orderType: "AD_SUBSCRIPTION",
-                      packageCode: pkg.code,
-                      title: t("adSubscriptionPackageSummary", { ads: pkg.ads, weeks: pkg.weeks }),
-                      priceLabel: t("adSubscriptionPriceMonthly", { price: currencyFormatter.format(pkg.priceIls) }),
-                    })}
+                    onBuy={() => void buy("AD_SUBSCRIPTION", pkg.code)}
                     labelBuy={t("buyAdSubscription")}
                     labelUnits={(n: number, w: number) => t("adSubscriptionPackageSummary", { ads: n, weeks: w })}
                     pricePerMonthLabel={t("perMonth")}
@@ -362,9 +343,9 @@ export default function EmployerBillingPage() {
               >
                 <p className="flex items-center justify-end gap-1 text-xs font-medium text-slate-500">
                   {subscriptionActive ? (
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" aria-hidden />
+                    <TickCircle className="h-3.5 w-3.5 text-emerald-500" aria-hidden />
                   ) : (
-                    <CircleDashed className="h-3.5 w-3.5 text-slate-400" aria-hidden />
+                    <Status className="h-3.5 w-3.5 text-slate-400" aria-hidden />
                   )}
                   {subscriptionActive ? t("subscriptionActive") : t("subscriptionInactive")}
                 </p>
@@ -390,12 +371,7 @@ export default function EmployerBillingPage() {
                   priceLabel={currencyFormatter.format(pkg.priceIls)}
                   loading={buyingCode === pkg.code}
                   disabled={Boolean(buyingCode)}
-                  onBuy={() => setPendingPurchase({
-                    orderType: "SUBSCRIPTION",
-                    packageCode: pkg.code,
-                    title: t("subscriptionPackageSummary", { weeks: pkg.weeks }),
-                    priceLabel: currencyFormatter.format(pkg.priceIls),
-                  })}
+                  onBuy={() => void buy("SUBSCRIPTION", pkg.code)}
                   labelBuy={subscriptionActive ? t("renewSubscription") : t("buySubscription")}
                   labelUnits={(w: number) => t("subscriptionPackageSummary", { weeks: w })}
                 />
@@ -404,29 +380,6 @@ export default function EmployerBillingPage() {
           </section>
         </>
       )}
-
-      <ConfirmDialog
-        open={pendingPurchase !== null}
-        title={t("confirmPurchaseTitle")}
-        body={
-          pendingPurchase
-            ? t("confirmPurchaseBody", {
-                title: pendingPurchase.title,
-                price: pendingPurchase.priceLabel,
-              })
-            : ""
-        }
-        confirmLabel={t("confirmPurchaseCta")}
-        cancelLabel={t("confirmPurchaseCancel")}
-        submitting={Boolean(buyingCode)}
-        onConfirm={() => {
-          const target = pendingPurchase;
-          if (!target) return;
-          setPendingPurchase(null);
-          void buy(target.orderType, target.packageCode);
-        }}
-        onCancel={() => setPendingPurchase(null)}
-      />
 
       <StripeEmbeddedCheckoutDialog
         open={checkoutClientSecret !== null}

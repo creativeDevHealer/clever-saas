@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { ArrowDown2, TickSquare } from "@/lib/iconsax";
 
 const DROPDOWN_OPEN_UP_THRESHOLD = 250;
 
@@ -253,7 +253,7 @@ export function Autocomplete({
             }
           }}
         >
-          <ChevronDown
+          <ArrowDown2
             className={`h-4 w-4 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
           />
         </button>
@@ -293,7 +293,7 @@ export function Autocomplete({
                   }}
                 >
                   <span>{option.label}</span>
-                  {selected && <Check className="h-4 w-4 shrink-0 text-[#2146f5]" />}
+                  {selected && <TickSquare className="h-4 w-4 shrink-0 text-[#2146f5]" />}
                 </button>
               );
             })

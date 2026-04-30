@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
 import { enUS, he } from "date-fns/locale";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowDown2, ArrowLeft2, ArrowRight2, Calendar2, TickSquare } from "@/lib/iconsax";
 
 const POPOVER_MIN_VIEWPORT_SPACE = 340;
 const MIN_YEAR = 1900;
@@ -177,12 +177,12 @@ export function MonthYearPicker({
           className={buttonClass}
         >
           <span className="flex min-w-0 flex-1 items-center gap-2 text-left">
-            <CalendarDays className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+            <Calendar2 className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
             <span className={hasValid ? "truncate text-slate-900" : "text-slate-400"}>
               {displayValue}
             </span>
           </span>
-          <ChevronDown
+          <ArrowDown2
             className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
           />
         </button>
@@ -200,7 +200,7 @@ export function MonthYearPicker({
                 onClick={() => setViewYear((y) => clampYear(y - 1, maxYear))}
                 aria-label={tPicker("previousYear")}
               >
-                <ChevronLeft className="h-4 w-4 pointer-events-none" />
+                <ArrowLeft2 className="h-4 w-4 pointer-events-none" />
               </button>
               <div ref={yearMenuRef} className="relative min-w-0 flex-1">
                 <button
@@ -212,7 +212,7 @@ export function MonthYearPicker({
                   aria-label={tPicker("selectYear")}
                 >
                   <span className="min-w-0 text-left tabular-nums">{viewYear}</span>
-                  <ChevronDown
+                  <ArrowDown2
                     className={`absolute end-3 top-1/2 h-4 w-4 shrink-0 -translate-y-1/2 text-slate-500 transition-transform duration-200 pointer-events-none ${yearMenuOpen ? "rotate-180" : ""}`}
                     aria-hidden
                   />
@@ -243,7 +243,7 @@ export function MonthYearPicker({
                           }}
                         >
                           <span>{y}</span>
-                          {selected ? <Check className="h-4 w-4 shrink-0 text-[#2146f5]" /> : null}
+                          {selected ? <TickSquare className="h-4 w-4 shrink-0 text-[#2146f5]" /> : null}
                         </button>
                       );
                     })}
@@ -256,7 +256,7 @@ export function MonthYearPicker({
                 onClick={() => setViewYear((y) => clampYear(y + 1, maxYear))}
                 aria-label={tPicker("nextYear")}
               >
-                <ChevronRight className="h-4 w-4 pointer-events-none" />
+                <ArrowRight2 className="h-4 w-4 pointer-events-none" />
               </button>
             </div>
             <div className="grid grid-cols-3 gap-2">

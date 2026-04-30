@@ -4,7 +4,8 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileUp, Loader2 } from "lucide-react";
+import { DocumentUpload } from "@/lib/iconsax";
+import { Loader2 } from "lucide-react";
 
 import { useOnboardingFiles } from "@/app/onboarding/components/OnboardingFilesContext";
 import {
@@ -364,7 +365,7 @@ export default function CandidateOnboardingStepFourPage() {
                         }}
                       />
                       <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#2146f5]">
-                        <FileUp className="h-5 w-5" />
+                        <DocumentUpload className="h-5 w-5" />
                       </span>
                       <p className="mt-3 text-sm font-semibold text-slate-900">{card.title}</p>
                       <p className="mt-1 text-xs text-slate-500">

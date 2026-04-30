@@ -3,30 +3,8 @@
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import {
-  Activity,
-  Award,
-  BrainCircuit,
-  ChevronRight,
-  ClipboardCheck,
-  ExternalLink,
-  FileText,
-  Handshake,
-  Heart,
-  Loader2,
-  Mail,
-  Megaphone,
-  MessageSquare,
-  MinusCircle,
-  PlusCircle,
-  Send,
-  ShieldCheck,
-  Undo2,
-  UserPlus,
-  UserX,
-  X,
-  Zap,
-} from "lucide-react";
+import { Activity, AddCircle, ArrowRight2, Award, ClipboardTick, DocumentText, ExportCircle, Flash, Heart, Message, MinusCirlce, Send2, ShieldTick, Sms, UserRemove } from "@/lib/iconsax";
+import { BrainCircuit, Handshake, Loader2, Megaphone, Undo2, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { EmploymentHistoryTableHead, EmploymentHistoryTableRow } from "@/app/components/EmploymentHistoryTable";
 import { isPrivacyMaskString } from "@/lib/employer-candidate-privacy";
@@ -108,17 +86,17 @@ function getAssessmentSkillIcon(key: (typeof PROFESSIONAL_SALES_MODEL_KEYS)[numb
     case "resilienceScore":
       return <Activity className="h-3.5 w-3.5" aria-hidden />;
     case "objectionHandlingScore":
-      return <ShieldCheck className="h-3.5 w-3.5" aria-hidden />;
+      return <ShieldTick className="h-3.5 w-3.5" aria-hidden />;
     case "proactivityScore":
-      return <Zap className="h-3.5 w-3.5" aria-hidden />;
+      return <Flash className="h-3.5 w-3.5" aria-hidden />;
     case "assertivenessScore":
       return <Handshake className="h-3.5 w-3.5" aria-hidden />;
     case "learningAgilityScore":
       return <BrainCircuit className="h-3.5 w-3.5" aria-hidden />;
     case "processDisciplineScore":
-      return <ClipboardCheck className="h-3.5 w-3.5" aria-hidden />;
+      return <ClipboardTick className="h-3.5 w-3.5" aria-hidden />;
     case "communicationScore":
-      return <MessageSquare className="h-3.5 w-3.5" aria-hidden />;
+      return <Message className="h-3.5 w-3.5" aria-hidden />;
     default:
       return <Award className="h-3.5 w-3.5" aria-hidden />;
   }
@@ -181,6 +159,7 @@ export function CandidateProfileModalContent({
   const resumeUrl = candidate.resumeUrl as string | null | undefined;
   const coverLetterUrl = candidate.coverLetterUrl as string | null | undefined;
   const otherFileUrl = candidate.otherFileUrl as string | null | undefined;
+  const introVideoUrl = candidate.introVideoUrl as string | null | undefined;
   const about = candidate.about as string | null | undefined;
   const achievements = candidate.achievements as string | null | undefined;
   const assessmentStatus = candidate.assessmentStatus as "NOT_STARTED" | "PASSED" | "FAILED" | null | undefined;
@@ -417,6 +396,19 @@ export function CandidateProfileModalContent({
         </div>
       )}
 
+      {introVideoUrl && (
+        <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
+          <h3 className="text-sm font-semibold text-slate-900 mb-3">{t("introVideo")}</h3>
+          <video
+            controls
+            preload="metadata"
+            playsInline
+            src={introVideoUrl}
+            className="w-full rounded-lg bg-black"
+          />
+        </div>
+      )}
+
       {(resumeUrl || coverLetterUrl || otherFileUrl) && (
         <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
           <h3 className="text-sm font-semibold text-slate-900 mb-3">{t("attachments")}</h3>
@@ -436,13 +428,13 @@ export function CandidateProfileModalContent({
                   className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 hover:border-[#2146f5]/40"
                 >
                   <span className="flex min-w-0 items-center gap-2 text-sm text-slate-700">
-                    <FileText className="h-4 w-4 shrink-0 text-[#2146f5]" />
+                    <DocumentText className="h-4 w-4 shrink-0 text-[#2146f5]" />
                     <span className="truncate">
                       {item.label}
                       {fileNameFromUrl(item.url) ? ` - ${fileNameFromUrl(item.url)}` : ""}
                     </span>
                   </span>
-                  <ExternalLink className="h-4 w-4 shrink-0 text-slate-500" />
+                  <ExportCircle className="h-4 w-4 shrink-0 text-slate-500" />
                 </a>
               ))}
           </div>
@@ -728,7 +720,7 @@ export function EmployerCandidateProfileModal({
               >
                 {/* RTL "back" — pointer should face the visual right (where the
                     user reads from / where the previous list was). */}
-                <ChevronRight className="h-5 w-5" aria-hidden />
+                <ArrowRight2 className="h-5 w-5" aria-hidden />
               </button>
             ) : null}
             <h2 id="employer-candidate-profile-modal-title" className="text-lg font-semibold text-slate-900 truncate">
@@ -779,7 +771,7 @@ export function EmployerCandidateProfileModal({
                         className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-500 cursor-not-allowed"
                         title={t("inviteSentTitle")}
                       >
-                        <Mail className="h-4 w-4" />
+                        <Sms className="h-4 w-4" />
                         {t("inviteSent")}
                       </span>
                     ) : (
@@ -813,9 +805,9 @@ export function EmployerCandidateProfileModal({
                       {notRelevantSubmitting ? (
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                       ) : notRelevant ? (
-                        <PlusCircle className="h-4 w-4" />
+                        <AddCircle className="h-4 w-4" />
                       ) : (
-                        <MinusCircle className="h-4 w-4" />
+                        <MinusCirlce className="h-4 w-4" />
                       )}
                       {notRelevant ? t("markRelevant") : t("markNotRelevant")}
                     </button>
@@ -843,7 +835,7 @@ export function EmployerCandidateProfileModal({
                       onClick={() => setConfirmContact("email")}
                       className="inline-flex items-center gap-2 rounded-full border border-[#2146f5]/30 bg-[#2146f5]/5 px-4 py-2 text-xs font-semibold text-[#2146f5] shadow-sm transition hover:bg-[#2146f5]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40 cursor-pointer"
                     >
-                      <Mail className="h-4 w-4" />
+                      <Sms className="h-4 w-4" />
                       {t("sendEmail")}
                     </button>
                   ) : null}
@@ -878,7 +870,7 @@ export function EmployerCandidateProfileModal({
                       aria-label={t("rejectCandidateAria")}
                       title={t("rejectCandidateTitle")}
                     >
-                      <UserX className="h-4 w-4" />
+                      <UserRemove className="h-4 w-4" />
                       {t("rejectCandidate")}
                     </button>
                   )} */}
@@ -953,7 +945,7 @@ export function EmployerCandidateProfileModal({
                 {inviteSubmitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                 ) : (
-                  <Send className="h-4 w-4" />
+                  <Send2 className="h-4 w-4" />
                 )}
                 {t("inviteSendCta")}
               </button>

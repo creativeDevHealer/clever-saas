@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarDays, Circle, Pencil, Users, X } from "lucide-react";
+import { Calendar2, Edit, Profile2User, Status } from "@/lib/iconsax";
+import { X } from "lucide-react";
 
 import { AGENT_MSG_KEY, type EmployerPosting } from "./ads-types";
 import { translateCriterionList, translateCriterionValue } from "@/lib/matching-criteria-labels";
@@ -407,17 +408,17 @@ export default function EmployerJobPostingViewModal({
               ) : posting ? (
                 <>
                   <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 font-semibold text-slate-700">
-                    <Circle className="h-2.5 w-2.5 fill-current text-[#12B29C]" />
+                    <Status className="h-2.5 w-2.5 fill-current text-[#12B29C]" />
                     {statusLabelMap[posting.status]}
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF3FF] px-3 py-1 font-semibold text-[#4B62D6]">
-                    <Users className="h-3.5 w-3.5" />
+                    <Profile2User className="h-3.5 w-3.5" />
                     {posting.applicants === 1
                       ? tView("applicantOne", { count: posting.applicants })
                       : tView("applicants", { count: posting.applicants })}
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 font-semibold text-slate-600">
-                    <CalendarDays className="h-3.5 w-3.5" />
+                    <Calendar2 className="h-3.5 w-3.5" />
                     {tView("published", { date: formatDate(posting.publishedAt, locale) })}
                   </span>
                 </>
@@ -431,7 +432,7 @@ export default function EmployerJobPostingViewModal({
                 onClick={() => onEdit(posting.id)}
                 className="inline-flex h-10 items-center gap-2 rounded-full bg-[#2146f5] px-4 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 cursor-pointer"
               >
-                <Pencil className="h-4 w-4" aria-hidden />
+                <Edit className="h-4 w-4" aria-hidden />
                 {tView("edit")}
               </button>
             ) : null}

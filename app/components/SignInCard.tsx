@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
-import { useFormik } from "formik";
+import { ArrowRight2 } from "@/lib/iconsax";
 import { Loader2 } from "lucide-react";
+import { useFormik } from "formik";
+
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import * as Yup from "yup";
@@ -96,7 +97,7 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
             onClick={onBack}
             aria-label={t("backAria")}
           >
-            <ChevronRight className="h-5 w-5" />
+            <ArrowRight2 className="h-5 w-5" />
           </button>
         </div>
 

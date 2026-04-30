@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Building2, UserRound } from "lucide-react";
+import { Building, User } from "@/lib/iconsax";
 
 import { setPendingOnboardingRole } from "@/lib/onboarding-draft";
 
@@ -27,7 +27,7 @@ export default function OnboardingStepOnePage() {
         points: [t("step1.employerPoint1"), t("step1.employerPoint2"), t("step1.employerPoint3")],
         nextRoute: "/onboarding/employer/step-2",
         totalSteps: 2,
-        Icon: Building2,
+        Icon: Building,
       },
       candidate: {
         title: t("step1.candidateTitle"),
@@ -35,7 +35,7 @@ export default function OnboardingStepOnePage() {
         points: [t("step1.candidatePoint1"), t("step1.candidatePoint2"), t("step1.candidatePoint3")],
         nextRoute: "/onboarding/candidate/step-2",
         totalSteps: 4,
-        Icon: UserRound,
+        Icon: User,
       },
     }),
     [t],

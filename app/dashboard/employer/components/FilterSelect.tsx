@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, ChevronDown, type LucideIcon } from "lucide-react";
+import { ArrowDown2, TickSquare } from "@/lib/iconsax";
+import { type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 type Option = {
@@ -69,7 +70,7 @@ export default function FilterSelect({
         <span className={selectedLabel ? "text-slate-700" : "text-slate-400"}>
           {selectedLabel || placeholder}
         </span>
-        <ChevronDown
+        <ArrowDown2
           className={`h-4 w-4 text-slate-400 transition ${open ? "rotate-180" : ""}`}
         />
       </button>
@@ -94,7 +95,7 @@ export default function FilterSelect({
                 aria-selected={selected}
               >
                 <span>{option.label}</span>
-                <span>{selected ? <Check className="h-4 w-4 text-slate-500" /> : null}</span>
+                <span>{selected ? <TickSquare className="h-4 w-4 text-slate-500" /> : null}</span>
               </button>
             );
           })}

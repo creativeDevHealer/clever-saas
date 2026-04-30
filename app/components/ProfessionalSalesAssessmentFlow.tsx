@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { AlertCircle, Award, CheckCircle2, Lock } from "lucide-react";
+import { Award, InfoCircle, Lock, TickCircle } from "@/lib/iconsax";
 
 import SalesAssessmentScoresBreakdown from "@/app/components/SalesAssessmentScoresBreakdown";
 import {
@@ -276,9 +276,9 @@ export default function ProfessionalSalesAssessmentFlow({
             <div className={`mt-8 rounded-2xl border bg-white p-6 ${blueBadgeEarned ? "border-emerald-200" : "border-amber-200"}`}>
               <div className={`flex flex-wrap items-center justify-end gap-3 ${blueBadgeEarned ? "text-emerald-700" : "text-amber-800"}`}>
                 {blueBadgeEarned ? (
-                  <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden />
+                  <TickCircle className="h-5 w-5 shrink-0" aria-hidden />
                 ) : (
-                  <AlertCircle className="h-5 w-5 shrink-0" aria-hidden />
+                  <InfoCircle className="h-5 w-5 shrink-0" aria-hidden />
                 )}
                 <span className="text-sm font-semibold">
                   {blueBadgeEarned ? t("statusCompleted") : t("statusCompleted")}

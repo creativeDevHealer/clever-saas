@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
-import { ArrowLeft, Award } from "lucide-react";
+import { ArrowLeft, Award } from "@/lib/iconsax";
 import {
   AVAILABILITY_OPTIONS,
   EMPLOYMENT_SCOPE_OPTIONS,

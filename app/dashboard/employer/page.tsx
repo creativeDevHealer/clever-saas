@@ -1,6 +1,7 @@
 "use client";
 
-import { CreditCard, ExternalLink, Loader2, Mail, Phone, Rocket, Trash2, UserPlus, UserX, X } from "lucide-react";
+import { Call, Card, ExportCircle, Sms, Trash, UserRemove } from "@/lib/iconsax";
+import { Loader2, Rocket, UserPlus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -1305,7 +1306,7 @@ export default function EmployerDashboard() {
                                         className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
                                         dir="ltr"
                                       >
-                                        <Phone className="h-3 w-3" aria-hidden />
+                                        <Call className="h-3 w-3" aria-hidden />
                                         {c.candidatePhone}
                                       </a>
                                     ) : null}
@@ -1384,7 +1385,7 @@ export default function EmployerDashboard() {
                                             aria-label={tCand("actionSendEmail")}
                                             title={tCand("actionSendEmail")}
                                           >
-                                            <Mail className="h-4 w-4" />
+                                            <Sms className="h-4 w-4" />
                                           </button>
                                         ) : null}
                                       </>
@@ -1611,7 +1612,7 @@ export default function EmployerDashboard() {
                     : "bg-[#2146f5] text-white"
                 }`}
               >
-                <CreditCard className="h-4 w-4" aria-hidden />
+                <Card className="h-4 w-4" aria-hidden />
                 {tAds("publishChoiceBuyNew")}
               </button>
               <button
@@ -1632,7 +1633,7 @@ export default function EmployerDashboard() {
           <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]" dir="rtl">
             <div className="flex flex-col items-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-pink-500">
-                <Trash2 className="h-8 w-8 text-white" />
+                <Trash className="h-8 w-8 text-white" />
               </div>
               <h2 className="mt-4 text-center text-lg font-semibold">{tAds("deleteConfirmTitle")}</h2>
               <p className="mt-2 text-center text-sm text-slate-600">

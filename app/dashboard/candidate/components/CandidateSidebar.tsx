@@ -4,23 +4,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  Bell,
-  Briefcase,
-  ChevronDown,
-  Mail,
-  Search,
-  User,
-  CheckCircle2,
-  X,
-  UserRound,
-  ClipboardCheck,
-  FileText,
-  Check,
-  CheckCircle,
-  MessageSquare,
-  UserX,
-} from "lucide-react";
+import { ArrowDown2, Briefcase, ClipboardTick, DocumentText, Message, Notification, SearchNormal, Sms, TickCircle, TickSquare, User, UserRemove } from "@/lib/iconsax";
+import { X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -44,13 +29,13 @@ type SidebarNotification = {
 
 const iconMap: Record<
   SidebarNotification["type"],
-  { bg: string; Icon: typeof UserRound }
+  { bg: string; Icon: typeof User }
 > = {
-  MATCH_UPDATE: { bg: "#14B8A6", Icon: UserRound },
-  APPLICATION: { bg: "#3B82F6", Icon: ClipboardCheck },
-  MESSAGE: { bg: "#3B82F6", Icon: ClipboardCheck },
-  EXPIRY: { bg: "#F97373", Icon: FileText },
-  REJECTION: { bg: "#E11D48", Icon: UserX },
+  MATCH_UPDATE: { bg: "#14B8A6", Icon: User },
+  APPLICATION: { bg: "#3B82F6", Icon: ClipboardTick },
+  MESSAGE: { bg: "#3B82F6", Icon: ClipboardTick },
+  EXPIRY: { bg: "#F97373", Icon: DocumentText },
+  REJECTION: { bg: "#E11D48", Icon: UserRemove },
 };
 
 function getInitials(name: string) {
@@ -69,10 +54,10 @@ export default function CandidateSidebar() {
 
   const navItems = useMemo(
     () => [
-      { id: "search", label: t("nav.search"), href: "/dashboard/candidate", Icon: Search },
+      { id: "search", label: t("nav.search"), href: "/dashboard/candidate", Icon: SearchNormal },
       { id: "jobs", label: t("nav.jobs"), href: "/dashboard/candidate/jobs", Icon: Briefcase },
       { id: "profile", label: t("nav.profile"), href: "/dashboard/candidate/profile", Icon: User },
-      { id: "messages", label: t("nav.messages"), href: "/dashboard/candidate/messages", Icon: MessageSquare },
+      { id: "messages", label: t("nav.messages"), href: "/dashboard/candidate/messages", Icon: Message },
     ],
     [t],
   );
@@ -435,7 +420,7 @@ export default function CandidateSidebar() {
                 aria-label={t("notificationsAria")}
                 onClick={toggleNotifications}
               >
-                <Bell className="h-4 w-4" />
+                <Notification className="h-4 w-4" />
                 {unreadNotifications > 0 ? (
                   <span className="absolute right-2 top-1 h-2 w-2 rounded-full bg-pink-500" />
                 ) : null}
@@ -482,29 +467,6 @@ export default function CandidateSidebar() {
             <LanguageToggle />
           </div>
 
-          <div className="px-4 pb-4">
-            <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3 text-right">
-              <p className="text-[15px] font-semibold uppercase tracking-[0.14em] text-white/45">
-                {t("requirements")}
-              </p>
-              <div className="mt-3 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-sm text-white/65">{t("mandatoryCriteria")}</span>
-                  <span className="text-sm inline-flex items-center gap-1 rounded-full bg-[#E6F8F5] px-2 py-0.5 font-semibold text-[#0f8f7d]">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    {t("criteriaProgress")}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-sm text-white/65">{t("salesAssessment")}</span>
-                  <span className="text-sm rounded-full bg-[#E8EEFF] px-2 py-0.5 font-semibold text-[#84A4FF]">
-                    {t("optional")}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
           <div className="relative border-t border-white/10 p-4">
             <button
               className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-white/80 transition-all hover:bg-white/5 cursor-pointer"
@@ -537,7 +499,7 @@ export default function CandidateSidebar() {
                 <div className="truncate text-white">{profileName}</div>
                 <div className="truncate text-xs text-white/60">{profileEmail}</div>
               </div>
-              <ChevronDown
+              <ArrowDown2
                 className={`h-4 w-4 text-white/60 transition-transform ${profileOpen ? "rotate-180" : ""}`}
               />
             </button>
@@ -584,7 +546,7 @@ export default function CandidateSidebar() {
             <div className="flex h-full flex-col">
               <div className="flex h-16 items-center justify-between px-4 border-b border-slate-200 flex-shrink-0">
                 <div className="flex items-center gap-3">
-                  <Bell className="h-5 w-5 text-slate-700" />
+                  <Notification className="h-5 w-5 text-slate-700" />
                   <span className="text-xl text-slate-800">{t("notifications")}</span>
                 </div>
                 <button
@@ -626,7 +588,7 @@ export default function CandidateSidebar() {
                   notifications.map((item) => {
                     const { Icon, bg } = iconMap[item.type] ?? {
                       bg: "#64748B",
-                      Icon: Bell,
+                      Icon: Notification,
                     };
                     const formattedAt = new Intl.DateTimeFormat("en-GB", {
                       dateStyle: "short",
@@ -662,7 +624,7 @@ export default function CandidateSidebar() {
                                 }}
                                 aria-label={t("viewMessage")}
                               >
-                                <MessageSquare className="h-3 w-3" />
+                                <Message className="h-3 w-3" />
                               </button>
                               <div className="absolute bottom-full left-0 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
                                 {t("viewMessageTooltip")}
@@ -685,9 +647,9 @@ export default function CandidateSidebar() {
                               aria-label={item.readAt ? t("markAsUnread") : t("markAsRead")}
                             >
                               {item.readAt ? (
-                                <CheckCircle className="h-3 w-3" />
+                                <TickCircle className="h-3 w-3" />
                               ) : (
-                                <Check className="h-3 w-3" />
+                                <TickSquare className="h-3 w-3" />
                               )}
                             </button>
                             {processingNotificationId !== item.id ? (

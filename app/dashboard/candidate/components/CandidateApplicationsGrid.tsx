@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { FileUp, Loader2, Mail, Star, Wallet, X } from "lucide-react";
+import { DocumentUpload, Sms, Star, Wallet } from "@/lib/iconsax";
+import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { translateCriterionValue } from "@/lib/matching-criteria-labels";
 
@@ -296,7 +297,7 @@ function ApplicationCard({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
         {application.averageTotalCompensation != null && (
           <div className="flex items-center gap-1.5">
-            <FileUp className="h-4 w-4 text-slate-500 shrink-0" />
+            <DocumentUpload className="h-4 w-4 text-slate-500 shrink-0" />
             <div>
               <p className="text-xs text-slate-500">{tg("averageSalary")}</p>
               <p className="text-sm font-semibold text-slate-900">
@@ -354,7 +355,7 @@ function ApplicationCard({
               aria-label={t("viewNote")}
               title={t("viewNoteTooltip")}
             >
-              <Mail className="h-4 w-4" />
+              <Sms className="h-4 w-4" />
             </button>
           ) : null}
           <button

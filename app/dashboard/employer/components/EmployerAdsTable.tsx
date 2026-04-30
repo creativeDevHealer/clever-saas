@@ -1,4 +1,5 @@
-import { Car, Circle, PencilLine, RefreshCcw, Rocket, Trash2 } from "lucide-react";
+import { Car, Edit2, Refresh2, Status, Trash } from "@/lib/iconsax";
+import { Rocket } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import {
@@ -104,7 +105,7 @@ function renderPrimaryAction(
         onClick={() => handlers.onRenew(posting.id)}
         className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#2146f5] px-3 py-1.5 text-xs font-semibold text-white"
       >
-        <RefreshCcw className="h-3.5 w-3.5" />
+        <Refresh2 className="h-3.5 w-3.5" />
         Renew
       </button>
     );
@@ -186,7 +187,7 @@ export default function EmployerAdsTable({
 
                   <td className="px-4 py-4 text-center">
                     <div className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-                      <Circle
+                      <Status
                         className={`h-2.5 w-2.5 fill-current ${criteriaValid ? "text-[#12B29C]" : "text-[#F06C63]"
                           }`}
                       />
@@ -231,7 +232,7 @@ export default function EmployerAdsTable({
                         className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500"
                         aria-label="Edit posting"
                       >
-                        <PencilLine className="h-3.5 w-3.5" />
+                        <Edit2 className="h-3.5 w-3.5" />
                       </button>
                       <button
                         type="button"
@@ -239,7 +240,7 @@ export default function EmployerAdsTable({
                         className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500"
                         aria-label="Delete posting"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </td>

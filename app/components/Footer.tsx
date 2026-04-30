@@ -1,9 +1,9 @@
-import { Facebook, Instagram, Music2, Youtube } from "lucide-react";
+import { Facebook, Instagram, Music, Youtube } from "@/lib/iconsax";
 
 const socialLinks = [
   { label: "YouTube", href: "#", Icon: Youtube },
   { label: "Instagram", href: "#", Icon: Instagram },
-  { label: "TikTok", href: "#", Icon: Music2 },
+  { label: "TikTok", href: "#", Icon: Music },
   { label: "Facebook", href: "#", Icon: Facebook },
 ];
 

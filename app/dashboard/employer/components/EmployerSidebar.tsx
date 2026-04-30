@@ -4,24 +4,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  Bell,
-  Check,
-  CheckCircle,
-  ChevronDown,
-  ClipboardCheck,
-  CreditCard,
-  FileText,
-  LayoutGrid,
-  MessageSquare,
-  Search,
-  User,
-  UserRound,
-  UserX,
-  Users,
-  X,
-  Eye,
-} from "lucide-react";
+import { ArrowDown2, Card, ClipboardTick, DocumentText, Element4, Eye, Message, Notification, Profile2User, SearchNormal, TickCircle, TickSquare, User, UserRemove } from "@/lib/iconsax";
+import { X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -45,13 +29,13 @@ type SidebarNotification = {
 
 const iconMap: Record<
   SidebarNotification["type"],
-  { bg: string; Icon: typeof UserRound }
+  { bg: string; Icon: typeof User }
 > = {
-  MATCH_UPDATE: { bg: "#14B8A6", Icon: UserRound },
-  APPLICATION: { bg: "#3B82F6", Icon: ClipboardCheck },
-  MESSAGE: { bg: "#3B82F6", Icon: ClipboardCheck },
-  EXPIRY: { bg: "#F97373", Icon: FileText },
-  REJECTION: { bg: "#E11D48", Icon: UserX },
+  MATCH_UPDATE: { bg: "#14B8A6", Icon: User },
+  APPLICATION: { bg: "#3B82F6", Icon: ClipboardTick },
+  MESSAGE: { bg: "#3B82F6", Icon: ClipboardTick },
+  EXPIRY: { bg: "#F97373", Icon: DocumentText },
+  REJECTION: { bg: "#E11D48", Icon: UserRemove },
 };
 
 function getInitials(name: string) {
@@ -70,24 +54,24 @@ export default function EmployerSidebar() {
 
   const navItems = useMemo(
     () => [
-      { id: "ads", label: t("nav.ads"), href: "/dashboard/employer", Icon: LayoutGrid },
+      { id: "ads", label: t("nav.ads"), href: "/dashboard/employer", Icon: Element4 },
       {
         id: "candidates",
         label: t("nav.candidates"),
         href: "/dashboard/employer/candidates",
-        Icon: Users,
+        Icon: Profile2User,
       },
       {
         id: "search",
         label: t("nav.search"),
         href: "/dashboard/employer/search",
-        Icon: Search,
+        Icon: SearchNormal,
       },
       {
         id: "messages",
         label: t("nav.messages"),
         href: "/dashboard/employer/messages",
-        Icon: MessageSquare,
+        Icon: Message,
       },
     ],
     [t],
@@ -498,7 +482,7 @@ export default function EmployerSidebar() {
                 aria-label={t("notificationsAria")}
                 onClick={toggleNotifications}
               >
-                <Bell className="h-4 w-4" />
+                <Notification className="h-4 w-4" />
                 {unreadNotifications > 0 ? (
                   <span className="absolute right-2 top-1 h-2 w-2 rounded-full bg-pink-500" />
                 ) : null}
@@ -576,7 +560,7 @@ export default function EmployerSidebar() {
               href="/dashboard/employer/billing"
               className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#2146f5] px-3 py-2 text-sm font-semibold text-white transition hover:brightness-110 cursor-pointer"
             >
-              <CreditCard className="h-4 w-4" aria-hidden />
+              <Card className="h-4 w-4" aria-hidden />
               {t("buyPostsCta")}
             </Link>
           </div>
@@ -613,7 +597,7 @@ export default function EmployerSidebar() {
                 <div className="truncate text-white">{profileName}</div>
                 <div className="truncate text-xs text-white/60">{profileEmail}</div>
               </div>
-              <ChevronDown
+              <ArrowDown2
                 className={`h-4 w-4 text-white/60 transition-transform ${profileOpen ? "rotate-180" : ""}`}
               />
             </button>
@@ -658,7 +642,7 @@ export default function EmployerSidebar() {
             <div className="flex h-full flex-col">
               <div className="flex h-16 items-center justify-between px-4 border-b border-slate-200 flex-shrink-0">
                 <div className="flex items-center gap-3">
-                  <Bell className="h-5 w-5 text-slate-700" />
+                  <Notification className="h-5 w-5 text-slate-700" />
                   <span className="text-xl text-slate-800">{t("notifications")}</span>
                 </div>
                 <button
@@ -700,7 +684,7 @@ export default function EmployerSidebar() {
                   notifications.map((item) => {
                     const { Icon, bg } = iconMap[item.type] ?? {
                       bg: "#64748B",
-                      Icon: Bell,
+                      Icon: Notification,
                     };
                     const formattedAt = new Intl.DateTimeFormat("en-GB", {
                       dateStyle: "short",
@@ -760,9 +744,9 @@ export default function EmployerSidebar() {
                               aria-label={item.readAt ? t("markAsUnread") : t("markAsRead")}
                             >
                               {item.readAt ? (
-                                <CheckCircle className="h-3 w-3" />
+                                <TickCircle className="h-3 w-3" />
                               ) : (
-                                <Check className="h-3 w-3" />
+                                <TickSquare className="h-3 w-3" />
                               )}
                             </button>
                             {processingNotificationId !== item.id ? (

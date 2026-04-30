@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ChevronRight, Eye, EyeOff, Loader2 } from "lucide-react";
+import { ArrowRight2, Eye, EyeSlash } from "@/lib/iconsax";
+import { Loader2 } from "lucide-react";
 import { useFormik } from "formik";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
@@ -131,7 +132,7 @@ export default function SignUpCard({
             onClick={onBack}
             aria-label={t("backAria")}
           >
-            <ChevronRight className="h-5 w-5" />
+            <ArrowRight2 className="h-5 w-5" />
           </button>
         </div>
 
@@ -223,7 +224,7 @@ export default function SignUpCard({
                 aria-pressed={showPassword}
                 className="absolute left-4 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200 hover:text-slate-700 cursor-pointer"
               >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                {showPassword ? <EyeSlash className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
             {formik.touched.password && formik.errors.password ? (

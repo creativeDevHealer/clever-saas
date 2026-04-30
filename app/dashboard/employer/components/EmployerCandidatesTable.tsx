@@ -1,4 +1,4 @@
-import { Phone, User } from "lucide-react";
+import { Call, User } from "@/lib/iconsax";
 import { useTranslations } from "next-intl";
 
 import { type EmployerAgentType, AGENT_MSG_KEY } from "./ads-types";
@@ -84,7 +84,7 @@ export default function EmployerCandidatesTable({
                   <td className="px-4 py-4 text-right text-slate-700">{row.postedFor}</td>
                   <td className="px-4 py-4 text-right text-xs text-slate-600">
                     <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1">
-                      <Phone className="h-3.5 w-3.5 text-slate-400" />
+                      <Call className="h-3.5 w-3.5 text-slate-400" />
                       {tAds(AGENT_MSG_KEY[row.agentType])}
                     </span>
                   </td>

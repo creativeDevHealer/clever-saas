@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu } from "lucide-react";
+import { HambergerMenu } from "@/lib/iconsax";
 import { useTranslations } from "next-intl";
 
 import { useMobileNav } from "./MobileNavContext";
@@ -26,7 +26,7 @@ export default function MobileTopBar() {
         aria-label={t("openMenu")}
         className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 transition hover:bg-slate-100 active:bg-slate-200 cursor-pointer"
       >
-        <Menu className="h-5 w-5" aria-hidden />
+        <HambergerMenu className="h-5 w-5" aria-hidden />
       </button>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img

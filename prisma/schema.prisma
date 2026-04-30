@@ -142,7 +142,7 @@ model CandidateProfile {
   // When true, paying employers see full contact details; when false,
   // the candidate doesn't appear in search results at all.
   databaseOptIn                 Boolean            @default(true)
-  whatsappConsent               Boolean            @default(false)
+  whatsappConsent               Boolean            @default(true)
   user                          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   assessment                    CandidateAssessment?
   employmentHistory             EmploymentHistory[]

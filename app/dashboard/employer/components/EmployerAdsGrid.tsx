@@ -2,19 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import {
-  Briefcase,
-  Circle,
-  FileUp,
-  MoreVertical,
-  PencilLine,
-  Plus,
-  RefreshCcw,
-  Rocket,
-  Trash2,
-  Users,
-  Wallet,
-} from "lucide-react";
+import { Add, Briefcase, DocumentUpload, Edit2, More, Profile2User, Refresh2, Status, Trash, Wallet } from "@/lib/iconsax";
+import { Rocket } from "lucide-react";
 
 import { LANGUAGE_OPTIONS } from "@/lib/matching-criteria";
 import { type EmployerPosting, type EmployerPostingStatus } from "./ads-types";
@@ -234,7 +223,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
               aria-haspopup="menu"
               aria-label={t("jobActions")}
             >
-              <MoreVertical
+              <More
                 className={`h-5 w-5 transition-transform duration-200 ${actionsMenuOpen ? "rotate-90" : ""}`}
               />
             </button>
@@ -254,7 +243,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
                   }}
                   className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
                 >
-                  <PencilLine className="h-4 w-4 shrink-0 text-slate-500" />
+                  <Edit2 className="h-4 w-4 shrink-0 text-slate-500" />
                   {t("edit")}
                 </button>
                 {posting.status === "draft" ? (
@@ -282,7 +271,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
                   }}
                   className="flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2.5 text-left text-sm font-semibold text-red-600 transition-colors hover:bg-red-50 cursor-pointer"
                 >
-                  <Trash2 className="h-4 w-4 shrink-0" />
+                  <Trash className="h-4 w-4 shrink-0" />
                   {t("delete")}
                 </button>
               </div>
@@ -375,7 +364,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
           {posting.averageTotalCompensation != null && (
             <div className="flex items-center gap-1.5">
-              <FileUp className="h-4 w-4 text-slate-500 shrink-0" />
+              <DocumentUpload className="h-4 w-4 text-slate-500 shrink-0" />
               <div>
                 <p className="text-xs text-slate-500">{t("averageSalary")}</p>
                 <p className="text-sm font-semibold text-slate-900">
@@ -420,7 +409,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
       {/* Status and criteria badges */}
       <div className="flex items-center gap-2 flex-wrap mb-4">
         <div className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-          <Circle
+          <Status
             className={`h-2.5 w-2.5 fill-current ${criteriaValid ? "text-[#12B29C]" : "text-[#F06C63]"
               }`}
           />
@@ -447,7 +436,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
                 }}
                 className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#2146f5] px-3 py-1.5 text-xs font-semibold text-white"
               >
-                <RefreshCcw className="h-3.5 w-3.5" />
+                <Refresh2 className="h-3.5 w-3.5" />
                 {t("renew")}
               </button>
             ) : posting.status === "closed" ? (
@@ -468,14 +457,26 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
 
       {handlers.onViewCandidates ? (
         <div className="mt-auto w-full pt-4">
-          {posting.status === "draft" || posting.status === "pending_payment" ? (
+          {posting.status === "draft" ? (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                handlers.onPublish(posting.id);
+              }}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1b39c7] cursor-pointer"
+            >
+              <Rocket className="h-4 w-4 shrink-0" />
+              {t("publish")}
+            </button>
+          ) : posting.status === "pending_payment" ? (
             <button
               type="button"
               disabled
               title={t("viewCandidatesDisabledHint")}
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-400 cursor-not-allowed"
             >
-              <Users className="h-4 w-4 shrink-0" />
+              <Profile2User className="h-4 w-4 shrink-0" />
               {t("viewCandidates")}
             </button>
           ) : (
@@ -487,7 +488,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
               }}
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 cursor-pointer"
             >
-              <Users className="h-4 w-4 shrink-0" />
+              <Profile2User className="h-4 w-4 shrink-0" />
               {t("viewCandidates")}
             </button>
           )}
@@ -539,7 +540,7 @@ export default function EmployerAdsGrid({
               onClick={onCreate}
               className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-[#2146f5] px-6 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 cursor-pointer"
             >
-              <Plus className="h-4 w-4" aria-hidden />
+              <Add className="h-4 w-4" aria-hidden />
               {t("emptyCreateCta")}
             </button>
           ) : null}

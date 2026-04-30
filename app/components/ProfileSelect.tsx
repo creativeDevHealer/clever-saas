@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { ArrowDown2, TickSquare } from "@/lib/iconsax";
 import { useTranslations } from "next-intl";
 
 const DROPDOWN_OPEN_UP_THRESHOLD = 250;
@@ -110,7 +110,7 @@ export function ProfileSelect({
         className={buttonClassName || defaultButtonClass}
       >
         <span className={selectedOption ? "text-slate-900" : "text-slate-400"}>{displayValue}</span>
-        <ChevronDown
+        <ArrowDown2
           className={`h-4 w-4 text-slate-400 transition-transform duration-200 shrink-0 ${isOpen ? "rotate-180" : ""}`}
         />
       </button>
@@ -143,7 +143,7 @@ export function ProfileSelect({
                 className={`flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition-colors ${selected ? "bg-[#F4F7FF] text-slate-900 font-medium" : "bg-white text-slate-700 hover:bg-slate-50"}`}
               >
                 <span>{optionLabel(option)}</span>
-                {selected && <Check className="h-4 w-4 text-[#2146f5] shrink-0" />}
+                {selected && <TickSquare className="h-4 w-4 text-[#2146f5] shrink-0" />}
               </button>
             );
           })}
