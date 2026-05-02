@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: [
       "lucide-react",
+      "iconsax-react",
       "@supabase/supabase-js",
       "sonner",
       "formik",
