@@ -97,6 +97,10 @@ export default function CandidateOnboardingStepTwoPage() {
     });
   }, [session]);
 
+  useEffect(() => {
+    router.prefetch("/onboarding/candidate/step-3");
+  }, [router]);
+
   const closeCropModal = () => {
     if (cropImageSrc) {
       URL.revokeObjectURL(cropImageSrc);

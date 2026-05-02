@@ -82,6 +82,11 @@ export default function CandidateOnboardingStepFourPage() {
     }
   }, []);
 
+  useEffect(() => {
+    router.prefetch("/dashboard/candidate");
+    router.prefetch("/onboarding/candidate/step-3");
+  }, [router]);
+
   const uploadSelectedFile = async (kind: UploadKind, file: File) => {
     setUploadingKind(kind);
     const formData = new FormData();

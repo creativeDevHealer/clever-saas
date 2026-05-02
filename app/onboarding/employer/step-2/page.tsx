@@ -238,6 +238,11 @@ export default function EmployerOnboardingStepTwoPage() {
     });
   }, [session]);
 
+  useEffect(() => {
+    router.prefetch("/dashboard/employer");
+    router.prefetch("/onboarding");
+  }, [router]);
+
   const closeCropModal = () => {
     if (cropImageSrc) {
       URL.revokeObjectURL(cropImageSrc);

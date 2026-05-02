@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Building, User } from "@/lib/iconsax";
 
 import { setPendingOnboardingRole } from "@/lib/onboarding-draft";
@@ -42,6 +42,11 @@ export default function OnboardingStepOnePage() {
   );
 
   const selectedConfig = useMemo(() => roleContent[selectedRole], [roleContent, selectedRole]);
+
+  useEffect(() => {
+    router.prefetch("/onboarding/candidate/step-2");
+    router.prefetch("/onboarding/employer/step-2");
+  }, [router]);
 
   const handleContinue = () => {
     setPendingOnboardingRole(selectedRole === "employer" ? "EMPLOYER" : "CANDIDATE");

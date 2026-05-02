@@ -70,6 +70,11 @@ export default function CandidateOnboardingStepThreePage() {
     }
   }, []);
 
+  useEffect(() => {
+    router.prefetch("/onboarding/candidate/step-4");
+    router.prefetch("/onboarding/candidate/step-2");
+  }, [router]);
+
   const totalExceedsBase = useMemo(() => {
     const base = Number(baseSalary);
     const total = Number(totalSalary);
