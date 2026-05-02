@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { UserRole } from "@prisma/client";
 import { redirect } from "next/navigation";
 
-import { fetchDashboardSession } from "@/lib/session-data";
+import { fetchOnboardingSession } from "@/lib/session-data";
 
 export default async function CandidateOnboardingLayout({
   children,
@@ -11,7 +11,7 @@ export default async function CandidateOnboardingLayout({
 }) {
   // Shares the cached result of the outer onboarding layout's fetch thanks
   // to react.cache — no second DB round trip.
-  const session = await fetchDashboardSession();
+  const session = await fetchOnboardingSession();
   if (!session) {
     redirect("/");
   }

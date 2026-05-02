@@ -13,6 +13,8 @@ export type SessionUser = {
   email: string;
   role: UserRole | null;
   fullName: string;
+  firstName: string | null;
+  lastName: string | null;
   phone: string | null;
   authUserId: string | null;
   candidate: {
@@ -48,6 +50,8 @@ const USER_SELECT = {
   email: true,
   role: true,
   fullName: true,
+  firstName: true,
+  lastName: true,
   phone: true,
   authUserId: true,
   candidate: {
@@ -71,7 +75,7 @@ const USER_SELECT = {
   },
 } as const;
 
-function fetchSessionUserByAuthId(authUserId: string): Promise<SessionUser | null> {
+export function fetchSessionUserByAuthId(authUserId: string): Promise<SessionUser | null> {
   const now = Date.now();
   const cached = sessionCache.get(authUserId);
   if (cached && cached.expiresAt > now) {

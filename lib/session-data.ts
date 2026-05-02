@@ -2,7 +2,7 @@ import { cache } from "react";
 import type { UserRole } from "@prisma/client";
 
 import { prisma } from "./prisma";
-import { getSupabaseUser } from "./auth";
+import { fetchSessionUserByAuthId, getSupabaseUser } from "./auth";
 
 /**
  * Shape consumed by the client-side <SessionProvider>. Mirrors the /api/auth/me
@@ -126,3 +126,55 @@ export async function fetchFullSession(): Promise<FullSessionPayload | null> {
   const session = await fetchDashboardSession();
   return session?.payload ?? null;
 }
+
+/**
+ * Slim session fetch for the onboarding flow. The onboarding layouts only
+ * read `role`, `candidate.onboardingCompleted`/`onboardingStep`, and
+ * `employer.onboardingCompleted` for redirect logic, plus the basic user
+ * fields (firstName/lastName/email/phone/fullName) consumed by step pages
+ * via `useSession`.
+ *
+ * Reuses `fetchSessionUserByAuthId` which has a 30s in-memory cache keyed by
+ * authUserId — so navigations between steps within that window skip the DB
+ * round-trip entirely, and onboarding API mutations call `invalidateSessionCache`
+ * to keep the cache honest.
+ */
+export const fetchOnboardingSession = cache(async (): Promise<DashboardSession | null> => {
+  const authUser = await getSupabaseUser();
+  if (!authUser) return null;
+
+  const user = await fetchSessionUserByAuthId(authUser.id);
+  if (!user) return null;
+
+  return {
+    authUserId: authUser.id,
+    userId: user.id,
+    role: user.role,
+    candidate: user.candidate
+      ? {
+          id: user.candidate.id,
+          onboardingCompleted: user.candidate.onboardingCompleted,
+          onboardingStep: user.candidate.onboardingStep,
+        }
+      : null,
+    employer: user.employer
+      ? {
+          id: user.employer.id,
+          onboardingCompleted: user.employer.onboardingCompleted,
+        }
+      : null,
+    payload: {
+      user: {
+        id: user.id,
+        role: user.role,
+        fullName: user.fullName,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        phone: user.phone,
+      },
+      candidate: null,
+      employer: null,
+    },
+  };
+});

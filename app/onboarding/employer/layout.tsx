@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { UserRole } from "@prisma/client";
 import { redirect } from "next/navigation";
 
-import { fetchDashboardSession } from "@/lib/session-data";
+import { fetchOnboardingSession } from "@/lib/session-data";
 
 function resolveCandidateOnboardingRoute(step?: number | null) {
   if ((step ?? 2) >= 4) return "/onboarding/candidate/step-4";
@@ -15,7 +15,7 @@ export default async function EmployerOnboardingLayout({
 }: {
   children: ReactNode;
 }) {
-  const session = await fetchDashboardSession();
+  const session = await fetchOnboardingSession();
   if (!session) {
     redirect("/");
   }

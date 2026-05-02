@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { UserRole } from "@prisma/client";
 import { redirect } from "next/navigation";
 
-import { fetchDashboardSession } from "@/lib/session-data";
+import { fetchOnboardingSession } from "@/lib/session-data";
 
 import { OnboardingProviders } from "./components/OnboardingProviders";
 import { SessionProvider } from "../dashboard/components/SessionProvider";
@@ -12,7 +12,7 @@ export default async function OnboardingLayout({
 }: {
   children: ReactNode;
 }) {
-  const session = await fetchDashboardSession();
+  const session = await fetchOnboardingSession();
   if (!session) {
     redirect("/");
   }
