@@ -1,5 +1,7 @@
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import type { User } from "@supabase/supabase-js";
 import type { SubscriptionType } from "@prisma/client";
 
 import type { UserRole } from "./user-role";
@@ -7,6 +9,7 @@ import { prisma } from "./prisma";
 import { createSupabaseServerClient } from "./supabase/server";
 
 const SESSION_CACHE_TTL_MS = 30_000;
+const AUTH_USER_CACHE_TTL_MS = 30_000;
 
 export type SessionUser = {
   id: string;
@@ -38,11 +41,25 @@ type CacheEntry = {
 };
 
 // Persist across HMR reloads in dev to avoid cache thrash on file edits.
-const globalForCache = globalThis as unknown as { __cleverSessionCache?: Map<string, CacheEntry> };
+const globalForCache = globalThis as unknown as {
+  __cleverSessionCache?: Map<string, CacheEntry>;
+  __cleverAuthUserCache?: Map<string, AuthUserCacheEntry>;
+};
 const sessionCache: Map<string, CacheEntry> =
   globalForCache.__cleverSessionCache ?? new Map<string, CacheEntry>();
 if (process.env.NODE_ENV !== "production") {
   globalForCache.__cleverSessionCache = sessionCache;
+}
+
+type AuthUserCacheEntry = {
+  expiresAt: number;
+  promise: Promise<User | null>;
+};
+
+const authUserCache: Map<string, AuthUserCacheEntry> =
+  globalForCache.__cleverAuthUserCache ?? new Map<string, AuthUserCacheEntry>();
+if (process.env.NODE_ENV !== "production") {
+  globalForCache.__cleverAuthUserCache = authUserCache;
 }
 
 const USER_SELECT = {
@@ -106,18 +123,66 @@ export function invalidateSessionCache(authUserId: string): void {
 }
 
 /**
+ * Build a cache key from the Supabase auth cookies. Supabase stores the
+ * access/refresh token under `sb-<project-ref>-auth-token` (sometimes split
+ * into multiple chunks). Concatenating those values gives us a key that
+ * naturally rotates when the token is refreshed and disappears when the user
+ * logs out, without us having to parse the JWT.
+ */
+async function readAuthCookieKey(): Promise<string | null> {
+  try {
+    const store = await cookies();
+    const parts = store
+      .getAll()
+      .filter((c) => c.name.startsWith("sb-") && c.name.includes("auth-token"))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((c) => `${c.name}=${c.value}`);
+    if (parts.length === 0) return null;
+    return parts.join("|");
+  } catch {
+    return null;
+  }
+}
+
+function fetchSupabaseUserUncached(): Promise<User | null> {
+  return createSupabaseServerClient()
+    .then((supabase) => supabase.auth.getUser())
+    .then(({ data, error }) => (error || !data.user ? null : data.user));
+}
+
+/**
  * Read the authenticated Supabase user, if any. Returns just the auth user —
  * no DB lookup. Use `requireSession()` when you need the full profile.
  *
- * Wrapped with `react.cache` so repeated calls during the same request only
- * hit Supabase's auth server once — important because `requireSession()` is
- * called by multiple guards per request (layout + route handler, etc.).
+ * Two layers of caching:
+ *   1. `react.cache` — dedupes calls within a single request (layout + route
+ *      handler hitting `requireSession()` only triggers one lookup).
+ *   2. In-memory `authUserCache` keyed by the Supabase auth cookie value —
+ *      avoids re-validating the JWT against Supabase's auth server on every
+ *      navigation. The cookie value rotates on token refresh and disappears
+ *      on logout, so the cache key invalidates itself naturally. TTL is
+ *      30s as a backstop against revocation.
  */
-export const getSupabaseUser = cache(async () => {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) return null;
-  return data.user;
+export const getSupabaseUser = cache(async (): Promise<User | null> => {
+  const cookieKey = await readAuthCookieKey();
+  if (!cookieKey) {
+    // No auth cookie present — short-circuit without hitting Supabase.
+    return null;
+  }
+
+  const now = Date.now();
+  const cached = authUserCache.get(cookieKey);
+  if (cached && cached.expiresAt > now) {
+    return cached.promise;
+  }
+
+  const promise = fetchSupabaseUserUncached().catch((err) => {
+    authUserCache.delete(cookieKey);
+    throw err;
+  });
+
+  authUserCache.set(cookieKey, { expiresAt: now + AUTH_USER_CACHE_TTL_MS, promise });
+  return promise;
 });
 
 /**
