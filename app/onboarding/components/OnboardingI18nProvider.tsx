@@ -7,13 +7,13 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { NextIntlClientProvider } from "next-intl";
 
 import messagesHe from "@/messages/he.json";
+import messagesEn from "@/messages/en.json";
 
 const STORAGE_KEY = "clever-onboarding-locale";
 
@@ -26,6 +26,11 @@ type OnboardingI18nContextValue = {
 
 const OnboardingI18nContext = createContext<OnboardingI18nContextValue | null>(null);
 
+const messagesByLocale: Record<OnboardingLocale, AbstractIntlMessages> = {
+  he: messagesHe as AbstractIntlMessages,
+  en: messagesEn as AbstractIntlMessages,
+};
+
 export function useOnboardingLocale() {
   const ctx = useContext(OnboardingI18nContext);
   if (!ctx) {
@@ -36,52 +41,32 @@ export function useOnboardingLocale() {
 
 export function OnboardingI18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<OnboardingLocale>("he");
-  const [messages, setMessages] = useState<AbstractIntlMessages>(messagesHe);
-  const localeSwitchGeneration = useRef(0);
 
   useEffect(() => {
-    let cancelled = false;
     try {
       const stored = localStorage.getItem(STORAGE_KEY) as OnboardingLocale | null;
       if (stored === "en") {
-        void import("@/messages/en.json").then((mod) => {
-          if (cancelled) return;
-          setMessages(mod.default as AbstractIntlMessages);
-          setLocaleState("en");
-        });
+        setLocaleState("en");
       }
     } catch {
       /* ignore */
     }
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
   const setLocale = useCallback((next: OnboardingLocale) => {
-    const generation = ++localeSwitchGeneration.current;
     try {
       localStorage.setItem(STORAGE_KEY, next);
     } catch {
       /* ignore */
     }
-    if (next === "he") {
-      setMessages(messagesHe);
-      setLocaleState("he");
-      return;
-    }
-    void import("@/messages/en.json").then((mod) => {
-      if (generation !== localeSwitchGeneration.current) return;
-      setMessages(mod.default as AbstractIntlMessages);
-      setLocaleState("en");
-    });
+    setLocaleState(next);
   }, []);
 
   const value = useMemo(() => ({ locale, setLocale }), [locale, setLocale]);
 
   return (
     <OnboardingI18nContext.Provider value={value}>
-      <NextIntlClientProvider locale={locale} messages={messages} timeZone="Asia/Jerusalem">
+      <NextIntlClientProvider locale={locale} messages={messagesByLocale[locale]} timeZone="Asia/Jerusalem">
         {children}
       </NextIntlClientProvider>
     </OnboardingI18nContext.Provider>

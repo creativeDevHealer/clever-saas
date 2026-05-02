@@ -1514,7 +1514,7 @@
       "title": "Choose your role",
       "subtitle": "The selected role controls your onboarding flow, dashboard layout, and matching logic across the platform.",
       "asideTitle": "Define account type",
-      "asideBody": "Candidate flow: 4 steps\nEmployer flow: 2 steps",
+      "asideBody": "Choose an account type to begin.",
       "employerTitle": "Employer / Recruiter",
       "employerSubtitle": "Recruit sales agents through an easy and accurate process.",
       "employerPoint1": "2-step onboarding flow",
