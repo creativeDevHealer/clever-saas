@@ -201,7 +201,13 @@ export default function CandidateOnboardingStepFourPage() {
       clearCandidateDraft();
       clearSignupDraft();
       clearOnboardingFiles();
-      router.push("/dashboard/candidate");
+      // Full-page navigation (not router.push) — Next 16's soft-navigation
+      // router caches the prefetched RSC payload and can get stuck in a
+      // redirect loop when the dashboard's session check sees data that
+      // disagrees with what the router fetched moments ago. A hard load
+      // discards the router cache and gives the dashboard layout a clean
+      // server render of the freshly-completed onboarding state.
+      window.location.href = "/dashboard/candidate";
     } catch {
       setError(t("common.errorNetworkSave"));
     } finally {
@@ -274,7 +280,9 @@ export default function CandidateOnboardingStepFourPage() {
       clearCandidateDraft();
       clearSignupDraft();
       clearOnboardingFiles();
-      router.push("/dashboard/candidate");
+      // See note in handleContinue — hard navigate to bypass the soft-router
+      // prefetch cache and force a fresh dashboard render.
+      window.location.href = "/dashboard/candidate";
     } catch {
       setError(t("common.errorUnexpected"));
     } finally {

@@ -29,8 +29,13 @@ export default async function CandidateDashboardLayout({
     redirect("/onboarding/employer/step-2");
   }
 
+  // Send role-mismatch / missing-profile users to /onboarding (the role
+  // picker), NOT to /. The home page auto-redirects authenticated users back
+  // to their dashboard, so a bounce to / from here would re-enter this
+  // layout and loop. /onboarding has no such auto-redirect for these
+  // unusual states, so it terminates the chain.
   if (session.role !== UserRole.CANDIDATE || !session.candidate) {
-    redirect("/");
+    redirect("/onboarding");
   }
 
   if (!session.candidate.onboardingCompleted) {
