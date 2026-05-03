@@ -28,11 +28,20 @@ export default function CandidateOnboardingStepThreePage() {
   const t = useTranslations("onboarding");
   const router = useRouter();
   const [error, setError] = useState("");
-  const [jobRegion, setJobRegion] = useState<string[]>([]);
-  const [agentTypes, setAgentTypes] = useState<string[]>([]);
-  const [employmentScope, setEmploymentScope] = useState<string[]>([]);
-  const [baseSalary, setBaseSalary] = useState("");
-  const [totalSalary, setTotalSalary] = useState("");
+
+  // Read the draft once at first render so the form is populated on the
+  // initial paint instead of flashing empty → filled after a useEffect.
+  // Returns null on the SSR pass; useEffect below is no longer needed for
+  // the draft path because the lazy initializer covers it.
+  const [initialDraft] = useState(() => readCandidateDraft());
+
+  const [jobRegion, setJobRegion] = useState<string[]>(() => initialDraft?.jobRegion ?? []);
+  const [agentTypes, setAgentTypes] = useState<string[]>(() => initialDraft?.agentTypes ?? []);
+  const [employmentScope, setEmploymentScope] = useState<string[]>(
+    () => initialDraft?.employmentScope ?? [],
+  );
+  const [baseSalary, setBaseSalary] = useState(() => initialDraft?.baseSalary ?? "");
+  const [totalSalary, setTotalSalary] = useState(() => initialDraft?.totalSalary ?? "");
 
   const jobRegionOptions = useMemo(
     () =>
@@ -58,17 +67,6 @@ export default function CandidateOnboardingStepThreePage() {
       })),
     [t],
   );
-
-  useEffect(() => {
-    const draft = readCandidateDraft();
-    if (draft) {
-      setJobRegion(draft.jobRegion ?? []);
-      setAgentTypes(draft.agentTypes ?? []);
-      setEmploymentScope(draft.employmentScope ?? []);
-      setBaseSalary(draft.baseSalary ?? "");
-      setTotalSalary(draft.totalSalary ?? "");
-    }
-  }, []);
 
   useEffect(() => {
     router.prefetch("/onboarding/candidate/step-4");

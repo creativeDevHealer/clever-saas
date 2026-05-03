@@ -35,11 +35,19 @@ export default function CandidateOnboardingStepTwoPage() {
 
   const [error, setError] = useState("");
 
-  const [profilePictureUrl, setProfilePictureUrl] = useState<string>("");
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
+  // Read the draft once at first render so the form is populated on the
+  // initial paint instead of flashing empty → filled after a useEffect.
+  // Returns null on the SSR pass (window undefined) — useEffect below still
+  // covers the no-draft fallback (signup flow / OAuth-seeded session).
+  const [initialDraft] = useState(() => readCandidateDraft());
+
+  const [profilePictureUrl, setProfilePictureUrl] = useState<string>(
+    () => initialDraft?.profilePictureUrl ?? "",
+  );
+  const [firstName, setFirstName] = useState(() => initialDraft?.firstName ?? "");
+  const [lastName, setLastName] = useState(() => initialDraft?.lastName ?? "");
+  const [phone, setPhone] = useState(() => initialDraft?.phone ?? "");
+  const [email, setEmail] = useState(() => initialDraft?.email ?? "");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [cropModalOpen, setCropModalOpen] = useState(false);
@@ -49,16 +57,12 @@ export default function CandidateOnboardingStepTwoPage() {
   const session = useSession();
 
   useEffect(() => {
-    const draft = readCandidateDraft();
+    // If a draft was already loaded by the lazy initializer, the form is
+    // populated and we can skip the signup/session fallback. The fallback
+    // only matters on the very first visit to step-2 (no draft yet).
+    if (initialDraft) return;
+
     const signup = readSignupDraft();
-    if (draft) {
-      setProfilePictureUrl(draft.profilePictureUrl ?? "");
-      setFirstName(draft.firstName ?? "");
-      setLastName(draft.lastName ?? "");
-      setPhone(draft.phone ?? "");
-      setEmail(draft.email ?? "");
-      return;
-    }
     if (signup) {
       setFirstName(signup.firstName);
       setLastName(signup.lastName);
@@ -95,7 +99,7 @@ export default function CandidateOnboardingStepTwoPage() {
       email: emailVal,
       phone: phoneVal,
     });
-  }, [session]);
+  }, [initialDraft, session]);
 
   useEffect(() => {
     router.prefetch("/onboarding/candidate/step-3");

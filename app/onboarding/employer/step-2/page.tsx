@@ -174,12 +174,19 @@ export default function EmployerOnboardingStepTwoPage() {
   const { employerLogoFile, setEmployerLogoFile, clearOnboardingFiles } = useOnboardingFiles();
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [companyName, setCompanyName] = useState("");
-  const [website, setWebsite] = useState("");
-  const [industry, setIndustry] = useState("");
-  const [companySize, setCompanySize] = useState("");
-  const [companyDescription, setCompanyDescription] = useState("");
-  const [logoUrl, setLogoUrl] = useState("");
+
+  // Read the draft once at first render so the form is populated on the
+  // initial paint instead of flashing empty → filled after a useEffect.
+  const [initialDraft] = useState(() => readEmployerDraft());
+
+  const [companyName, setCompanyName] = useState(() => initialDraft?.companyName ?? "");
+  const [website, setWebsite] = useState(() => initialDraft?.website ?? "");
+  const [industry, setIndustry] = useState(() => initialDraft?.industry ?? "");
+  const [companySize, setCompanySize] = useState(() => initialDraft?.companySize ?? "");
+  const [companyDescription, setCompanyDescription] = useState(
+    () => initialDraft?.companyDescription ?? "",
+  );
+  const [logoUrl, setLogoUrl] = useState(() => initialDraft?.logoUrl ?? "");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [cropModalOpen, setCropModalOpen] = useState(false);
   const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
@@ -197,17 +204,12 @@ export default function EmployerOnboardingStepTwoPage() {
   const session = useSession();
 
   useEffect(() => {
-    const draft = readEmployerDraft();
+    // If a draft was already loaded by the lazy initializer, the form is
+    // populated and we can skip the signup/session fallback. The fallback
+    // only matters on the very first visit (no draft yet).
+    if (initialDraft) return;
+
     const signup = readSignupDraft();
-    if (draft) {
-      setCompanyName(draft.companyName ?? "");
-      setWebsite(draft.website ?? "");
-      setIndustry(draft.industry ?? "");
-      setCompanySize(draft.companySize ?? "");
-      setCompanyDescription(draft.companyDescription ?? "");
-      setLogoUrl(draft.logoUrl ?? "");
-      return;
-    }
     if (signup) {
       mergeEmployerDraft({
         billingEmail: signup.email,
@@ -236,7 +238,7 @@ export default function EmployerOnboardingStepTwoPage() {
       billingEmail: u.email ?? "",
       contactName,
     });
-  }, [session]);
+  }, [initialDraft, session]);
 
   useEffect(() => {
     router.prefetch("/dashboard/employer");

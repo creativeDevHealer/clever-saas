@@ -40,21 +40,30 @@ export default function CandidateOnboardingStepFourPage() {
   const [skipping, setSkipping] = useState(false);
   const [uploadingKind, setUploadingKind] = useState<UploadKind | null>(null);
   const [error, setError] = useState("");
-  const [about, setAbout] = useState("");
-  const [achievements, setAchievements] = useState("");
+
+  // Read the draft once at first render so the form is populated on the
+  // initial paint instead of flashing empty → filled after a useEffect.
+  const [initialDraft] = useState(() => readCandidateDraft());
+
+  const [about, setAbout] = useState(() => initialDraft?.about ?? "");
+  const [achievements, setAchievements] = useState(() => initialDraft?.achievements ?? "");
   const [uploads, setUploads] = useState<UploadState>({
     resume: null,
     cover: null,
     other: null,
   });
-  const [existingUploadUrls, setExistingUploadUrls] = useState<Record<UploadKind, string>>({
-    resume: "",
-    cover: "",
-    other: "",
-  });
-  const [hideCurrentEmployer, setHideCurrentEmployer] = useState(false);
-  const [introVideoUrl, setIntroVideoUrl] = useState("");
-  const [salesCallRecordingUrl, setSalesCallRecordingUrl] = useState("");
+  const [existingUploadUrls, setExistingUploadUrls] = useState<Record<UploadKind, string>>(() => ({
+    resume: initialDraft?.existingResumeUrl ?? "",
+    cover: initialDraft?.existingCoverUrl ?? "",
+    other: initialDraft?.existingOtherUrl ?? "",
+  }));
+  const [hideCurrentEmployer, setHideCurrentEmployer] = useState(
+    () => Boolean(initialDraft?.currentEmployerAnonymous),
+  );
+  const [introVideoUrl, setIntroVideoUrl] = useState(() => initialDraft?.introVideoUrl ?? "");
+  const [salesCallRecordingUrl, setSalesCallRecordingUrl] = useState(
+    () => initialDraft?.salesCallRecordingUrl ?? "",
+  );
 
   const uploadCards = useMemo(
     () =>
@@ -65,22 +74,6 @@ export default function CandidateOnboardingStepFourPage() {
       ] as const,
     [t],
   );
-
-  useEffect(() => {
-    const draft = readCandidateDraft();
-    if (draft) {
-      setAbout(draft.about ?? "");
-      setAchievements(draft.achievements ?? "");
-      setHideCurrentEmployer(Boolean(draft.currentEmployerAnonymous));
-      setIntroVideoUrl(draft.introVideoUrl ?? "");
-      setSalesCallRecordingUrl(draft.salesCallRecordingUrl ?? "");
-      setExistingUploadUrls({
-        resume: draft.existingResumeUrl ?? "",
-        cover: draft.existingCoverUrl ?? "",
-        other: draft.existingOtherUrl ?? "",
-      });
-    }
-  }, []);
 
   useEffect(() => {
     router.prefetch("/dashboard/candidate");
