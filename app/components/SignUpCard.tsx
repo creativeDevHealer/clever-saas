@@ -11,7 +11,11 @@ import * as Yup from "yup";
 import AuthSocialSection from "./AuthSocialSection";
 import RequiredAsterisk from "./RequiredAsterisk";
 import RequiredFieldsHint from "./RequiredFieldsHint";
-import { splitFullNameForSignup, writeSignupDraft } from "@/lib/onboarding-draft";
+import {
+  clearAllOnboardingStorage,
+  splitFullNameForSignup,
+  writeSignupDraft,
+} from "@/lib/onboarding-draft";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 type SignUpCardProps = {
@@ -99,6 +103,11 @@ export default function SignUpCard({
           setFieldError("email", t("errorSignUpFailed"));
           return;
         }
+
+        // A different account may have been signed in here previously; wipe
+        // its leftover onboarding/signup drafts before writing this user's
+        // own signup draft. Order matters: clear *before* the write below.
+        clearAllOnboardingStorage();
 
         const { firstName, lastName } = splitFullNameForSignup(values.fullName.trim());
         writeSignupDraft({

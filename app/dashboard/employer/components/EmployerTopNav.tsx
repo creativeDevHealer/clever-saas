@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { ArrowDown2, Notification } from "@/lib/iconsax";
 import { useMemo, useState } from "react";
 
+import { clearAllOnboardingStorage } from "@/lib/onboarding-draft";
+
 const tabs = [
   { id: "ads", label: "My Job Postings", href: "/dashboard/employer" },
   { id: "candidates", label: "My Candidates", href: "/dashboard/employer/candidates" },
@@ -26,6 +28,7 @@ export default function EmployerTopNav() {
 
   const handleSignOut = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
+    clearAllOnboardingStorage();
     router.replace("/");
     router.refresh();
   };

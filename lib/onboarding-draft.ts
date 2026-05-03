@@ -224,6 +224,27 @@ export function clearEmployerDraft(): void {
   sessionStorage.removeItem(EMPLOYER_ONBOARDING_DRAFT_KEY);
 }
 
+/**
+ * Wipe every piece of onboarding state we keep in the browser. Call at every
+ * auth boundary — sign-out, sign-in, sign-up — so that the next user's session
+ * never sees leftover form data from the previous one. Without this, a logout
+ * + login as a different account leaves the previous user's drafts in
+ * `sessionStorage`/`localStorage` and they get pre-filled into the new
+ * account's onboarding forms (and would be saved to the wrong profile on
+ * submit).
+ */
+export function clearAllOnboardingStorage(): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem(CANDIDATE_ONBOARDING_DRAFT_KEY);
+    sessionStorage.removeItem(EMPLOYER_ONBOARDING_DRAFT_KEY);
+    sessionStorage.removeItem(PENDING_ONBOARDING_ROLE_KEY);
+    localStorage.removeItem(SIGNUP_DRAFT_KEY);
+  } catch {
+    /* storage access denied — nothing to do */
+  }
+}
+
 export function parseOptionalSalary(value: string): number | null {
   const normalized = value.replace(/,/g, "").trim();
   if (!normalized) return null;

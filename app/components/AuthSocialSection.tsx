@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Loader2 } from "lucide-react";
 
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { clearAllOnboardingStorage } from "@/lib/onboarding-draft";
 
 const GoogleIcon = () => (
   <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden="true">
@@ -40,6 +41,12 @@ export default function AuthSocialSection({ title }: AuthSocialSectionProps) {
     setError(null);
     setLoading(true);
     try {
+      // The browser is about to leave for Google's OAuth flow and will land
+      // back as a (possibly different) authenticated user. Wipe any previous
+      // user's onboarding/signup drafts before we go so they don't reappear
+      // pre-filled in the new account's flow.
+      clearAllOnboardingStorage();
+
       const supabase = createSupabaseBrowserClient();
       const redirectTo = `${window.location.origin}/api/auth/callback`;
       const { error: oauthError } = await supabase.auth.signInWithOAuth({

@@ -11,6 +11,8 @@ import { toast } from "sonner";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
+import { clearAllOnboardingStorage } from "@/lib/onboarding-draft";
+
 import { LanguageToggle } from "../../components/LanguageToggle";
 import { useMobileNav } from "../../components/MobileNavContext";
 import { useSession } from "../../components/SessionProvider";
@@ -441,6 +443,7 @@ export default function EmployerSidebar() {
     }
 
     await fetch("/api/auth/logout", { method: "POST" });
+    clearAllOnboardingStorage();
     router.replace("/");
     router.refresh();
   };

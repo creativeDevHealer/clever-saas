@@ -14,6 +14,7 @@ import AuthSocialSection from "./AuthSocialSection";
 import RequiredAsterisk from "./RequiredAsterisk";
 import RequiredFieldsHint from "./RequiredFieldsHint";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { clearAllOnboardingStorage } from "@/lib/onboarding-draft";
 
 type SignInCardProps = {
   onBack?: () => void;
@@ -60,6 +61,12 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
           setFieldError("password", t("errorSignInFailed"));
           return;
         }
+
+        // Different account just logged in — wipe any onboarding draft state
+        // left in browser storage by a previous user. Without this, the form
+        // pre-fills with the previous user's data on the next page mount and
+        // could overwrite the new user's profile on submit.
+        clearAllOnboardingStorage();
 
         // /api/auth/me resolves the post-auth landing based on role + onboarding.
         const meResponse = await fetch("/api/auth/me", { cache: "no-store" });

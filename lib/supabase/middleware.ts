@@ -61,10 +61,13 @@ function isProtectedPath(pathname: string): boolean {
  * protected routes. Two responsibilities:
  *
  *   1. Auth gate: if the request targets `/onboarding` or `/dashboard` and
- *      there's no valid auth cookie (missing or expired token, decoded
- *      locally), redirect to `/`. This replaces the per-layout
- *      `fetchOnboardingSession()` redirect so onboarding step layouts can
- *      stay static and step navigations skip the server round-trip.
+ *      there is no Supabase auth cookie at all, redirect to `/`. We
+ *      deliberately do NOT redirect when an auth cookie is present but
+ *      its expiry can't be decoded locally — `@supabase/ssr` may split
+ *      the session across `sb-<ref>-auth-token.0` / `.1` chunks that
+ *      can't be parsed individually. The full Supabase client (used in
+ *      API routes and dashboard layouts) handles those correctly, so we
+ *      let those requests through.
  *
  *   2. Cookie refresh: when the access_token is within `REFRESH_WINDOW_SECONDS`
  *      of expiry, call `supabase.auth.getUser()` to roll it. Skipped when the
@@ -79,21 +82,27 @@ export async function updateSupabaseSession(request: NextRequest) {
     return response;
   }
 
-  // Find the Supabase session cookie. @supabase/ssr picks a name like
-  // `sb-<project-ref>-auth-token` — grep by prefix so a project-ref change
-  // doesn't break this.
-  const sessionCookie = request.cookies.getAll().find(
+  // Any cookie matching `sb-*` and containing `auth-token` counts — this
+  // includes the unsplit form (`sb-<ref>-auth-token`) and chunked forms
+  // (`sb-<ref>-auth-token.0`, `.1`, ...). For the unsplit case we can also
+  // decode the expiry; for the chunked case we can only confirm presence.
+  const allCookies = request.cookies.getAll();
+  const hasAnyAuthCookie = allCookies.some(
+    (cookie) => cookie.name.startsWith("sb-") && cookie.name.includes("auth-token"),
+  );
+  const unsplitAuthCookie = allCookies.find(
     (cookie) => cookie.name.startsWith("sb-") && cookie.name.endsWith("-auth-token"),
   );
-  const expiresAt = getAccessTokenExpiry(sessionCookie?.value);
+  const expiresAt = getAccessTokenExpiry(unsplitAuthCookie?.value);
   const nowSeconds = Math.floor(Date.now() / 1000);
-  const tokenValid = expiresAt !== null && expiresAt - nowSeconds > 0;
 
-  // Edge auth gate. We check expiry locally rather than calling Supabase
-  // because the API routes still validate JWT signatures via `getUser()`
-  // before any data work; the middleware check is for routing UX, not
-  // authorization.
-  if (!tokenValid && isProtectedPath(request.nextUrl.pathname)) {
+  // Edge auth gate. We can confidently redirect only when there's NO auth
+  // cookie at all, or when we can decode the expiry and it's clearly past.
+  // If a cookie is present but unparseable (chunked), let the request through
+  // — the API routes and dashboard layout still validate via `getUser()`.
+  const definitelyExpired = expiresAt !== null && expiresAt - nowSeconds <= 0;
+  const definitelyUnauthenticated = !hasAnyAuthCookie || definitelyExpired;
+  if (definitelyUnauthenticated && isProtectedPath(request.nextUrl.pathname)) {
     const redirectUrl = new URL("/", request.url);
     return NextResponse.redirect(redirectUrl);
   }
