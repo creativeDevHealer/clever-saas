@@ -2,10 +2,10 @@
 
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown2, Camera, TickSquare } from "@/lib/iconsax";
-import { X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { ImageCropDialog } from "@/app/components/ImageCropDialog";
@@ -174,6 +174,7 @@ export default function EmployerOnboardingStepTwoPage() {
   const { employerLogoFile, setEmployerLogoFile, clearOnboardingFiles } = useOnboardingFiles();
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [navigating, startNavigating] = useTransition();
 
   // Read the draft once at first render so the form is populated on the
   // initial paint instead of flashing empty → filled after a useEffect.
@@ -530,7 +531,7 @@ export default function EmployerOnboardingStepTwoPage() {
           <div className="onboarding-actions mx-auto mt-10 flex w-full max-w-[760px] justify-end items-center gap-4">
             <button
               type="button"
-              disabled={saving}
+              disabled={saving || navigating}
               onClick={() => {
                 mergeEmployerDraft({
                   companyName,
@@ -540,10 +541,13 @@ export default function EmployerOnboardingStepTwoPage() {
                   companyDescription,
                   logoUrl,
                 });
-                router.push("/onboarding");
+                startNavigating(() => {
+                  router.push("/onboarding");
+                });
               }}
-              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer transition-all duration-200 ease-out hover:bg-[#2146f5]/5 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer transition-all duration-200 ease-out hover:bg-[#2146f5]/5 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
             >
+              {navigating ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {t("common.back")}
             </button>
             <button

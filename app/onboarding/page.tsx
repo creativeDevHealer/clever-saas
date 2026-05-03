@@ -3,8 +3,9 @@
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { Building, User } from "@/lib/iconsax";
+import { Loader2 } from "lucide-react";
 
 import { setPendingOnboardingRole } from "@/lib/onboarding-draft";
 
@@ -48,9 +49,13 @@ export default function OnboardingStepOnePage() {
     router.prefetch("/onboarding/employer/step-2");
   }, [router]);
 
+  const [navigating, startNavigating] = useTransition();
+
   const handleContinue = () => {
     setPendingOnboardingRole(selectedRole === "employer" ? "EMPLOYER" : "CANDIDATE");
-    router.push(selectedConfig.nextRoute);
+    startNavigating(() => {
+      router.push(selectedConfig.nextRoute);
+    });
   };
 
   return (
@@ -121,16 +126,19 @@ export default function OnboardingStepOnePage() {
           <div className="onboarding-actions mx-auto mt-10 flex w-full max-w-[640px] justify-end items-center gap-4">
             <button
               type="button"
-              onClick={() => router.push("/")}
-              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer transition-all duration-200 ease-out hover:bg-[#2146f5]/5 active:scale-[0.98]"
+              disabled={navigating}
+              onClick={() => startNavigating(() => router.push("/"))}
+              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer transition-all duration-200 ease-out hover:bg-[#2146f5]/5 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
             >
               {t("common.back")}
             </button>
             <button
               type="button"
+              disabled={navigating}
               onClick={handleContinue}
-              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer transition-transform duration-200 ease-out hover:brightness-110 active:scale-[0.98]"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer transition-transform duration-200 ease-out hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
             >
+              {navigating ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {t("common.continue")}
             </button>
           </div>

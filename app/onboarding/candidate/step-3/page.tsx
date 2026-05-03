@@ -2,8 +2,9 @@
 
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
 
 import { MultiSelect } from "@/app/components/MultiSelect";
 import RequiredAsterisk from "@/app/components/RequiredAsterisk";
@@ -96,6 +97,8 @@ export default function CandidateOnboardingStepThreePage() {
   const showTotalBelowBaseError =
     baseSalary.trim().length > 0 && totalSalary.trim().length > 0 && !totalExceedsBase;
 
+  const [navigating, startNavigating] = useTransition();
+
   const handleContinue = () => {
     if (!allRequiredComplete) return;
     setError("");
@@ -106,7 +109,22 @@ export default function CandidateOnboardingStepThreePage() {
       baseSalary,
       totalSalary,
     });
-    router.push("/onboarding/candidate/step-4");
+    startNavigating(() => {
+      router.push("/onboarding/candidate/step-4");
+    });
+  };
+
+  const handleBack = () => {
+    mergeCandidateDraft({
+      jobRegion,
+      agentTypes,
+      employmentScope,
+      baseSalary,
+      totalSalary,
+    });
+    startNavigating(() => {
+      router.push("/onboarding/candidate/step-2");
+    });
   };
 
   const totalSteps = 4;
@@ -235,26 +253,19 @@ export default function CandidateOnboardingStepThreePage() {
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => {
-                      mergeCandidateDraft({
-                        jobRegion,
-                        agentTypes,
-                        employmentScope,
-                        baseSalary,
-                        totalSalary,
-                      });
-                      router.push("/onboarding/candidate/step-2");
-                    }}
-                    className="inline-flex items-center justify-center rounded-full border border-[#2146f5] px-10 py-3 text-sm font-semibold text-[#2146f5] cursor-pointer transition-all duration-200 ease-out hover:bg-[#2146f5]/5 active:scale-[0.98]"
+                    disabled={navigating}
+                    onClick={handleBack}
+                    className="inline-flex items-center justify-center rounded-full border border-[#2146f5] px-10 py-3 text-sm font-semibold text-[#2146f5] cursor-pointer transition-all duration-200 ease-out hover:bg-[#2146f5]/5 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
                   >
                     {t("common.back")}
                   </button>
                   <button
                     type="button"
-                    disabled={!allRequiredComplete}
+                    disabled={!allRequiredComplete || navigating}
                     onClick={handleContinue}
-                    className={`inline-flex items-center justify-center rounded-full px-10 py-3 text-sm font-semibold text-white transition-all duration-200 ease-out disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer active:scale-[0.98] ${allRequiredComplete ? "bg-[#2146f5] hover:brightness-110" : "bg-slate-300 text-slate-600"}`}
+                    className={`inline-flex items-center justify-center gap-2 rounded-full px-10 py-3 text-sm font-semibold text-white transition-all duration-200 ease-out disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer active:scale-[0.98] ${allRequiredComplete ? "bg-[#2146f5] hover:brightness-110" : "bg-slate-300 text-slate-600"}`}
                   >
+                    {navigating ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                     {t("common.continue")}
                   </button>
                 </div>

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { DocumentUpload } from "@/lib/iconsax";
 import { Loader2 } from "lucide-react";
@@ -40,6 +40,7 @@ export default function CandidateOnboardingStepFourPage() {
   const [skipping, setSkipping] = useState(false);
   const [uploadingKind, setUploadingKind] = useState<UploadKind | null>(null);
   const [error, setError] = useState("");
+  const [navigating, startNavigating] = useTransition();
 
   // Read the draft once at first render so the form is populated on the
   // initial paint instead of flashing empty → filled after a useEffect.
@@ -395,11 +396,14 @@ export default function CandidateOnboardingStepFourPage() {
                   existingCoverUrl: existingUploadUrls.cover,
                   existingOtherUrl: existingUploadUrls.other,
                 });
-                router.push("/onboarding/candidate/step-3");
+                startNavigating(() => {
+                  router.push("/onboarding/candidate/step-3");
+                });
               }}
-              disabled={saving || skipping}
-              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer transition-all duration-200 ease-out hover:bg-[#2146f5]/5 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
+              disabled={saving || skipping || navigating}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer transition-all duration-200 ease-out hover:bg-[#2146f5]/5 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
             >
+              {navigating ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {t("common.back")}
             </button>
             <button
