@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { Suspense, useEffect, useMemo, useState, useTransition } from "react";
 import { Building, User } from "@/lib/iconsax";
 import { Loader2 } from "lucide-react";
 
@@ -12,6 +12,21 @@ import { setPendingOnboardingRole } from "@/lib/onboarding-draft";
 type OnboardingRole = "employer" | "candidate";
 
 export default function OnboardingStepOnePage() {
+  // `useSearchParams()` is a CSR-only hook. With this route now statically
+  // rendered, Next.js requires it to live inside a Suspense boundary so the
+  // prerender can bail to client rendering for the dynamic part.
+  return (
+    <Suspense fallback={<OnboardingStepOneSkeleton />}>
+      <OnboardingStepOneContent />
+    </Suspense>
+  );
+}
+
+function OnboardingStepOneSkeleton() {
+  return <div className="onboarding-shell min-h-screen bg-[#F7F8FB]" />;
+}
+
+function OnboardingStepOneContent() {
   const t = useTranslations("onboarding");
   const router = useRouter();
   const searchParams = useSearchParams();
