@@ -9,6 +9,15 @@ import { createServerClient } from "@supabase/ssr";
 const REFRESH_WINDOW_SECONDS = 5 * 60;
 
 /**
+ * Path prefixes that require an authenticated user. Visiting any of these
+ * without a valid Supabase auth cookie gets redirected to "/" at the edge
+ * — no need for the route's server layout to do its own auth check, which
+ * lets onboarding/dashboard layouts stay free of `cookies()` and become
+ * statically renderable / edge-cacheable.
+ */
+const PROTECTED_PREFIXES = ["/onboarding", "/dashboard"];
+
+/**
  * Cheap local decode of a Supabase access token's `exp` claim. Returns null
  * if the cookie is missing or malformed — we fall back to `getUser()` in
  * that case.
@@ -41,12 +50,25 @@ function getAccessTokenExpiry(cookieValue: string | undefined): number | null {
   }
 }
 
+function isProtectedPath(pathname: string): boolean {
+  return PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
 /**
- * Refreshes the Supabase session cookies on page navigations. Historically
- * this called `supabase.auth.getUser()` unconditionally — a 400–500ms round
- * trip to Sydney in dev that ran on every navigation. We now short-circuit
- * when the access_token is still valid for more than 5 minutes, which is the
- * common case.
+ * Refreshes the Supabase session cookies on page navigations and gates
+ * protected routes. Two responsibilities:
+ *
+ *   1. Auth gate: if the request targets `/onboarding` or `/dashboard` and
+ *      there's no valid auth cookie (missing or expired token, decoded
+ *      locally), redirect to `/`. This replaces the per-layout
+ *      `fetchOnboardingSession()` redirect so onboarding step layouts can
+ *      stay static and step navigations skip the server round-trip.
+ *
+ *   2. Cookie refresh: when the access_token is within `REFRESH_WINDOW_SECONDS`
+ *      of expiry, call `supabase.auth.getUser()` to roll it. Skipped when the
+ *      token is comfortably valid — the common case.
  */
 export async function updateSupabaseSession(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -64,12 +86,21 @@ export async function updateSupabaseSession(request: NextRequest) {
     (cookie) => cookie.name.startsWith("sb-") && cookie.name.endsWith("-auth-token"),
   );
   const expiresAt = getAccessTokenExpiry(sessionCookie?.value);
-  if (expiresAt !== null) {
-    const nowSeconds = Math.floor(Date.now() / 1000);
-    if (expiresAt - nowSeconds > REFRESH_WINDOW_SECONDS) {
-      // Token is still comfortably valid — skip the Supabase round trip.
-      return response;
-    }
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const tokenValid = expiresAt !== null && expiresAt - nowSeconds > 0;
+
+  // Edge auth gate. We check expiry locally rather than calling Supabase
+  // because the API routes still validate JWT signatures via `getUser()`
+  // before any data work; the middleware check is for routing UX, not
+  // authorization.
+  if (!tokenValid && isProtectedPath(request.nextUrl.pathname)) {
+    const redirectUrl = new URL("/", request.url);
+    return NextResponse.redirect(redirectUrl);
+  }
+
+  if (expiresAt !== null && expiresAt - nowSeconds > REFRESH_WINDOW_SECONDS) {
+    // Token is still comfortably valid — skip the Supabase round trip.
+    return response;
   }
 
   const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {

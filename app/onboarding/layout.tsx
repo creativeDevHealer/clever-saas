@@ -1,33 +1,19 @@
 import type { ReactNode } from "react";
-import { UserRole } from "@prisma/client";
-import { redirect } from "next/navigation";
-
-import { fetchOnboardingSession } from "@/lib/session-data";
 
 import { OnboardingProviders } from "./components/OnboardingProviders";
-import { SessionProvider } from "../dashboard/components/SessionProvider";
+import { OnboardingSessionGate } from "./components/OnboardingSessionGate";
 
-export default async function OnboardingLayout({
-  children,
-}: {
-  children: ReactNode;
-}) {
-  const session = await fetchOnboardingSession();
-  if (!session) {
-    redirect("/");
-  }
-
-  if (session.role === UserRole.CANDIDATE && session.candidate?.onboardingCompleted) {
-    redirect("/dashboard/candidate");
-  }
-
-  if (session.role === UserRole.EMPLOYER && session.employer?.onboardingCompleted) {
-    redirect("/dashboard/employer");
-  }
-
+/**
+ * Pure pass-through. No `cookies()`, no DB. Auth gating happens at the edge
+ * via middleware (`proxy.ts`); session payload + role-based redirects happen
+ * client-side via `<OnboardingSessionGate>`. Keeping this layout free of
+ * dynamic data means the entire onboarding tree is statically renderable —
+ * step navigations don't need to round-trip to Sydney to re-run auth checks.
+ */
+export default function OnboardingLayout({ children }: { children: ReactNode }) {
   return (
-    <SessionProvider session={session.payload}>
+    <OnboardingSessionGate>
       <OnboardingProviders>{children}</OnboardingProviders>
-    </SessionProvider>
+    </OnboardingSessionGate>
   );
 }
