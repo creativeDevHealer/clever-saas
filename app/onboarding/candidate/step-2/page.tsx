@@ -153,7 +153,9 @@ export default function CandidateOnboardingStepTwoPage() {
     );
   }, [firstName, lastName, phone, email]);
 
-  const [navigating, startNavigating] = useTransition();
+  const [continuing, startContinuing] = useTransition();
+  const [goingBack, startGoingBack] = useTransition();
+  const navigating = continuing || goingBack;
 
   const handleContinue = () => {
     if (!allRequiredComplete) {
@@ -170,7 +172,7 @@ export default function CandidateOnboardingStepTwoPage() {
       email,
     });
 
-    startNavigating(() => {
+    startContinuing(() => {
       router.push("/onboarding/candidate/step-3");
     });
   };
@@ -183,7 +185,7 @@ export default function CandidateOnboardingStepTwoPage() {
       phone,
       email,
     });
-    startNavigating(() => {
+    startGoingBack(() => {
       router.push("/onboarding");
     });
   };
@@ -364,8 +366,9 @@ export default function CandidateOnboardingStepTwoPage() {
                     type="button"
                     disabled={navigating}
                     onClick={handleBack}
-                    className="inline-flex items-center justify-center rounded-full border border-[#2146f5] px-10 py-3 text-sm font-semibold text-[#2146f5] cursor-pointer transition-all duration-200 ease-out hover:bg-[#2146f5]/5 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-[#2146f5] px-10 py-3 text-sm font-semibold text-[#2146f5] cursor-pointer transition-all duration-200 ease-out hover:bg-[#2146f5]/5 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
                   >
+                    {goingBack ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                     {t("common.back")}
                   </button>
                   <button
@@ -377,7 +380,7 @@ export default function CandidateOnboardingStepTwoPage() {
                       : "bg-slate-300 text-slate-600"
                       }`}
                   >
-                    {navigating ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                    {continuing ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                     {t("common.continue")}
                   </button>
                 </div>

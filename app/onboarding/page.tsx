@@ -49,12 +49,20 @@ export default function OnboardingStepOnePage() {
     router.prefetch("/onboarding/employer/step-2");
   }, [router]);
 
-  const [navigating, startNavigating] = useTransition();
+  const [continuing, startContinuing] = useTransition();
+  const [goingBack, startGoingBack] = useTransition();
+  const navigating = continuing || goingBack;
 
   const handleContinue = () => {
     setPendingOnboardingRole(selectedRole === "employer" ? "EMPLOYER" : "CANDIDATE");
-    startNavigating(() => {
+    startContinuing(() => {
       router.push(selectedConfig.nextRoute);
+    });
+  };
+
+  const handleBack = () => {
+    startGoingBack(() => {
+      router.push("/");
     });
   };
 
@@ -127,9 +135,10 @@ export default function OnboardingStepOnePage() {
             <button
               type="button"
               disabled={navigating}
-              onClick={() => startNavigating(() => router.push("/"))}
-              className="inline-flex h-11 items-center justify-center rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer transition-all duration-200 ease-out hover:bg-[#2146f5]/5 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
+              onClick={handleBack}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[#2146f5] px-10 text-sm font-semibold text-[#2146f5] cursor-pointer transition-all duration-200 ease-out hover:bg-[#2146f5]/5 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
             >
+              {goingBack ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {t("common.back")}
             </button>
             <button
@@ -138,7 +147,7 @@ export default function OnboardingStepOnePage() {
               onClick={handleContinue}
               className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#2146f5] px-10 text-sm font-semibold text-white cursor-pointer transition-transform duration-200 ease-out hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {navigating ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {continuing ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {t("common.continue")}
             </button>
           </div>
