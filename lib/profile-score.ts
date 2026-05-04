@@ -1,20 +1,17 @@
 /**
- * Computes a 0-100 "profile strength" score for a candidate. The score is
- * shown in the profile-completion widget to motivate candidates to flesh out
- * their profile — stronger profiles surface more matches and opportunities.
+ * Computes a 0-100 "profile strength" score for a candidate. The score
+ * mirrors the five checklist items surfaced in the profile-completion
+ * widget — each completed item contributes 20 points so that ticking the
+ * full checklist always lands on 100 (a "ready" profile). Anything not in
+ * the checklist must not move the score, otherwise users see a discrepancy
+ * between the checked items and the ring.
  *
- * Weights (sum = 100):
- *   Identity (15):    photo 4, name 4, phone 3, city 2, availability 2
- *   Mandatory 8 (20): 2.5 per filled field
- *   Experience (15):  1st entry 5, 2nd +5, 3rd +5
- *   Content (10):     about ≥30 chars 5, achievements ≥20 chars 5
- *   Documents (10):   resume 5, cover 3, other 2
- *   Intro video (10): uploaded 10
- *   Assessment (20):  passed 20
- *
- * The weights prioritize the fields that most improve match quality. Keep
- * this in sync with the checklist items surfaced to the user so the score
- * moves visibly when they tick an item.
+ * Weights (sum = 100, 20 per checklist item):
+ *   Profile photo:        20
+ *   Mandatory 8 criteria: 20 (2.5 per filled field, partial credit)
+ *   Experience:           20 (≥1 employment history entry)
+ *   Assessment passed:    20
+ *   Intro video uploaded: 20
  */
 
 function isNonEmpty(value: string | null | undefined) {
@@ -53,14 +50,10 @@ export type CandidateScoreInput = {
 export function computeCandidateProfileScore(input: CandidateScoreInput): number {
   let score = 0;
 
-  // Identity (15)
-  if (isNonEmpty(input.profilePictureUrl)) score += 4;
-  if (isNonEmpty(input.firstName) && isNonEmpty(input.lastName)) score += 4;
-  if (isNonEmpty(input.phone)) score += 3;
-  if (isNonEmpty(input.residenceCity)) score += 2;
-  if (isNonEmpty(input.availability)) score += 2;
+  // Profile photo (20)
+  if (isNonEmpty(input.profilePictureUrl)) score += 20;
 
-  // Mandatory 8 criteria (20) — 2.5 per filled field
+  // Mandatory 8 criteria (20) — 2.5 per filled field for partial credit
   const mandatoryFlags = [
     isNonEmpty(input.jobRegion),
     isNonEmpty(input.agentType),
@@ -73,29 +66,14 @@ export function computeCandidateProfileScore(input: CandidateScoreInput): number
   ];
   score += mandatoryFlags.filter(Boolean).length * 2.5;
 
-  // Experience (15)
-  if (input.historyCount >= 1) score += 5;
-  if (input.historyCount >= 2) score += 5;
-  if (input.historyCount >= 3) score += 5;
-
-  // Content (10)
-  const aboutTrim = (input.about ?? "").trim();
-  const achievementsTrim = (input.achievements ?? "").trim();
-  if (aboutTrim.length >= 30) score += 5;
-  else if (aboutTrim.length >= 10) score += 2;
-  if (achievementsTrim.length >= 20) score += 5;
-  else if (achievementsTrim.length >= 5) score += 2;
-
-  // Documents (10)
-  if (isNonEmpty(input.resumeUrl)) score += 5;
-  if (isNonEmpty(input.coverLetterUrl)) score += 3;
-  if (isNonEmpty(input.otherFileUrl)) score += 2;
-
-  // Intro video (10)
-  if (isNonEmpty(input.introVideoUrl)) score += 10;
+  // Experience (20) — one entry is enough; the checklist only checks ≥1
+  if (input.historyCount >= 1) score += 20;
 
   // Assessment (20)
   if (input.assessmentStatus === "PASSED") score += 20;
+
+  // Intro video (20)
+  if (isNonEmpty(input.introVideoUrl)) score += 20;
 
   return Math.max(0, Math.min(100, Math.round(score)));
 }
