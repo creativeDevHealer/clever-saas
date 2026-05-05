@@ -304,28 +304,28 @@ function JobCard({
       <div className="border-t border-slate-200 my-4" />
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
-        {job.averageTotalCompensation != null && (
-          <div className="flex items-center gap-1.5">
-            <DocumentUpload className="h-4 w-4 text-slate-500 shrink-0" />
-            <div>
-              <p className="text-xs text-slate-500">{t("averageSalary")}</p>
-              <p className="text-sm font-semibold text-slate-900">
-                {formatSalary(job.averageTotalCompensation, locale)}
-              </p>
-            </div>
+        <div className="flex items-center gap-1.5">
+          <DocumentUpload className="h-4 w-4 text-slate-500 shrink-0" />
+          <div>
+            <p className="text-xs text-slate-500">{t("averageSalary")}</p>
+            <p className="text-sm font-semibold text-slate-900">
+              {job.averageTotalCompensation != null
+                ? formatSalary(job.averageTotalCompensation, locale)
+                : t("salaryConfidential")}
+            </p>
           </div>
-        )}
-        {job.baseSalary != null && (
-          <div className="flex items-center gap-1.5">
-            <Wallet className="h-4 w-4 text-slate-500 shrink-0" />
-            <div>
-              <p className="text-xs text-slate-500">{t("baseSalary")}</p>
-              <p className="text-sm font-semibold text-slate-900">
-                {formatSalary(job.baseSalary, locale)}
-              </p>
-            </div>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Wallet className="h-4 w-4 text-slate-500 shrink-0" />
+          <div>
+            <p className="text-xs text-slate-500">{t("baseSalary")}</p>
+            <p className="text-sm font-semibold text-slate-900">
+              {job.baseSalary != null
+                ? formatSalary(job.baseSalary, locale)
+                : t("salaryConfidential")}
+            </p>
           </div>
-        )}
+        </div>
       </div>
 
       {/* Languages/Skills tags */}

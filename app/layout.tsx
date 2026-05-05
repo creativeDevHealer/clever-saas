@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { Toaster } from "sonner";
+import { LocalizedToaster } from "./components/LocalizedToaster";
 import "./globals.css";
 
 const discoveryFont = localFont({
@@ -60,7 +60,7 @@ export default function RootLayout({
         className={`${discoveryFont.variable} font-sans antialiased`}
       >
         {children}
-        <Toaster position="top-center" richColors duration={3000} />
+        <LocalizedToaster />
       </body>
     </html>
   );

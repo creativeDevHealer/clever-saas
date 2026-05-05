@@ -70,6 +70,7 @@ export type EmployerPosting = {
   interactionType: string | null;
   optionalFieldsJson: string | null;
   mandatoryCount: number;
+  completenessScore: number;
   missingMandatoryCriteria: string[];
   applicants: number;
   createdAt: string;

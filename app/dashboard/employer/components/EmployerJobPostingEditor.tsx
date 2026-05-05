@@ -34,7 +34,7 @@ type EmployerJobPostingEditorProps = {
   error: string;
   onClose: () => void;
   onSubmit: (payload: EmployerJobPostingPayload & { status?: "DRAFT" }) => Promise<string | null>;
-  onPublish?: (postingId: string) => Promise<void>;
+  onPublish?: (postingId: string, durationWeeks?: 2 | 4) => Promise<void>;
 };
 
 const DAYS_WORKING_HOURS_VALUES = [
@@ -710,10 +710,7 @@ function buildInitialForm(initialPosting?: EmployerPosting | null): FormState {
     employmentType: initialPosting.employmentType ?? "",
     customerTypes: parseMultiSelect(initialPosting.customerTypes),
     leadOrigin: parseMultiSelect(initialPosting.leadOrigin ?? initialPosting.leadTypes),
-    baseSalary:
-      initialPosting.baseSalary != null && initialPosting.baseSalary !== 0
-        ? String(initialPosting.baseSalary)
-        : "",
+    baseSalary: initialPosting.baseSalary != null ? String(initialPosting.baseSalary) : "",
     averageTotalCompensation: initialPosting.averageTotalCompensation != null ? String(initialPosting.averageTotalCompensation) : (initialPosting.totalSalary != null ? String(initialPosting.totalSalary) : ""),
     hideBaseSalary: Boolean(initialPosting.hideBaseSalary),
     hideAverageTotalCompensation: Boolean(initialPosting.hideAverageTotalCompensation),
@@ -2289,7 +2286,7 @@ export default function EmployerJobPostingEditor({
                         jobId = initialPosting.id;
 
                         if (onPublish && jobId) {
-                          await onPublish(jobId);
+                          await onPublish(jobId, payload.adDuration === 4 ? 4 : 2);
                         }
                         onClose();
                       } else if (isNewJob) {
@@ -2303,7 +2300,7 @@ export default function EmployerJobPostingEditor({
                         }
 
                         if (onPublish) {
-                          await onPublish(jobId);
+                          await onPublish(jobId, payload.adDuration === 4 ? 4 : 2);
                         } else {
                           toast.error(t("errorPublishHandlerUnavailable"));
                         }
@@ -2663,7 +2660,7 @@ export default function EmployerJobPostingEditor({
                         jobId = initialPosting.id;
 
                         if (onPublish && jobId) {
-                          await onPublish(jobId);
+                          await onPublish(jobId, payload.adDuration === 4 ? 4 : 2);
                         }
                         onClose();
                       } else if (isNewJob) {
@@ -2677,7 +2674,7 @@ export default function EmployerJobPostingEditor({
                         }
 
                         if (onPublish) {
-                          await onPublish(jobId);
+                          await onPublish(jobId, payload.adDuration === 4 ? 4 : 2);
                         } else {
                           toast.error(t("errorPublishHandlerUnavailable"));
                         }
@@ -2909,7 +2906,7 @@ export default function EmployerJobPostingEditor({
                       }
 
                       if (onPublish) {
-                        await onPublish(jobId);
+                        await onPublish(jobId, payload.adDuration === 4 ? 4 : 2);
                       } else {
                         toast.error(t("errorPublishHandlerUnavailable"));
                       }

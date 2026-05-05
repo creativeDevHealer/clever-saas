@@ -74,7 +74,7 @@ function renderPrimaryAction(
     | "onClose"
   >,
 ) {
-  if (posting.status === "draft" && posting.mandatoryCount < 10) {
+  if (posting.status === "draft" && posting.missingMandatoryCriteria.length > 0) {
     return (
       <button
         type="button"
@@ -161,7 +161,7 @@ export default function EmployerAdsTable({
           <tbody>
             {postings.map((posting) => {
               const ui = statusUi[posting.status];
-              const criteriaValid = posting.mandatoryCount >= 10;
+              const criteriaValid = posting.completenessScore >= 10;
 
               return (
                 <tr key={posting.id} className="border-t border-slate-100 align-top">
@@ -191,7 +191,7 @@ export default function EmployerAdsTable({
                         className={`h-2.5 w-2.5 fill-current ${criteriaValid ? "text-[#12B29C]" : "text-[#F06C63]"
                           }`}
                       />
-                      {posting.mandatoryCount}/10
+                      {posting.completenessScore}/10
                     </div>
                   </td>
 

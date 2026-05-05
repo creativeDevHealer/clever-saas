@@ -189,12 +189,7 @@ export default function SalesAssessmentScoresBreakdown({
 
   return (
     <div className={`space-y-4 text-right ${className ?? "mt-5"}`} dir="rtl">
-      <div
-        className={`rounded-xl border px-4 py-3 ${variant === "badge_earned"
-          ? "border-emerald-200 bg-emerald-50/80"
-          : "border-amber-200 bg-amber-50/80"
-          }`}
-      >
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3">
         <p className="text-xs font-medium text-slate-600">
           {t("overallResultTitle")}
         </p>

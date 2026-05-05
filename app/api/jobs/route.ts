@@ -14,6 +14,7 @@ import {
 import {
   MANDATORY_CRITERIA_TOTAL,
   countMandatoryCriteria,
+  countJobCompletenessScore,
   normalizeNullableString,
   validateMandatoryCriteria,
 } from "@/lib/job-posting";
@@ -265,6 +266,7 @@ export async function GET(request: Request) {
               criteria.missing.length === 0
                 ? MANDATORY_CRITERIA_TOTAL
                 : MANDATORY_CRITERIA_TOTAL - criteria.missing.length,
+            completenessScore: countJobCompletenessScore(job),
             missingMandatoryCriteria: criteria.missing,
           };
         }),

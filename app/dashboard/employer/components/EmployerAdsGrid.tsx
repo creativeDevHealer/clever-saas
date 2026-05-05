@@ -182,7 +182,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
   }, [actionsMenuOpen]);
 
   const uiClass = statusClassName[posting.status];
-  const criteriaValid = posting.mandatoryCount >= 10;
+  const criteriaValid = posting.completenessScore >= 10;
   const languages = parseLanguages(posting.languagesRequired ?? posting.languages);
   const description = posting.description
     ? posting.description.length > 120
@@ -353,39 +353,43 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
       <h3 className="text-base font-semibold text-slate-900 mb-3">{posting.title}</h3>
 
       {/* Job description */}
-      {description && (
-        <p className="text-sm text-slate-600 mb-4 line-clamp-3">{description}</p>
-      )}
+      <p className="text-sm text-slate-600 mb-4 min-h-[3.75rem] line-clamp-3">{description}</p>
 
       {/* Divider */}
       <div className="border-t border-slate-200 my-4" />
 
-      {(posting.averageTotalCompensation != null || posting.baseSalary != null) && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
-          {posting.averageTotalCompensation != null && (
-            <div className="flex items-center gap-1.5">
-              <DocumentUpload className="h-4 w-4 text-slate-500 shrink-0" />
-              <div>
-                <p className="text-xs text-slate-500">{t("averageSalary")}</p>
-                <p className="text-sm font-semibold text-slate-900">
-                  {formatSalary(posting.averageTotalCompensation, locale)}
-                </p>
-              </div>
-            </div>
-          )}
-          {posting.baseSalary != null && (
-            <div className="flex items-center gap-1.5">
-              <Wallet className="h-4 w-4 text-slate-500 shrink-0" />
-              <div>
-                <p className="text-xs text-slate-500">{t("baseSalary")}</p>
-                <p className="text-sm font-semibold text-slate-900">
-                  {formatSalary(posting.baseSalary, locale)}
-                </p>
-              </div>
-            </div>
-          )}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
+        <div className="flex items-center gap-1.5">
+          <DocumentUpload className="h-4 w-4 text-slate-500 shrink-0" />
+          <div>
+            <p className="text-xs text-slate-500">{t("averageSalary")}</p>
+            <p className="text-sm font-semibold text-slate-900">
+              {posting.averageTotalCompensation != null
+                ? formatSalary(posting.averageTotalCompensation, locale)
+                : "—"}
+              {posting.averageTotalCompensation != null && posting.hideAverageTotalCompensation ? (
+                <span className="ms-1 text-xs font-normal text-slate-400">
+                  ({t("salaryHidden")})
+                </span>
+              ) : null}
+            </p>
+          </div>
         </div>
-      )}
+        <div className="flex items-center gap-1.5">
+          <Wallet className="h-4 w-4 text-slate-500 shrink-0" />
+          <div>
+            <p className="text-xs text-slate-500">{t("baseSalary")}</p>
+            <p className="text-sm font-semibold text-slate-900">
+              {posting.baseSalary != null ? formatSalary(posting.baseSalary, locale) : "—"}
+              {posting.baseSalary != null && posting.hideBaseSalary ? (
+                <span className="ms-1 text-xs font-normal text-slate-400">
+                  ({t("salaryHidden")})
+                </span>
+              ) : null}
+            </p>
+          </div>
+        </div>
+      </div>
 
       {/* Languages/Skills tags */}
       {languages.length > 0 && (
@@ -413,7 +417,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
             className={`h-2.5 w-2.5 fill-current ${criteriaValid ? "text-[#12B29C]" : "text-[#F06C63]"
               }`}
           />
-          {posting.mandatoryCount}/10
+          {posting.completenessScore}/10
         </div>
         <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${uiClass}`}>
           {statusLabel}

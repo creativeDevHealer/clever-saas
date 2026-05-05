@@ -65,6 +65,11 @@ export function DashboardI18nProvider({ children }: { children: ReactNode }) {
     } catch {
       /* ignore */
     }
+    try {
+      window.dispatchEvent(new Event("clever-dashboard-locale-changed"));
+    } catch {
+      /* ignore */
+    }
     if (next === "he") {
       setMessages(messagesHe);
       setLocaleState("he");

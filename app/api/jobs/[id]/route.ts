@@ -14,6 +14,7 @@ import {
 import {
   MANDATORY_CRITERIA_TOTAL,
   countMandatoryCriteria,
+  countJobCompletenessScore,
   normalizeNullableString,
   validateMandatoryCriteria,
 } from "@/lib/job-posting";
@@ -121,6 +122,7 @@ export async function GET(_request: Request, { params }: Params) {
     const jobResponse: any = {
       ...job,
       missingMandatoryCriteria: validateMandatoryCriteria(job).missing,
+      completenessScore: countJobCompletenessScore(job),
       notRelevant: candidateNotRelevant,
       appliedByCurrentCandidate: candidateApplied,
     };

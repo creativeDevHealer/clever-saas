@@ -195,6 +195,8 @@ export default function EmployerCandidatesPage() {
           interactionType: job.interactionType ?? null,
           optionalFieldsJson: job.optionalFieldsJson ?? null,
           mandatoryCount: job.mandatoryCriteriaCount ?? job.mandatoryCount ?? 0,
+          completenessScore:
+            job.completenessScore ?? job.mandatoryCriteriaCount ?? job.mandatoryCount ?? 0,
           missingMandatoryCriteria: job.missingMandatoryCriteria ?? [],
           applicants: Array.isArray(job.applications) ? job.applications.length : (job.applicantsCount ?? 0),
           createdAt: job.createdAt,

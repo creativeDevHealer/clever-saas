@@ -295,28 +295,28 @@ function ApplicationCard({
       <div className="border-t border-slate-200 my-4" />
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
-        {application.averageTotalCompensation != null && (
-          <div className="flex items-center gap-1.5">
-            <DocumentUpload className="h-4 w-4 text-slate-500 shrink-0" />
-            <div>
-              <p className="text-xs text-slate-500">{tg("averageSalary")}</p>
-              <p className="text-sm font-semibold text-slate-900">
-                {formatSalary(application.averageTotalCompensation, locale)}
-              </p>
-            </div>
+        <div className="flex items-center gap-1.5">
+          <DocumentUpload className="h-4 w-4 text-slate-500 shrink-0" />
+          <div>
+            <p className="text-xs text-slate-500">{tg("averageSalary")}</p>
+            <p className="text-sm font-semibold text-slate-900">
+              {application.averageTotalCompensation != null
+                ? formatSalary(application.averageTotalCompensation, locale)
+                : tg("salaryConfidential")}
+            </p>
           </div>
-        )}
-        {application.baseSalary != null && (
-          <div className="flex items-center gap-1.5">
-            <Wallet className="h-4 w-4 text-slate-500 shrink-0" />
-            <div>
-              <p className="text-xs text-slate-500">{tg("baseSalary")}</p>
-              <p className="text-sm font-semibold text-slate-900">
-                {formatSalary(application.baseSalary, locale)}
-              </p>
-            </div>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Wallet className="h-4 w-4 text-slate-500 shrink-0" />
+          <div>
+            <p className="text-xs text-slate-500">{tg("baseSalary")}</p>
+            <p className="text-sm font-semibold text-slate-900">
+              {application.baseSalary != null
+                ? formatSalary(application.baseSalary, locale)
+                : tg("salaryConfidential")}
+            </p>
           </div>
-        )}
+        </div>
       </div>
 
       {languages.length > 0 && (

@@ -125,6 +125,8 @@ type JobApiItem = {
   averageDealSize?: number | null;
   baseSalary?: number | null;
   averageTotalCompensation?: number | null;
+  hideBaseSalary?: boolean | null;
+  hideAverageTotalCompensation?: boolean | null;
   maximumTotalCompensation?: number | null;
   trainingProgramAvailable?: string | null;
   trainingProgramDuration?: string | null;
@@ -151,6 +153,7 @@ type JobApiItem = {
   interactionType?: string | null;
   optionalFieldsJson?: string | null;
   mandatoryCriteriaCount: number;
+  completenessScore?: number;
   missingMandatoryCriteria?: string[];
   status: "DRAFT" | "PENDING_PAYMENT" | "LIVE" | "CLOSED" | "EXPIRED";
   createdAt: string;
@@ -185,6 +188,8 @@ function mapPostingFromApi(job: JobApiItem): EmployerPosting {
     averageDealSize: job.averageDealSize ?? null,
     baseSalary: job.baseSalary ?? null,
     averageTotalCompensation: job.averageTotalCompensation ?? job.totalSalary ?? null,
+    hideBaseSalary: job.hideBaseSalary ?? null,
+    hideAverageTotalCompensation: job.hideAverageTotalCompensation ?? null,
     maximumTotalCompensation: job.maximumTotalCompensation ?? null,
     trainingProgramAvailable: job.trainingProgramAvailable ?? null,
     trainingProgramDuration: job.trainingProgramDuration ?? null,
@@ -212,6 +217,7 @@ function mapPostingFromApi(job: JobApiItem): EmployerPosting {
     optionalFieldsJson: job.optionalFieldsJson ?? null,
     agentType: mapAgentType(job.agentType),
     mandatoryCount: job.mandatoryCriteriaCount,
+    completenessScore: job.completenessScore ?? job.mandatoryCriteriaCount,
     missingMandatoryCriteria: job.missingMandatoryCriteria ?? [],
     applicants: job.applicantsCount ?? job.applications?.length ?? 0,
     createdAt: job.createdAt,
@@ -446,12 +452,12 @@ export default function EmployerDashboard() {
       };
 
       if (!jobsResponse.ok || !jobsPayload.jobs) {
-        toast.error(jobsPayload.error ?? "Failed to load job postings.");
+        toast.error(jobsPayload.error ?? tAds("toastLoadJobsFailed"));
         return;
       }
 
       if (!employerResponse.ok) {
-        toast.error(employerPayload.error ?? "Failed to load subscription data.");
+        toast.error(employerPayload.error ?? tAds("toastLoadSubscriptionFailed"));
         return;
       }
 
@@ -483,11 +489,11 @@ export default function EmployerDashboard() {
           (subscriptionData?.postsFourWeekMonthly ?? 0),
       });
     } catch {
-      toast.error("Unexpected network error while loading dashboard data.");
+      toast.error(tAds("toastNetworkError"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [tAds]);
 
   useEffect(() => {
     void fetchData();
@@ -867,8 +873,8 @@ export default function EmployerDashboard() {
           const missing = responsePayload.missingMandatoryCriteria;
           const errorMessage =
             missing && missing.length > 0
-              ? `${responsePayload.error ?? "Missing mandatory criteria."} (${missing.join(", ")})`
-              : responsePayload.error ?? "Failed to save posting.";
+              ? `${responsePayload.error ?? tAds("toastMissingMandatory")} (${missing.join(", ")})`
+              : responsePayload.error ?? tAds("toastSaveFailed");
           toast.error(errorMessage);
           setEditorError(errorMessage);
           reject(new Error(errorMessage));
@@ -884,9 +890,9 @@ export default function EmployerDashboard() {
         setEditorOpen(false);
         setEditingPostingId(null);
         if (payload.status === "DRAFT") {
-          toast.success(isEdit ? "Job posting saved as draft." : "Job posting created as draft.");
+          toast.success(isEdit ? tAds("toastSavedAsDraft") : tAds("toastCreatedAsDraft"));
         } else {
-          toast.success(isEdit ? "Job posting updated." : "Job posting created.");
+          toast.success(isEdit ? tAds("toastUpdated") : tAds("toastCreated"));
         }
 
         await fetchData();
@@ -896,9 +902,10 @@ export default function EmployerDashboard() {
   };
 
   const openPublishChoice = useCallback(
-    (postingId: string) => {
+    (postingId: string, durationOverride?: 2 | 4) => {
       const posting = postings.find((p) => p.id === postingId);
-      const durationWeeks: 2 | 4 = posting?.adDuration === 4 ? 4 : 2;
+      const durationWeeks: 2 | 4 =
+        durationOverride ?? (posting?.adDuration === 4 ? 4 : 2);
       const availableCount =
         durationWeeks === 4 ? postBuckets.fourWeek : postBuckets.twoWeek;
       setPublishChoice({ jobId: postingId, durationWeeks, availableCount });
@@ -906,10 +913,10 @@ export default function EmployerDashboard() {
     [postings, postBuckets],
   );
 
-  const handlePublish = async (postingId: string) => {
+  const handlePublish = async (postingId: string, durationWeeks?: 2 | 4) => {
     setEditorOpen(false);
     setEditingPostingId(null);
-    openPublishChoice(postingId);
+    openPublishChoice(postingId, durationWeeks);
   };
 
   const deletePosting = (id: string) => {
@@ -934,13 +941,13 @@ export default function EmployerDashboard() {
       }
 
       if (!response.ok) {
-        toast.error(payload.error ?? "Failed to delete posting.");
+        toast.error(payload.error ?? tAds("toastDeleteFailed"));
         return;
       }
 
       setDeleteConfirmOpen(false);
       setPostingToDelete(null);
-      toast.success("Job posting deleted.");
+      toast.success(tAds("toastDeleted"));
       await fetchData();
     });
   };
@@ -981,12 +988,12 @@ export default function EmployerDashboard() {
       }
 
       if (!response.ok) {
-        toast.error(payload.error ?? "Failed to publish posting.");
+        toast.error(payload.error ?? tAds("toastPublishFailed"));
         return;
       }
 
       setPublishChoice(null);
-      toast.success("Job posting published.");
+      toast.success(tAds("toastPublished"));
       await fetchData();
       window.dispatchEvent(new Event("clever-billing-updated"));
     });
@@ -1017,11 +1024,11 @@ export default function EmployerDashboard() {
       }
 
       if (!response.ok) {
-        toast.error(payload.error ?? "Failed to close posting.");
+        toast.error(payload.error ?? tAds("toastCloseFailed"));
         return;
       }
 
-      toast.success("Job posting closed.");
+      toast.success(tAds("toastClosed"));
       await fetchData();
     });
   };

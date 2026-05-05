@@ -92,6 +92,21 @@ export function countMandatoryCriteria(input: JobMandatoryCriteriaInput) {
   return count;
 }
 
+/**
+ * Total completeness denominator shown on employer ad cards (the 8
+ * publish-gate fields plus the two salary fields). Salary visibility
+ * (hideBaseSalary / hideAverageTotalCompensation) does not affect the
+ * score — only whether the value was entered.
+ */
+export const JOB_COMPLETENESS_TOTAL = MANDATORY_CRITERIA_TOTAL + 2;
+
+export function countJobCompletenessScore(input: JobMandatoryCriteriaInput) {
+  let count = countMandatoryCriteria(input);
+  if (hasNumber(input.baseSalary)) count += 1;
+  if (hasNumber(input.averageTotalCompensation)) count += 1;
+  return count;
+}
+
 export function validateMandatoryCriteria(input: JobMandatoryCriteriaInput) {
   const missing: MandatoryCriteriaKey[] = [];
 

@@ -439,22 +439,22 @@ export default function CandidateJobDetailsModal({
               <div className="rounded-2xl border border-slate-200 bg-white p-6">
                 <h3 className="mb-4 text-base font-semibold text-slate-900">{t("sectionCompensation")}</h3>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  {jd.baseSalary != null ? (
-                    <div>
-                      <p className="text-xs font-medium text-slate-500">{t("labelBaseSalary")}</p>
-                      <p className="mt-1 text-sm text-slate-900">
-                        {Number(jd.baseSalary).toLocaleString()} {t("currencyIls")}
-                      </p>
-                    </div>
-                  ) : null}
-                  {jd.averageTotalCompensation != null ? (
-                    <div>
-                      <p className="text-xs font-medium text-slate-500">{t("labelAvgTotalComp")}</p>
-                      <p className="mt-1 text-sm text-slate-900">
-                        {Number(jd.averageTotalCompensation).toLocaleString()} {t("currencyIls")}
-                      </p>
-                    </div>
-                  ) : null}
+                  <div>
+                    <p className="text-xs font-medium text-slate-500">{t("labelBaseSalary")}</p>
+                    <p className="mt-1 text-sm text-slate-900">
+                      {jd.baseSalary != null
+                        ? `${Number(jd.baseSalary).toLocaleString()} ${t("currencyIls")}`
+                        : t("salaryConfidential")}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-medium text-slate-500">{t("labelAvgTotalComp")}</p>
+                    <p className="mt-1 text-sm text-slate-900">
+                      {jd.averageTotalCompensation != null
+                        ? `${Number(jd.averageTotalCompensation).toLocaleString()} ${t("currencyIls")}`
+                        : t("salaryConfidential")}
+                    </p>
+                  </div>
                   {jd.maximumTotalCompensation != null ? (
                     <div>
                       <p className="text-xs font-medium text-slate-500">{t("labelMaxTotalComp")}</p>
