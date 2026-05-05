@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { SUBSCRIPTION_PACKAGES } from "@/lib/billing-packages";
 
 import { SubscriptionPackageCard } from "./PostPackageCards";
-import StripeEmbeddedCheckoutDialog from "./StripeEmbeddedCheckoutDialog";
+import StripePaymentElementDialog from "./StripePaymentElementDialog";
 
 type Props = {
   open: boolean;
@@ -27,6 +27,7 @@ export default function BuySubscriptionDialog({ open, onClose }: Props) {
   const locale = useLocale();
   const [buyingCode, setBuyingCode] = useState<string | null>(null);
   const [checkoutClientSecret, setCheckoutClientSecret] = useState<string | null>(null);
+  const [checkoutAmountLabel, setCheckoutAmountLabel] = useState<string | null>(null);
   const [mounted, setMounted] = useState(open);
   const [visible, setVisible] = useState(false);
 
@@ -75,6 +76,8 @@ export default function BuySubscriptionDialog({ open, onClose }: Props) {
         toast.error(payload?.error ?? tBilling("toastCheckoutFailed"));
         return;
       }
+      const pkg = SUBSCRIPTION_PACKAGES.find((p) => p.code === packageCode);
+      setCheckoutAmountLabel(pkg ? currencyFormatter.format(pkg.priceIls) : null);
       setCheckoutClientSecret(payload.clientSecret);
     } catch {
       toast.error(tBilling("toastCheckoutFailed"));
@@ -143,12 +146,15 @@ export default function BuySubscriptionDialog({ open, onClose }: Props) {
         </div>
       </div>
 
-      <StripeEmbeddedCheckoutDialog
+      <StripePaymentElementDialog
         open={checkoutClientSecret !== null}
         clientSecret={checkoutClientSecret}
+        mode="subscription"
+        amountLabel={checkoutAmountLabel}
         onClose={() => setCheckoutClientSecret(null)}
         onComplete={() => {
           setCheckoutClientSecret(null);
+          setCheckoutAmountLabel(null);
           onClose();
           toast.success(tBilling("toastPurchaseSuccess"));
           window.dispatchEvent(new Event("clever-billing-updated"));

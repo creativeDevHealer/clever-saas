@@ -9,13 +9,13 @@
  *
  *  1. CREDIT_PACKAGES — one-time purchase of N job-ad credits.
  *     Each credit grants one job posting that runs for `weeks` weeks.
- *     Catalog is the cross-product of {1, 3, 5, 10, 15} ads and
- *     {2, 4} weeks — 10 SKUs total.
+ *     Catalog is the cross-product of {1, 2, 4, 8, 12, 15} ads and
+ *     {2, 4} weeks — 12 SKUs total.
  *
  *  2. AD_SUBSCRIPTION_PACKAGES — monthly-recurring ad credit plan.
  *     Employer is charged `priceIls` every month; on each charge they
  *     receive `ads` new credits, each valid for a `weeks`-week ad run.
- *     Catalog is the cross-product of {2, 4, 8, 12, 16} ads and
+ *     Catalog is the cross-product of {2, 4, 8, 12, 15} ads and
  *     {2, 4} weeks — 10 SKUs total. Renews on the calendar anniversary
  *     of the initial charge; a failed renewal flips the subscription
  *     inactive immediately (no grace period).
@@ -54,27 +54,29 @@ export type SubscriptionPackage = {
 export const CREDIT_PACKAGES: CreditPackage[] = [
   { code: "credits_1_2w", ads: 1, weeks: 2, priceIls: 297 },
   { code: "credits_1_4w", ads: 1, weeks: 4, priceIls: 397 },
-  { code: "credits_3_2w", ads: 3, weeks: 2, priceIls: 780 },
-  { code: "credits_3_4w", ads: 3, weeks: 4, priceIls: 1050 },
-  { code: "credits_5_2w", ads: 5, weeks: 2, priceIls: 1250 },
-  { code: "credits_5_4w", ads: 5, weeks: 4, priceIls: 1650 },
-  { code: "credits_10_2w", ads: 10, weeks: 2, priceIls: 2300 },
-  { code: "credits_10_4w", ads: 10, weeks: 4, priceIls: 3100 },
-  { code: "credits_15_2w", ads: 15, weeks: 2, priceIls: 3150 },
-  { code: "credits_15_4w", ads: 15, weeks: 4, priceIls: 4200 },
+  { code: "credits_2_2w", ads: 2, weeks: 2, priceIls: 550 },
+  { code: "credits_2_4w", ads: 2, weeks: 4, priceIls: 750 },
+  { code: "credits_4_2w", ads: 4, weeks: 2, priceIls: 1050 },
+  { code: "credits_4_4w", ads: 4, weeks: 4, priceIls: 1400 },
+  { code: "credits_8_2w", ads: 8, weeks: 2, priceIls: 2000 },
+  { code: "credits_8_4w", ads: 8, weeks: 4, priceIls: 2650 },
+  { code: "credits_12_2w", ads: 12, weeks: 2, priceIls: 2800 },
+  { code: "credits_12_4w", ads: 12, weeks: 4, priceIls: 3800 },
+  { code: "credits_15_2w", ads: 15, weeks: 2, priceIls: 3300 },
+  { code: "credits_15_4w", ads: 15, weeks: 4, priceIls: 4350 },
 ];
 
 export const AD_SUBSCRIPTION_PACKAGES: AdSubscriptionPackage[] = [
-  { code: "adsub_2_2w", ads: 2, weeks: 2, priceIls: 500 },
-  { code: "adsub_2_4w", ads: 2, weeks: 4, priceIls: 670 },
-  { code: "adsub_4_2w", ads: 4, weeks: 2, priceIls: 940 },
-  { code: "adsub_4_4w", ads: 4, weeks: 4, priceIls: 1240 },
-  { code: "adsub_8_2w", ads: 8, weeks: 2, priceIls: 1760 },
-  { code: "adsub_8_4w", ads: 8, weeks: 4, priceIls: 2320 },
-  { code: "adsub_12_2w", ads: 12, weeks: 2, priceIls: 2400 },
-  { code: "adsub_12_4w", ads: 12, weeks: 4, priceIls: 3240 },
-  { code: "adsub_16_2w", ads: 16, weeks: 2, priceIls: 2720 },
-  { code: "adsub_16_4w", ads: 16, weeks: 4, priceIls: 3680 },
+  { code: "adsub_2_2w", ads: 2, weeks: 2, priceIls: 450 },
+  { code: "adsub_2_4w", ads: 2, weeks: 4, priceIls: 600 },
+  { code: "adsub_4_2w", ads: 4, weeks: 2, priceIls: 850 },
+  { code: "adsub_4_4w", ads: 4, weeks: 4, priceIls: 1050 },
+  { code: "adsub_8_2w", ads: 8, weeks: 2, priceIls: 1500 },
+  { code: "adsub_8_4w", ads: 8, weeks: 4, priceIls: 1950 },
+  { code: "adsub_12_2w", ads: 12, weeks: 2, priceIls: 2000 },
+  { code: "adsub_12_4w", ads: 12, weeks: 4, priceIls: 2600 },
+  { code: "adsub_15_2w", ads: 15, weeks: 2, priceIls: 2100 },
+  { code: "adsub_15_4w", ads: 15, weeks: 4, priceIls: 2850 },
 ];
 
 export const SUBSCRIPTION_PACKAGES: SubscriptionPackage[] = [

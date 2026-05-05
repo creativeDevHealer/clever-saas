@@ -286,10 +286,8 @@ export function buildWhatsAppMessage(ctx: WhatsAppMessageContext): string {
   if (ctx.kind === "postApplication") {
     const lines = [
       greeting,
-      jobTitle
-        ? `ראינו שהגשת מועמדות למשרת ${jobTitle}${sender}.`
-        : `ראינו שהגשת מועמדות למשרה אצלנו${sender}.`,
-      "נשמח לקבוע שיחה קצרה.",
+      "פנינו אלייך דרך פרופיל המועמד שלך ב-Clever לגביי מועמדות שהגשת למשרה שלנו.",
+      "נשמח להתקדם בתהליך ולקבוע שיחה קצרה.",
     ];
     if (jobUrl) lines.push(`קישור למשרה: ${jobUrl}`);
     return lines.filter(Boolean).join("\n");
@@ -298,8 +296,8 @@ export function buildWhatsAppMessage(ctx: WhatsAppMessageContext): string {
   const lines = [
     greeting,
     jobTitle
-      ? `פנינו אליך דרך Clever לגבי משרת ${jobTitle}${sender}.`
-      : `פנינו אליך דרך Clever לגבי הזדמנות תעסוקתית${sender}.`,
+      ? `פנינו אלייך דרך פרופיל המועמד שלך ב-Clever בנוגע למשרת ${jobTitle}${sender}.`
+      : `פנינו אלייך דרך פרופיל המועמד שלך ב-Clever בנוגע למשרה אצלנו${sender}.`,
     "נשמח לקבוע שיחה קצרה אם הדבר מעניין אותך.",
   ];
   if (jobUrl) lines.push(`קישור למשרה: ${jobUrl}`);

@@ -231,5 +231,5 @@ export function computeSavingsPercent(
   return Math.round(((projected - actualPrice) / projected) * 100);
 }
 
-export const POPULAR_ONE_TIME_ADS = 5;
+export const POPULAR_ONE_TIME_ADS = 4;
 export const POPULAR_MONTHLY_ADS = 8;

@@ -1,3 +1,8 @@
+// Salary fields (baseSalary, averageTotalCompensation) used to be part
+// of this list but were removed in the May-2026 PRD addendum: employers
+// can now publish a job without disclosing salary. The matching engine
+// still uses salary internally when present (see lib/matching.ts), but
+// it isn't required to clear the publish gate.
 const mandatoryCriteriaKeys = [
   "requiredExperience",
   "jobRegion",
@@ -7,9 +12,10 @@ const mandatoryCriteriaKeys = [
   "employmentType",
   "customerTypes",
   "leadOrigin",
-  "baseSalary",
-  "averageTotalCompensation",
 ] as const;
+
+/** Total number of mandatory criteria a job must satisfy to publish. */
+export const MANDATORY_CRITERIA_TOTAL = mandatoryCriteriaKeys.length;
 
 export type MandatoryCriteriaKey = (typeof mandatoryCriteriaKeys)[number];
 
@@ -22,6 +28,8 @@ export type JobMandatoryCriteriaInput = {
   employmentType?: string | null;
   customerTypes?: string | null;
   leadOrigin?: string | null;
+  // Kept on the input type for backward compatibility with callers that
+  // still spread the full job shape — no longer counted toward the gate.
   baseSalary?: number | null;
   averageTotalCompensation?: number | null;
 };
@@ -80,8 +88,6 @@ export function countMandatoryCriteria(input: JobMandatoryCriteriaInput) {
   if (isNonEmptyString(input.employmentType)) count += 1;
   if (isNonEmptyString(input.customerTypes)) count += 1;
   if (isNonEmptyString(input.leadOrigin)) count += 1;
-  if (hasNumber(input.baseSalary)) count += 1;
-  if (hasNumber(input.averageTotalCompensation)) count += 1;
 
   return count;
 }
@@ -97,8 +103,6 @@ export function validateMandatoryCriteria(input: JobMandatoryCriteriaInput) {
   if (!isNonEmptyString(input.employmentType)) missing.push("employmentType");
   if (!isNonEmptyString(input.customerTypes)) missing.push("customerTypes");
   if (!isNonEmptyString(input.leadOrigin)) missing.push("leadOrigin");
-  if (!hasNumber(input.baseSalary)) missing.push("baseSalary");
-  if (!hasNumber(input.averageTotalCompensation)) missing.push("averageTotalCompensation");
 
   return {
     missing,

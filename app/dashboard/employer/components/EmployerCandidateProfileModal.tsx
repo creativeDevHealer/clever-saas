@@ -533,6 +533,15 @@ export function EmployerCandidateProfileModal({
     const candidatePhone = profileModalData?.phone as string | null | undefined;
     if (!candidatePhone || isPrivacyMaskString(candidatePhone)) return null;
     const candidateFullName = profileModalData?.fullName as string | undefined;
+    const applicationCtx = profileModalData?.applicationForContext as
+      | { jobId?: string | null; jobTitle?: string | null }
+      | null
+      | undefined;
+    const linkedJobId = applicationCtx?.jobId ?? jobId ?? null;
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const linkedJobUrl = linkedJobId
+      ? `${origin}/dashboard/candidate/jobs?openJob=${encodeURIComponent(linkedJobId)}`
+      : null;
     return buildWhatsAppUrl(
       candidatePhone,
       buildWhatsAppMessage({
@@ -542,14 +551,11 @@ export function EmployerCandidateProfileModal({
         candidateFirstName: candidateFullName
           ? candidateFullName.split(/\s+/)[0]
           : null,
-        jobTitle:
-          (profileModalData?.applicationForContext as
-            | { jobTitle?: string | null }
-            | null)?.jobTitle ?? jobTitle ?? null,
-        jobUrl: null,
+        jobTitle: applicationCtx?.jobTitle ?? jobTitle ?? null,
+        jobUrl: linkedJobUrl,
       }),
     );
-  }, [profileModalData, jobTitle]);
+  }, [profileModalData, jobTitle, jobId]);
 
   const candidateContactEmail = useMemo(() => {
     const raw = profileModalData?.email as string | null | undefined;

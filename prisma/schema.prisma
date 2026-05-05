@@ -316,6 +316,8 @@ model JobPosting {
   baseSalary                Int?
   averageTotalCompensation  Int?
   maximumTotalCompensation  Int?
+  hideBaseSalary               Boolean              @default(false)
+  hideAverageTotalCompensation Boolean              @default(false)
   trainingProgramAvailable  String?
   trainingProgramDuration   String?
   salesDepartmentTenure     String?

@@ -30,10 +30,6 @@ type EmployerSearchResultsProps = {
   shortlistUpdatingId?: string | null;
 };
 
-function optionLabel(options: Array<{ value: string; label: string }>, value: string) {
-  return options.find((option) => option.value === value)?.label ?? value;
-}
-
 export default function EmployerSearchResults({
   candidates,
   onToggleShortlist,
@@ -121,7 +117,12 @@ export default function EmployerSearchResults({
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Briefcase className="h-4 w-4 text-slate-400" />
-                  {optionLabel(REQUIRED_EXPERIENCE_OPTIONS, candidate.experienceBracket)}
+                  {(() => {
+                    const opt = REQUIRED_EXPERIENCE_OPTIONS.find(
+                      (o) => o.value === candidate.experienceBracket,
+                    );
+                    return opt ? tm(opt.i18nKey as never) : candidate.experienceBracket;
+                  })()}
                 </span>
               </div>
               {candidate.customerTypes.length > 0 ? (
@@ -138,7 +139,11 @@ export default function EmployerSearchResults({
               ) : null}
               {candidate.availability ? (
                 <div className="text-sm text-slate-500">
-                  {t("availabilityLabel", { value: candidate.availability })}
+                  {t("availabilityLabel", {
+                    value: tm(
+                      `availability.${String(candidate.availability).trim().toLowerCase()}` as never,
+                    ),
+                  })}
                 </div>
               ) : null}
             </div>

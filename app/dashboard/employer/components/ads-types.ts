@@ -42,6 +42,8 @@ export type EmployerPosting = {
   baseSalary: number | null;
   averageTotalCompensation: number | null;
   maximumTotalCompensation: number | null;
+  hideBaseSalary?: boolean | null;
+  hideAverageTotalCompensation?: boolean | null;
   trainingProgramAvailable: string | null;
   trainingProgramDuration: string | null;
   salesDepartmentTenure: string | null;
@@ -93,6 +95,8 @@ export type EmployerJobPostingPayload = {
   leadOrigin: string | null;
   baseSalary: number | null;
   averageTotalCompensation: number | null;
+  hideBaseSalary?: boolean;
+  hideAverageTotalCompensation?: boolean;
   keyResponsibilities: string | null;
   workLocation: string | null;
   daysWorkingHoursRange: string | null;

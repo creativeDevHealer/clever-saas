@@ -1274,11 +1274,6 @@ export default function EmployerDashboard() {
                                 <div className="min-w-0">
                                   <div className="flex flex-wrap items-center justify-start gap-2">
                                     <p className="truncate text-sm font-semibold text-slate-900">{c.candidateName}</p>
-                                    {candidatesModalSource === "matched" && c.applied ? (
-                                      <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
-                                        {tCand("appliedBadge")}
-                                      </span>
-                                    ) : null}
                                     {c.rejected ? (
                                       <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-800">
                                         {tCand("rejected")}
@@ -1288,27 +1283,6 @@ export default function EmployerDashboard() {
                                       <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
                                         {tCand("notRelevantBadge")}
                                       </span>
-                                    ) : null}
-                                  </div>
-                                  <div className="mt-1 flex flex-wrap justify-end gap-1.5">
-                                    <span className="inline-flex items-center rounded-full border border-slate-200 bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-                                      {formatExperience(c.experienceMonths ?? null)}
-                                    </span>
-                                    <span className="inline-flex items-center rounded-full border border-slate-200 bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-                                      {tCand("expectedSalary", {
-                                        amount: formatCurrency(c.totalSalaryExpectation ?? null),
-                                      })}
-                                    </span>
-                                    {candidatesModalSource === "applied" && c.candidatePhone ? (
-                                      <a
-                                        href={`tel:${c.candidatePhone}`}
-                                        onClick={(event) => event.stopPropagation()}
-                                        className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
-                                        dir="ltr"
-                                      >
-                                        <Call className="h-3 w-3" aria-hidden />
-                                        {c.candidatePhone}
-                                      </a>
                                     ) : null}
                                   </div>
                                 </div>
@@ -1338,7 +1312,11 @@ export default function EmployerDashboard() {
                                           )}
                                           {c.invited ? tCand("inviteSent") : tCand("actionInviteToApply")}
                                         </button>
-                                      ) : null
+                                      ) : (
+                                        <span className="inline-flex h-9 items-center justify-center rounded-full bg-emerald-100 px-3 text-xs font-semibold text-emerald-800">
+                                          {tCand("appliedBadge")}
+                                        </span>
+                                      )
                                     ) : (
                                       <>
                                         {c.candidatePhone ? (() => {
@@ -1348,6 +1326,9 @@ export default function EmployerDashboard() {
                                               kind: "postApplication",
                                               candidateFirstName: c.candidateName.split(/\s+/)[0] ?? null,
                                               jobTitle: candidatesModalJobTitle,
+                                              jobUrl: candidatesModalJobId
+                                                ? `${typeof window !== "undefined" ? window.location.origin : ""}/dashboard/candidate/jobs?openJob=${encodeURIComponent(candidatesModalJobId)}`
+                                                : null,
                                             }),
                                           );
                                           if (!waUrl) return null;
@@ -1392,6 +1373,27 @@ export default function EmployerDashboard() {
                                     )}
                                   </div>
                                 </div>
+                              </div>
+                              <div className="mt-2 flex flex-wrap justify-start gap-1.5">
+                                <span className="inline-flex items-center rounded-full border border-slate-200 bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                                  {formatExperience(c.experienceMonths ?? null)}
+                                </span>
+                                <span className="inline-flex items-center rounded-full border border-slate-200 bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                                  {tCand("expectedSalary", {
+                                    amount: formatCurrency(c.totalSalaryExpectation ?? null),
+                                  })}
+                                </span>
+                                {candidatesModalSource === "applied" && c.candidatePhone ? (
+                                  <a
+                                    href={`tel:${c.candidatePhone}`}
+                                    onClick={(event) => event.stopPropagation()}
+                                    className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                    dir="ltr"
+                                  >
+                                    <Call className="h-3 w-3" aria-hidden />
+                                    {c.candidatePhone}
+                                  </a>
+                                ) : null}
                               </div>
                             </div>
                           </div>

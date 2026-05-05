@@ -26,7 +26,7 @@ import {
   buildStrikethrough,
   computeSavingsPercent,
 } from "../components/PostPackageCards";
-import StripeEmbeddedCheckoutDialog from "../components/StripeEmbeddedCheckoutDialog";
+import StripePaymentElementDialog from "../components/StripePaymentElementDialog";
 import HelpHint from "../components/HelpHint";
 
 type BillingState = {
@@ -53,6 +53,8 @@ export default function EmployerBillingPage() {
   const [creditsPurchaseType, setCreditsPurchaseType] = useState<"oneTime" | "monthly">("oneTime");
   const [creditsDurationWeeks, setCreditsDurationWeeks] = useState<2 | 4>(4);
   const [checkoutClientSecret, setCheckoutClientSecret] = useState<string | null>(null);
+  const [checkoutMode, setCheckoutMode] = useState<"payment" | "subscription">("payment");
+  const [checkoutAmountLabel, setCheckoutAmountLabel] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -147,32 +149,6 @@ export default function EmployerBillingPage() {
     return () => window.removeEventListener("clever-billing-updated", handler);
   }, [load]);
 
-  const buy = useCallback(
-    async (orderType: "CREDITS" | "SUBSCRIPTION" | "AD_SUBSCRIPTION", packageCode: string) => {
-      setBuyingCode(packageCode);
-      try {
-        const res = await fetch("/api/payments/stripe/checkout", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ orderType, packageCode }),
-        });
-        const payload = (await res.json().catch(() => null)) as
-          | { error?: string; clientSecret?: string }
-          | null;
-        if (!res.ok || !payload?.clientSecret) {
-          toast.error(payload?.error ?? t("toastCheckoutFailed"));
-          return;
-        }
-        setCheckoutClientSecret(payload.clientSecret);
-      } catch {
-        toast.error(t("toastCheckoutFailed"));
-      } finally {
-        setBuyingCode(null);
-      }
-    },
-    [t],
-  );
-
   const sub = state?.subscription ?? null;
   const subscriptionActive = Boolean(sub?.active && sub?.expiresAt && new Date(sub.expiresAt) > new Date());
   const subExpiresAt = sub?.expiresAt ? new Date(sub.expiresAt) : null;
@@ -197,8 +173,42 @@ export default function EmployerBillingPage() {
     [],
   );
 
+  const buy = useCallback(
+    async (orderType: "CREDITS" | "SUBSCRIPTION" | "AD_SUBSCRIPTION", packageCode: string) => {
+      setBuyingCode(packageCode);
+      try {
+        const res = await fetch("/api/payments/stripe/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderType, packageCode }),
+        });
+        const payload = (await res.json().catch(() => null)) as
+          | { error?: string; clientSecret?: string; mode?: "payment" | "subscription" }
+          | null;
+        if (!res.ok || !payload?.clientSecret) {
+          toast.error(payload?.error ?? t("toastCheckoutFailed"));
+          return;
+        }
+        const pkg =
+          orderType === "CREDITS"
+            ? CREDIT_PACKAGES.find((p) => p.code === packageCode)
+            : orderType === "AD_SUBSCRIPTION"
+            ? AD_SUBSCRIPTION_PACKAGES.find((p) => p.code === packageCode)
+            : SUBSCRIPTION_PACKAGES.find((p) => p.code === packageCode);
+        setCheckoutAmountLabel(pkg ? currencyFormatter.format(pkg.priceIls) : null);
+        setCheckoutMode(payload.mode ?? (orderType === "CREDITS" ? "payment" : "subscription"));
+        setCheckoutClientSecret(payload.clientSecret);
+      } catch {
+        toast.error(t("toastCheckoutFailed"));
+      } finally {
+        setBuyingCode(null);
+      }
+    },
+    [t, currencyFormatter],
+  );
+
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-4 sm:px-6 sm:py-6 md:py-8" dir="rtl">
+    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-4 sm:px-6 sm:py-6 md:py-8" dir="rtl">
       <header className="text-right">
         <h1 className="text-xl font-semibold text-slate-900">{t("pageTitle")}</h1>
         <p className="mt-1 text-sm text-slate-600">{t("pageSubtitle")}</p>
@@ -289,7 +299,17 @@ export default function EmployerBillingPage() {
               </div>
             </div>
 
-            <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            <div
+              className="mt-7 grid gap-3 grid-cols-2 sm:grid-cols-3 pt-3 lg:grid-cols-[var(--lg-cols)]"
+              style={{
+                ["--lg-cols" as string]: `repeat(${
+                  (creditsPurchaseType === "oneTime"
+                    ? CREDIT_PACKAGES
+                    : AD_SUBSCRIPTION_PACKAGES
+                  ).filter((pkg) => pkg.weeks === creditsDurationWeeks).length
+                }, minmax(0, 1fr))`,
+              }}
+            >
               {creditsPurchaseType === "oneTime"
                 ? CREDIT_PACKAGES.filter((pkg) => pkg.weeks === creditsDurationWeeks).map((pkg) => (
                   <CreditPackageCard
@@ -381,12 +401,15 @@ export default function EmployerBillingPage() {
         </>
       )}
 
-      <StripeEmbeddedCheckoutDialog
+      <StripePaymentElementDialog
         open={checkoutClientSecret !== null}
         clientSecret={checkoutClientSecret}
+        mode={checkoutMode}
+        amountLabel={checkoutAmountLabel}
         onClose={() => setCheckoutClientSecret(null)}
         onComplete={() => {
           setCheckoutClientSecret(null);
+          setCheckoutAmountLabel(null);
           toast.success(t("toastPurchaseSuccess"));
           // The existing state-watcher effect will fire the queued
           // publish (if any) once the refetch reflects new credits.

@@ -41,7 +41,7 @@ describe("POST /api/jobs", () => {
     jobCreateMock.mockResolvedValue({
       id: "job_1",
       title: "Senior Sales Agent",
-      mandatoryCriteriaCount: 10,
+      mandatoryCriteriaCount: 8,
       status: "PENDING_PAYMENT",
     });
 
@@ -74,14 +74,14 @@ describe("POST /api/jobs", () => {
     };
 
     expect(response.status).toBe(201);
-    expect(payload.job?.mandatoryCriteriaCount).toBe(10);
+    expect(payload.job?.mandatoryCriteriaCount).toBe(8);
     expect(payload.job?.status).toBe("PENDING_PAYMENT");
     expect(payload.missingMandatoryCriteria).toEqual([]);
     expect(jobCreateMock).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           employerId: "employer_1",
-          mandatoryCriteriaCount: 10,
+          mandatoryCriteriaCount: 8,
           status: "PENDING_PAYMENT",
         }),
       }),

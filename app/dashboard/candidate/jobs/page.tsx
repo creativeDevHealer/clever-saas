@@ -114,6 +114,24 @@ export default function CandidateJobsPage() {
     void fetchInvites();
   }, [fetchInvites]);
 
+  // Deep-link from external places (e.g. WhatsApp outreach link) — opens
+  // the job-details modal for the requested jobId, then strips the param
+  // so the modal won't reopen after the user closes it.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const requested = params.get("openJob");
+    if (!requested) return;
+    setJobDetailsJobId(requested);
+    params.delete("openJob");
+    const nextQuery = params.toString();
+    window.history.replaceState(
+      {},
+      "",
+      `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}`,
+    );
+  }, []);
+
   const toggleInviteNotRelevant = useCallback(
     async (jobId: string, nextValue: boolean) => {
       setTogglingInviteJobId(jobId);

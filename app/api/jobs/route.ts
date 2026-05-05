@@ -12,6 +12,7 @@ import {
   unauthorizedResponse,
 } from "@/lib/auth";
 import {
+  MANDATORY_CRITERIA_TOTAL,
   countMandatoryCriteria,
   normalizeNullableString,
   validateMandatoryCriteria,
@@ -152,6 +153,14 @@ export async function GET(request: Request) {
         .map((job: CandidateJobItem) => {
           const anonymousEmployer =
             job.adVisibility === "Anonymous" || job.employer.companyAnonymous === true;
+          // Per PRD: even if the salary value is set, it must not surface
+          // to candidates when the corresponding hide flag is on. Filter
+          // happens in the API response (not just the modal) so the cards
+          // in the jobs list also respect the toggle.
+          const jobAny = job as typeof job & {
+            hideBaseSalary?: boolean | null;
+            hideAverageTotalCompensation?: boolean | null;
+          };
           return {
             id: job.id,
             title: job.title,
@@ -163,8 +172,10 @@ export async function GET(request: Request) {
             salesInteractionFormat: job.salesInteractionFormat,
             employmentType: job.employmentType,
             employmentScope: job.employmentScope,
-            baseSalary: job.baseSalary,
-            averageTotalCompensation: job.averageTotalCompensation,
+            baseSalary: jobAny.hideBaseSalary ? null : job.baseSalary,
+            averageTotalCompensation: jobAny.hideAverageTotalCompensation
+              ? null
+              : job.averageTotalCompensation,
             languagesRequired: job.languagesRequired,
             employerId: job.employerId,
             employerName: anonymousEmployer
@@ -250,7 +261,10 @@ export async function GET(request: Request) {
             ...job,
             applicantsCount: job._count.applications,
             averageMatch: avgByJobId.get(job.id) ?? 0,
-            mandatoryCriteriaCount: criteria.missing.length === 0 ? 10 : 10 - criteria.missing.length,
+            mandatoryCriteriaCount:
+              criteria.missing.length === 0
+                ? MANDATORY_CRITERIA_TOTAL
+                : MANDATORY_CRITERIA_TOTAL - criteria.missing.length,
             missingMandatoryCriteria: criteria.missing,
           };
         }),
@@ -310,7 +324,7 @@ export async function POST(request: Request) {
 
     const finalStatus: "DRAFT" | "PENDING_PAYMENT" = parsed.data.status === "DRAFT"
       ? "DRAFT"
-      : (mandatoryCriteriaCount >= 10 ? "PENDING_PAYMENT" : "DRAFT");
+      : (mandatoryCriteriaCount >= MANDATORY_CRITERIA_TOTAL ? "PENDING_PAYMENT" : "DRAFT");
 
     const createData = {
       employerId: auth.user.employer.id,
@@ -336,6 +350,8 @@ export async function POST(request: Request) {
       baseSalary: parsed.data.baseSalary ?? null,
       averageTotalCompensation: parsed.data.averageTotalCompensation ?? null,
       maximumTotalCompensation: parsed.data.maximumTotalCompensation ?? null,
+      hideBaseSalary: parsed.data.hideBaseSalary ?? false,
+      hideAverageTotalCompensation: parsed.data.hideAverageTotalCompensation ?? false,
       trainingProgramAvailable: normalizeNullableString(parsed.data.trainingProgramAvailable),
       trainingProgramDuration: normalizeNullableString(parsed.data.trainingProgramDuration),
       salesDepartmentTenure: normalizeNullableString(parsed.data.salesDepartmentTenure),

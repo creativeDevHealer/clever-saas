@@ -105,6 +105,8 @@ export const createJobSchema = z.object({
   baseSalary: z.number().int().nonnegative().optional().nullable(),
   averageTotalCompensation: z.number().int().nonnegative().optional().nullable(),
   maximumTotalCompensation: z.number().int().nonnegative().optional().nullable(),
+  hideBaseSalary: z.boolean().optional(),
+  hideAverageTotalCompensation: z.boolean().optional(),
   trainingProgramAvailable: z.string().optional().nullable(),
   trainingProgramDuration: z.string().optional().nullable(),
   salesDepartmentTenure: z.string().optional().nullable(),

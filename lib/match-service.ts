@@ -16,6 +16,24 @@ async function candidateWithMatchFields(prisma: PrismaClient, candidateId: strin
   return { ...candidate, experienceBracket, customerTypes };
 }
 
+/**
+ * A job is eligible for system recommendations only if it carries at
+ * least one salary signal — Base Salary or Average Total Compensation.
+ * Per the May-2026 PRD addendum, employers may publish a job with both
+ * salary fields empty; in that case the matching engine generates no
+ * recommendations and the employer's "View Candidates → Recommendations"
+ * list is empty. Whether the values are publicly visible is independent
+ * (controlled by `hideBaseSalary` / `hideAverageTotalCompensation`).
+ */
+function jobHasSalarySignal(job: {
+  baseSalary?: number | null;
+  averageTotalCompensation?: number | null;
+}): boolean {
+  const base = job.baseSalary ?? 0;
+  const avg = job.averageTotalCompensation ?? 0;
+  return base > 0 || avg > 0;
+}
+
 export async function recalculateCandidateMatches(
   prisma: PrismaClient,
   candidateId: string,
@@ -28,12 +46,16 @@ export async function recalculateCandidateMatches(
     where: { status: JobStatus.LIVE },
   });
 
-  if (!liveJobs.length) {
+  // Only score against jobs with a salary signal — others are ineligible
+  // for recommendations regardless of who's looking at them.
+  const eligibleJobs = liveJobs.filter(jobHasSalarySignal);
+
+  if (!eligibleJobs.length) {
     await prisma.candidateJobMatch.deleteMany({ where: { candidateId } });
     return;
   }
 
-  const rows = liveJobs.map((job) => ({
+  const rows = eligibleJobs.map((job) => ({
     candidateId,
     jobId: job.id,
     scorePercent: calculateMatchPercent({ candidate, job }),
@@ -53,6 +75,15 @@ export async function recalculateJobMatches(
     where: { id: jobId },
   });
   if (!job) return;
+
+  // Job opted out of recommendations by leaving both salary fields
+  // blank. Wipe any leftover matches (e.g. from a prior edit when the
+  // salary was set) so the employer's recommendations list reflects the
+  // new state immediately.
+  if (!jobHasSalarySignal(job)) {
+    await prisma.candidateJobMatch.deleteMany({ where: { jobId } });
+    return;
+  }
 
   const candidates = await prisma.candidateProfile.findMany({
     where: { onboardingCompleted: true },

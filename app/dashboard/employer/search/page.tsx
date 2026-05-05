@@ -26,7 +26,7 @@ const EmployerCandidateProfileModal = dynamic(
 );
 
 const PAGE_SIZE = 20;
-import { type EmployerAgentFilter, type EmployerAgentType } from "../components/ads-types";
+import { AGENT_MSG_KEY, type EmployerAgentFilter, type EmployerAgentType } from "../components/ads-types";
 
 function mapAgentType(value: string | null | undefined): EmployerAgentType {
   const normalized = value?.toLowerCase().trim() ?? "";
@@ -67,6 +67,7 @@ function deriveFitPercent(assessment?: {
 export default function EmployerSearchPage() {
   const tCand = useTranslations("employerCandidates");
   const tSearch = useTranslations("employerSearch");
+  const tAds = useTranslations("employerAds");
   const [query, setQuery] = useState("");
   const [agentFilter, setAgentFilter] = useState<EmployerAgentFilter>("all");
   const [employmentType, setEmploymentType] = useState("all");
@@ -187,10 +188,25 @@ export default function EmployerSearchPage() {
 
       setSubscriptionRequired(false);
 
+      const buildHeadline = (raw: string | null | undefined): string => {
+        if (!raw) return tCand("searchHeadlineFallback");
+        const types = Array.from(
+          new Set(
+            raw
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .map(mapAgentType),
+          ),
+        );
+        if (types.length === 0) return tCand("searchHeadlineFallback");
+        return types.map((type) => tAds(AGENT_MSG_KEY[type])).join(", ");
+      };
+
       const mapped = payload.candidates.map((candidate) => ({
         id: candidate.id,
         fullName: candidate.fullName,
-        headline: candidate.agentType || tCand("searchHeadlineFallback"),
+        headline: buildHeadline(candidate.agentType),
         bio: candidate.about || tCand("searchBioFallback"),
         salaryExpectation:
           candidate.totalSalaryExpectation ?? candidate.baseSalaryExpectation ?? 0,
@@ -227,6 +243,7 @@ export default function EmployerSearchPage() {
     query,
     shortlistedOnly,
     tCand,
+    tAds,
   ]);
 
   useEffect(() => {

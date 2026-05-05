@@ -20,7 +20,7 @@ import {
   buildStrikethrough,
   computeSavingsPercent,
 } from "./PostPackageCards";
-import StripeEmbeddedCheckoutDialog from "./StripeEmbeddedCheckoutDialog";
+import StripePaymentElementDialog from "./StripePaymentElementDialog";
 import HelpHint from "./HelpHint";
 
 type Props = {
@@ -43,6 +43,8 @@ export default function BuyPostsDialog({ open, durationWeeks, onClose }: Props) 
   const [purchaseType, setPurchaseType] = useState<"oneTime" | "monthly">("oneTime");
   const [buyingCode, setBuyingCode] = useState<string | null>(null);
   const [checkoutClientSecret, setCheckoutClientSecret] = useState<string | null>(null);
+  const [checkoutMode, setCheckoutMode] = useState<"payment" | "subscription">("payment");
+  const [checkoutAmountLabel, setCheckoutAmountLabel] = useState<string | null>(null);
   const [mounted, setMounted] = useState(open);
   const [visible, setVisible] = useState(false);
 
@@ -91,12 +93,18 @@ export default function BuyPostsDialog({ open, durationWeeks, onClose }: Props) 
         body: JSON.stringify({ orderType, packageCode }),
       });
       const payload = (await res.json().catch(() => null)) as
-        | { error?: string; clientSecret?: string }
+        | { error?: string; clientSecret?: string; mode?: "payment" | "subscription" }
         | null;
       if (!res.ok || !payload?.clientSecret) {
         toast.error(payload?.error ?? t("toastCheckoutFailed"));
         return;
       }
+      const pkg =
+        orderType === "CREDITS"
+          ? CREDIT_PACKAGES.find((p) => p.code === packageCode)
+          : AD_SUBSCRIPTION_PACKAGES.find((p) => p.code === packageCode);
+      setCheckoutAmountLabel(pkg ? currencyFormatter.format(pkg.priceIls) : null);
+      setCheckoutMode(payload.mode ?? (orderType === "CREDITS" ? "payment" : "subscription"));
       setCheckoutClientSecret(payload.clientSecret);
     } catch {
       toast.error(t("toastCheckoutFailed"));
@@ -283,16 +291,19 @@ export default function BuyPostsDialog({ open, durationWeeks, onClose }: Props) 
       </div>
     </div>
 
-    <StripeEmbeddedCheckoutDialog
+    <StripePaymentElementDialog
       open={checkoutClientSecret !== null}
       clientSecret={checkoutClientSecret}
+      mode={checkoutMode}
+      amountLabel={checkoutAmountLabel}
       onClose={() => setCheckoutClientSecret(null)}
       onComplete={() => {
-        // Close both the checkout iframe and the paywall dialog,
-        // then poll until the webhook credits the bucket and the
-        // queued job goes live. We stay on the dashboard the whole
-        // time — no navigation.
+        // Close both the checkout dialog and the paywall dialog, then
+        // poll until the webhook credits the bucket and the queued job
+        // goes live. We stay on the dashboard the whole time — no
+        // navigation.
         setCheckoutClientSecret(null);
+        setCheckoutAmountLabel(null);
         onClose();
         toast.success(t("toastPurchaseSuccess"));
         window.dispatchEvent(new Event("clever-billing-updated"));

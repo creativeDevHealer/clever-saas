@@ -12,6 +12,7 @@ import {
   unauthorizedResponse,
 } from "@/lib/auth";
 import {
+  MANDATORY_CRITERIA_TOTAL,
   countMandatoryCriteria,
   normalizeNullableString,
   validateMandatoryCriteria,
@@ -123,6 +124,19 @@ export async function GET(_request: Request, { params }: Params) {
       notRelevant: candidateNotRelevant,
       appliedByCurrentCandidate: candidateApplied,
     };
+
+    // Strip salary fields from the candidate-facing payload when the
+    // employer marked them hidden. The values stay in the DB and remain
+    // available to the matching engine; they just never reach a
+    // candidate's browser.
+    if (auth.user.role === "CANDIDATE") {
+      const jobAny = job as typeof job & {
+        hideBaseSalary?: boolean | null;
+        hideAverageTotalCompensation?: boolean | null;
+      };
+      if (jobAny.hideBaseSalary) jobResponse.baseSalary = null;
+      if (jobAny.hideAverageTotalCompensation) jobResponse.averageTotalCompensation = null;
+    }
 
     if (isAnonymous) {
       jobResponse.employer = {
@@ -305,17 +319,17 @@ export async function PATCH(request: Request, { params }: Params) {
     const mandatoryCriteriaCount = countMandatoryCriteria(nextCriteria);
     const inferredStatus =
       existing.status === "DRAFT" || existing.status === "PENDING_PAYMENT"
-        ? mandatoryCriteriaCount >= 10
+        ? mandatoryCriteriaCount >= MANDATORY_CRITERIA_TOTAL
           ? "PENDING_PAYMENT"
           : "DRAFT"
         : existing.status;
 
     const requestedStatus = parsed.data.status as string | undefined;
-    if (requestedStatus === "PENDING_PAYMENT" && mandatoryCriteriaCount < 10) {
+    if (requestedStatus === "PENDING_PAYMENT" && mandatoryCriteriaCount < MANDATORY_CRITERIA_TOTAL) {
       return jsonError(
         context,
         400,
-        "Cannot move to pending payment before all 10 mandatory criteria are complete.",
+        `Cannot move to pending payment before all ${MANDATORY_CRITERIA_TOTAL} mandatory criteria are complete.`,
         { missingMandatoryCriteria: validateMandatoryCriteria(nextCriteria).missing },
       );
     }
@@ -384,6 +398,12 @@ export async function PATCH(request: Request, { params }: Params) {
           : {}),
         ...(hasOwn("maximumTotalCompensation")
           ? { maximumTotalCompensation: parsed.data.maximumTotalCompensation ?? null }
+          : {}),
+        ...(hasOwn("hideBaseSalary")
+          ? { hideBaseSalary: parsed.data.hideBaseSalary ?? false }
+          : {}),
+        ...(hasOwn("hideAverageTotalCompensation")
+          ? { hideAverageTotalCompensation: parsed.data.hideAverageTotalCompensation ?? false }
           : {}),
         ...(hasOwn("trainingProgramAvailable")
           ? { trainingProgramAvailable: normalizeNullableString(parsed.data.trainingProgramAvailable) }

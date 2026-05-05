@@ -17,19 +17,20 @@ export const runtime = "nodejs";
 /**
  * Stripe webhook — source of truth for everything billing. Handles:
  *
- *   checkout.session.completed       — one-time or subscription signup
- *                                      finished, funds captured. Grant
- *                                      credits / set buckets / start
- *                                      DB subscription. Issue Green
- *                                      Invoice tax invoice and email
- *                                      the receipt.
+ *   payment_intent.succeeded         — one-time CREDITS payment cleared.
+ *                                      Grant credits to the bucket and
+ *                                      flip the order COMPLETED.
  *
- *   invoice.paid                     — recurring charge succeeded on a
- *                                      monthly ad subscription. Reset
- *                                      the matching monthly bucket to
- *                                      adsPerCycle (unused credits do
- *                                      NOT roll over) and bump the
- *                                      local `lastChargedAt`.
+ *   invoice.paid                     — subscription invoice paid. On the
+ *                                      first invoice (order still
+ *                                      PENDING) this sets up the
+ *                                      AdSubscription / EmployerSubscription
+ *                                      row and grants the first cycle's
+ *                                      credits via applyOrderCompletion.
+ *                                      On subsequent invoices it resets
+ *                                      the monthly bucket to adsPerCycle
+ *                                      (unused credits do NOT roll over)
+ *                                      and bumps `lastChargedAt`.
  *
  *   invoice.payment_failed           — recurring charge failed. Zero out
  *                                      the matching monthly bucket and
@@ -43,7 +44,15 @@ export const runtime = "nodejs";
  *                                      `active: false` and zero the
  *                                      matching monthly bucket.
  *
- * Every handler is idempotent: Stripe may deliver the same event twice.
+ *   checkout.session.completed       — legacy path kept as a safety net
+ *                                      for any in-flight Embedded
+ *                                      Checkout sessions created before
+ *                                      we migrated to Payment Element.
+ *                                      Routes through the same
+ *                                      applyOrderCompletion grant.
+ *
+ * Every handler is idempotent: Stripe may deliver the same event twice
+ * and applyOrderCompletion short-circuits when the order is COMPLETED.
  */
 
 export async function POST(request: Request) {
@@ -68,7 +77,13 @@ export async function POST(request: Request) {
   try {
     switch (event.type) {
       case "checkout.session.completed":
+        // Legacy path — kept for any in-flight Embedded Checkout sessions
+        // created before we migrated to Payment Element. New flows go
+        // through payment_intent.succeeded / customer.subscription.created.
         await handleCheckoutCompleted(event.data.object as Stripe.Checkout.Session);
+        break;
+      case "payment_intent.succeeded":
+        await handlePaymentIntentSucceeded(event.data.object as Stripe.PaymentIntent);
         break;
       case "invoice.paid":
         await handleInvoicePaid(event.data.object as Stripe.Invoice);
@@ -95,8 +110,67 @@ export async function POST(request: Request) {
 async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   const orderId = session.metadata?.orderId ?? session.client_reference_id ?? null;
   if (!orderId) return;
+  const subscriptionId =
+    typeof session.subscription === "string"
+      ? session.subscription
+      : session.subscription?.id ?? null;
+  const paymentIntentId =
+    typeof session.payment_intent === "string"
+      ? session.payment_intent
+      : session.payment_intent?.id ?? null;
+  const invoiceId =
+    typeof session.invoice === "string"
+      ? session.invoice
+      : session.invoice?.id ?? null;
+  await applyOrderCompletion({
+    orderId,
+    providerIndex: paymentIntentId,
+    providerData: { sessionId: session.id, subscriptionId, invoiceId },
+    stripeSubscriptionId: subscriptionId,
+    invoiceForReceipt: invoiceId,
+  });
+}
 
-  const order = await (prisma as any).paymentOrder.findUnique({ where: { id: orderId } });
+async function handlePaymentIntentSucceeded(intent: Stripe.PaymentIntent) {
+  const orderId = intent.metadata?.orderId ?? null;
+  // Only one-time CREDITS PaymentIntents carry metadata.orderId — we
+  // set it explicitly when creating the intent. Subscription invoices
+  // also raise payment_intent.succeeded, but those PaymentIntents are
+  // auto-created by Stripe without our metadata, so we short-circuit
+  // here and let handleInvoicePaid drive the subscription path.
+  if (!orderId) return;
+  const invoiceRef = (intent as unknown as { invoice?: string | { id: string } | null })
+    .invoice;
+  const invoiceId =
+    typeof invoiceRef === "string" ? invoiceRef : invoiceRef?.id ?? null;
+  await applyOrderCompletion({
+    orderId,
+    providerIndex: intent.id,
+    providerData: { paymentIntentId: intent.id, invoiceId },
+    stripeSubscriptionId: null,
+    invoiceForReceipt: invoiceId,
+  });
+}
+
+type OrderCompletionInput = {
+  orderId: string;
+  providerIndex: string | null;
+  providerData: Record<string, unknown>;
+  /** Subscription id to persist on AdSubscription / EmployerSubscription. */
+  stripeSubscriptionId: string | null;
+  /** Stripe Invoice id to look up for the branded receipt email. */
+  invoiceForReceipt: string | null;
+};
+
+/**
+ * Idempotent grant — credits the employer, flips the order to COMPLETED,
+ * and fires the branded receipt. Safe to call multiple times for the
+ * same orderId (the COMPLETED guard short-circuits repeats).
+ */
+async function applyOrderCompletion(input: OrderCompletionInput): Promise<void> {
+  const order = await (prisma as any).paymentOrder.findUnique({
+    where: { id: input.orderId },
+  });
   if (!order) return;
   if (order.status === "COMPLETED") return; // idempotent
 
@@ -142,10 +216,6 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
         },
       });
       const now = new Date();
-      const stripeSubscriptionId =
-        typeof session.subscription === "string"
-          ? session.subscription
-          : session.subscription?.id ?? null;
       // Initialize the nextRenewalAt — Stripe will invoice on its own
       // cadence; we keep this field for our own UI / audit.
       const next = new Date(now);
@@ -159,7 +229,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
           adDurationWeeks: pkg.weeks,
           priceAgorot: order.amountAgorot,
           active: true,
-          stripeSubscriptionId,
+          stripeSubscriptionId: input.stripeSubscriptionId,
           nextRenewalAt: next,
           lastChargedAt: now,
         },
@@ -169,7 +239,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
           adDurationWeeks: pkg.weeks,
           priceAgorot: order.amountAgorot,
           active: true,
-          stripeSubscriptionId,
+          stripeSubscriptionId: input.stripeSubscriptionId,
           nextRenewalAt: next,
           lastChargedAt: now,
           lastFailedAt: null,
@@ -182,10 +252,6 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
       // Recurring Stripe sub — `expiresAt` covers the current billing
       // cycle and is extended by `invoice.paid` events going forward.
       const expiresAt = new Date(now.getTime() + pkg.weeks * 7 * 24 * 60 * 60 * 1000);
-      const stripeDbSubscriptionId =
-        typeof session.subscription === "string"
-          ? session.subscription
-          : session.subscription?.id ?? null;
       await tx.employerSubscription.upsert({
         where: { employerId: order.employerId },
         create: {
@@ -195,13 +261,13 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
           tokensRemaining: 0,
           durationWeeks: pkg.weeks,
           expiresAt,
-          stripeDbSubscriptionId,
+          stripeDbSubscriptionId: input.stripeSubscriptionId,
         },
         update: {
           active: true,
           durationWeeks: pkg.weeks,
           expiresAt,
-          stripeDbSubscriptionId,
+          stripeDbSubscriptionId: input.stripeSubscriptionId,
         },
       });
     }
@@ -210,22 +276,8 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
       where: { id: order.id },
       data: {
         status: "COMPLETED",
-        providerIndex: session.payment_intent
-          ? typeof session.payment_intent === "string"
-            ? session.payment_intent
-            : session.payment_intent.id
-          : null,
-        providerData: {
-          sessionId: session.id,
-          subscriptionId:
-            typeof session.subscription === "string"
-              ? session.subscription
-              : session.subscription?.id ?? null,
-          invoiceId:
-            typeof session.invoice === "string"
-              ? session.invoice
-              : session.invoice?.id ?? null,
-        } as any,
+        providerIndex: input.providerIndex,
+        providerData: input.providerData as any,
         completedAt: new Date(),
       },
     });
@@ -236,7 +288,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   // PDF from inside our branded email so the employer gets one
   // coherent Clever-branded mail with the "Download invoice" button.
   // Failure here doesn't roll the order back.
-  const stripeInvoiceUrl = await fetchStripeInvoiceUrl(session);
+  const stripeInvoiceUrl = await fetchStripeInvoiceUrlById(input.invoiceForReceipt);
   void sendClevertReceipt(order.id, stripeInvoiceUrl).catch(() => undefined);
 }
 
@@ -266,18 +318,17 @@ function resolveInvoiceSubscriptionId(invoice: Stripe.Invoice): string | null {
 }
 
 /**
- * Resolve the hosted invoice URL Stripe generated for this session.
- * - Subscription sessions → `session.invoice` holds the first-cycle
- *   Invoice id; retrieve it for the hosted URL.
- * - Payment sessions with `invoice_creation: true` → same field is
- *   populated once Stripe finalizes the invoice.
- * Returns null if Stripe hasn't finalized it yet (rare race) or the
- * customer opted out of invoicing on their side.
+ * Resolve the hosted invoice URL Stripe generated for this purchase.
+ * - Subscriptions → first-cycle Invoice id is on `subscription.latest_invoice`.
+ * - One-time PaymentIntents → no Stripe-side invoice (we don't ask
+ *   Stripe to create one for PaymentIntents); returns null and our
+ *   branded receipt sends without a "Download invoice" link.
+ * Returns null if Stripe hasn't finalized the invoice yet (rare race)
+ * or no invoice id was passed in.
  */
-async function fetchStripeInvoiceUrl(session: Stripe.Checkout.Session): Promise<string | null> {
-  const invoiceRef = session.invoice;
-  if (!invoiceRef) return null;
-  const invoiceId = typeof invoiceRef === "string" ? invoiceRef : invoiceRef.id;
+async function fetchStripeInvoiceUrlById(
+  invoiceId: string | null,
+): Promise<string | null> {
   if (!invoiceId) return null;
   try {
     const stripe = getStripe();
@@ -291,6 +342,34 @@ async function fetchStripeInvoiceUrl(session: Stripe.Checkout.Session): Promise<
 async function handleInvoicePaid(invoice: Stripe.Invoice) {
   const subscriptionId = resolveInvoiceSubscriptionId(invoice);
   if (!subscriptionId) return;
+
+  // First-cycle subscription invoice: Stripe creates the subscription
+  // in `incomplete` state and only flips it to `active` once this
+  // invoice is paid. That means our PaymentOrder is still PENDING and
+  // the AdSubscription / EmployerSubscription row hasn't been created
+  // yet — applyOrderCompletion sets it up here. The COMPLETED guard
+  // makes the call a no-op on every subsequent renewal invoice.
+  const stripe = getStripe();
+  try {
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    const orderId = subscription.metadata?.orderId ?? null;
+    if (orderId) {
+      const invoiceId =
+        (invoice as unknown as { id?: string | null }).id ?? null;
+      await applyOrderCompletion({
+        orderId,
+        providerIndex: subscriptionId,
+        providerData: { subscriptionId, invoiceId },
+        stripeSubscriptionId: subscriptionId,
+        invoiceForReceipt: invoiceId,
+      });
+    }
+  } catch (err) {
+    // Subscription retrieval failures shouldn't block renewal-bucket
+    // logic below — log and continue.
+    // eslint-disable-next-line no-console
+    console.warn("[stripe-webhook] subscription retrieve failed", err);
+  }
 
   // Two recurring subscription kinds share this event channel:
   //   1. Monthly ad subscription (AdSubscription row) → reset bucket.

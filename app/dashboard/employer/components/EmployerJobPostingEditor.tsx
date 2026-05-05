@@ -88,8 +88,9 @@ type FormState = {
   customerTypes: string[];
   leadOrigin: string[];
   baseSalary: string;
-  noBaseSalary: boolean;
   averageTotalCompensation: string;
+  hideBaseSalary: boolean;
+  hideAverageTotalCompensation: boolean;
   keyResponsibilities: string;
   workLocation: string;
   daysWorkingHoursRange: string[];
@@ -124,8 +125,9 @@ const emptyState: FormState = {
   customerTypes: [],
   leadOrigin: [],
   baseSalary: "",
-  noBaseSalary: false,
   averageTotalCompensation: "",
+  hideBaseSalary: false,
+  hideAverageTotalCompensation: false,
   keyResponsibilities: "",
   workLocation: "",
   daysWorkingHoursRange: [],
@@ -147,6 +149,20 @@ const emptyState: FormState = {
 
 function hasText(value: string) {
   return value.trim().length > 0;
+}
+
+/**
+ * Parse a salary input (commas allowed) into a non-negative integer or
+ * null when the field is empty / unparseable. Per the May-2026 PRD
+ * addendum, both salary fields are now optional — null means
+ * "employer left it empty" and the matching engine treats the job as
+ * ineligible for system recommendations.
+ */
+function parseSalaryToInt(raw: string): number | null {
+  if (!hasText(raw)) return null;
+  const num = Number(raw.replace(/,/g, "").trim());
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return Math.round(num);
 }
 
 const TRAINING_PROGRAM_AVAILABLE_STANDARD = new Set(["", "Yes", "No"]);
@@ -179,27 +195,28 @@ function createJobPostingValidationSchema(tv: (key: string) => string) {
     employmentType: Yup.string().required(tv("validationEmploymentType")),
     customerTypes: Yup.array().of(Yup.string()).min(1, tv("validationCustomerTypesMin")),
     leadOrigin: Yup.array().of(Yup.string()).min(1, tv("validationLeadOriginMin")),
-    noBaseSalary: Yup.boolean(),
+    // Both salary fields are OPTIONAL per the May-2026 PRD addendum.
+    // Leaving them empty is allowed (the publish flow surfaces a
+    // "no recommendations will be generated" warning). When provided,
+    // both must be non-negative numbers, and avg total comp must be
+    // >= base salary.
+    hideBaseSalary: Yup.boolean(),
+    hideAverageTotalCompensation: Yup.boolean(),
     baseSalary: Yup.string()
-      .test("required-unless-no-base", tv("validationBaseSalary"), function (value) {
-        if (this.parent.noBaseSalary) return true;
-        return Boolean(value && value.trim().length > 0);
-      })
-      .test("is-number", tv("validationBaseSalaryNumber"), function (value) {
-        if (this.parent.noBaseSalary) return true;
-        if (!value) return false;
+      .nullable()
+      .test("is-number", tv("validationBaseSalaryNumber"), (value) => {
+        if (!value || !value.trim()) return true;
         const num = Number(value.replace(/,/g, "").trim());
         return Number.isFinite(num) && num >= 0;
       }),
     averageTotalCompensation: Yup.string()
-      .required(tv("validationAvgComp"))
+      .nullable()
       .test("is-number", tv("validationAvgCompNumber"), (value) => {
-        if (!value) return false;
+        if (!value || !value.trim()) return true;
         const num = Number(value.replace(/,/g, "").trim());
         return Number.isFinite(num) && num >= 0;
       })
       .test("greater-than-base", tv("validationAvgCompGteBase"), function (value) {
-        if (this.parent.noBaseSalary) return true;
         const baseSalary = this.parent.baseSalary;
         if (!value || !baseSalary) return true;
         const avgComp = Number(value.replace(/,/g, "").trim());
@@ -697,8 +714,9 @@ function buildInitialForm(initialPosting?: EmployerPosting | null): FormState {
       initialPosting.baseSalary != null && initialPosting.baseSalary !== 0
         ? String(initialPosting.baseSalary)
         : "",
-    noBaseSalary: initialPosting.baseSalary === 0,
     averageTotalCompensation: initialPosting.averageTotalCompensation != null ? String(initialPosting.averageTotalCompensation) : (initialPosting.totalSalary != null ? String(initialPosting.totalSalary) : ""),
+    hideBaseSalary: Boolean(initialPosting.hideBaseSalary),
+    hideAverageTotalCompensation: Boolean(initialPosting.hideAverageTotalCompensation),
     keyResponsibilities: initialPosting.keyResponsibilities ?? "",
     workLocation: initialPosting.workLocation ?? initialPosting.city ?? "",
     daysWorkingHoursRange: parseMultiSelect(initialPosting.daysWorkingHoursRange),
@@ -884,10 +902,8 @@ export default function EmployerJobPostingEditor({
     validateOnChange: false,
     validateOnBlur: false,
     onSubmit: (values, { setSubmitting }) => {
-      const baseSalary = values.noBaseSalary ? 0 : Number(values.baseSalary.replace(/,/g, "").trim());
-      const averageTotalCompensation = Number(
-        values.averageTotalCompensation.replace(/,/g, "").trim(),
-      );
+      const baseSalary = parseSalaryToInt(values.baseSalary);
+      const averageTotalCompensation = parseSalaryToInt(values.averageTotalCompensation);
 
       const maximumTotalCompensation = hasText(values.maximumTotalCompensation)
         ? Number(values.maximumTotalCompensation.replace(/,/g, "").trim())
@@ -914,8 +930,10 @@ export default function EmployerJobPostingEditor({
         employmentType: hasText(values.employmentType) ? values.employmentType : null,
         customerTypes: serializeMultiSelect(values.customerTypes),
         leadOrigin: serializeMultiSelect(values.leadOrigin),
-        baseSalary: Math.round(baseSalary),
-        averageTotalCompensation: Math.round(averageTotalCompensation),
+        baseSalary,
+        averageTotalCompensation,
+        hideBaseSalary: values.hideBaseSalary,
+        hideAverageTotalCompensation: values.hideAverageTotalCompensation,
         keyResponsibilities: hasText(values.keyResponsibilities)
           ? values.keyResponsibilities.trim()
           : null,
@@ -1342,12 +1360,12 @@ export default function EmployerJobPostingEditor({
                   )}
                 </label>
                 <label>
-                  <RequiredFieldLabel>{t("labelBaseSalary")}</RequiredFieldLabel>
+                  <span className="text-sm font-medium text-slate-600">{t("labelBaseSalary")}</span>
                   <div
-                    className={`mt-2 flex h-11 items-stretch overflow-hidden rounded-xl border focus-within:ring-2 focus-within:ring-[#2146f5]/20 ${formik.touched.baseSalary && formik.errors.baseSalary ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"} ${formik.values.noBaseSalary ? "opacity-60" : ""}`}
+                    className={`mt-2 flex h-11 items-stretch overflow-hidden rounded-xl border focus-within:ring-2 focus-within:ring-[#2146f5]/20 ${formik.touched.baseSalary && formik.errors.baseSalary ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"}`}
                   >
                     <input
-                      value={formik.values.noBaseSalary ? "" : formik.values.baseSalary}
+                      value={formik.values.baseSalary}
                       onChange={async (e) => {
                         formik.handleChange(e);
                         formik.setFieldTouched("baseSalary", true);
@@ -1356,13 +1374,12 @@ export default function EmployerJobPostingEditor({
                       }}
                       onBlur={formik.handleBlur}
                       name="baseSalary"
-                      disabled={formik.values.noBaseSalary}
-                      className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm focus:outline-none disabled:cursor-not-allowed"
+                      className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm focus:outline-none"
                       inputMode="numeric"
                       placeholder={phHere}
                     />
                     <span
-                      className={`flex shrink-0 items-center border-s border-slate-200 px-3 text-sm font-semibold ${formik.values.noBaseSalary ? "text-slate-300" : "text-slate-500"}`}
+                      className="flex shrink-0 items-center border-s border-slate-200 px-3 text-sm font-semibold text-slate-500"
                       aria-hidden
                     >
                       ₪
@@ -1371,26 +1388,20 @@ export default function EmployerJobPostingEditor({
                   <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600">
                     <input
                       type="checkbox"
-                      checked={formik.values.noBaseSalary}
-                      onChange={async (event) => {
-                        await formik.setFieldValue("noBaseSalary", event.target.checked);
-                        if (event.target.checked) {
-                          await formik.setFieldValue("baseSalary", "");
-                          formik.setFieldError("baseSalary", undefined);
-                        }
-                        await formik.validateField("baseSalary");
-                        await formik.validateField("averageTotalCompensation");
+                      checked={formik.values.hideBaseSalary}
+                      onChange={(event) => {
+                        void formik.setFieldValue("hideBaseSalary", event.target.checked);
                       }}
                       className="h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
                     />
-                    {t("labelNoBaseSalary")}
+                    {t("labelHideBaseSalary")}
                   </label>
                   {formik.touched.baseSalary && formik.errors.baseSalary && (
                     <p className="mt-1 text-xs text-red-600">{formik.errors.baseSalary}</p>
                   )}
                 </label>
                 <label>
-                  <RequiredFieldLabel>{t("labelAverageTotalCompensation")}</RequiredFieldLabel>
+                  <span className="text-sm font-medium text-slate-600">{t("labelAverageTotalCompensation")}</span>
                   <div
                     className={`mt-2 flex h-11 items-stretch overflow-hidden rounded-xl border focus-within:ring-2 focus-within:ring-[#2146f5]/20 ${formik.touched.averageTotalCompensation && formik.errors.averageTotalCompensation ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"}`}
                   >
@@ -1415,6 +1426,17 @@ export default function EmployerJobPostingEditor({
                       ₪
                     </span>
                   </div>
+                  <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+                    <input
+                      type="checkbox"
+                      checked={formik.values.hideAverageTotalCompensation}
+                      onChange={(event) => {
+                        void formik.setFieldValue("hideAverageTotalCompensation", event.target.checked);
+                      }}
+                      className="h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
+                    />
+                    {t("labelHideAverageTotalCompensation")}
+                  </label>
                   {formik.touched.averageTotalCompensation && formik.errors.averageTotalCompensation && (
                     <p className="mt-1 text-xs text-red-600">{formik.errors.averageTotalCompensation}</p>
                   )}
@@ -1792,12 +1814,12 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label>
-                    <RequiredFieldLabel>{t("labelBaseSalary")}</RequiredFieldLabel>
+                    <span className="text-sm font-medium text-slate-700">{t("labelBaseSalary")}</span>
                     <div
-                      className={`mt-2 flex h-11 items-stretch overflow-hidden rounded-xl border focus-within:ring-2 focus-within:ring-[#2146f5]/20 ${formik.touched.baseSalary && formik.errors.baseSalary ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"} ${formik.values.noBaseSalary ? "opacity-60" : ""}`}
+                      className={`mt-2 flex h-11 items-stretch overflow-hidden rounded-xl border focus-within:ring-2 focus-within:ring-[#2146f5]/20 ${formik.touched.baseSalary && formik.errors.baseSalary ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"}`}
                     >
                       <input
-                        value={formik.values.noBaseSalary ? "" : formik.values.baseSalary}
+                        value={formik.values.baseSalary}
                         onChange={async (e) => {
                           formik.handleChange(e);
                           formik.setFieldTouched("baseSalary", true);
@@ -1808,13 +1830,12 @@ export default function EmployerJobPostingEditor({
                         }}
                         onBlur={formik.handleBlur}
                         name="baseSalary"
-                        disabled={formik.values.noBaseSalary}
-                        className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm focus:outline-none disabled:cursor-not-allowed"
+                        className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm focus:outline-none"
                         inputMode="numeric"
                         placeholder={phHere}
                       />
                       <span
-                        className={`flex shrink-0 items-center border-s border-slate-200 px-3 text-sm font-semibold ${formik.values.noBaseSalary ? "text-slate-300" : "text-slate-500"}`}
+                        className="flex shrink-0 items-center border-s border-slate-200 px-3 text-sm font-semibold text-slate-500"
                         aria-hidden
                       >
                         ₪
@@ -1823,19 +1844,13 @@ export default function EmployerJobPostingEditor({
                     <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600">
                       <input
                         type="checkbox"
-                        checked={formik.values.noBaseSalary}
-                        onChange={async (event) => {
-                          await formik.setFieldValue("noBaseSalary", event.target.checked);
-                          if (event.target.checked) {
-                            await formik.setFieldValue("baseSalary", "");
-                            formik.setFieldError("baseSalary", undefined);
-                          }
-                          await formik.validateField("baseSalary");
-                          await formik.validateField("averageTotalCompensation");
+                        checked={formik.values.hideBaseSalary}
+                        onChange={(event) => {
+                          void formik.setFieldValue("hideBaseSalary", event.target.checked);
                         }}
                         className="h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
                       />
-                      {t("labelNoBaseSalary")}
+                      {t("labelHideBaseSalary")}
                     </label>
                     {formik.touched.baseSalary && formik.errors.baseSalary && (
                       <p className="mt-1 text-xs text-red-600">{formik.errors.baseSalary}</p>
@@ -1843,7 +1858,7 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label>
-                    <RequiredFieldLabel>{t("labelAverageTotalCompensation")}</RequiredFieldLabel>
+                    <span className="text-sm font-medium text-slate-700">{t("labelAverageTotalCompensation")}</span>
                     <div
                       className={`mt-2 flex h-11 items-stretch overflow-hidden rounded-xl border focus-within:ring-2 focus-within:ring-[#2146f5]/20 ${formik.touched.averageTotalCompensation && formik.errors.averageTotalCompensation ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"}`}
                     >
@@ -1870,6 +1885,17 @@ export default function EmployerJobPostingEditor({
                         ₪
                       </span>
                     </div>
+                    <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+                      <input
+                        type="checkbox"
+                        checked={formik.values.hideAverageTotalCompensation}
+                        onChange={(event) => {
+                          void formik.setFieldValue("hideAverageTotalCompensation", event.target.checked);
+                        }}
+                        className="h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
+                      />
+                      {t("labelHideAverageTotalCompensation")}
+                    </label>
                     {formik.touched.averageTotalCompensation && formik.errors.averageTotalCompensation && (
                       <p className="mt-1 text-xs text-red-600">{formik.errors.averageTotalCompensation}</p>
                     )}
@@ -2067,10 +2093,8 @@ export default function EmployerJobPostingEditor({
                       setSavingDraft(true);
                       try {
                         const values = formik.values;
-                        const baseSalary = values.noBaseSalary ? 0 : Number(values.baseSalary.replace(/,/g, "").trim()) || 0;
-                        const averageTotalCompensation = Number(
-                          values.averageTotalCompensation.replace(/,/g, "").trim(),
-                        ) || 0;
+                        const baseSalary = parseSalaryToInt(values.baseSalary);
+                        const averageTotalCompensation = parseSalaryToInt(values.averageTotalCompensation);
                         const maximumTotalCompensation = hasText(values.maximumTotalCompensation)
                           ? Number(values.maximumTotalCompensation.replace(/,/g, "").trim())
                           : null;
@@ -2096,8 +2120,10 @@ export default function EmployerJobPostingEditor({
                           employmentType: hasText(values.employmentType) ? values.employmentType : null,
                           customerTypes: serializeMultiSelect(values.customerTypes),
                           leadOrigin: serializeMultiSelect(values.leadOrigin),
-                          baseSalary: Math.round(baseSalary),
-                          averageTotalCompensation: Math.round(averageTotalCompensation),
+                          baseSalary,
+                          averageTotalCompensation,
+                          hideBaseSalary: values.hideBaseSalary,
+                          hideAverageTotalCompensation: values.hideAverageTotalCompensation,
                           keyResponsibilities: hasText(values.keyResponsibilities)
                             ? values.keyResponsibilities.trim()
                             : null,
@@ -2182,10 +2208,8 @@ export default function EmployerJobPostingEditor({
                     setPublishing(true);
                     try {
                       const values = formik.values;
-                      const baseSalary = values.noBaseSalary ? 0 : Number(values.baseSalary.replace(/,/g, "").trim()) || 0;
-                      const averageTotalCompensation = Number(
-                        values.averageTotalCompensation.replace(/,/g, "").trim(),
-                      ) || 0;
+                      const baseSalary = parseSalaryToInt(values.baseSalary);
+                      const averageTotalCompensation = parseSalaryToInt(values.averageTotalCompensation);
                       const maximumTotalCompensation = hasText(values.maximumTotalCompensation)
                         ? Number(values.maximumTotalCompensation.replace(/,/g, "").trim())
                         : null;
@@ -2211,8 +2235,10 @@ export default function EmployerJobPostingEditor({
                         employmentType: hasText(values.employmentType) ? values.employmentType : null,
                         customerTypes: serializeMultiSelect(values.customerTypes),
                         leadOrigin: serializeMultiSelect(values.leadOrigin),
-                        baseSalary: Math.round(baseSalary),
-                        averageTotalCompensation: Math.round(averageTotalCompensation),
+                        baseSalary,
+                        averageTotalCompensation,
+                        hideBaseSalary: values.hideBaseSalary,
+                        hideAverageTotalCompensation: values.hideAverageTotalCompensation,
                         keyResponsibilities: hasText(values.keyResponsibilities)
                           ? values.keyResponsibilities.trim()
                           : null,
@@ -2435,10 +2461,8 @@ export default function EmployerJobPostingEditor({
                       setSavingDraft(true);
                       try {
                         const values = formik.values;
-                        const baseSalary = values.noBaseSalary ? 0 : Number(values.baseSalary.replace(/,/g, "").trim()) || 0;
-                        const averageTotalCompensation = Number(
-                          values.averageTotalCompensation.replace(/,/g, "").trim(),
-                        ) || 0;
+                        const baseSalary = parseSalaryToInt(values.baseSalary);
+                        const averageTotalCompensation = parseSalaryToInt(values.averageTotalCompensation);
 
                         const maximumTotalCompensation = hasText(values.maximumTotalCompensation)
                           ? Number(values.maximumTotalCompensation.replace(/,/g, "").trim())
@@ -2465,8 +2489,10 @@ export default function EmployerJobPostingEditor({
                           employmentType: hasText(values.employmentType) ? values.employmentType : null,
                           customerTypes: serializeMultiSelect(values.customerTypes),
                           leadOrigin: serializeMultiSelect(values.leadOrigin),
-                          baseSalary: Math.round(baseSalary),
-                          averageTotalCompensation: Math.round(averageTotalCompensation),
+                          baseSalary,
+                          averageTotalCompensation,
+                          hideBaseSalary: values.hideBaseSalary,
+                          hideAverageTotalCompensation: values.hideAverageTotalCompensation,
                           keyResponsibilities: hasText(values.keyResponsibilities)
                             ? values.keyResponsibilities.trim()
                             : null,
@@ -2557,10 +2583,8 @@ export default function EmployerJobPostingEditor({
                     setPublishing(true);
                     try {
                       const values = formik.values;
-                      const baseSalary = values.noBaseSalary ? 0 : Number(values.baseSalary.replace(/,/g, "").trim()) || 0;
-                      const averageTotalCompensation = Number(
-                        values.averageTotalCompensation.replace(/,/g, "").trim(),
-                      ) || 0;
+                      const baseSalary = parseSalaryToInt(values.baseSalary);
+                      const averageTotalCompensation = parseSalaryToInt(values.averageTotalCompensation);
                       const maximumTotalCompensation = hasText(values.maximumTotalCompensation)
                         ? Number(values.maximumTotalCompensation.replace(/,/g, "").trim())
                         : null;
@@ -2586,8 +2610,10 @@ export default function EmployerJobPostingEditor({
                         employmentType: hasText(values.employmentType) ? values.employmentType : null,
                         customerTypes: serializeMultiSelect(values.customerTypes),
                         leadOrigin: serializeMultiSelect(values.leadOrigin),
-                        baseSalary: Math.round(baseSalary),
-                        averageTotalCompensation: Math.round(averageTotalCompensation),
+                        baseSalary,
+                        averageTotalCompensation,
+                        hideBaseSalary: values.hideBaseSalary,
+                        hideAverageTotalCompensation: values.hideAverageTotalCompensation,
                         keyResponsibilities: hasText(values.keyResponsibilities)
                           ? values.keyResponsibilities.trim()
                           : null,
@@ -2775,6 +2801,11 @@ export default function EmployerJobPostingEditor({
                 <p className="mt-2 text-center text-sm text-slate-600">
                   {t("publishConfirmBody")}
                 </p>
+                {!hasText(formik.values.baseSalary) && !hasText(formik.values.averageTotalCompensation) && (
+                  <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-center text-xs font-medium text-amber-800">
+                    {t("publishWarningNoSalary")}
+                  </p>
+                )}
               </div>
 
               <div className="mt-6 flex items-center justify-center gap-3">
@@ -2793,9 +2824,9 @@ export default function EmployerJobPostingEditor({
                     setPublishing(true);
                     try {
                       const values = formik.values;
-                      const baseSalary = values.noBaseSalary ? 0 : Number(values.baseSalary.replace(/,/g, "").trim());
-                      const averageTotalCompensation = Number(
-                        values.averageTotalCompensation.replace(/,/g, "").trim(),
+                      const baseSalary = parseSalaryToInt(values.baseSalary);
+                      const averageTotalCompensation = parseSalaryToInt(
+                        values.averageTotalCompensation,
                       );
                       const maximumTotalCompensation = hasText(values.maximumTotalCompensation)
                         ? Number(values.maximumTotalCompensation.replace(/,/g, "").trim())
@@ -2822,8 +2853,10 @@ export default function EmployerJobPostingEditor({
                         employmentType: hasText(values.employmentType) ? values.employmentType : null,
                         customerTypes: serializeMultiSelect(values.customerTypes),
                         leadOrigin: serializeMultiSelect(values.leadOrigin),
-                        baseSalary: Math.round(baseSalary),
-                        averageTotalCompensation: Math.round(averageTotalCompensation),
+                        baseSalary,
+                        averageTotalCompensation,
+                        hideBaseSalary: values.hideBaseSalary,
+                        hideAverageTotalCompensation: values.hideAverageTotalCompensation,
                         keyResponsibilities: hasText(values.keyResponsibilities)
                           ? values.keyResponsibilities.trim()
                           : null,

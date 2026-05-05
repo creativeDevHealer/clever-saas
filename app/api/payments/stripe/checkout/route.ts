@@ -1,5 +1,6 @@
 import { UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
+import type Stripe from "stripe";
 import { z } from "zod";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
@@ -12,7 +13,6 @@ import {
   ilsToAgorot,
   stripePriceFor,
 } from "@/lib/billing-packages";
-import { appUrl } from "@/lib/mail";
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
 
@@ -24,11 +24,23 @@ const bodySchema = z.object({
 });
 
 /**
- * Employer clicks Buy → we persist a PENDING `PaymentOrder`, create a
- * Stripe Checkout Session (mode=payment for CREDITS / SUBSCRIPTION,
- * mode=subscription for AD_SUBSCRIPTION), and return the hosted
- * checkout URL. The browser redirects there; Stripe's webhook fires
- * against /api/payments/stripe/webhook when payment completes.
+ * Employer clicks Buy → we persist a PENDING `PaymentOrder` and create a
+ * Stripe object whose client_secret drives our in-app Payment Element:
+ *
+ *   CREDITS  → PaymentIntent (one-time charge, ILS amount fixed by the
+ *              package). `payment_intent.succeeded` webhook grants the
+ *              credits.
+ *
+ *   AD_SUBSCRIPTION / SUBSCRIPTION → Subscription with
+ *              `payment_behavior: "default_incomplete"`. Stripe creates
+ *              a draft Invoice + PaymentIntent for the first cycle. We
+ *              return that PaymentIntent's client_secret so the Payment
+ *              Element can confirm. `customer.subscription.created` (or
+ *              the first `invoice.paid`) sets up the local sub row.
+ *
+ * The Payment Element renders inside our own Hebrew-labelled dialog —
+ * we moved off Stripe Embedded Checkout because Checkout doesn't ship a
+ * Hebrew translation, while Elements does.
  *
  * On first checkout we create a Stripe Customer and persist its ID on
  * the EmployerProfile so later purchases and the Customer Portal see a
@@ -124,7 +136,7 @@ export async function POST(request: Request) {
     }
 
     // Persist the PaymentOrder first so the webhook can look it up by
-    // the ID we pass in `client_reference_id` / metadata.
+    // the orderId we put in PaymentIntent / Subscription metadata.
     const order = await (prisma as any).paymentOrder.create({
       data: {
         employerId: employer.id,
@@ -139,62 +151,101 @@ export async function POST(request: Request) {
       select: { id: true },
     });
 
-    // Both AD_SUBSCRIPTION (monthly ad credits) and SUBSCRIPTION
-    // (candidate-database access) are now Stripe recurring
-    // subscriptions. CREDITS remains a one-time charge.
-    const isSubscription = orderType === "AD_SUBSCRIPTION" || orderType === "SUBSCRIPTION";
-    // Embedded Checkout: Stripe renders inside our dialog via an iframe
-    // it controls. `redirect_on_completion: "if_required"` keeps the user
-    // in our dialog on success — Stripe only redirects when a payment
-    // method genuinely requires it (e.g. some non-card flows). The
-    // `return_url` is the fallback for that rare path.
-    const session = await stripe.checkout.sessions.create({
-      ui_mode: "embedded",
-      redirect_on_completion: "if_required",
-      mode: isSubscription ? "subscription" : "payment",
-      customer: stripeCustomerId,
-      client_reference_id: order.id,
-      line_items: [{ price: stripePriceId, quantity: 1 }],
-      return_url: appUrl(
-        `/dashboard/employer/billing?purchase=success&order=${order.id}&session_id={CHECKOUT_SESSION_ID}`,
-      ),
-      // Stripe auto-creates an invoice for both payment and subscription
-      // modes — we just flag invoice_creation on one-time payments so we
-      // get the PDF URL in the webhook too.
-      ...(isSubscription
-        ? {}
-        : { invoice_creation: { enabled: true } }),
-      metadata: {
-        orderId: order.id,
-        orderType,
-        packageCode,
-        employerId: employer.id,
-      },
-      ...(isSubscription
-        ? {
-            subscription_data: {
-              metadata: {
-                orderId: order.id,
-                packageCode,
-                employerId: employer.id,
-              },
-            },
-          }
-        : {}),
-      // No `payment_method_types` here — Stripe falls back to whatever
-      // is enabled in Dashboard → Settings → Payment methods (card +
-      // Apple Pay + Google Pay etc). The wallet buttons appear inside
-      // the embedded checkout when the buyer's browser supports them.
-      allow_promotion_codes: true,
-    });
+    const sharedMetadata = {
+      orderId: order.id,
+      orderType,
+      packageCode,
+      employerId: employer.id,
+    };
 
-    if (!session.client_secret) {
-      return jsonError(context, 500, "Stripe session did not return a client secret.");
+    // Both AD_SUBSCRIPTION (monthly ad credits) and SUBSCRIPTION
+    // (candidate-database access) are Stripe recurring subscriptions.
+    // CREDITS is a one-time PaymentIntent.
+    const isSubscription = orderType === "AD_SUBSCRIPTION" || orderType === "SUBSCRIPTION";
+
+    if (!isSubscription) {
+      const intent = await stripe.paymentIntents.create({
+        amount: ilsToAgorot(pkg.priceIls),
+        currency: "ils",
+        customer: stripeCustomerId,
+        description: `Clever — ${packageCode}`,
+        receipt_email: employer.billingEmail ?? auth.user.email,
+        // Let Stripe surface whatever payment methods are enabled in the
+        // Dashboard (card + Apple/Google Pay etc). The wallets show up
+        // automatically inside the Payment Element when the buyer's
+        // browser supports them.
+        automatic_payment_methods: { enabled: true },
+        metadata: sharedMetadata,
+      });
+      if (!intent.client_secret) {
+        return jsonError(context, 500, "Stripe PaymentIntent did not return a client secret.");
+      }
+      return NextResponse.json({
+        orderId: order.id,
+        clientSecret: intent.client_secret,
+        mode: "payment",
+      });
     }
 
-    return NextResponse.json({ orderId: order.id, clientSecret: session.client_secret });
+    // Subscription: create with default_incomplete so the first cycle
+    // requires our Payment Element confirmation. Expand the latest
+    // invoice and its confirmation_secret / payment_intent so we can
+    // hand the secret straight to the client.
+    const subscription = await stripe.subscriptions.create({
+      customer: stripeCustomerId,
+      items: [{ price: stripePriceId }],
+      payment_behavior: "default_incomplete",
+      payment_settings: {
+        save_default_payment_method: "on_subscription",
+      },
+      expand: ["latest_invoice.confirmation_secret", "latest_invoice.payment_intent"],
+      metadata: sharedMetadata,
+    });
+
+    const clientSecret = await resolveSubscriptionClientSecret(
+      stripe,
+      subscription,
+    );
+    if (!clientSecret) {
+      return jsonError(context, 500, "Subscription did not return a payment secret.");
+    }
+
+    return NextResponse.json({
+      orderId: order.id,
+      clientSecret,
+      mode: "subscription",
+      subscriptionId: subscription.id,
+    });
   } catch (error) {
     logApiError(context, error);
     return serverErrorResponse();
   }
+}
+
+/**
+ * Stripe's invoice payload changed across API versions:
+ *   - Older: `latest_invoice.payment_intent.client_secret`
+ *   - Newer: `latest_invoice.confirmation_secret.client_secret`
+ * We try both and, as a last resort, retrieve the PaymentIntent directly
+ * via its id so this code keeps working across SDK upgrades.
+ */
+async function resolveSubscriptionClientSecret(
+  stripe: Stripe,
+  subscription: Stripe.Subscription,
+): Promise<string | null> {
+  const latest = subscription.latest_invoice;
+  if (!latest || typeof latest === "string") return null;
+  const invoice = latest as Stripe.Invoice & {
+    confirmation_secret?: { client_secret?: string | null } | null;
+    payment_intent?: Stripe.PaymentIntent | string | null;
+  };
+  const fromConfirmation = invoice.confirmation_secret?.client_secret ?? null;
+  if (fromConfirmation) return fromConfirmation;
+  const pi = invoice.payment_intent;
+  if (!pi) return null;
+  if (typeof pi === "string") {
+    const retrieved = await stripe.paymentIntents.retrieve(pi);
+    return retrieved.client_secret ?? null;
+  }
+  return pi.client_secret ?? null;
 }
