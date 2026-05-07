@@ -74,16 +74,17 @@ export const CANDIDATE_BENEFITS_PERKS_OPTIONS = [
   { value: "small_company", label: "Small company", i18nKey: "benefitsPerks.small_company" },
   { value: "large_company", label: "Large company", i18nKey: "benefitsPerks.large_company" },
   { value: "startup", label: "Startup", i18nKey: "benefitsPerks.startup" },
-  { value: "established_company", label: "Established company", i18nKey: "benefitsPerks.established_company" },
-  { value: "hybrid_work", label: "Hybrid work", i18nKey: "benefitsPerks.hybrid_work" },
-  { value: "remote_work", label: "Remote work", i18nKey: "benefitsPerks.remote_work" },
+  { value: "hybrid_work", label: "Hybrid role", i18nKey: "benefitsPerks.hybrid_work" },
   { value: "flexible_hours", label: "Flexible hours", i18nKey: "benefitsPerks.flexible_hours" },
   { value: "training_fund", label: "Training fund", i18nKey: "benefitsPerks.training_fund" },
   { value: "gym", label: "Gym", i18nKey: "benefitsPerks.gym" },
-  { value: "meal_card", label: "Meal card", i18nKey: "benefitsPerks.meal_card" },
   { value: "parking", label: "Parking", i18nKey: "benefitsPerks.parking" },
+  { value: "meal_card", label: "Cibus / Ten Bis card", i18nKey: "benefitsPerks.meal_card" },
+  { value: "company_events", label: "Company events", i18nKey: "benefitsPerks.company_events" },
+  { value: "company_retreats", label: "Company retreats", i18nKey: "benefitsPerks.company_retreats" },
+  { value: "team_building_evenings", label: "Team-building evenings", i18nKey: "benefitsPerks.team_building_evenings" },
   { value: "relocation", label: "Relocation", i18nKey: "benefitsPerks.relocation" },
-  { value: "team_events", label: "Team events", i18nKey: "benefitsPerks.team_events" },
+  { value: "company_car", label: "Company car / car allowance", i18nKey: "benefitsPerks.company_car" },
 ];
 
 export function parseMultiSelect(value: string | null | undefined) {

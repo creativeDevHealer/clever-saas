@@ -284,11 +284,15 @@ export function buildCandidateOnboardingPatchBody(
     ...(step4
       ? {
         currentEmployerAnonymous: step4.currentEmployerAnonymous,
-        resumeUrl: step4.resumeUrl ?? null,
-        coverLetterUrl: step4.coverLetterUrl ?? null,
-        introVideoUrl: step4.introVideoUrl ?? null,
-        salesCallRecordingUrl: step4.salesCallRecordingUrl ?? null,
-        otherFileUrl: step4.otherFileUrl ?? null,
+        // Only emit upload fields that the caller explicitly provided so a
+        // missing field doesn't accidentally clear an existing DB value
+        // (e.g. coverLetterUrl/otherFileUrl when the new onboarding flow
+        // no longer touches them).
+        ...(step4.resumeUrl !== undefined ? { resumeUrl: step4.resumeUrl } : {}),
+        ...(step4.coverLetterUrl !== undefined ? { coverLetterUrl: step4.coverLetterUrl } : {}),
+        ...(step4.introVideoUrl !== undefined ? { introVideoUrl: step4.introVideoUrl } : {}),
+        ...(step4.salesCallRecordingUrl !== undefined ? { salesCallRecordingUrl: step4.salesCallRecordingUrl } : {}),
+        ...(step4.otherFileUrl !== undefined ? { otherFileUrl: step4.otherFileUrl } : {}),
       }
       : {}),
   };

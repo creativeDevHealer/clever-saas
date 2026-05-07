@@ -160,6 +160,7 @@ export function CandidateProfileModalContent({
   const coverLetterUrl = candidate.coverLetterUrl as string | null | undefined;
   const otherFileUrl = candidate.otherFileUrl as string | null | undefined;
   const introVideoUrl = candidate.introVideoUrl as string | null | undefined;
+  const salesCallRecordingUrl = candidate.salesCallRecordingUrl as string | null | undefined;
   const about = candidate.about as string | null | undefined;
   const achievements = candidate.achievements as string | null | undefined;
   const assessmentStatus = candidate.assessmentStatus as "NOT_STARTED" | "PASSED" | "FAILED" | null | undefined;
@@ -405,6 +406,23 @@ export function CandidateProfileModalContent({
             playsInline
             src={introVideoUrl}
             className="w-full rounded-lg bg-black"
+            controlsList="nodownload noremoteplayback noplaybackrate"
+            disablePictureInPicture
+            onContextMenu={(e) => e.preventDefault()}
+          />
+        </div>
+      )}
+
+      {salesCallRecordingUrl && (
+        <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
+          <h3 className="text-sm font-semibold text-slate-900 mb-3">{t("salesCallRecording")}</h3>
+          <audio
+            controls
+            preload="metadata"
+            src={salesCallRecordingUrl}
+            className="w-full"
+            controlsList="nodownload noremoteplayback noplaybackrate"
+            onContextMenu={(e) => e.preventDefault()}
           />
         </div>
       )}

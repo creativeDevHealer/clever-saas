@@ -79,10 +79,6 @@ export default function BuyPostsDialog({ open, durationWeeks, onClose }: Props) 
   );
 
   const creditPerAdBaseline = useMemo(() => buildPerAdBaseline(CREDIT_PACKAGES), []);
-  const adSubscriptionPerAdBaseline = useMemo(
-    () => buildPerAdBaseline(AD_SUBSCRIPTION_PACKAGES),
-    [],
-  );
 
   const buy = async (orderType: "CREDITS" | "AD_SUBSCRIPTION", packageCode: string) => {
     setBuyingCode(packageCode);
@@ -161,7 +157,7 @@ export default function BuyPostsDialog({ open, durationWeeks, onClose }: Props) 
             <div className="relative inline-block pt-3">
               <HelpHint
                 hint={t("purchaseTypeTooltip")}
-                className="absolute -top-1 left-0 z-10"
+                className="absolute -top-1 end-0 z-10"
               />
               <div
                 className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1"
@@ -250,15 +246,19 @@ export default function BuyPostsDialog({ open, durationWeeks, onClose }: Props) 
                   pkg={pkg as (typeof AD_SUBSCRIPTION_PACKAGES)[number]}
                   priceLabel={priceLabel}
                   perAdLabel={perAdLabel}
+                  // Compare subscription bundles to the one-time price for the same
+                  // ad count + duration so the saving the user gets vs. buying ads
+                  // outright is what's shown — not the saving vs. the smallest
+                  // subscription tier (which understated the value).
                   strikethroughLabel={buildStrikethrough(
-                    adSubscriptionPerAdBaseline,
+                    creditPerAdBaseline,
                     pkg.ads,
                     pkg.weeks,
                     pkg.priceIls,
                     currencyFormatter.format.bind(currencyFormatter),
                   )}
                   savingsPercent={computeSavingsPercent(
-                    adSubscriptionPerAdBaseline,
+                    creditPerAdBaseline,
                     pkg.ads,
                     pkg.weeks,
                     pkg.priceIls,

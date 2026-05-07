@@ -168,10 +168,6 @@ export default function EmployerBillingPage() {
   );
 
   const creditPerAdBaseline = useMemo(() => buildPerAdBaseline(CREDIT_PACKAGES), []);
-  const adSubscriptionPerAdBaseline = useMemo(
-    () => buildPerAdBaseline(AD_SUBSCRIPTION_PACKAGES),
-    [],
-  );
 
   const buy = useCallback(
     async (orderType: "CREDITS" | "SUBSCRIPTION" | "AD_SUBSCRIPTION", packageCode: string) => {
@@ -231,7 +227,7 @@ export default function EmployerBillingPage() {
               <div className="relative inline-block pt-3">
                 <HelpHint
                   hint={t("purchaseTypeTooltip")}
-                  className="absolute -top-1 left-0 z-10"
+                  className="absolute -top-1 end-0 z-10"
                 />
                 <div
                   className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1"
@@ -266,7 +262,7 @@ export default function EmployerBillingPage() {
               <div className="relative inline-block pt-3">
                 <HelpHint
                   hint={t("durationTooltip")}
-                  className="absolute -top-1 left-0 z-10"
+                  className="absolute -top-1 end-0 z-10"
                 />
                 <div
                   className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1"
@@ -335,8 +331,12 @@ export default function EmployerBillingPage() {
                     pkg={pkg}
                     priceLabel={currencyFormatter.format(pkg.priceIls)}
                     perAdLabel={t("perAdPrice", { price: currencyFormatter.format(Math.round(pkg.priceIls / pkg.ads)) })}
-                    strikethroughLabel={buildStrikethrough(adSubscriptionPerAdBaseline, pkg.ads, pkg.weeks, pkg.priceIls, currencyFormatter.format.bind(currencyFormatter))}
-                    savingsPercent={computeSavingsPercent(adSubscriptionPerAdBaseline, pkg.ads, pkg.weeks, pkg.priceIls)}
+                    // Compare subscription bundles to the one-time price for the same
+                    // ad count + duration so the saving the user gets vs. buying ads
+                    // outright is what's shown — not the saving vs. the smallest
+                    // subscription tier (which understated the value).
+                    strikethroughLabel={buildStrikethrough(creditPerAdBaseline, pkg.ads, pkg.weeks, pkg.priceIls, currencyFormatter.format.bind(currencyFormatter))}
+                    savingsPercent={computeSavingsPercent(creditPerAdBaseline, pkg.ads, pkg.weeks, pkg.priceIls)}
                     popular={pkg.ads === POPULAR_MONTHLY_ADS}
                     popularLabel={t("popularBadge")}
                     loading={buyingCode === pkg.code}

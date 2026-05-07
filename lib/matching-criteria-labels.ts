@@ -14,14 +14,25 @@ type Translate = (key: string) => string;
 
 
 export function translateCriterionValue(t: Translate, group: string, raw: string): string {
-  if (!raw.trim()) return "";
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
   const normalized = normalizeCriterionKey(raw);
   // `normalizeCriterionKey` strips punctuation + whitespace, so inputs like
   // "," or "—" collapse to "". Bail before calling `t()` with an empty key
   // because next-intl throws MISSING_MESSAGE for that.
-  if (!normalized) return "";
+  if (!normalized) return trimmed;
   const key = `${group}.${normalized}`;
-  return t(key);
+  try {
+    const result = t(key);
+    // next-intl returns the namespaced key path on missing messages — fall back
+    // to the raw user input rather than leaking the English key into the UI.
+    if (!result || result === key || result.endsWith(`.${key}`) || result.endsWith(`.${normalized}`)) {
+      return trimmed;
+    }
+    return result;
+  } catch {
+    return trimmed;
+  }
 }
 
 export function translateCriterionList(

@@ -18,12 +18,5 @@ const BASE_CLASS =
 export default function RequiredFieldsHint({ className }: RequiredFieldsHintProps) {
   const t = useTranslations("common");
   const finalClass = className ? `${BASE_CLASS} ${className}` : BASE_CLASS;
-  return (
-    <p className={finalClass}>
-      <span className="text-rose-500" aria-hidden>
-        *
-      </span>
-      {t("requiredFieldsHint")}
-    </p>
-  );
+  return <p className={finalClass}>{t("requiredFieldsHint")}</p>;
 }

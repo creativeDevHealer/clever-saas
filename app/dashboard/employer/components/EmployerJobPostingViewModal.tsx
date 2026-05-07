@@ -127,7 +127,8 @@ function mapSingleValueToLabel(
     return translateCriterionValue(ctx.tm, "availability", rawTrimmed);
   }
   if (fieldKey === "salesRepBenefitsPerks") {
-    return translateCriterionValue(ctx.tm, "benefitsPerks", rawTrimmed);
+    // Free-text textarea on the editor — show whatever the employer typed verbatim.
+    return rawTrimmed;
   }
 
   if (fieldKey === "adVisibility") {
@@ -192,7 +193,8 @@ function formatDisplayValue(value: unknown, fieldKey: string, ctx: FormatCtx): s
       return formatDate(value, ctx.locale);
     }
     if (fieldKey === "salesRepBenefitsPerks") {
-      return translateCriterionList(ctx.tm, "benefitsPerks", value);
+      // Free-text textarea on the editor — show whatever the employer typed verbatim.
+      return value;
     }
     const listGroup = CRITERION_LIST_GROUP_BY_FIELD[fieldKey];
     if (listGroup) {

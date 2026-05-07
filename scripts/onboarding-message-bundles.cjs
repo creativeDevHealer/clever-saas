@@ -261,7 +261,7 @@ module.exports = {
       salesAgentType: "סוג סוכן מכירות",
       employmentScope: "היקף עבודה",
       baseSalaryMin: "ציפיית שכר בסיס (מינימום)",
-      totalCompMin: "ציפיית תגמול כולל (מינימום)",
+      totalCompMin: "ציפיות שכר כולל (מינימום)",
       placeholderSalary: "למשל 12000",
       placeholderTotal: "למשל 18000",
       placeholderRegions: "בחרו עד 2 אזורים",
@@ -325,12 +325,12 @@ module.exports = {
         home: "עבודה מהבית",
       },
       salesFormat: {
-        phone: "טלפון",
-        frontline: "פרונטלי (פנים אל פנים)",
-        hybrid: "משולב (באתר + טלפון)",
-        field_sales: "מכירות שטח",
-        retail_floor_sales: "מכירות קמעונאות",
-        sales_manager: "מנהל מכירות (צוות/מחלקה)",
+        phone: "סוכן מכירות טלפוני",
+        frontline: "סוכן מכירות פרונטלי",
+        hybrid: "סוכן מכירות פרונטלי משולב טלפוני",
+        field_sales: "סוכן מכירות שטח",
+        retail_floor_sales: "סוכן פלור-מכירה",
+        sales_manager: "מנהל מכירות (צוות/מחלקה)"
       },
       employmentScope: {
         full_time: "משרה מלאה",

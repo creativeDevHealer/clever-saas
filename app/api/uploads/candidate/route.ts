@@ -19,7 +19,7 @@ import {
 
 export const runtime = "nodejs";
 
-const allowedKinds = new Set(["resume", "cover", "other", "introVideo"]);
+const allowedKinds = new Set(["resume", "cover", "other", "introVideo", "salesCallRecording"]);
 const allowedDocumentMimeTypes = new Set([
   "application/pdf",
   "application/msword",
@@ -33,8 +33,26 @@ const allowedVideoMimeTypes = new Set([
   "video/ogg",
   "video/x-msvideo",
 ]);
+const allowedAudioMimeTypes = new Set([
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/mp4",
+  "audio/wav",
+  "audio/x-wav",
+  "audio/ogg",
+  "audio/webm",
+  "audio/aac",
+  "audio/x-m4a",
+  "audio/m4a",
+  // Phone-call recordings are sometimes shared as small clips — also accept
+  // video containers for "in-person" recordings.
+  "video/mp4",
+  "video/quicktime",
+  "video/webm",
+]);
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 50 * 1024 * 1024;
 
 function sanitizeFileName(fileName: string) {
   const cleaned = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -69,17 +87,28 @@ export async function POST(request: Request) {
     }
 
     const isVideo = kindValue === "introVideo";
-    const maxBytes = isVideo ? MAX_VIDEO_BYTES : MAX_DOCUMENT_BYTES;
+    const isAudio = kindValue === "salesCallRecording";
+    const maxBytes = isVideo
+      ? MAX_VIDEO_BYTES
+      : isAudio
+        ? MAX_AUDIO_BYTES
+        : MAX_DOCUMENT_BYTES;
     if (file.size > maxBytes) {
       return jsonError(
         context,
         400,
         isVideo
           ? "Video is too large. Maximum size is 100MB."
-          : "File is too large. Maximum size is 10MB.",
+          : isAudio
+            ? "Audio is too large. Maximum size is 50MB."
+            : "File is too large. Maximum size is 10MB.",
       );
     }
-    const allowedMimeTypes = isVideo ? allowedVideoMimeTypes : allowedDocumentMimeTypes;
+    const allowedMimeTypes = isVideo
+      ? allowedVideoMimeTypes
+      : isAudio
+        ? allowedAudioMimeTypes
+        : allowedDocumentMimeTypes;
     if (file.type && !allowedMimeTypes.has(file.type)) {
       return jsonError(context, 400, "Unsupported file type.");
     }
@@ -114,7 +143,9 @@ export async function POST(request: Request) {
           ? { coverLetterUrl: publicUrl }
           : kindValue === "introVideo"
             ? { introVideoUrl: publicUrl }
-            : { otherFileUrl: publicUrl };
+            : kindValue === "salesCallRecording"
+              ? { salesCallRecordingUrl: publicUrl }
+              : { otherFileUrl: publicUrl };
 
     await prisma.candidateProfile.update({
       where: { id: auth.user.candidate.id },

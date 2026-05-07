@@ -505,22 +505,31 @@ export default function CandidatePublicProfilePage() {
                 </div>
               ) : null}
               {candidate.introVideoUrl ? (
-                <div>
-                  <a href={candidate.introVideoUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-[#2146f5] hover:underline">
-                    Introduction Video
-                  </a>
+                <div className="space-y-1">
+                  <p className="text-sm font-medium text-slate-700">Introduction Video</p>
+                  <video
+                    src={candidate.introVideoUrl}
+                    controls
+                    preload="metadata"
+                    playsInline
+                    controlsList="nodownload noremoteplayback noplaybackrate"
+                    disablePictureInPicture
+                    onContextMenu={(e) => e.preventDefault()}
+                    className="w-full max-h-[360px] rounded-lg bg-black"
+                  />
                 </div>
               ) : null}
               {candidate.salesCallRecordingUrl ? (
-                <div>
-                  <a
-                    href={candidate.salesCallRecordingUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-sm text-[#2146f5] hover:underline"
-                  >
-                    Sales Call Recording
-                  </a>
+                <div className="space-y-1">
+                  <p className="text-sm font-medium text-slate-700">Sales Call Recording</p>
+                  <audio
+                    src={candidate.salesCallRecordingUrl}
+                    controls
+                    preload="metadata"
+                    controlsList="nodownload noremoteplayback noplaybackrate"
+                    onContextMenu={(e) => e.preventDefault()}
+                    className="w-full"
+                  />
                 </div>
               ) : null}
               {candidate.otherFileUrl ? (

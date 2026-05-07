@@ -10,7 +10,10 @@ import {
 
 export const runtime = "nodejs";
 
-const bodySchema = z.object({ description: z.string().min(1).max(10000) });
+const bodySchema = z.object({
+  description: z.string().min(1).max(10000),
+  locale: z.enum(["he", "en"]).optional(),
+});
 
 const formStateSchema = z.object({
   title: z.string(),
@@ -95,11 +98,14 @@ export async function POST(request: Request) {
   }
 
   const openai = new OpenAI({ apiKey });
+  const locale = parsed.data.locale ?? "he";
+  const languageName = locale === "he" ? "Hebrew" : "English";
   const systemPrompt = `You are a job-posting assistant. Given a short description of a job or company, you output a single JSON object that fills a sales-job posting form. All field names and value types must match exactly.
 
 Rules:
 - Use only the allowed enum values listed below. For numeric fields (baseSalary, averageTotalCompensation, averageDealSize, maximumTotalCompensation) use string numbers without commas (e.g. "80000").
 - Prefer realistic, professional text for title, description, minimumRequirements, keyResponsibilities, and other free-text fields.
+- Write ALL free-text fields (title, description, minimumRequirements, keyResponsibilities, productsServicesSold, workLocation, salesRepBenefitsPerks, and any other freeform text) in ${languageName}. Enum values, numeric values, and field keys must remain in their canonical form (English snake_case as listed below) — do not translate them.
 - Keep arrays non-empty where the form requires at least one (e.g. languagesRequired, customerTypes, leadOrigin).
 ${VALID_VALUES}
 

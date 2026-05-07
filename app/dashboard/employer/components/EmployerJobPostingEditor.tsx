@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { ArrowDown2, MagicStar, TickSquare } from "@/lib/iconsax";
 import { Loader2, Rocket, X } from "lucide-react";
 import { toast } from "sonner";
@@ -760,6 +760,7 @@ export default function EmployerJobPostingEditor({
   const t = useTranslations("jobPostingEditor");
   const tm = useTranslations("matchingCriteria");
   const tvEmployer = useTranslations("employerJobView");
+  const locale = useLocale();
 
   const phHere = t("placeholderTypeHere");
 
@@ -2744,7 +2745,7 @@ export default function EmployerJobPostingEditor({
                     const res = await fetch("/api/jobs/ai-fill", {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ description: aiFillDescription.trim() }),
+                      body: JSON.stringify({ description: aiFillDescription.trim(), locale }),
                     });
                     const data = await res.json();
                     if (!res.ok) {

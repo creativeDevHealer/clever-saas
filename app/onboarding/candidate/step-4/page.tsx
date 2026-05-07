@@ -18,8 +18,14 @@ import {
   readCandidateDraft,
 } from "@/lib/onboarding-draft";
 
-type UploadKind = "resume" | "cover" | "other";
+type UploadKind = "resume" | "salesCallRecording" | "introVideo";
 type UploadState = Record<UploadKind, File | null>;
+
+const UPLOAD_ACCEPT: Record<UploadKind, string> = {
+  resume: ".pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain",
+  salesCallRecording: "audio/*,video/mp4,video/quicktime,video/webm",
+  introVideo: "video/mp4,video/quicktime,video/webm,video/ogg,video/x-msvideo",
+};
 
 function fileLabelFromUrl(value: string) {
   if (!value) return "";
@@ -50,28 +56,24 @@ export default function CandidateOnboardingStepFourPage() {
   const [achievements, setAchievements] = useState(() => initialDraft?.achievements ?? "");
   const [uploads, setUploads] = useState<UploadState>({
     resume: null,
-    cover: null,
-    other: null,
+    salesCallRecording: null,
+    introVideo: null,
   });
   const [existingUploadUrls, setExistingUploadUrls] = useState<Record<UploadKind, string>>(() => ({
     resume: initialDraft?.existingResumeUrl ?? "",
-    cover: initialDraft?.existingCoverUrl ?? "",
-    other: initialDraft?.existingOtherUrl ?? "",
+    salesCallRecording: initialDraft?.salesCallRecordingUrl ?? "",
+    introVideo: initialDraft?.introVideoUrl ?? "",
   }));
   const [hideCurrentEmployer, setHideCurrentEmployer] = useState(
     () => Boolean(initialDraft?.currentEmployerAnonymous),
-  );
-  const [introVideoUrl, setIntroVideoUrl] = useState(() => initialDraft?.introVideoUrl ?? "");
-  const [salesCallRecordingUrl, setSalesCallRecordingUrl] = useState(
-    () => initialDraft?.salesCallRecordingUrl ?? "",
   );
 
   const uploadCards = useMemo(
     () =>
       [
         { id: "resume" as const, title: t("candidateStep4.uploadResume"), hint: t("candidateStep4.uploadResumeHint") },
-        { id: "cover" as const, title: t("candidateStep4.uploadCover"), hint: t("candidateStep4.uploadCoverHint") },
-        { id: "other" as const, title: t("candidateStep4.uploadOther"), hint: t("candidateStep4.uploadOtherHint") },
+        { id: "salesCallRecording" as const, title: t("candidateStep4.uploadCover"), hint: t("candidateStep4.uploadCoverHint") },
+        { id: "introVideo" as const, title: t("candidateStep4.uploadOther"), hint: t("candidateStep4.uploadOtherHint") },
       ] as const,
     [t],
   );
@@ -109,11 +111,9 @@ export default function CandidateOnboardingStepFourPage() {
         about,
         achievements,
         currentEmployerAnonymous: hideCurrentEmployer,
-        introVideoUrl,
-        salesCallRecordingUrl,
+        introVideoUrl: existingUploadUrls.introVideo,
+        salesCallRecordingUrl: existingUploadUrls.salesCallRecording,
         existingResumeUrl: existingUploadUrls.resume,
-        existingCoverUrl: existingUploadUrls.cover,
-        existingOtherUrl: existingUploadUrls.other,
       });
       const merged = readCandidateDraft() ?? defaultCandidateDraft();
 
@@ -159,8 +159,8 @@ export default function CandidateOnboardingStepFourPage() {
 
       const uploadedUrls: Record<UploadKind, string> = {
         resume: existingUploadUrls.resume,
-        cover: existingUploadUrls.cover,
-        other: existingUploadUrls.other,
+        salesCallRecording: existingUploadUrls.salesCallRecording,
+        introVideo: existingUploadUrls.introVideo,
       };
       for (const kind of Object.keys(uploads) as UploadKind[]) {
         const file = uploads[kind];
@@ -174,16 +174,18 @@ export default function CandidateOnboardingStepFourPage() {
           buildCandidateOnboardingPatchBody(mergedForPatch, {
             currentEmployerAnonymous: hideCurrentEmployer,
             resumeUrl: uploadedUrls.resume || null,
-            coverLetterUrl: uploadedUrls.cover || null,
-            introVideoUrl: introVideoUrl.trim() || null,
-            salesCallRecordingUrl: salesCallRecordingUrl.trim() || null,
-            otherFileUrl: uploadedUrls.other || null,
+            introVideoUrl: uploadedUrls.introVideo || null,
+            salesCallRecordingUrl: uploadedUrls.salesCallRecording || null,
           }),
         ),
       });
       const payload = (await response.json()) as {
         error?: string;
-        candidate?: { resumeUrl?: string | null; coverLetterUrl?: string | null; otherFileUrl?: string | null };
+        candidate?: {
+          resumeUrl?: string | null;
+          introVideoUrl?: string | null;
+          salesCallRecordingUrl?: string | null;
+        };
       };
       if (response.status === 401) {
         router.push("/");
@@ -195,8 +197,8 @@ export default function CandidateOnboardingStepFourPage() {
       }
       setExistingUploadUrls({
         resume: payload.candidate?.resumeUrl ?? "",
-        cover: payload.candidate?.coverLetterUrl ?? "",
-        other: payload.candidate?.otherFileUrl ?? "",
+        salesCallRecording: payload.candidate?.salesCallRecordingUrl ?? "",
+        introVideo: payload.candidate?.introVideoUrl ?? "",
       });
       clearCandidateDraft();
       clearSignupDraft();
@@ -353,9 +355,11 @@ export default function CandidateOnboardingStepFourPage() {
             </label>
             <div>
               <div className="text-md font-medium text-slate-700">{t("candidateStep4.uploads")}</div>
+              <p className="mt-1 text-xs text-slate-500">{t("candidateStep4.uploadsHint")}</p>
               <div className="mt-3 grid gap-4 sm:grid-cols-3">
                 {uploadCards.map((card) => {
                   const uploaded = Boolean(uploads[card.id] || existingUploadUrls[card.id]);
+                  const fallbackText = uploads[card.id]?.name || fileLabelFromUrl(existingUploadUrls[card.id]) || card.hint;
                   return (
                     <label
                       key={card.id}
@@ -365,6 +369,7 @@ export default function CandidateOnboardingStepFourPage() {
                       <input
                         id={`upload-${card.id}`}
                         type="file"
+                        accept={UPLOAD_ACCEPT[card.id]}
                         className="sr-only"
                         onChange={(e) => {
                           const file = e.target.files?.[0] ?? null;
@@ -375,9 +380,9 @@ export default function CandidateOnboardingStepFourPage() {
                         <DocumentUpload className="h-5 w-5" />
                       </span>
                       <p className="mt-3 text-sm font-semibold text-slate-900">{card.title}</p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        {uploads[card.id]?.name || fileLabelFromUrl(existingUploadUrls[card.id]) || card.hint}
-                      </p>
+                      {fallbackText ? (
+                        <p className="mt-1 text-xs text-slate-500">{fallbackText}</p>
+                      ) : null}
                       {uploadingKind === card.id ? (
                         <p className="mt-1 text-[11px] font-semibold text-[#2146f5]">{t("common.uploading")}</p>
                       ) : null}
@@ -398,11 +403,9 @@ export default function CandidateOnboardingStepFourPage() {
                   about,
                   achievements,
                   currentEmployerAnonymous: hideCurrentEmployer,
-                  introVideoUrl,
-                  salesCallRecordingUrl,
+                  introVideoUrl: existingUploadUrls.introVideo,
+                  salesCallRecordingUrl: existingUploadUrls.salesCallRecording,
                   existingResumeUrl: existingUploadUrls.resume,
-                  existingCoverUrl: existingUploadUrls.cover,
-                  existingOtherUrl: existingUploadUrls.other,
                 });
                 startNavigating(() => {
                   router.push("/onboarding/candidate/step-3");
