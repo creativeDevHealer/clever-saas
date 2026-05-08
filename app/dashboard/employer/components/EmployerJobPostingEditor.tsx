@@ -2200,7 +2200,10 @@ export default function EmployerJobPostingEditor({
                     }
 
                     const isPublished = initialPosting && (initialPosting.status === "live" || initialPosting.status === "closed" || initialPosting.status === "expired");
-                    const isDraft = initialPosting && (initialPosting.status === "draft");
+                    // `pending_payment` is functionally a draft from the editor's POV: the
+                    // ad isn't live yet, so Publish should save current edits then push it
+                    // through the publish flow just like a true draft.
+                    const isDraft = initialPosting && (initialPosting.status === "draft" || initialPosting.status === "pending_payment");
                     const isNewJob = !initialPosting;
 
                     setPublishing(true);
@@ -2575,7 +2578,10 @@ export default function EmployerJobPostingEditor({
                     }
 
                     const isPublished = initialPosting && (initialPosting.status === "live" || initialPosting.status === "closed" || initialPosting.status === "expired");
-                    const isDraft = initialPosting && (initialPosting.status === "draft");
+                    // `pending_payment` is functionally a draft from the editor's POV: the
+                    // ad isn't live yet, so Publish should save current edits then push it
+                    // through the publish flow just like a true draft.
+                    const isDraft = initialPosting && (initialPosting.status === "draft" || initialPosting.status === "pending_payment");
                     const isNewJob = !initialPosting;
 
                     setPublishing(true);

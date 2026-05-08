@@ -1517,6 +1517,10 @@ export default function EmployerDashboard() {
           closeViewPosting();
           openEditEditor(jobId);
         }}
+        onPublish={(jobId) => {
+          closeViewPosting();
+          publishPosting(jobId);
+        }}
       />
 
       {/* Purchase modal commented out - purchase feature skipped

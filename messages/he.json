@@ -377,8 +377,8 @@
         "hint": "ניתן לערוך טיוטות; הן לא צורכות מכסה."
       },
       "pending_payment": {
-        "label": "ממתין לפרסום",
-        "hint": "מוכן לפרסום."
+        "label": "נשמר כטיוטה",
+        "hint": "המודעה מוכנה — לחצו על פרסום כדי להעלות אותה לאוויר."
       },
       "live": {
         "label": "פעיל",
@@ -829,7 +829,7 @@
     "sectionMethodology": "מתודולוגיה ופרטים נוספים",
     "sectionOptionalJson": "שדות JSON אופציונליים",
     "statusDraft": "טיוטה",
-    "statusPending": "ממתין לפרסום",
+    "statusPending": "נשמר כטיוטה",
     "statusLive": "פעיל",
     "statusClosed": "סגור",
     "statusExpired": "פג תוקף",

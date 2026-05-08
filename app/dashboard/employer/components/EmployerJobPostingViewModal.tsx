@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Calendar2, Edit, Profile2User, Status } from "@/lib/iconsax";
-import { X } from "lucide-react";
+import { Rocket, X } from "lucide-react";
 
 import { AGENT_MSG_KEY, type EmployerPosting } from "./ads-types";
 import { translateCriterionList, translateCriterionValue } from "@/lib/matching-criteria-labels";
@@ -30,6 +30,10 @@ type EmployerJobPostingViewModalProps = {
   /** Optional. When provided, an Edit button shows next to Close and
    *  fires this with the current posting's id. */
   onEdit?: (jobId: string) => void;
+  /** Optional. When provided AND the posting is in draft/pending_payment,
+   *  a Publish button shows next to Edit so the employer can publish
+   *  without first opening the editor. */
+  onPublish?: (jobId: string) => void;
   loading?: boolean;
 };
 
@@ -333,6 +337,7 @@ export default function EmployerJobPostingViewModal({
   posting,
   onClose,
   onEdit,
+  onPublish,
   loading = false,
 }: EmployerJobPostingViewModalProps) {
   const tView = useTranslations("employerJobView");
@@ -428,11 +433,25 @@ export default function EmployerJobPostingViewModal({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            {onPublish && posting && (posting.status === "draft" || posting.status === "pending_payment") ? (
+              <button
+                type="button"
+                onClick={() => onPublish(posting.id)}
+                className="inline-flex h-10 items-center gap-2 rounded-full bg-[#2146f5] px-4 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 cursor-pointer"
+              >
+                <Rocket className="h-4 w-4" aria-hidden />
+                {tAds("publish")}
+              </button>
+            ) : null}
             {onEdit && posting ? (
               <button
                 type="button"
                 onClick={() => onEdit(posting.id)}
-                className="inline-flex h-10 items-center gap-2 rounded-full bg-[#2146f5] px-4 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 cursor-pointer"
+                className={`inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold shadow-sm transition cursor-pointer ${
+                  onPublish && posting && (posting.status === "draft" || posting.status === "pending_payment")
+                    ? "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                    : "bg-[#2146f5] text-white hover:brightness-110"
+                }`}
               >
                 <Edit className="h-4 w-4" aria-hidden />
                 {tView("edit")}
