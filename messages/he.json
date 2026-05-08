@@ -178,14 +178,14 @@
       "b2t": "לתיירים B2T",
       "none_unknown": "אחר"
     },
-    "salesFormat": {
-      "phone": "טלפון",
-      "frontline": "קו ראשון (פנים)",
-      "hybrid": "משולב (פנים + טלפון)",
-      "field_sales": "שטח",
-      "retail_floor_sales": "מכירות קמעונאות",
-      "sales_manager": "מנהל מכירות (צוות/מחלקה)"
-    },
+      "salesFormat": {
+        "phone": "סוכן מכירות טלפוני",
+        "frontline": "סוכן מכירות פרונטלי",
+        "hybrid": "סוכן מכירות פרונטלי משולב טלפוני",
+        "field_sales": "סוכן מכירות שטח",
+        "retail_floor_sales": "סוכן פלור-מכירה",
+        "sales_manager": "מנהל מכירות (צוות/מחלקה)"
+      },
     "employmentScope": {
       "full_time": "משרה מלאה",
       "part_time": "משרה חלקית",
