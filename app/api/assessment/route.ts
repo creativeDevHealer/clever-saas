@@ -45,6 +45,18 @@ function assessmentScoresPayload(row: {
   };
 }
 
+// Fisher-Yates shuffle. Used to randomize question and option display order
+// on each fetch so that screenshots from a previous attempt don't leak the
+// sequencing for future attempts.
+function shuffle<T>(array: readonly T[]): T[] {
+  const result = array.slice();
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
 const addMonths = (date: Date, months: number) => {
   const result = new Date(date);
   const dayOfMonth = result.getDate();
@@ -113,9 +125,11 @@ export async function GET(request: Request) {
         existingAssessmentWithStatus?.retakeAvailableAt ??
         candidateWithAssessment.assessmentRetakeAvailableAt ??
         null,
-      questions: locale
-        ? getStaticProfessionalSalesQuestionsPayloadByLocale(locale)
-        : getStaticProfessionalSalesQuestionsPayload(),
+      questions: shuffle(
+        locale
+          ? getStaticProfessionalSalesQuestionsPayloadByLocale(locale)
+          : getStaticProfessionalSalesQuestionsPayload(),
+      ).map((q) => ({ ...q, options: shuffle(q.options) })),
       scores: scoresForResult,
       averageScore,
       passingAveragePercent: PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
