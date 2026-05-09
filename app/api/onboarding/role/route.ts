@@ -53,13 +53,19 @@ export async function POST(request: Request) {
               create: {
                 onboardingCompleted: false,
                 postingDurationWeeks: 2,
-                postingPackageSize: 0,
+                // Gift: 2 free 2-week ads on registration. `postingPackageSize`
+                // is a denormalized UI-display field that mirrors the credit
+                // count, so seed it to match the gifted bucket below.
+                postingPackageSize: 2,
                 subscription: {
                   create: {
                     active: false,
                     planType: "BASIC",
-                    tokensRemaining: 0,
+                    // `tokensRemaining` is the denormalized sum of all four
+                    // bucket fields; keep it in sync with the seeded bucket.
+                    tokensRemaining: 2,
                     durationWeeks: 2,
+                    postsTwoWeekOneTime: 2,
                   },
                 },
               },
