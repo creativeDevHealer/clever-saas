@@ -5,6 +5,8 @@ import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 
+import HelpHint from "./HelpHint";
+
 const DROPDOWN_OPEN_UP_THRESHOLD = 250;
 const ANIMATION_DURATION_MS = 200;
 
@@ -16,6 +18,7 @@ type MultiSelectProps = {
   onChange: (value: string[]) => void;
   placeholder?: string;
   label?: string;
+  hint?: string;
   className?: string;
   error?: boolean;
 };
@@ -26,6 +29,7 @@ export function MultiSelect({
   onChange,
   placeholder = "Select",
   label,
+  hint,
   className = "",
   error = false,
 }: MultiSelectProps) {
@@ -111,7 +115,10 @@ export function MultiSelect({
   return (
     <div ref={containerRef} className={`relative ${className}`} dir="rtl">
       {label ? (
-        <label className="mb-1.5 block text-sm font-medium text-slate-700 text-right">{label}</label>
+        <label className="mb-1.5 flex items-center justify-end gap-1.5 text-sm font-medium text-slate-700 text-right">
+          <span>{label}</span>
+          {hint ? <HelpHint hint={hint} /> : null}
+        </label>
       ) : null}
       <button
         type="button"

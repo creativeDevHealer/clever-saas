@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 
+import HelpHint from "@/app/components/HelpHint";
 import { ImageCropDialog } from "@/app/components/ImageCropDialog";
 import RequiredAsterisk from "@/app/components/RequiredAsterisk";
 import RequiredFieldsHint from "@/app/components/RequiredFieldsHint";
@@ -31,6 +32,7 @@ function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
 
 export default function CandidateOnboardingStepTwoPage() {
   const t = useTranslations("onboarding");
+  const tTip = useTranslations("candidateTooltips");
   const router = useRouter();
   const { setCandidateProfilePictureFile } = useOnboardingFiles();
 
@@ -255,6 +257,7 @@ export default function CandidateOnboardingStepTwoPage() {
                   <div>
                     <div className="flex justify-center items-center gap-2">
                       <span className="text-md font-medium text-slate-700 mt-0.5">{t("common.addProfilePhoto")}</span>
+                      <HelpHint hint={tTip("profilePicture")} />
                       {/* <span className="text-xs font-semibold text-slate-400">{t("common.optional")}</span> */}
                     </div>
                     <div className="mt-4 flex flex-col items-center">

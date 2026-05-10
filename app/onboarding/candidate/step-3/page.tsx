@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
+import HelpHint from "@/app/components/HelpHint";
 import { MultiSelect } from "@/app/components/MultiSelect";
 import RequiredAsterisk from "@/app/components/RequiredAsterisk";
 import RequiredFieldsHint from "@/app/components/RequiredFieldsHint";
@@ -16,17 +17,25 @@ import {
 } from "@/lib/matching-criteria";
 import { mergeCandidateDraft, readCandidateDraft } from "@/lib/onboarding-draft";
 
-function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
+function RequiredFieldLabel({
+  children,
+  hint,
+}: {
+  children: React.ReactNode;
+  hint?: string;
+}) {
   return (
     <div className="flex items-center gap-1">
       <span className="text-md font-medium text-slate-700 mt-0.5">{children}</span>
       <RequiredAsterisk className="text-md font-semibold text-rose-500" />
+      {hint ? <HelpHint hint={hint} className="ms-1" /> : null}
     </div>
   );
 }
 
 export default function CandidateOnboardingStepThreePage() {
   const t = useTranslations("onboarding");
+  const tTip = useTranslations("candidateTooltips");
   const router = useRouter();
   const [error, setError] = useState("");
 
@@ -185,7 +194,7 @@ export default function CandidateOnboardingStepThreePage() {
                 <div className="space-y-6">
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <RequiredFieldLabel>{t("candidateStep3.jobRegion")}</RequiredFieldLabel>
+                      <RequiredFieldLabel hint={tTip("jobRegion")}>{t("candidateStep3.jobRegion")}</RequiredFieldLabel>
                       <MultiSelect
                         className="mt-2"
                         value={jobRegion}
@@ -199,7 +208,7 @@ export default function CandidateOnboardingStepThreePage() {
                       />
                     </div>
                     <div>
-                      <RequiredFieldLabel>{t("candidateStep3.salesAgentType")}</RequiredFieldLabel>
+                      <RequiredFieldLabel hint={tTip("salesAgentType")}>{t("candidateStep3.salesAgentType")}</RequiredFieldLabel>
                       <MultiSelect
                         className="mt-2"
                         value={agentTypes}
@@ -209,7 +218,7 @@ export default function CandidateOnboardingStepThreePage() {
                       />
                     </div>
                     <div>
-                      <RequiredFieldLabel>{t("candidateStep3.employmentScope")}</RequiredFieldLabel>
+                      <RequiredFieldLabel hint={tTip("employmentScope")}>{t("candidateStep3.employmentScope")}</RequiredFieldLabel>
                       <MultiSelect
                         className="mt-2"
                         value={employmentScope}
@@ -219,7 +228,7 @@ export default function CandidateOnboardingStepThreePage() {
                       />
                     </div>
                     <div>
-                      <RequiredFieldLabel>{t("candidateStep3.baseSalaryMin")}</RequiredFieldLabel>
+                      <RequiredFieldLabel hint={tTip("baseSalaryMin")}>{t("candidateStep3.baseSalaryMin")}</RequiredFieldLabel>
                       <input
                         type="number"
                         value={baseSalary}
@@ -229,7 +238,7 @@ export default function CandidateOnboardingStepThreePage() {
                       />
                     </div>
                     <div>
-                      <RequiredFieldLabel>{t("candidateStep3.totalCompMin")}</RequiredFieldLabel>
+                      <RequiredFieldLabel hint={tTip("totalCompMin")}>{t("candidateStep3.totalCompMin")}</RequiredFieldLabel>
                       <input
                         type="number"
                         value={totalSalary}

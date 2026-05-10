@@ -9,6 +9,7 @@ import { useFormik } from "formik";
 import * as Yup from "yup";
 
 import type { EmployerJobPostingPayload, EmployerPosting } from "./ads-types";
+import HelpHint from "@/app/components/HelpHint";
 import RequiredAsterisk from "@/app/components/RequiredAsterisk";
 import RequiredFieldsHint from "@/app/components/RequiredFieldsHint";
 import {
@@ -362,11 +363,18 @@ function focusFirstInvalidFieldAdvanced(
   }
 }
 
-function RequiredFieldLabel({ children }: { children: React.ReactNode }) {
+function RequiredFieldLabel({
+  children,
+  hint,
+}: {
+  children: React.ReactNode;
+  hint?: string;
+}) {
   return (
     <div className="flex items-center gap-1">
       <span className="text-sm font-medium text-slate-700 mt-0.5">{children}</span>
       <RequiredAsterisk className="text-sm font-semibold text-rose-500" />
+      {hint ? <HelpHint hint={hint} className="ms-1" /> : null}
     </div>
   );
 }
@@ -760,6 +768,7 @@ export default function EmployerJobPostingEditor({
   const t = useTranslations("jobPostingEditor");
   const tm = useTranslations("matchingCriteria");
   const tvEmployer = useTranslations("employerJobView");
+  const tTip = useTranslations("employerTooltips");
   const locale = useLocale();
 
   const phHere = t("placeholderTypeHere");
@@ -1157,7 +1166,7 @@ export default function EmployerJobPostingEditor({
             {editorView === "regular" && (
               <div className="grid gap-4 md:grid-cols-2">
                 <label>
-                  <RequiredFieldLabel>{t("labelJobTitle")}</RequiredFieldLabel>
+                  <RequiredFieldLabel hint={tTip("title")}>{t("labelJobTitle")}</RequiredFieldLabel>
                   <input
                     name="title"
                     value={formik.values.title}
@@ -1176,7 +1185,7 @@ export default function EmployerJobPostingEditor({
                   )}
                 </label>
                 <label>
-                  <RequiredFieldLabel>{t("labelRequiredExperience")}</RequiredFieldLabel>
+                  <RequiredFieldLabel hint={tTip("requiredExperience")}>{t("labelRequiredExperience")}</RequiredFieldLabel>
                   <AnimatedSelect
                     value={formik.values.requiredExperience}
                     options={requiredExperienceOptions}
@@ -1193,7 +1202,7 @@ export default function EmployerJobPostingEditor({
                   )}
                 </label>
                 <label>
-                  <RequiredFieldLabel>{t("labelAdVisibility")}</RequiredFieldLabel>
+                  <RequiredFieldLabel hint={tTip("adVisibility")}>{t("labelAdVisibility")}</RequiredFieldLabel>
                   <AnimatedSelect
                     value={formik.values.adVisibility}
                     options={adVisibilityOptions}
@@ -1227,7 +1236,7 @@ export default function EmployerJobPostingEditor({
                   )}
                 </label>
                 <label className="md:col-span-2">
-                  <RequiredFieldLabel>{t("labelJobDescription")}</RequiredFieldLabel>
+                  <RequiredFieldLabel hint={tTip("descriptionRegular")}>{t("labelJobDescription")}</RequiredFieldLabel>
                   <textarea
                     name="description"
                     rows={3}
@@ -1239,7 +1248,7 @@ export default function EmployerJobPostingEditor({
                   />
                 </label>
                 <label>
-                  <RequiredFieldLabel>{t("labelJobRegion")}</RequiredFieldLabel>
+                  <RequiredFieldLabel hint={tTip("jobRegion")}>{t("labelJobRegion")}</RequiredFieldLabel>
                   <AnimatedSelect
                     value={formik.values.jobRegion}
                     options={jobRegionOptions}
@@ -1256,7 +1265,7 @@ export default function EmployerJobPostingEditor({
                   )}
                 </label>
                 <label>
-                  <RequiredFieldLabel>{t("labelSalesInteractionFormat")}</RequiredFieldLabel>
+                  <RequiredFieldLabel hint={tTip("salesInteractionFormat")}>{t("labelSalesInteractionFormat")}</RequiredFieldLabel>
                   <AnimatedSelect
                     value={formik.values.salesInteractionFormat}
                     options={salesInteractionFormatOptions}
@@ -1273,7 +1282,7 @@ export default function EmployerJobPostingEditor({
                   )}
                 </label>
                 <label>
-                  <RequiredFieldLabel>{t("labelEmploymentScope")}</RequiredFieldLabel>
+                  <RequiredFieldLabel hint={tTip("employmentScope")}>{t("labelEmploymentScope")}</RequiredFieldLabel>
                   <AnimatedSelect
                     value={formik.values.employmentScope}
                     options={employmentScopeOptions}
@@ -1290,7 +1299,7 @@ export default function EmployerJobPostingEditor({
                   )}
                 </label>
                 <label>
-                  <RequiredFieldLabel>{t("labelEmploymentType")}</RequiredFieldLabel>
+                  <RequiredFieldLabel hint={tTip("employmentType")}>{t("labelEmploymentType")}</RequiredFieldLabel>
                   <AnimatedSelect
                     value={formik.values.employmentType}
                     options={employmentTypeOptions}
@@ -1307,7 +1316,7 @@ export default function EmployerJobPostingEditor({
                   )}
                 </label>
                 <label>
-                  <RequiredFieldLabel>{t("labelLanguagesRequired")}</RequiredFieldLabel>
+                  <RequiredFieldLabel hint={tTip("languagesRequired")}>{t("labelLanguagesRequired")}</RequiredFieldLabel>
                   <AnimatedMultiSelect
                     value={formik.values.languagesRequired}
                     options={languageOptions}
@@ -1324,7 +1333,7 @@ export default function EmployerJobPostingEditor({
                   )}
                 </label>
                 <label>
-                  <RequiredFieldLabel>{t("labelCustomerTypes")}</RequiredFieldLabel>
+                  <RequiredFieldLabel hint={tTip("customerTypes")}>{t("labelCustomerTypes")}</RequiredFieldLabel>
                   <AnimatedMultiSelect
                     value={formik.values.customerTypes}
                     options={customerTypeOptions}
@@ -1341,7 +1350,7 @@ export default function EmployerJobPostingEditor({
                   )}
                 </label>
                 <label>
-                  <RequiredFieldLabel>{t("labelLeadOrigin")}</RequiredFieldLabel>
+                  <RequiredFieldLabel hint={tTip("leadOrigin")}>{t("labelLeadOrigin")}</RequiredFieldLabel>
                   <AnimatedMultiSelect
                     value={formik.values.leadOrigin}
                     options={leadOriginOptions}
@@ -1358,7 +1367,10 @@ export default function EmployerJobPostingEditor({
                   )}
                 </label>
                 <label>
-                  <span className="text-sm font-medium text-slate-600">{t("labelBaseSalary")}</span>
+                  <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600">
+                    {t("labelBaseSalary")}
+                    <HelpHint hint={tTip("baseSalary")} />
+                  </span>
                   <div
                     className={`mt-2 flex h-11 items-stretch overflow-hidden rounded-xl border focus-within:ring-2 focus-within:ring-[#2146f5]/20 ${formik.touched.baseSalary && formik.errors.baseSalary ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"}`}
                   >
@@ -1393,13 +1405,17 @@ export default function EmployerJobPostingEditor({
                       className="h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
                     />
                     {t("labelHideBaseSalary")}
+                    <HelpHint hint={tTip("hideBaseSalary")} />
                   </label>
                   {formik.touched.baseSalary && formik.errors.baseSalary && (
                     <p className="mt-1 text-xs text-red-600">{formik.errors.baseSalary}</p>
                   )}
                 </label>
                 <label>
-                  <span className="text-sm font-medium text-slate-600">{t("labelAverageTotalCompensation")}</span>
+                  <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600">
+                    {t("labelAverageTotalCompensation")}
+                    <HelpHint hint={tTip("averageTotalCompensation")} />
+                  </span>
                   <div
                     className={`mt-2 flex h-11 items-stretch overflow-hidden rounded-xl border focus-within:ring-2 focus-within:ring-[#2146f5]/20 ${formik.touched.averageTotalCompensation && formik.errors.averageTotalCompensation ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"}`}
                   >
@@ -1434,6 +1450,7 @@ export default function EmployerJobPostingEditor({
                       className="h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
                     />
                     {t("labelHideAverageTotalCompensation")}
+                    <HelpHint hint={tTip("hideAverageTotalCompensation")} />
                   </label>
                   {formik.touched.averageTotalCompensation && formik.errors.averageTotalCompensation && (
                     <p className="mt-1 text-xs text-red-600">{formik.errors.averageTotalCompensation}</p>
@@ -1446,7 +1463,7 @@ export default function EmployerJobPostingEditor({
               <>
                 <div className="grid gap-4 md:grid-cols-2">
                   <label>
-                    <RequiredFieldLabel>{t("labelJobTitle")}</RequiredFieldLabel>
+                    <RequiredFieldLabel hint={tTip("title")}>{t("labelJobTitle")}</RequiredFieldLabel>
                     <input
                       name="title"
                       value={formik.values.title}
@@ -1471,7 +1488,7 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label>
-                    <RequiredFieldLabel>{t("labelRequiredExperience")}</RequiredFieldLabel>
+                    <RequiredFieldLabel hint={tTip("requiredExperience")}>{t("labelRequiredExperience")}</RequiredFieldLabel>
                     <AnimatedSelect
                       value={formik.values.requiredExperience}
                       options={requiredExperienceOptions}
@@ -1491,7 +1508,7 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label>
-                    <RequiredFieldLabel>{t("labelAdVisibility")}</RequiredFieldLabel>
+                    <RequiredFieldLabel hint={tTip("adVisibility")}>{t("labelAdVisibility")}</RequiredFieldLabel>
                     <AnimatedSelect
                       value={formik.values.adVisibility}
                       options={adVisibilityOptions}
@@ -1531,7 +1548,7 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label className="md:col-span-2">
-                    <RequiredFieldLabel>{t("labelJobDescription")}</RequiredFieldLabel>
+                    <RequiredFieldLabel hint={tTip("descriptionAdvanced")}>{t("labelJobDescription")}</RequiredFieldLabel>
                     <textarea
                       name="description"
                       rows={3}
@@ -1544,7 +1561,10 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label className="md:col-span-2">
-                    <span className="text-sm font-medium text-slate-700">{t("labelKeyResponsibilities")}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                      {t("labelKeyResponsibilities")}
+                      <HelpHint hint={tTip("keyResponsibilities")} />
+                    </span>
                     <textarea
                       name="keyResponsibilities"
                       rows={3}
@@ -1572,7 +1592,10 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label className="md:col-span-2">
-                    <span className="text-sm font-medium text-slate-700">{t("labelMinimumRequirements")}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                      {t("labelMinimumRequirements")}
+                      <HelpHint hint={tTip("minimumRequirements")} />
+                    </span>
                     <textarea
                       name="minimumRequirements"
                       rows={3}
@@ -1606,7 +1629,7 @@ export default function EmployerJobPostingEditor({
               <>
                 <div className="grid gap-4 md:grid-cols-2">
                   <label>
-                    <RequiredFieldLabel>{t("labelJobRegion")}</RequiredFieldLabel>
+                    <RequiredFieldLabel hint={tTip("jobRegion")}>{t("labelJobRegion")}</RequiredFieldLabel>
                     <AnimatedSelect
                       value={formik.values.jobRegion}
                       options={jobRegionOptions}
@@ -1626,7 +1649,10 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label>
-                    <span className="text-sm font-medium text-slate-700">{t("labelDaysWorkingHoursRange")}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                      {t("labelDaysWorkingHoursRange")}
+                      <HelpHint hint={tTip("daysWorkingHoursRange")} />
+                    </span>
                     <AnimatedMultiSelect
                       value={formik.values.daysWorkingHoursRange}
                       options={daysWorkingHoursRangeOptions}
@@ -1638,7 +1664,10 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label>
-                    <span className="text-sm font-medium text-slate-700">{t("labelWorkLocationOffice")}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                      {t("labelWorkLocationOffice")}
+                      <HelpHint hint={tTip("workLocation")} />
+                    </span>
                     <input
                       name="workLocation"
                       value={formik.values.workLocation}
@@ -1650,7 +1679,7 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label>
-                    <RequiredFieldLabel>{t("labelSalesInteractionFormat")}</RequiredFieldLabel>
+                    <RequiredFieldLabel hint={tTip("salesInteractionFormat")}>{t("labelSalesInteractionFormat")}</RequiredFieldLabel>
                     <AnimatedSelect
                       value={formik.values.salesInteractionFormat}
                       options={salesInteractionFormatOptions}
@@ -1670,7 +1699,7 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label>
-                    <RequiredFieldLabel>{t("labelEmploymentScope")}</RequiredFieldLabel>
+                    <RequiredFieldLabel hint={tTip("employmentScope")}>{t("labelEmploymentScope")}</RequiredFieldLabel>
                     <AnimatedSelect
                       value={formik.values.employmentScope}
                       options={employmentScopeOptions}
@@ -1690,7 +1719,7 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label>
-                    <RequiredFieldLabel>{t("labelEmploymentType")}</RequiredFieldLabel>
+                    <RequiredFieldLabel hint={tTip("employmentType")}>{t("labelEmploymentType")}</RequiredFieldLabel>
                     <AnimatedSelect
                       value={formik.values.employmentType}
                       options={employmentTypeOptions}
@@ -1710,7 +1739,7 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label>
-                    <RequiredFieldLabel>{t("labelLanguagesRequired")}</RequiredFieldLabel>
+                    <RequiredFieldLabel hint={tTip("languagesRequired")}>{t("labelLanguagesRequired")}</RequiredFieldLabel>
                     <AnimatedMultiSelect
                       value={formik.values.languagesRequired}
                       options={languageOptions}
@@ -1736,7 +1765,10 @@ export default function EmployerJobPostingEditor({
               <>
                 <div className="grid gap-4 md:grid-cols-2">
                   <label>
-                    <span className="text-sm font-medium text-slate-700">{t("labelProductsServicesSold")}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                      {t("labelProductsServicesSold")}
+                      <HelpHint hint={tTip("productsServicesSold")} />
+                    </span>
                     <input
                       name="productsServicesSold"
                       value={formik.values.productsServicesSold}
@@ -1748,7 +1780,7 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label>
-                    <RequiredFieldLabel>{t("labelCustomerTypes")}</RequiredFieldLabel>
+                    <RequiredFieldLabel hint={tTip("customerTypes")}>{t("labelCustomerTypes")}</RequiredFieldLabel>
                     <AnimatedMultiSelect
                       value={formik.values.customerTypes}
                       options={customerTypeOptions}
@@ -1768,7 +1800,7 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label>
-                    <RequiredFieldLabel>{t("labelLeadOrigin")}</RequiredFieldLabel>
+                    <RequiredFieldLabel hint={tTip("leadOrigin")}>{t("labelLeadOrigin")}</RequiredFieldLabel>
                     <AnimatedMultiSelect
                       value={formik.values.leadOrigin}
                       options={leadOriginOptions}
@@ -1788,7 +1820,10 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label>
-                    <span className="text-sm font-medium text-slate-700">{t("labelAverageTenureSalesReps")}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                      {t("labelAverageTenureSalesReps")}
+                      <HelpHint hint={tTip("averageTenureSalesReps")} />
+                    </span>
                     <input
                       value={formik.values.averageTenureSalesReps}
                       onChange={formik.handleChange}
@@ -1799,7 +1834,10 @@ export default function EmployerJobPostingEditor({
                     />
                   </label>
                   <label>
-                    <span className="text-sm font-medium text-slate-700">{t("labelAverageDealSize")}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                      {t("labelAverageDealSize")}
+                      <HelpHint hint={tTip("averageDealSize")} />
+                    </span>
                     <input
                       value={formik.values.averageDealSize}
                       onChange={formik.handleChange}
@@ -1812,7 +1850,10 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label>
-                    <span className="text-sm font-medium text-slate-700">{t("labelBaseSalary")}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                      {t("labelBaseSalary")}
+                      <HelpHint hint={tTip("baseSalary")} />
+                    </span>
                     <div
                       className={`mt-2 flex h-11 items-stretch overflow-hidden rounded-xl border focus-within:ring-2 focus-within:ring-[#2146f5]/20 ${formik.touched.baseSalary && formik.errors.baseSalary ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"}`}
                     >
@@ -1849,6 +1890,7 @@ export default function EmployerJobPostingEditor({
                         className="h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
                       />
                       {t("labelHideBaseSalary")}
+                      <HelpHint hint={tTip("hideBaseSalary")} />
                     </label>
                     {formik.touched.baseSalary && formik.errors.baseSalary && (
                       <p className="mt-1 text-xs text-red-600">{formik.errors.baseSalary}</p>
@@ -1856,7 +1898,10 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label>
-                    <span className="text-sm font-medium text-slate-700">{t("labelAverageTotalCompensation")}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                      {t("labelAverageTotalCompensation")}
+                      <HelpHint hint={tTip("averageTotalCompensation")} />
+                    </span>
                     <div
                       className={`mt-2 flex h-11 items-stretch overflow-hidden rounded-xl border focus-within:ring-2 focus-within:ring-[#2146f5]/20 ${formik.touched.averageTotalCompensation && formik.errors.averageTotalCompensation ? "border-red-300 bg-red-50" : "border-slate-200 bg-[#F6F8FC]"}`}
                     >
@@ -1893,13 +1938,17 @@ export default function EmployerJobPostingEditor({
                         className="h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
                       />
                       {t("labelHideAverageTotalCompensation")}
+                      <HelpHint hint={tTip("hideAverageTotalCompensation")} />
                     </label>
                     {formik.touched.averageTotalCompensation && formik.errors.averageTotalCompensation && (
                       <p className="mt-1 text-xs text-red-600">{formik.errors.averageTotalCompensation}</p>
                     )}
                   </label>
                   <label>
-                    <span className="text-sm font-medium text-slate-700">{t("labelMaximumTotalCompensation")}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                      {t("labelMaximumTotalCompensation")}
+                      <HelpHint hint={tTip("maximumTotalCompensation")} />
+                    </span>
                     <div className="mt-2 flex h-11 items-stretch overflow-hidden rounded-xl border border-slate-200 bg-[#F6F8FC] focus-within:ring-2 focus-within:ring-[#2146f5]/20">
                       <input
                         value={formik.values.maximumTotalCompensation}
@@ -1926,7 +1975,10 @@ export default function EmployerJobPostingEditor({
               <>
                 <div className="grid gap-4 md:grid-cols-2">
                   <label>
-                    <span className="text-sm font-medium text-slate-700">{t("labelTrainingProgramAvailable")}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                      {t("labelTrainingProgramAvailable")}
+                      <HelpHint hint={tTip("trainingProgramAvailable")} />
+                    </span>
                     <AnimatedSelect
                       value={formik.values.trainingProgramAvailable}
                       options={trainingProgramDropdownOptions}
@@ -1938,7 +1990,10 @@ export default function EmployerJobPostingEditor({
                     />
                   </label>
                   <label>
-                    <span className="text-sm font-medium text-slate-700">{t("labelTrainingProgramDuration")}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                      {t("labelTrainingProgramDuration")}
+                      <HelpHint hint={tTip("trainingProgramDuration")} />
+                    </span>
                     <input
                       value={formik.values.trainingProgramDuration}
                       onChange={formik.handleChange}
@@ -1949,7 +2004,10 @@ export default function EmployerJobPostingEditor({
                     />
                   </label>
                   <label>
-                    <span className="text-sm font-medium text-slate-700">{t("labelSalesDepartmentTenure")}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                      {t("labelSalesDepartmentTenure")}
+                      <HelpHint hint={tTip("salesDepartmentTenure")} />
+                    </span>
                     <input
                       value={formik.values.salesDepartmentTenure}
                       onChange={formik.handleChange}
@@ -1960,7 +2018,10 @@ export default function EmployerJobPostingEditor({
                     />
                   </label>
                   <label>
-                    <span className="text-sm font-medium text-slate-700">{t("labelSalesDepartmentSize")}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                      {t("labelSalesDepartmentSize")}
+                      <HelpHint hint={tTip("salesDepartmentSize")} />
+                    </span>
                     <input
                       value={formik.values.salesDepartmentSize}
                       onChange={formik.handleChange}
@@ -1971,7 +2032,10 @@ export default function EmployerJobPostingEditor({
                     />
                   </label>
                   <label>
-                    <span className="text-sm font-medium text-slate-700">{t("labelSalesManagerTenure")}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                      {t("labelSalesManagerTenure")}
+                      <HelpHint hint={tTip("salesManagerTenure")} />
+                    </span>
                     <input
                       value={formik.values.salesManagerTenure}
                       onChange={formik.handleChange}
@@ -1982,7 +2046,10 @@ export default function EmployerJobPostingEditor({
                     />
                   </label>
                   <label>
-                    <span className="text-sm font-medium text-slate-700">{t("labelCompanyTenure")}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                      {t("labelCompanyTenure")}
+                      <HelpHint hint={tTip("companyTenure")} />
+                    </span>
                     <input
                       value={formik.values.companyTenure}
                       onChange={formik.handleChange}
@@ -1993,7 +2060,10 @@ export default function EmployerJobPostingEditor({
                     />
                   </label>
                   <label>
-                    <span className="text-sm font-medium text-slate-700">{t("labelSalesMethodology")}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                      {t("labelSalesMethodology")}
+                      <HelpHint hint={tTip("salesMethodology")} />
+                    </span>
                     <AnimatedSelect
                       value={formik.values.salesMethodology}
                       options={salesMethodologyOptions}
@@ -2004,7 +2074,10 @@ export default function EmployerJobPostingEditor({
                     />
                   </label>
                   <label>
-                    <span className="text-sm font-medium text-slate-700">{t("labelCoachingRoutineCoachType")}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                      {t("labelCoachingRoutineCoachType")}
+                      <HelpHint hint={tTip("coachingRoutineCoachType")} />
+                    </span>
                     <AnimatedSelect
                       value={formik.values.coachingRoutineCoachType}
                       options={coachingRoutineCoachTypeOptions}
@@ -2015,7 +2088,10 @@ export default function EmployerJobPostingEditor({
                     />
                   </label>
                   <label>
-                    <span className="text-sm font-medium text-slate-700">{t("labelKpisMeasurements")}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                      {t("labelKpisMeasurements")}
+                      <HelpHint hint={tTip("kpisMeasurements")} />
+                    </span>
                     <AnimatedMultiSelect
                       value={formik.values.kpisMeasurements}
                       options={kpisMeasurementsOptions}
@@ -2026,7 +2102,10 @@ export default function EmployerJobPostingEditor({
                     />
                   </label>
                   <label className="md:col-span-2">
-                    <span className="text-sm font-medium text-slate-700">{t("labelSalesRepBenefitsPerks")}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                      {t("labelSalesRepBenefitsPerks")}
+                      <HelpHint hint={tTip("salesRepBenefitsPerks")} />
+                    </span>
                     <textarea
                       rows={3}
                       value={formik.values.salesRepBenefitsPerks}

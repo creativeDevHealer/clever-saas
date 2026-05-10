@@ -21,7 +21,7 @@ import {
   computeSavingsPercent,
 } from "./PostPackageCards";
 import StripePaymentElementDialog from "./StripePaymentElementDialog";
-import HelpHint from "./HelpHint";
+import HelpHint from "@/app/components/HelpHint";
 
 type Props = {
   open: boolean;

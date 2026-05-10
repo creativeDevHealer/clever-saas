@@ -11,6 +11,7 @@ import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Autocomplete } from "@/app/components/Autocomplete";
+import HelpHint from "@/app/components/HelpHint";
 import { MonthYearPicker } from "@/app/components/MonthYearPicker";
 import { MultiSelect } from "@/app/components/MultiSelect";
 import { ProfileSelect } from "@/app/components/ProfileSelect";
@@ -280,6 +281,7 @@ export default function CandidateProfilePage() {
   const tm = useTranslations("matchingCriteria");
   const tOnb = useTranslations("onboarding");
   const tOnbCommon = useTranslations("onboarding.common");
+  const tTip = useTranslations("candidateTooltips");
   const employmentHistoryValidationSchema = useMemo(() => buildEmploymentHistoryValidationSchema(t), [t]);
   const leadOriginOptions = useMemo(
     () =>
@@ -1302,7 +1304,10 @@ export default function CandidateProfilePage() {
               />
             </label>
             <label className="text-sm font-medium text-slate-700">
-              {t("city")}
+              <span className="inline-flex items-center gap-1.5">
+                {t("city")}
+                <HelpHint hint={tTip("city")} />
+              </span>
               <Autocomplete
                 value={residenceCity}
                 options={cityAutocompleteOptions}
@@ -1417,6 +1422,7 @@ export default function CandidateProfilePage() {
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <MultiSelect
               label={t("jobRegion")}
+              hint={tTip("jobRegion")}
               value={criteria.geographicFocus}
               options={JOB_REGION_OPTIONS}
               onChange={(value) => {
@@ -1430,13 +1436,17 @@ export default function CandidateProfilePage() {
             />
             <MultiSelect
               label={t("salesAgentType")}
+              hint={tTip("salesAgentType")}
               value={criteria.agentTypes}
               options={SALES_INTERACTION_FORMAT_OPTIONS}
               onChange={(value) => setCriteria((prev) => ({ ...prev, agentTypes: value }))}
               placeholder={t("salesAgentPlaceholder")}
             />
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("availability")}</label>
+              <label className="mb-1.5 flex items-center justify-end gap-1.5 text-sm font-medium text-slate-700">
+                <span>{t("availability")}</span>
+                <HelpHint hint={tTip("availability")} />
+              </label>
               <ProfileSelect
                 value={availability}
                 options={AVAILABILITY_OPTIONS}
@@ -1447,13 +1457,17 @@ export default function CandidateProfilePage() {
             </div>
             <MultiSelect
               label={t("employmentScope")}
+              hint={tTip("employmentScope")}
               value={criteria.employmentScope}
               options={EMPLOYMENT_SCOPE_OPTIONS}
               onChange={(value) => setCriteria((prev) => ({ ...prev, employmentScope: value }))}
               placeholder={t("employmentScopePh")}
             />
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("employmentType")}</label>
+              <label className="mb-1.5 flex items-center justify-end gap-1.5 text-sm font-medium text-slate-700">
+                <span>{t("employmentType")}</span>
+                <HelpHint hint={tTip("employmentType")} />
+              </label>
               <ProfileSelect
                 value={criteria.employmentType}
                 options={EMPLOYMENT_TYPE_OPTIONS}
@@ -1466,6 +1480,7 @@ export default function CandidateProfilePage() {
             </div>
             <MultiSelect
               label={t("leadOrigin")}
+              hint={tTip("leadOrigin")}
               value={criteria.leadOrigins}
               options={leadOriginOptions}
               onChange={(value) => setCriteria((prev) => ({ ...prev, leadOrigins: value }))}
@@ -1479,7 +1494,10 @@ export default function CandidateProfilePage() {
           {/* <p className="mt-1 text-sm text-slate-600">{t("compensationHint")}</p> */}
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">
-              {t("baseSalaryMin")}
+              <span className="inline-flex items-center gap-1.5">
+                {t("baseSalaryMin")}
+                <HelpHint hint={tTip("baseSalaryMin")} />
+              </span>
               <input
                 value={criteria.baseSalary}
                 onChange={(event) =>
@@ -1491,7 +1509,10 @@ export default function CandidateProfilePage() {
               />
             </label>
             <label className="text-sm font-medium text-slate-700">
-              {t("totalCompMin")}
+              <span className="inline-flex items-center gap-1.5">
+                {t("totalCompMin")}
+                <HelpHint hint={tTip("totalCompMin")} />
+              </span>
               <input
                 value={criteria.totalSalary}
                 onChange={(event) =>
@@ -1504,6 +1525,7 @@ export default function CandidateProfilePage() {
             </label>
             <MultiSelect
               label={t("languages")}
+              hint={tTip("languages")}
               value={criteria.languages}
               options={LANGUAGE_OPTIONS}
               onChange={(value) => setCriteria((prev) => ({ ...prev, languages: value }))}
@@ -1511,6 +1533,7 @@ export default function CandidateProfilePage() {
             />
             <MultiSelect
               label={t("benefitsPerks")}
+              hint={tTip("benefitsPerks")}
               value={candidateBenefitsPerks}
               options={CANDIDATE_BENEFITS_PERKS_OPTIONS}
               onChange={setCandidateBenefitsPerks}
@@ -1820,7 +1843,10 @@ export default function CandidateProfilePage() {
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <label className="text-sm font-medium text-slate-700">
-                        {t("jobTitle")} <RequiredAsterisk />
+                        <span className="inline-flex items-center gap-1.5">
+                          {t("jobTitle")} <RequiredAsterisk />
+                          <HelpHint hint={tTip("jobTitle")} />
+                        </span>
                         <input
                           {...historyFormik.getFieldProps("roleTitle")}
                           className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.roleTitle && historyFormik.errors.roleTitle
@@ -1833,7 +1859,10 @@ export default function CandidateProfilePage() {
                         ) : null}
                       </label>
                       <label className="text-sm font-medium text-slate-700">
-                        {t("companyName")} <RequiredAsterisk />
+                        <span className="inline-flex items-center gap-1.5">
+                          {t("companyName")} <RequiredAsterisk />
+                          <HelpHint hint={tTip("companyName")} />
+                        </span>
                         <input
                           {...historyFormik.getFieldProps("companyName")}
                           className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.companyName && historyFormik.errors.companyName
@@ -1846,7 +1875,10 @@ export default function CandidateProfilePage() {
                         ) : null}
                       </label>
                       <label className="text-sm font-medium text-slate-700 sm:col-span-2">
-                        {t("companySells")} <RequiredAsterisk />
+                        <span className="inline-flex items-center gap-1.5">
+                          {t("companySells")} <RequiredAsterisk />
+                          <HelpHint hint={tTip("companySells")} />
+                        </span>
                         <input
                           {...historyFormik.getFieldProps("companySells")}
                           className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.companySells && historyFormik.errors.companySells
@@ -1859,7 +1891,10 @@ export default function CandidateProfilePage() {
                         ) : null}
                       </label>
                       <label className="text-sm font-medium text-slate-700">
-                        {t("averageDealSize")} <RequiredAsterisk />
+                        <span className="inline-flex items-center gap-1.5">
+                          {t("averageDealSize")} <RequiredAsterisk />
+                          <HelpHint hint={tTip("averageDealSize")} />
+                        </span>
                         <input
                           {...historyFormik.getFieldProps("averageDealSize")}
                           className={`mt-2 h-10 w-full rounded-lg border px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${historyFormik.touched.averageDealSize && historyFormik.errors.averageDealSize
@@ -1874,6 +1909,7 @@ export default function CandidateProfilePage() {
                       <div>
                         <MultiSelect
                           label={t("salesInteractionFormat")}
+                          hint={tTip("salesInteractionFormat")}
                           value={parseMultiSelect(historyFormik.values.salesInteractionFormat)}
                           options={SALES_INTERACTION_FORMAT_OPTIONS}
                           onChange={(value) => {
@@ -1901,6 +1937,7 @@ export default function CandidateProfilePage() {
                       <div>
                         <MultiSelect
                           label={t("leadOriginField")}
+                          hint={tTip("leadOriginField")}
                           value={parseMultiSelect(historyFormik.values.leadOrigin)}
                           options={leadOriginOptions}
                           onChange={(value) => {
@@ -1917,6 +1954,7 @@ export default function CandidateProfilePage() {
                       <div>
                         <MultiSelect
                           label={t("customerTypes")}
+                          hint={tTip("customerTypes")}
                           value={historyFormik.values.customerTypes}
                           options={CUSTOMER_TYPE_OPTIONS}
                           onChange={(value) => {
@@ -1936,6 +1974,7 @@ export default function CandidateProfilePage() {
                         <div>
                           <MonthYearPicker
                             label={t("employmentStart")}
+                            hint={tTip("employmentDates")}
                             monthValue={historyFormik.values.startMonth}
                             yearValue={historyFormik.values.startYear}
                             onChange={(month, year) => {
@@ -1965,6 +2004,7 @@ export default function CandidateProfilePage() {
                         <div>
                           <MonthYearPicker
                             label={t("employmentEnd")}
+                            hint={tTip("employmentDates")}
                             monthValue={historyFormik.values.endMonth}
                             yearValue={historyFormik.values.endYear}
                             onChange={(month, year) => {
@@ -2026,8 +2066,9 @@ export default function CandidateProfilePage() {
                         >
                           <TickSquare className="h-3 w-3 stroke-[2.5]" />
                         </span>
-                        <span className="text-sm font-medium text-slate-700">
+                        <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
                           {t("currentlyEmployed")}
+                          <HelpHint hint={tTip("currentlyEmployed")} />
                         </span>
                       </label>
                     </div>

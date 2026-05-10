@@ -27,7 +27,7 @@ import {
   computeSavingsPercent,
 } from "../components/PostPackageCards";
 import StripePaymentElementDialog from "../components/StripePaymentElementDialog";
-import HelpHint from "../components/HelpHint";
+import HelpHint from "@/app/components/HelpHint";
 
 type BillingState = {
   subscription: {
