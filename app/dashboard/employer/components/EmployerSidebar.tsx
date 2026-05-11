@@ -26,7 +26,7 @@ type SidebarNotification = {
   body: string;
   createdAt: string;
   readAt: string | null;
-  type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY" | "REJECTION";
+  type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY" | "REJECTION" | "INVITE";
 };
 
 const iconMap: Record<
@@ -38,7 +38,28 @@ const iconMap: Record<
   MESSAGE: { bg: "#3B82F6", Icon: ClipboardTick },
   EXPIRY: { bg: "#F97373", Icon: DocumentText },
   REJECTION: { bg: "#E11D48", Icon: UserRemove },
+  INVITE: { bg: "#2146f5", Icon: ClipboardTick },
 };
+
+// Where to send the employer when they click a notification of this type.
+// Employers receive APPLICATION (new applicant) and MESSAGE (candidate chat);
+// the others are defensive defaults in case the API ever fans more types out.
+function destinationForEmployerNotification(
+  type: SidebarNotification["type"],
+): string {
+  switch (type) {
+    case "APPLICATION":
+      return "/dashboard/employer/candidates";
+    case "MESSAGE":
+      return "/dashboard/employer/messages";
+    case "MATCH_UPDATE":
+    case "EXPIRY":
+    case "REJECTION":
+    case "INVITE":
+    default:
+      return "/dashboard/employer";
+  }
+}
 
 function getInitials(name: string) {
   const chunks = name.trim().split(/\s+/).filter(Boolean);
@@ -694,23 +715,37 @@ export default function EmployerSidebar() {
                       timeStyle: "short",
                     }).format(new Date(item.createdAt));
 
+                    const openNotification = () => {
+                      setNotificationsOpen(false);
+                      if (!item.readAt) {
+                        void markNotificationRead(item.id);
+                      }
+                      router.push(destinationForEmployerNotification(item.type));
+                    };
+
                     return (
                       <div
                         key={item.id}
                         className="flex items-start gap-4 border-b border-slate-100 px-5 py-4 hover:bg-slate-50 transition-colors"
                         dir="rtl"
                       >
-                        <div
-                          className="flex h-10 w-10 items-center justify-center rounded-full text-white flex-shrink-0"
-                          style={{ backgroundColor: bg }}
+                        <button
+                          type="button"
+                          onClick={openNotification}
+                          className="flex flex-1 min-w-0 items-start gap-4 text-right cursor-pointer"
                         >
-                          <Icon className="h-4 w-4" />
-                        </div>
-                        <div className="flex-1 text-right min-w-0">
-                          <p className="text-[13px] font-semibold text-slate-800">{item.title}</p>
-                          <p className="mt-1 text-xs text-slate-600 line-clamp-2">{item.body}</p>
-                          <p className="mt-2 text-[11px] text-slate-400">{formattedAt}</p>
-                        </div>
+                          <div
+                            className="flex h-10 w-10 items-center justify-center rounded-full text-white flex-shrink-0"
+                            style={{ backgroundColor: bg }}
+                          >
+                            <Icon className="h-4 w-4" />
+                          </div>
+                          <div className="flex-1 text-right min-w-0">
+                            <p className="text-[13px] font-semibold text-slate-800">{item.title}</p>
+                            <p className="mt-1 text-xs text-slate-600 line-clamp-2">{item.body}</p>
+                            <p className="mt-2 text-[11px] text-slate-400">{formattedAt}</p>
+                          </div>
+                        </button>
                         <div className="flex items-center gap-2 self-center flex-shrink-0">
                           {/* <div className="relative group/btn">
                             <button

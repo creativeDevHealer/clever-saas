@@ -100,10 +100,13 @@ export default function CandidateOnboardingStepFourPage() {
     return payload.url;
   };
 
-  const canContinue = about.trim().length > 0 && achievements.trim().length > 0;
+  // Step 4 is the "optional profile enrichment" step — every field on this
+  // page is optional, so Continue must always be available regardless of
+  // whether the candidate filled bio/achievements or attached any files.
+  const canContinue = true;
 
   const handleContinue = async () => {
-    if (saving || !canContinue) return;
+    if (saving) return;
     setSaving(true);
     setError("");
     try {

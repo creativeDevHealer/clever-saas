@@ -65,3 +65,23 @@ export function normalizePhoneForStorage(raw: string | null | undefined): string
   if (!trimmed) return null;
   return normalizePhoneToE164(trimmed) ?? trimmed;
 }
+
+/**
+ * Render a phone for display. Strips the Israeli country code so users
+ * see the familiar 10-digit local form (e.g. `+972502102595` →
+ * `0502102595`). Non-Israeli numbers and unparseable strings are
+ * returned as-is.
+ */
+export function formatPhoneForDisplay(raw: string | null | undefined): string {
+  if (raw === null || raw === undefined) return "";
+  const trimmed = String(raw).trim();
+  if (!trimmed) return "";
+  const digits = trimmed.replace(/[^\d]/g, "");
+  if (trimmed.startsWith("+972") || (!trimmed.startsWith("+") && digits.startsWith("972"))) {
+    const rest = digits.slice(3);
+    if (rest.length >= 8 && rest.length <= 10) {
+      return `0${rest}`;
+    }
+  }
+  return trimmed;
+}

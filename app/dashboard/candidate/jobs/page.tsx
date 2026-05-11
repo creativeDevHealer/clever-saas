@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { DocumentText, DocumentUpload, Star, Wallet } from "@/lib/iconsax";
+import { Building, DocumentText, Star, Wallet } from "@/lib/iconsax";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { translateCriterionValue } from "@/lib/matching-criteria-labels";
@@ -84,7 +85,23 @@ export default function CandidateJobsPage() {
   const [selectedNoteLoading, setSelectedNoteLoading] = useState(false);
   const [selectedNoteApplicationId, setSelectedNoteApplicationId] = useState<string | null>(null);
   const [jobDetailsJobId, setJobDetailsJobId] = useState<string | null>(null);
-  const [mode, setMode] = useState<Mode>("applied");
+  // Read initial tab from `?mode=invites|applied` so deep-links from
+  // notification clicks land on the right tab. Fall back to "applied" so
+  // direct visits behave as before.
+  const searchParams = useSearchParams();
+  const queryMode: Mode | null =
+    searchParams?.get("mode") === "invites"
+      ? "invites"
+      : searchParams?.get("mode") === "applied"
+        ? "applied"
+        : null;
+  const [mode, setMode] = useState<Mode>(queryMode ?? "applied");
+  // Sync if the query changes after first mount (e.g. user clicks an INVITE
+  // notification while already on this page).
+  useEffect(() => {
+    if (queryMode && queryMode !== mode) setMode(queryMode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queryMode]);
   const [invites, setInvites] = useState<InviteCard[]>([]);
   const [invitesLoading, setInvitesLoading] = useState(false);
   const [togglingInviteJobId, setTogglingInviteJobId] = useState<string | null>(null);
@@ -867,9 +884,12 @@ function InviteJobCard({
             </div>
           ) : (
             <div
-              className="h-12 w-12 shrink-0 rounded-full border-2 border-dashed border-slate-200 bg-slate-50"
-              aria-hidden
-            />
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-slate-200 bg-slate-100 text-slate-400"
+              aria-label={companyName}
+              role="img"
+            >
+              <Building className="h-5 w-5" aria-hidden />
+            </div>
           )}
           <button
             type="button"
@@ -925,7 +945,7 @@ function InviteJobCard({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
         {invite.job.averageTotalCompensation != null && (
           <div className="flex items-center gap-1.5">
-            <DocumentUpload className="h-4 w-4 text-slate-500 shrink-0" />
+            <Wallet className="h-4 w-4 text-slate-500 shrink-0" />
             <div>
               <p className="text-xs text-slate-500">{tg("averageSalary")}</p>
               <p className="text-sm font-semibold text-slate-900">

@@ -96,6 +96,7 @@ export default function ProfessionalSalesAssessmentFlow({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [stepIndex, setStepIndex] = useState(0);
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -174,6 +175,20 @@ export default function ProfessionalSalesAssessmentFlow({
 
   const showResults = Boolean(scores);
 
+  const requestSubmit = () => {
+    if (submitting || blueBadgeEarned || cooldownActive) return;
+    if (questions.length === 0) {
+      setError(t("errorQuestionsUnavailable"));
+      return;
+    }
+    if (answeredCount !== questions.length) {
+      setError(t("errorAnswerAll"));
+      return;
+    }
+    setError("");
+    setConfirmSubmitOpen(true);
+  };
+
   const submitAssessment = async () => {
     if (submitting || blueBadgeEarned || cooldownActive) return;
     if (questions.length === 0) {
@@ -184,6 +199,7 @@ export default function ProfessionalSalesAssessmentFlow({
       setError(t("errorAnswerAll"));
       return;
     }
+    setConfirmSubmitOpen(false);
     setSubmitting(true);
     setError("");
     try {
@@ -436,7 +452,7 @@ export default function ProfessionalSalesAssessmentFlow({
                 {isLastStep ? (
                   <button
                     type="button"
-                    onClick={submitAssessment}
+                    onClick={requestSubmit}
                     disabled={submitting || cooldownActive || !currentAnswered}
                     className="inline-flex h-11 min-w-[7rem] items-center justify-center rounded-full bg-[#2146f5] px-8 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
                   >
@@ -457,6 +473,47 @@ export default function ProfessionalSalesAssessmentFlow({
           </>
         )}
       </div>
+      {confirmSubmitOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="assessment-confirm-submit-title"
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl"
+            dir="rtl"
+          >
+            <h3
+              id="assessment-confirm-submit-title"
+              className="text-lg font-semibold text-slate-900"
+            >
+              {t("confirmSubmitTitle")}
+            </h3>
+            <p className="mt-3 text-sm leading-6 text-slate-700">
+              {t("confirmSubmitBody")}
+            </p>
+            <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmSubmitOpen(false)}
+                disabled={submitting}
+                className="inline-flex h-11 min-w-[7rem] items-center justify-center rounded-full border border-slate-300 px-6 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+              >
+                {t("confirmSubmitCancel")}
+              </button>
+              <button
+                type="button"
+                onClick={submitAssessment}
+                disabled={submitting}
+                className="inline-flex h-11 min-w-[7rem] items-center justify-center rounded-full bg-[#2146f5] px-6 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
+              >
+                {submitting ? t("submitting") : t("confirmSubmitConfirm")}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

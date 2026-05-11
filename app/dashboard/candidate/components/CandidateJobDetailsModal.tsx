@@ -33,6 +33,44 @@ export default function CandidateJobDetailsModal({
 }: CandidateJobDetailsModalProps) {
   const t = useTranslations("candidateJobDetails");
   const tm = useTranslations("matchingCriteria");
+  const tEmployer = useTranslations("employerProfile");
+
+  // Employer industry is stored as the raw English label (e.g. "Recruitment").
+  // Map back to the slug used in `employerProfile.industry.*` so the candidate
+  // sees the localized name. Mirrors INDUSTRY_META in the employer pages.
+  const INDUSTRY_VALUE_TO_KEY: Record<string, string> = {
+    "Software Engineering": "softwareEngineering",
+    "Healthcare": "healthcare",
+    "Finance & Banking": "financeBanking",
+    "Retail": "retail",
+    "Manufacturing": "manufacturing",
+    "Professional Services": "professionalServices",
+    "Media & Communications": "mediaCommunications",
+    "Education": "education",
+    "Real Estate": "realEstate",
+    "Energy & Utilities": "energyUtilities",
+    "Transportation & Logistics": "transportationLogistics",
+    "Hospitality": "hospitality",
+    "Construction": "construction",
+    "Training & Courses": "trainingsAndCourses",
+    "Sports & Lifestyle": "sportsAndLifestyle",
+    "Personal Development": "personalDevelopment",
+    "Digital Marketing": "digitalMarketing",
+    "Business Advisory": "businessAdvisory",
+    "Recruitment": "recruitment",
+    "IT & Computing": "computing",
+    "E-commerce": "ecommerce",
+    "Other": "other",
+  };
+  const localizeIndustry = (value: string): string => {
+    const key = INDUSTRY_VALUE_TO_KEY[value];
+    if (!key) return value;
+    try {
+      return tEmployer(`industry.${key}` as never);
+    } catch {
+      return value;
+    }
+  };
   const [shouldRender, setShouldRender] = useState(false);
   const [visible, setVisible] = useState(false);
   const [jobDetails, setJobDetails] = useState<Record<string, unknown> | null>(null);
@@ -360,7 +398,7 @@ export default function CandidateJobDetailsModal({
                   {jd.employer?.industry ? (
                     <div>
                       <p className="text-xs font-medium text-slate-500">{t("labelIndustry")}</p>
-                      <p className="mt-1 text-sm text-slate-900">{String(jd.employer.industry)}</p>
+                      <p className="mt-1 text-sm text-slate-900">{localizeIndustry(String(jd.employer.industry))}</p>
                     </div>
                   ) : null}
                 </div>

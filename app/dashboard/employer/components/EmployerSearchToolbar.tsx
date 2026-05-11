@@ -109,21 +109,49 @@ export default function EmployerSearchToolbar({
     onMaxSalaryChange("");
   };
 
+  // FilterSelect doesn't honor the `i18nKey` field on option records, so we
+  // pre-resolve labels here. Without this every dropdown above defaulted to
+  // the English `label` field on each option and the values appeared in
+  // English even in the Hebrew UI.
   const employmentTypeOptions = useMemo(
-    () => [{ value: "all", label: t("optionAll") }, ...EMPLOYMENT_TYPE_OPTIONS],
-    [t],
+    () => [
+      { value: "all", label: t("optionAll") },
+      ...EMPLOYMENT_TYPE_OPTIONS.map((o) => ({
+        value: o.value,
+        label: tm(`employmentType.${o.value}` as never),
+      })),
+    ],
+    [t, tm],
   );
   const geographicFocusOptions = useMemo(
-    () => [{ value: "all", label: t("optionAll") }, ...JOB_REGION_OPTIONS],
-    [t],
+    () => [
+      { value: "all", label: t("optionAll") },
+      ...JOB_REGION_OPTIONS.map((o) => ({
+        value: o.value,
+        label: tm(`jobRegion.${o.value}` as never),
+      })),
+    ],
+    [t, tm],
   );
   const languageOptions = useMemo(
-    () => [{ value: "all", label: t("optionAll") }, ...LANGUAGE_OPTIONS],
-    [t],
+    () => [
+      { value: "all", label: t("optionAll") },
+      ...LANGUAGE_OPTIONS.map((o) => ({
+        value: o.value,
+        label: tm(`language.${o.value}` as never),
+      })),
+    ],
+    [t, tm],
   );
   const employmentExtentOptions = useMemo(
-    () => [{ value: "all", label: t("optionAll") }, ...EMPLOYMENT_SCOPE_OPTIONS],
-    [t],
+    () => [
+      { value: "all", label: t("optionAll") },
+      ...EMPLOYMENT_SCOPE_OPTIONS.map((o) => ({
+        value: o.value,
+        label: tm(`employmentScope.${o.value}` as never),
+      })),
+    ],
+    [t, tm],
   );
   const leadTypeOptions = useMemo(
     () => [
@@ -136,8 +164,14 @@ export default function EmployerSearchToolbar({
     [t, tm],
   );
   const experienceOptions = useMemo(
-    () => [{ value: "all", label: t("optionAll") }, ...REQUIRED_EXPERIENCE_OPTIONS],
-    [t],
+    () => [
+      { value: "all", label: t("optionAll") },
+      ...REQUIRED_EXPERIENCE_OPTIONS.map((o) => ({
+        value: o.value,
+        label: tm(`requiredExperience.${o.value}` as never),
+      })),
+    ],
+    [t, tm],
   );
   const customerTypeOptions = useMemo(
     () => [

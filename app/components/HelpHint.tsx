@@ -28,9 +28,15 @@ export default function HelpHint({ hint, className }: Props) {
         >
           <MessageQuestion className="h-3 w-3" aria-hidden />
         </span>
+        {/*
+          Anchor the tooltip's right edge to the icon's right edge so it grows
+          leftward (rather than centering and overflowing). Centering caused
+          the right half to be clipped by parent `overflow-hidden` modals in
+          RTL, hiding the start of Hebrew tooltip text.
+        */}
         <span
           role="tooltip"
-          className="pointer-events-none absolute left-1/2 top-full z-30 mt-2 hidden w-72 max-w-[80vw] -translate-x-1/2 whitespace-pre-line rounded-lg bg-slate-900 px-3 py-2 text-[11px] font-medium leading-snug text-white shadow-lg group-hover:block group-focus-within:block"
+          className="pointer-events-none absolute right-0 top-full z-30 mt-2 hidden w-72 max-w-[80vw] whitespace-pre-line rounded-lg bg-slate-900 px-3 py-2 text-[11px] font-medium leading-snug text-white shadow-lg group-hover:block group-focus-within:block"
         >
           {hint}
         </span>

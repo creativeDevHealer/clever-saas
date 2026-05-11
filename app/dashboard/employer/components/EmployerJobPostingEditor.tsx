@@ -1265,6 +1265,20 @@ export default function EmployerJobPostingEditor({
                   )}
                 </label>
                 <label>
+                  <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                    {t("labelWorkLocationOffice")}
+                    <HelpHint hint={tTip("workLocation")} />
+                  </span>
+                  <input
+                    name="workLocation"
+                    value={formik.values.workLocation}
+                    onChange={formik.handleChange}
+                    onBlur={formik.handleBlur}
+                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                    placeholder={phHere}
+                  />
+                </label>
+                <label>
                   <RequiredFieldLabel hint={tTip("salesInteractionFormat")}>{t("labelSalesInteractionFormat")}</RequiredFieldLabel>
                   <AnimatedSelect
                     value={formik.values.salesInteractionFormat}

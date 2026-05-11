@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Add, Briefcase, DocumentUpload, Edit2, More, Profile2User, Refresh2, Status, Trash, Wallet } from "@/lib/iconsax";
+import { Add, Briefcase, Edit2, More, Profile2User, Refresh2, Status, Trash, Wallet } from "@/lib/iconsax";
 import { Rocket } from "lucide-react";
 
 import { LANGUAGE_OPTIONS } from "@/lib/matching-criteria";
@@ -81,9 +81,20 @@ function parseLanguages(languages: string | null): string[] {
   }
 }
 
-function getLanguageLabel(value: string): string {
+function getLanguageLabel(
+  value: string,
+  tm: (key: string) => string,
+): string {
   const option = LANGUAGE_OPTIONS.find((opt) => opt.value === value.toLowerCase());
-  return option?.label ?? value;
+  if (!option) return value;
+  if (option.i18nKey) {
+    try {
+      return tm(option.i18nKey);
+    } catch {
+      return option.label;
+    }
+  }
+  return option.label;
 }
 
 function formatSalary(amount: number | null, locale: string): string {
@@ -131,6 +142,7 @@ function JobCardSkeleton() {
 
 function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: JobCardHandlers }) {
   const t = useTranslations("employerAds");
+  const tm = useTranslations("matchingCriteria");
   const locale = useLocale();
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
   const [actionsMenuShouldRender, setActionsMenuShouldRender] = useState(false);
@@ -360,7 +372,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
         <div className="flex items-center gap-1.5">
-          <DocumentUpload className="h-4 w-4 text-slate-500 shrink-0" />
+          <Wallet className="h-4 w-4 text-slate-500 shrink-0" />
           <div>
             <p className="text-xs text-slate-500">{t("averageSalary")}</p>
             <p className="text-sm font-semibold text-slate-900">
@@ -399,7 +411,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
               key={index}
               className="inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700"
             >
-              {getLanguageLabel(lang)}
+              {getLanguageLabel(lang, (key) => tm(key as never))}
             </span>
           ))}
           {languages.length > 3 && (

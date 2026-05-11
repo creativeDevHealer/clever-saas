@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { rememberAutoPublishIntent } from "@/lib/auto-publish";
+import { formatPhoneForDisplay } from "@/lib/phone";
 import { buildWhatsAppMessage, buildWhatsAppUrl } from "@/lib/whatsapp";
 
 import EmployerAdsGrid from "./components/EmployerAdsGrid";
@@ -249,6 +250,11 @@ export default function EmployerDashboard() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [employerId, setEmployerId] = useState<string | null>(null);
+  // First-arrival welcome popup announcing the 2 gifted 2-week ads. Shown
+  // once per browser per employer profile — dismissal is persisted under
+  // a profile-id-scoped localStorage key so it doesn't reappear after
+  // closing.
+  const [welcomeFreeAdsOpen, setWelcomeFreeAdsOpen] = useState(false);
   const applicationChannelRef = useRef<RealtimeChannel | null>(null);
 
   const [searchValue, setSearchValue] = useState("");
@@ -488,6 +494,18 @@ export default function EmployerDashboard() {
           (subscriptionData?.postsFourWeekOneTime ?? 0) +
           (subscriptionData?.postsFourWeekMonthly ?? 0),
       });
+
+      // Show the welcome popup announcing the 2 gifted 2-week ads. Gate
+      // on the gift actually being unused (matches the `postsTwoWeekOneTime`
+      // bucket the registration flow seeds) and on the employer not having
+      // dismissed the notice before.
+      const gifted2wkUnused = subscriptionData?.postsTwoWeekOneTime ?? 0;
+      if (gifted2wkUnused >= 2 && employerData?.id && typeof window !== "undefined") {
+        const dismissKey = `clever-welcome-free-ads:${employerData.id}`;
+        if (!window.localStorage.getItem(dismissKey)) {
+          setWelcomeFreeAdsOpen(true);
+        }
+      }
     } catch {
       toast.error(tAds("toastNetworkError"));
     } finally {
@@ -1398,7 +1416,7 @@ export default function EmployerDashboard() {
                                     dir="ltr"
                                   >
                                     <Call className="h-3 w-3" aria-hidden />
-                                    {c.candidatePhone}
+                                    {formatPhoneForDisplay(c.candidatePhone)}
                                   </a>
                                 ) : null}
                               </div>
@@ -1508,6 +1526,57 @@ export default function EmployerDashboard() {
         }}
         onCancel={() => setPendingContact(null)}
       />
+
+      {welcomeFreeAdsOpen ? (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="welcome-free-ads-title"
+          onClick={() => {
+            setWelcomeFreeAdsOpen(false);
+            if (typeof window !== "undefined" && employerId) {
+              window.localStorage.setItem(
+                `clever-welcome-free-ads:${employerId}`,
+                new Date().toISOString(),
+              );
+            }
+          }}
+        >
+          <div
+            className="w-full max-w-[440px] rounded-2xl bg-white p-6 shadow-xl"
+            dir="rtl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3
+              id="welcome-free-ads-title"
+              className="text-lg font-semibold text-slate-900"
+            >
+              {tAds("welcomeFreeAdsTitle")}
+            </h3>
+            <p className="mt-3 text-sm leading-6 text-slate-700">
+              {tAds("welcomeFreeAdsBody")}
+            </p>
+            <div className="mt-5 flex items-center justify-start">
+              <button
+                type="button"
+                onClick={() => {
+                  setWelcomeFreeAdsOpen(false);
+                  if (typeof window !== "undefined" && employerId) {
+                    window.localStorage.setItem(
+                      `clever-welcome-free-ads:${employerId}`,
+                      new Date().toISOString(),
+                    );
+                  }
+                }}
+                className="inline-flex h-10 items-center rounded-full bg-[#2146f5] px-6 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 cursor-pointer"
+              >
+                {tAds("welcomeFreeAdsCta")}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <EmployerJobPostingViewModal
         open={Boolean(currentViewingPosting)}

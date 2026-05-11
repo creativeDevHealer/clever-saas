@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { EmploymentHistoryTableHead, EmploymentHistoryTableRow } from "@/app/components/EmploymentHistoryTable";
 import { isPrivacyMaskString } from "@/lib/employer-candidate-privacy";
 import ConfirmDialog from "@/app/dashboard/components/ConfirmDialog";
+import { formatPhoneForDisplay } from "@/lib/phone";
 import { buildWhatsAppMessage, buildWhatsAppUrl } from "@/lib/whatsapp";
 import type { EmploymentHistoryDisplayEntry } from "@/lib/employment-history-display";
 import { parseMultiSelect } from "@/lib/matching-criteria";
@@ -238,7 +239,7 @@ export function CandidateProfileModalContent({
               <p
                 className={`mt-1 text-sm ${isPrivacyMaskString(phone) ? "text-slate-600" : "text-slate-700"}`}
               >
-                {phone}
+                {isPrivacyMaskString(phone) ? phone : formatPhoneForDisplay(phone)}
               </p>
             </div>
           ) : null}

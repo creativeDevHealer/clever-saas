@@ -1397,16 +1397,12 @@ export default function CandidateProfilePage() {
                     inert={!assessmentBreakdownOpen ? true : undefined}
                     className="bg-slate-50/30 px-5 pb-5 pt-4 text-right"
                   >
-                    <p className="text-xs text-slate-600">
-                      {t("breakdownHint", { percent: passingAveragePercent })}
-                    </p>
                     {assessmentBreakdownOpen ? (
                       <SalesAssessmentScoresBreakdown
                         variant={assessmentBlueBadgeEarned ? "badge_earned" : "badge_not_earned"}
                         scores={assessmentScores}
                         averageScore={assessmentAverageScore}
                         passingAveragePercent={passingAveragePercent}
-                        className="mt-3"
                       />
                     ) : null}
                   </div>
@@ -1600,7 +1596,6 @@ export default function CandidateProfilePage() {
                 {([
                   { kind: "resume" as const, label: tOnb("candidateStep4.uploadResume"), url: resumeUrl, setUrl: setResumeUrl },
                   { kind: "cover" as const, label: tOnb("candidateStep4.uploadCover"), url: coverLetterUrl, setUrl: setCoverLetterUrl },
-                  { kind: "other" as const, label: tOnb("candidateStep4.uploadOther"), url: otherFileUrl, setUrl: setOtherFileUrl },
                 ]).map((item) => (
                   <div key={item.kind} className="rounded-lg border border-slate-200 bg-white px-3 py-2">
                     <div className="flex items-center justify-between gap-2">

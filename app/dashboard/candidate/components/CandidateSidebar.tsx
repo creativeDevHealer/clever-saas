@@ -26,7 +26,7 @@ type SidebarNotification = {
   body: string;
   createdAt: string;
   readAt: string | null;
-  type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY" | "REJECTION";
+  type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY" | "REJECTION" | "INVITE";
 };
 
 const iconMap: Record<
@@ -38,7 +38,30 @@ const iconMap: Record<
   MESSAGE: { bg: "#3B82F6", Icon: ClipboardTick },
   EXPIRY: { bg: "#F97373", Icon: DocumentText },
   REJECTION: { bg: "#E11D48", Icon: UserRemove },
+  INVITE: { bg: "#2146f5", Icon: Sms },
 };
+
+// Where to send the candidate when they click a notification of this type.
+// Keep these aligned with the API write-paths that create each type — see
+// app/api/jobs/[id]/{publish,close,route}, /apply, employer invite/reject,
+// employer candidate stage updates.
+function destinationForCandidateNotification(
+  type: SidebarNotification["type"],
+): string {
+  switch (type) {
+    case "INVITE":
+      return "/dashboard/candidate/jobs?mode=invites";
+    case "APPLICATION":
+    case "REJECTION":
+    case "EXPIRY":
+      return "/dashboard/candidate/jobs?mode=applied";
+    case "MESSAGE":
+      return "/dashboard/candidate/messages";
+    case "MATCH_UPDATE":
+    default:
+      return "/dashboard/candidate";
+  }
+}
 
 function getInitials(name: string) {
   const chunks = name.trim().split(/\s+/).filter(Boolean);
@@ -598,43 +621,38 @@ export default function CandidateSidebar() {
                       timeStyle: "short",
                     }).format(new Date(item.createdAt));
 
+                    const openNotification = () => {
+                      setNotificationsOpen(false);
+                      if (!item.readAt) {
+                        void markNotificationRead(item.id);
+                      }
+                      router.push(destinationForCandidateNotification(item.type));
+                    };
+
                     return (
                       <div
                         key={item.id}
                         className="flex items-start gap-4 border-b border-slate-100 px-5 py-4 hover:bg-slate-50 transition-colors"
                         dir="rtl"
                       >
-                        <div
-                          className="flex h-10 w-10 items-center justify-center rounded-full text-white flex-shrink-0"
-                          style={{ backgroundColor: bg }}
+                        <button
+                          type="button"
+                          onClick={openNotification}
+                          className="flex flex-1 min-w-0 items-start gap-4 text-right cursor-pointer"
                         >
-                          <Icon className="h-4 w-4" />
-                        </div>
-                        <div className="flex-1 text-right min-w-0">
-                          <p className="text-[13px] font-semibold text-slate-800">{item.title}</p>
-                          <p className="mt-1 text-xs text-slate-600 line-clamp-2">{item.body}</p>
-                          <p className="mt-2 text-[11px] text-slate-400">{formattedAt}</p>
-                        </div>
+                          <div
+                            className="flex h-10 w-10 items-center justify-center rounded-full text-white flex-shrink-0"
+                            style={{ backgroundColor: bg }}
+                          >
+                            <Icon className="h-4 w-4" />
+                          </div>
+                          <div className="flex-1 text-right min-w-0">
+                            <p className="text-[13px] font-semibold text-slate-800">{item.title}</p>
+                            <p className="mt-1 text-xs text-slate-600 line-clamp-2">{item.body}</p>
+                            <p className="mt-2 text-[11px] text-slate-400">{formattedAt}</p>
+                          </div>
+                        </button>
                         <div className="flex items-center gap-2 self-center flex-shrink-0">
-                          {item.type === "MESSAGE" ? (
-                            <div className="relative group/btn">
-                              <button
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white border border-slate-200 text-blue-600 hover:bg-blue-50 shadow-sm transition-colors cursor-pointer"
-                                type="button"
-                                onClick={() => {
-                                  setNotificationsOpen(false);
-                                  router.push("/dashboard/candidate/messages");
-                                }}
-                                aria-label={t("viewMessage")}
-                              >
-                                <Message className="h-3 w-3" />
-                              </button>
-                              <div className="absolute bottom-full left-0 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
-                                {t("viewMessageTooltip")}
-                                <div className="absolute top-full left-4 -mt-1 border-4 border-transparent border-t-slate-900" />
-                              </div>
-                            </div>
-                          ) : null}
                           <div className="relative group/btn">
                             <button
                               className={`inline-flex h-7 w-7 items-center justify-center rounded-full bg-white border border-slate-200 shadow-sm transition-colors ${processingNotificationId === item.id

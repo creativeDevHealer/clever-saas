@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { DocumentText, DocumentUpload, Star, TickCircle, Wallet } from "@/lib/iconsax";
+import { Building, DocumentText, Star, TickCircle, Wallet } from "@/lib/iconsax";
 import { Loader2 } from "lucide-react";
 import { translateCriterionValue } from "@/lib/matching-criteria-labels";
 
@@ -252,9 +252,12 @@ function JobCard({
             </div>
           ) : (
             <div
-              className="h-12 w-12 shrink-0 rounded-full border-2 border-dashed border-slate-200 bg-slate-50"
-              aria-hidden
-            />
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-slate-200 bg-slate-100 text-slate-400"
+              aria-label={t("anonymous")}
+              role="img"
+            >
+              <Building className="h-5 w-5" aria-hidden />
+            </div>
           )}
           <button
             type="button"
@@ -305,7 +308,7 @@ function JobCard({
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
         <div className="flex items-center gap-1.5">
-          <DocumentUpload className="h-4 w-4 text-slate-500 shrink-0" />
+          <Wallet className="h-4 w-4 text-slate-500 shrink-0" />
           <div>
             <p className="text-xs text-slate-500">{t("averageSalary")}</p>
             <p className="text-sm font-semibold text-slate-900">

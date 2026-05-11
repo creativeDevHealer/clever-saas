@@ -16,6 +16,7 @@ import {
 } from "@/lib/matching-criteria";
 import { isPrivacyMaskString } from "@/lib/employer-candidate-privacy";
 import { getIsraeliCityDisplayLabel } from "@/lib/israeli-cities";
+import { formatPhoneForDisplay } from "@/lib/phone";
 
 type CandidateDetails = {
   id: string;
@@ -268,7 +269,7 @@ export default function CandidatePublicProfilePage() {
                 <p
                   className={`mt-1 text-sm ${isPrivacyMaskString(candidate.phone) ? "italic text-slate-600" : "text-slate-900"}`}
                 >
-                  {candidate.phone}
+                  {isPrivacyMaskString(candidate.phone) ? candidate.phone : formatPhoneForDisplay(candidate.phone)}
                 </p>
               </div>
             ) : null}
@@ -347,7 +348,7 @@ export default function CandidatePublicProfilePage() {
                 <p className="text-xs font-medium text-slate-500">Languages</p>
                 <p className="mt-1 text-sm text-slate-900">
                   {parseMultiSelect(candidate.languages)
-                    .map((val) => LANGUAGE_OPTIONS.find((o) => o.value === val.toLowerCase())?.label ?? val)
+                    .map((val) => tm(`language.${val.trim().toLowerCase()}` as never))
                     .join(", ") || "-"}
                 </p>
               </div>
