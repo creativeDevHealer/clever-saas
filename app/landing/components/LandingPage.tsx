@@ -147,10 +147,10 @@ const heroExperienceOptions = [
 ] as const;
 
 const heroLeadTypeOptions = [
-  "לידים קרים",
   "לידים חמים",
-  "נכנסים",
-  "יוצא",
+  "לידים קרים",
+  "איתור לידים עצמאי",
+  "ריטנשן",
 ] as const;
 
 const heroAudienceTypeOptions = [
@@ -180,27 +180,27 @@ const heroAreaOfResidenceOptions = [
 const featureCards = [
   {
     title: "הגשת מועמדות אנונימית",
-    description: "לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית גולר מונפרר סוברט לורם שבצק יהול, לכנוץ בעריר גק ליץ, ושבעגט ליבם סולגק.",
+    description: "אנחנו ב-Clever דואגים להנגיש לך מועמדים איכותיים שכבר מועסקים - בלי שהם יחששו להיחשף. יותר היענות, יותר מועמדים רלוונטיים, ופחות \"נעלמים באמצע\" תהליך הגיוס בגלל חוסר דיסקרטיות.",
     icon: "percentage"
   },
   {
     title: "סוכני מכירות בלבד",
-    description: "לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית גולר מונפרר סוברט לורם שבצק יהול, לכנוץ בעריר גק ליץ, ושבעגט ליבם סולגק.",
+    description: "אנחנו ב-Clever דואגים למאגר ממוקד רק לתפקידי מכירות. כל מאגר סוכני המכירות וכל ההתאמות הם רק לעולם המכירות - סינון מהיר יותר ותהליך גיוס קצר יותר.",
     icon: "chat"
   },
   {
     title: "התרשמות ישירה",
-    description: "לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית גולר מונפרר סוברט לורם שבצק יהול, לכנוץ בעריר גק ליץ, ושבעגט ליבם סולגק.",
+    description: "אנחנו ב-Clever לא מסתמכים רק על קו\"ח. אתה מקבל תמונה אמיתית: אודות, הישגים וקבצים נלווים מאפשרים להבין התאמה עוד לפני שיחה - ולחסוך זמן וראיונות מיותרים.",
     icon: "document"
   },
   {
     title: "אבחון מועמד",
-    description: "לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית גולר מונפרר סוברט לורם שבצק יהול, לכנוץ בעריר גק ליץ, ושבעגט ליבם סולגק.",
+    description: "אבחון מכירות קצר שממפה סגנון וכישורים מרכזיים, אנחנו ב-Clever מוסיפים לך שכבת מידע מקצועית על יכולות מכירה וסגנון עבודה של סוכן המכירות.",
     icon: "checkmark"
   },
   {
     title: "הצגת אחוזי התאמה למשרה",
-    description: "לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית גולר מונפרר סוברט לורם שבצק יהול, לכנוץ בעריר גק ליץ, ושבעגט ליבם סולגק.",
+    description: "אתה מקבל רשימה מדורגת של המועמדים הכי מתאימים — בלי לנחש. Clever מצמצמת מיסמאצ'ים וחוסכת שעות סינון, כדי שתגיע מהר למועמד הנכון.",
     icon: "percentage"
   }
 ];
@@ -480,15 +480,27 @@ export default function LandingPage({
               אנשי מכירות במקום אחד
             </p>
             <p className="mt-5 text-center text-[15px] font-medium leading-[24px] text-[#D9D9D9] sm:text-[17px] sm:leading-[26px] xl:mt-8 xl:max-w-[645px] xl:text-right xl:text-[18px] xl:leading-[28px]">
-              הפלטפורמה שמחברת אותך ישר לאנשי המכירות<br />
-              שמתאימים לעסק שלך, עם אחוזי התאמה ברורים שחוסכים<br />
-              לך זמן וכסף על מועמדים לא רלוונטיים.
+              {selectedRole === "business" ? (
+                <>
+                  הפלטפורמה היחידה בישראל שמחברת אותך ישר לאנשי המכירות<br />
+                  שמתאימים לעסק שלך, עם אחוזי התאמה ברורים שחוסכים<br />
+                  לך זמן וכסף על מועמדים לא רלוונטיים.
+                </>
+              ) : (
+                <>
+                  הפלטפורמה שמחברת אותך ישר לאנשי המכירות<br />
+                  שמתאימים לעסק שלך, עם אחוזי התאמה ברורים שחוסכים<br />
+                  לך זמן וכסף על מועמדים לא רלוונטיים.
+                </>
+              )}
             </p>
             <button className="footer-title-regular mx-auto mt-6 h-12 w-full max-w-[355px] rounded-2xl bg-[#1F4CEF] text-[18px] leading-[20px] text-white sm:text-[22px] sm:leading-[24px] xl:mx-0 xl:mt-8 xl:text-[26px] xl:leading-[26px] modern-cta">
               {selectedRole === "agent" ? "חפש משרה" : "פרסם מודעה"}
             </button>
             <p className="mt-8 text-center text-[15px] font-medium leading-[24px] text-white sm:text-[16px] sm:leading-[26px] xl:mt-10 xl:text-right">
-              הדרך למשרה הבאה מתחילה עכשיו
+              {selectedRole === "business"
+                ? "הדרך למציאת סוכן המכירות הבא שלך מתחילה עכשיו"
+                : "הדרך למשרה הבאה מתחילה עכשיו"}
             </p>
             <div className="mt-4 w-full max-w-[760px]" dir="ltr">
               <div className="grid grid-cols-1 gap-2 rounded-[24px] border border-[#4E557A] bg-[#1E1F34] p-2.5 sm:grid-cols-[auto_1fr_1fr_1fr] sm:items-center sm:gap-2 sm:rounded-full sm:p-3.5">
@@ -501,9 +513,9 @@ export default function LandingPage({
                   <SearchNormal className="h-5 w-5 sm:h-7 sm:w-7" />
                 </button>
 
-                {selectedRole === "agent" ? (
+                {selectedRole === "business" ? (
                   <>
-                    {/* Candidate: Audience Type */}
+                    {/* Employer: Audience Type */}
                     <div ref={heroAudienceTypeDropdownRef} className="relative">
                       <button
                         type="button"
@@ -547,7 +559,7 @@ export default function LandingPage({
                       )}
                     </div>
 
-                    {/* Candidate: Lead Type */}
+                    {/* Employer: Lead Type */}
                     <div ref={heroLeadTypeDropdownRef} className="relative">
                       <button
                         type="button"
@@ -591,7 +603,7 @@ export default function LandingPage({
                       )}
                     </div>
 
-                    {/* Candidate: Agent Type */}
+                    {/* Employer: Agent Type */}
                     <div ref={heroAgentTypeDropdownRef} className="relative">
                       <button
                         type="button"
@@ -607,7 +619,7 @@ export default function LandingPage({
                             }`}
                         />
                         <span dir="rtl" className="truncate">
-                          {heroAgentType || "סוג הסוכן"}
+                          {heroAgentType || "סוג סוכן המכירות"}
                         </span>
                       </button>
                       {openHeroDropdown === "agentType" && (
@@ -637,7 +649,7 @@ export default function LandingPage({
                   </>
                 ) : (
                   <>
-                    {/* Employer: What are you good at? */}
+                    {/* Candidate: What are you good at? */}
                     <div ref={heroGoodAtDropdownRef} className="relative">
                       <button
                         type="button"
@@ -681,7 +693,7 @@ export default function LandingPage({
                       )}
                     </div>
 
-                    {/* Employer: How much experience do you have? */}
+                    {/* Candidate: How much experience do you have? */}
                     <div ref={heroExperienceDropdownRef} className="relative">
                       <button
                         type="button"
@@ -725,7 +737,7 @@ export default function LandingPage({
                       )}
                     </div>
 
-                    {/* Employer: Area of residence */}
+                    {/* Candidate: Area of residence */}
                     <div ref={heroAreaOfResidenceDropdownRef} className="relative">
                       <button
                         type="button"
@@ -965,7 +977,7 @@ export default function LandingPage({
               אבחון מועמדים
             </p>
             <p className="min-[700px]:mt-2 lg:mt-5 text-[25px] min-[450px]:text-[32px] min-[580px]:text-[42px] min-[700px]:text-[52px] lg:text-[68px] font-semibold leading-[60px] text-[#0A0C23] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
-              שחוסכים לך זמן, כסף ומאמץ.
+              שחוסך לך זמן, כסף ומאמץ.
             </p>
           </div>
         </div>
