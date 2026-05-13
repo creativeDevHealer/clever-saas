@@ -24,43 +24,48 @@ const footerLinkClass =
 
 const faqs: FaqItem[] = [
   {
-    question: "האם השימוש ב Clever עולה כסף?",
+    question: "האם השימוש ב-Clever עולה כסף?",
     answer:
-      "לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית גולר מונפרר סוברט לורם שבצק יהול,  לכנוץ בעריר גק ליץ, ושבעגט ליבם סולגק. ",
+      "כן. תמחור Clever מבוסס על פרסום מודעות: אפשר לרכוש מודעה אחת, חבילת מודעות או לבחור מנוי חודשי מתחדש עבור מודעות - כדי שתוכלו להתאים את ההוצאה לצורך ולנפח הגיוס שלכם.",
   },
   {
-    question: "האם השימוש ב Clever עןלה כסף?",
+    question: "כמה זמן לוקח לפרסם מודעה?",
     answer:
-      "לאחר השלמת כל שדות החובה ואישור התשלום, המשרה עולה לאוויר באופן מיידי.",
+      "לאחר השלמת כל שדות החובה ואישור התשלום, המשרה עולה לאוויר באופן מיידי ותוכלו להתחיל לקבל מועמדים מותאמים למשרה שלכם.",
   },
   {
-    question: "האם השימוש ב Clever עןלה כסף?",
+    question: "האם אפשר לערוך את המודעה לאחר פרסום?",
     answer:
-      "כן. ניתן לעדכן את פרטי המשרה גם לאחר הפרסום, בכפוף לכללי החבילה הפעילה.",
+      "כן. אפשר לערוך משרה גם אחרי שהיא באוויר, והמערכת תעדכן בהתאם את ההמלצות והמועמדים המוצעים למשרה.",
   },
   {
-    question: "האם השימוש ב Clever עןלה כסף?",
+    question: "מה ההבדל בין סוכן מאובחן לסוכן לא מאובחן?",
     answer:
-      "השלמת הקריטריונים החובה בצורה מדויקת משפרת את איכות ההתאמות כבר מהיום הראשון.",
+      "סוכן שעבר אבחון מכירות מקצועי מציג פרופיל מקצועי מעמיק יותר - כולל סגנון מכירה וחוזקות. זה נותן לכם יותר מידע לפני קבלת החלטה, אבל גם סוכנים לא מאובחנים עדיין מופיעים במערכת עם אחוזי התאמה למשרה שלכם.",
   },
   {
-    question: "האם השימוש ב Clever עןלה כסף?",
+    question: "האם כל הסוכנים מעלים הקלטות/סרטון הכרות?",
     answer:
-      "כן. אפשר להוסיף משתמשים נוספים ולנהל תהליך גיוס משותף מתוך אותו חשבון חברה.",
+      "לא. זה אופציונלי ותלוי בבחירת המועמד. אנחנו כן מעודדים השלמת פרופיל כדי שתוכלו לקבל תמונה עשירה יותר עוד לפני השיחה הראשונה.",
   },
   {
-    question: "האם השימוש ב Clever עןלה כסף?",
+    question: "האם אפשר לנהל את הגיוס עם עוד אנשים?",
     answer:
-      "המשרות הקיימות נשארות זמינות לצפייה לפי הגדרות המערכת, ופרסום חדש ידרוש חידוש חבילה.",
+      "כן. אפשר לעבוד בצוות באמצעות אותו חשבון ולנהל יחד מודעות, מועמדים ותהליך גיוס - בצורה פשוטה ומרוכזת.",
   },
   {
-    question: "האם השימוש ב Clever עןלה כסף?",
+    question: "מה קורה למודעות כשהמנוי/החבילה מסתיימת?",
     answer:
-      "המשרות הקיימות נשארות זמינות לצפייה לפי הגדרות המערכת, ופרסום חדש ידרוש חידוש חבילה.",
-  }
+      "בסיום תקופת הפרסום (מודעה/חבילה/מנוי), המודעות מפסיקות להיות פעילות ולא יוצגו למועמדים. הן לא נמחקות - נשמרות אצלכם בארכיון, ותוכלו להפעיל אותן מחדש באמצעות רכישת מודעה/חבילה או דרך המנוי, לפי הצורך.",
+  },
+  {
+    question: "האם אפשר לגייס בדיסקרטיות?",
+    answer:
+      "כן. ניתן לפרסם משרה חסויה ולקבל מועמדים רלוונטיים בלי לחשוף את שם החברה והלוגו. כך אפשר להתקדם בתהליך בצורה שקטה ומבוקרת, עד שמחליטים לחשוף פרטים.",
+  },
 ];
 
-const compareHeaders = ["אוולובוס", "לינקדאין", "פייסבוק"] as const;
+const compareHeaders = ["אתרי דרושים כלליים", "לינקדאין", "פייסבוק"] as const;
 
 type CompareTableRow = {
   label: string;
@@ -71,46 +76,46 @@ type CompareTableRow = {
 const compareRowsEmployer: CompareTableRow[] = [
   {
     label: "איכות",
-    cells: ["כל סוג מועמד", "ללא סינון לסוכנים", "ללא סינון"],
-    clever: "אנשי מכירות בלבד, מסוננים לפי התאמה",
+    cells: ["כל סוגי הדרושים", "ללא סינון מועמדים", "ללא סינון מועמדים"],
+    clever: "סוכני מכירות בלבד, מסוננים ומוצגים באחוזי התאמה למשרה",
   },
   {
     label: "עלות",
-    cells: ["מנוי גבוה", "עלות פרסום משתנה", "עלות פרסום בלבד"],
-    clever: "תשלום פר-משרה, ברור ומדויק",
+    cells: ["תשלום גם על קהל לא רלוונטי", "עלות חשיפה משתנה", "עלות חשיפה משתנה" ],
+    clever: "תשלום פר-מודעה או מנוי מודעות חודשי - ברור ומדויק",
   },
   {
     label: "תמורה",
-    cells: ["קורות חיים בלבד", "פרופיל כללי", "פנייה לא מסוננת"],
-    clever: "אחוזי התאמה + פרופיל מלא + הקלטות כשיש",
+    cells: ["קורות חיים בלבד", "חשיפה בלבד", "חשיפה בלבד"],
+    clever: "אחוזי התאמה למשרה + פרופיל מועמד מלא + מידע חיוני נוסף",
   },
   {
     label: "שקיפות",
-    cells: ["ראיון ראשון בעיוורון", "ראיון ראשון בעיוורון", "ראיון ראשון בעיוורון"],
-    clever: "רואים מה יש לפני שמתקשרים",
+    cells: ["רושם ראשוני רק בראיון", "רושם ראשוני רק בראיון", "רושם ראשוני רק בראיון"],
+    clever: "התרשמות ראשונה עוד לפני הראיון",
   },
 ];
 
 const compareRowsAgent: CompareTableRow[] = [
   {
     label: "איכות",
-    cells: ["משרות מכל סוג", "חיפוש כללי", "קבוצות לא מסוננות"],
-    clever: "רק משרות מכירות רלוונטיות",
+    cells: ["כל סוגי הדרושים", "ללא סינון מועמדים", "ללא סינון מועמדים"],
+    clever: "סוכני מכירות בלבד, מסוננים ומוצגים באחוזי התאמה למשרה",
   },
   {
     label: "עלות",
-    cells: ["חלקי", "חינם / פרימיום", "חינם"],
-    clever: "חינמי לחלוטין לסוכנים",
+    cells: ["תשלום גם על קהל לא רלוונטי", "עלות חשיפה משתנה", "עלות חשיפה משתנה" ],
+    clever: "תשלום פר-מודעה או מנוי מודעות חודשי - ברור ומדויק",
   },
   {
     label: "תמורה",
-    cells: ["קורות חיים בלבד", "פרופיל כללי", "פוסט / קישור"],
-    clever: "אחוזי התאמה + כלים לבלוט",
+    cells: ["קורות חיים בלבד", "חשיפה בלבד", "חשיפה בלבד"],
+    clever: "אחוזי התאמה למשרה + פרופיל מועמד מלא + מידע חיוני נוסף",
   },
   {
     label: "שקיפות",
-    cells: ["לא ידוע", "לא ידוע", "לא ידוע"],
-    clever: "ראה כמה אתה מתאים לכל משרה לפני שמגיש",
+    cells: ["רושם ראשוני רק בראיון", "רושם ראשוני רק בראיון", "רושם ראשוני רק בראיון"],
+    clever: "התרשמות ראשונה עוד לפני הראיון",
   },
 ];
 
@@ -386,7 +391,7 @@ export default function LandingPage({
 
       {/* Hero section */}
       <section
-        className="relative overflow-hidden bg-[linear-gradient(110deg,#0B103D_0%,#080D38_52%,#050B33_100%)] pt-36 pb-56 sm:pt-32 sm:pb-64 lg:pb-72 xl:pt-40 xl:pb-96"
+        className="relative overflow-hidden bg-[linear-gradient(110deg,#0B103D_0%,#080D38_52%,#050B33_100%)] pt-28 pb-40 sm:pt-28 sm:pb-48 lg:pb-56 xl:pt-32 xl:pb-72"
         dir="rtl"
       >
         <div
@@ -852,7 +857,7 @@ export default function LandingPage({
       </section>
 
       {/* Features Section */}
-      <section className="relative bg-[#ECEEF3] pb-20 sm:pb-24" dir="rtl">
+      <section className="relative bg-[#ECEEF3] pb-12 sm:pb-16" dir="rtl">
         <div className="relative mx-auto w-full max-w-[1440px] px-4 sm:px-6">
           <div className="text-center">
             <p className="text-[30px] min-[510px]:text-[44px] min-[670px]:text-[48px] lg:text-[56px] leading-[62px] text-[#272B44] scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
@@ -901,7 +906,7 @@ export default function LandingPage({
                   {card.title}
                 </h3>
 
-                <p className="flex-1 scroll-animate text-center text-sm leading-[20px] text-[#535768]" data-animation="fade-up" style={{ animationDelay: `${index * 150 + 400}ms` }}>
+                <p className="w-full flex-1 scroll-animate text-right text-sm leading-[20px] text-[#535768]" dir="rtl" data-animation="fade-up" style={{ animationDelay: `${index * 150 + 400}ms` }}>
                   {card.description}
                 </p>
               </div>
@@ -912,7 +917,7 @@ export default function LandingPage({
 
       {/* Find Section */}
       <section
-        className="relative overflow-hidden text-white py-14 sm:py-20 lg:py-24"
+        className="relative overflow-hidden text-white py-10 sm:py-14 lg:py-16"
         dir="rtl"
       >
         <div className="pointer-events-none absolute inset-0 z-0">
@@ -970,7 +975,7 @@ export default function LandingPage({
       </section>
 
       {/* Assessment Flow Section */}
-      <section className="relative overflow-hidden bg-[#F2F4F8] py-16 sm:min-h-[844px] sm:py-20" dir="rtl">
+      <section className="relative overflow-hidden bg-[#F2F4F8] py-12 sm:py-16" dir="rtl">
         <div className="relative z-10 mx-auto w-full max-w-[1320px] px-4 sm:px-6">
           <div className="mx-auto max-w-[980px] text-center">
             <p className="text-[22px] min-[580px]:text-[32px] min-[700px]:text-[42px] lg:text-[56px] font-light leading-[52px] text-[#20253B] scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
@@ -981,20 +986,19 @@ export default function LandingPage({
             </p>
           </div>
         </div>
-        <div className="mt-12 sm:mt-14 px-10 flex flex-col">
-          <div className="grid min-[1100px]:grid-cols-2 gap-10 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-10 min-[690px]:px-20 min-[780px]:px-30 min-[1100px]:px-10 min-[1330px]:px-40 py-10 min-[780px]:py-15 min-[1040px]:py-20 scroll-animate modern-surface-card" data-animation="reveal-blur-up" style={{ animationDelay: "280ms" }}>
+        <div className="mt-8 sm:mt-10 px-10 flex flex-col">
+          <div className="grid min-[1100px]:grid-cols-2 gap-10 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-10 min-[690px]:px-20 min-[780px]:px-30 min-[1100px]:px-10 min-[1330px]:px-40 py-6 min-[780px]:py-8 min-[1040px]:py-10 scroll-animate modern-surface-card" data-animation="reveal-blur-up" style={{ animationDelay: "280ms" }}>
             <div className="flex flex-col gap-3">
               <div className="flex justify-center items-center bg-[#1F4CEF] border-4 border-[#BDCBFF] rounded-full w-[54px] h-[54px]">
                 <span className="text-white font-semibold text-[24px]">1</span>
               </div>
               <div>
-                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">לורם איפסום לורם איפסום</p>
-                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">לורם איפסום</p>
+                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">סינון חכם ומהיר יותר</p>
               </div>
               <div>
-                <p className="text-[12px] min-[610px]:text-[15px] text-[#535768]">לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית. סד קמצעטור</p>
-                <p className="text-[12px] min-[610px]:text-[15px] text-[#535768]">אדיפיסינג איילום וסטיבולום. פרינציפלוס פוסיליס קוויסק אליט לקטוס</p>
-                <p className="text-[12px] min-[610px]:text-[15px] text-[#535768]">פלטה פטנטה, ולופטה קראסוס קונסקטורר קוויס.</p>
+                <p className="text-[12px] min-[610px]:text-[15px] leading-[1.6] text-[#535768]">
+                  אבחון המכירות המקצועי שלנו ב-Clever מוסיף לך שכבת מידע מעבר לקו״ח - איך הסוכן מכירות חושב ומגיב בסיטואציות מכירה. כך תוכל לזהות התאמה לתפקיד מהר יותר ותקצר את זמן הסינון והראיונות.
+                </p>
               </div>
             </div>
             <div>
@@ -1006,7 +1010,7 @@ export default function LandingPage({
               <path d="M2.02656e-05 2.66662C2.033e-05 4.13938 1.19393 5.33329 2.66669 5.33329C4.13945 5.33329 5.33335 4.13938 5.33335 2.66662C5.33335 1.19386 4.13945 -4.44102e-05 2.66669 -4.43459e-05C1.19393 -4.42815e-05 2.02012e-05 1.19386 2.02656e-05 2.66662ZM2.27454e-05 59.3988C2.28098e-05 60.8715 1.19393 62.0654 2.66669 62.0654C4.13945 62.0654 5.33336 60.8715 5.33336 59.3988C5.33336 57.926 4.13945 56.7321 2.66669 56.7321C1.19393 56.7321 2.2681e-05 57.926 2.27454e-05 59.3988ZM2.66669 2.66662L2.16669 2.66662L2.16669 3.6797L2.66669 3.6797L3.16669 3.6797L3.16669 2.66662L2.66669 2.66662ZM2.66669 5.70584L2.16669 5.70584L2.16669 7.73199L2.66669 7.73199L3.16669 7.73199L3.16669 5.70584L2.66669 5.70584ZM2.66669 9.75814L2.16669 9.75814L2.16669 11.7843L2.66669 11.7843L3.16669 11.7843L3.16669 9.75814L2.66669 9.75814ZM2.66669 13.8104L2.16669 13.8104L2.16669 15.8366L2.66669 15.8366L3.16669 15.8366L3.16669 13.8104L2.66669 13.8104ZM2.66669 17.8627L2.16669 17.8627L2.16669 19.8889L2.66669 19.8889L3.16669 19.8889L3.16669 17.8627L2.66669 17.8627ZM2.66669 21.915L2.16669 21.915L2.16669 23.9412L2.66669 23.9412L3.16669 23.9412L3.16669 21.915L2.66669 21.915ZM2.66669 25.9673L2.16669 25.9673L2.16669 27.9935L2.66669 27.9935L3.16669 27.9935L3.16669 25.9673L2.66669 25.9673ZM2.66669 30.0196L2.16669 30.0196L2.16669 32.0458L2.66669 32.0458L3.16669 32.0458L3.16669 30.0196L2.66669 30.0196ZM2.66669 34.0719L2.16669 34.0719L2.16669 36.0981L2.66669 36.0981L3.16669 36.0981L3.16669 34.0719L2.66669 34.0719ZM2.66669 38.1242L2.16669 38.1242L2.16669 40.1504L2.66669 40.1504L3.16669 40.1504L3.16669 38.1242L2.66669 38.1242ZM2.66669 42.1765L2.16669 42.1765L2.16669 44.2027L2.66669 44.2027L3.16669 44.2027L3.16669 42.1765L2.66669 42.1765ZM2.66669 46.2288L2.16669 46.2288L2.16669 48.255L2.66669 48.255L3.16669 48.255L3.16669 46.2288L2.66669 46.2288ZM2.66669 50.2811L2.16669 50.2811L2.16669 52.3073L2.66669 52.3073L3.16669 52.3073L3.16669 50.2811L2.66669 50.2811ZM2.66669 54.3334L2.16669 54.3334L2.16669 56.3596L2.66669 56.3596L3.16669 56.3596L3.16669 54.3334L2.66669 54.3334ZM2.66669 58.3857L2.16669 58.3857L2.16669 59.3988L2.66669 59.3988L3.16669 59.3988L3.16669 58.3857L2.66669 58.3857Z" fill="#02A391" />
             </svg>
           </div>
-          <div className="grid min-[1100px]:grid-cols-2 gap-10 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-10 min-[690px]:px-20 min-[780px]:px-30 min-[1100px]:px-10 min-[1330px]:px-40 py-10 min-[780px]:py-15 min-[1040px]:py-20 scroll-animate modern-surface-card" data-animation="reveal-blur-up" style={{ animationDelay: "420ms" }}>
+          <div className="grid min-[1100px]:grid-cols-2 gap-10 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-10 min-[690px]:px-20 min-[780px]:px-30 min-[1100px]:px-10 min-[1330px]:px-40 py-6 min-[780px]:py-8 min-[1040px]:py-10 scroll-animate modern-surface-card" data-animation="reveal-blur-up" style={{ animationDelay: "420ms" }}>
             <div>
               <Image src="/images/assessment2.svg" alt="assessment-flow-1" width={436} height={279} />
             </div>
@@ -1015,13 +1019,12 @@ export default function LandingPage({
                 <span className="text-white font-semibold text-[24px]">2</span>
               </div>
               <div>
-                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">לורם איפסום לורם איפסום</p>
-                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">לורם איפסום</p>
+                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">התאמה מדויקת לתפקיד ולסגנון מכירה</p>
               </div>
               <div>
-                <p className="text-[12px] min-[610px]:text-[15px] text-[#535768]">לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית. סד קמצעטור</p>
-                <p className="text-[12px] min-[610px]:text-[15px] text-[#535768]">אדיפיסינג איילום וסטיבולום. פרינציפלוס פוסיליס קוויסק אליט לקטוס</p>
-                <p className="text-[12px] min-[610px]:text-[15px] text-[#535768]">פלטה פטנטה, ולופטה קראסוס קונסקטורר קוויס.</p>
+                <p className="text-[12px] min-[610px]:text-[15px] leading-[1.6] text-[#535768]">
+                  במקום "נראה בראיון", אתה מקבל אינדיקציה ברורה לכישורי מכירה מרכזיים ולסגנון עבודה של סוכן המכירות. זה עוזר לבחור מועמדים שמתאימים ספציפית לסוג סוכן המכירות שאתה מחפש ולתהליך המכירה אצלך.
+                </p>
               </div>
             </div>
           </div>
@@ -1030,19 +1033,18 @@ export default function LandingPage({
               <path d="M2.02656e-05 2.66662C2.033e-05 4.13938 1.19393 5.33329 2.66669 5.33329C4.13945 5.33329 5.33335 4.13938 5.33335 2.66662C5.33335 1.19386 4.13945 -4.44102e-05 2.66669 -4.43459e-05C1.19393 -4.42815e-05 2.02012e-05 1.19386 2.02656e-05 2.66662ZM2.27454e-05 59.3988C2.28098e-05 60.8715 1.19393 62.0654 2.66669 62.0654C4.13945 62.0654 5.33336 60.8715 5.33336 59.3988C5.33336 57.926 4.13945 56.7321 2.66669 56.7321C1.19393 56.7321 2.2681e-05 57.926 2.27454e-05 59.3988ZM2.66669 2.66662L2.16669 2.66662L2.16669 3.6797L2.66669 3.6797L3.16669 3.6797L3.16669 2.66662L2.66669 2.66662ZM2.66669 5.70584L2.16669 5.70584L2.16669 7.73199L2.66669 7.73199L3.16669 7.73199L3.16669 5.70584L2.66669 5.70584ZM2.66669 9.75814L2.16669 9.75814L2.16669 11.7843L2.66669 11.7843L3.16669 11.7843L3.16669 9.75814L2.66669 9.75814ZM2.66669 13.8104L2.16669 13.8104L2.16669 15.8366L2.66669 15.8366L3.16669 15.8366L3.16669 13.8104L2.66669 13.8104ZM2.66669 17.8627L2.16669 17.8627L2.16669 19.8889L2.66669 19.8889L3.16669 19.8889L3.16669 17.8627L2.66669 17.8627ZM2.66669 21.915L2.16669 21.915L2.16669 23.9412L2.66669 23.9412L3.16669 23.9412L3.16669 21.915L2.66669 21.915ZM2.66669 25.9673L2.16669 25.9673L2.16669 27.9935L2.66669 27.9935L3.16669 27.9935L3.16669 25.9673L2.66669 25.9673ZM2.66669 30.0196L2.16669 30.0196L2.16669 32.0458L2.66669 32.0458L3.16669 32.0458L3.16669 30.0196L2.66669 30.0196ZM2.66669 34.0719L2.16669 34.0719L2.16669 36.0981L2.66669 36.0981L3.16669 36.0981L3.16669 34.0719L2.66669 34.0719ZM2.66669 38.1242L2.16669 38.1242L2.16669 40.1504L2.66669 40.1504L3.16669 40.1504L3.16669 38.1242L2.66669 38.1242ZM2.66669 42.1765L2.16669 42.1765L2.16669 44.2027L2.66669 44.2027L3.16669 44.2027L3.16669 42.1765L2.66669 42.1765ZM2.66669 46.2288L2.16669 46.2288L2.16669 48.255L2.66669 48.255L3.16669 48.255L3.16669 46.2288L2.66669 46.2288ZM2.66669 50.2811L2.16669 50.2811L2.16669 52.3073L2.66669 52.3073L3.16669 52.3073L3.16669 50.2811L2.66669 50.2811ZM2.66669 54.3334L2.16669 54.3334L2.16669 56.3596L2.66669 56.3596L3.16669 56.3596L3.16669 54.3334L2.66669 54.3334ZM2.66669 58.3857L2.16669 58.3857L2.16669 59.3988L2.66669 59.3988L3.16669 59.3988L3.16669 58.3857L2.66669 58.3857Z" fill="#02A391" />
             </svg>
           </div>
-          <div className="grid min-[1100px]:grid-cols-2 gap-10 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-10 min-[690px]:px-20 min-[780px]:px-30 min-[1100px]:px-10 min-[1330px]:px-40 py-10 min-[780px]:py-15 min-[1040px]:py-20 scroll-animate modern-surface-card" data-animation="reveal-blur-up" style={{ animationDelay: "560ms" }}>
+          <div className="grid min-[1100px]:grid-cols-2 gap-10 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-10 min-[690px]:px-20 min-[780px]:px-30 min-[1100px]:px-10 min-[1330px]:px-40 py-6 min-[780px]:py-8 min-[1040px]:py-10 scroll-animate modern-surface-card" data-animation="reveal-blur-up" style={{ animationDelay: "560ms" }}>
             <div className="flex flex-col gap-3">
               <div className="flex justify-center items-center bg-[#1F4CEF] border-4 border-[#BDCBFF] rounded-full w-[54px] h-[54px]">
                 <span className="text-white font-semibold text-[24px]">3</span>
               </div>
               <div>
-                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">לורם איפסום לורם איפסום</p>
-                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">לורם איפסום</p>
+                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">יותר ביטחון בהחלטה - פחות טעויות בגיוס</p>
               </div>
               <div>
-                <p className="text-[12px] min-[610px]:text-[15px] text-[#535768]">לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית. סד קמצעטור</p>
-                <p className="text-[12px] min-[610px]:text-[15px] text-[#535768]">אדיפיסינג איילום וסטיבולום. פרינציפלוס פוסיליס קוויסק אליט לקטוס</p>
-                <p className="text-[12px] min-[610px]:text-[15px] text-[#535768]">פלטה פטנטה, ולופטה קראסוס קונסקטורר קוויס.</p>
+                <p className="text-[12px] min-[610px]:text-[15px] leading-[1.6] text-[#535768]">
+                  כשיש לך תוצאות אבחון לצד פרופיל מועמד - ההחלטה לא נשענת על תחושת בטן. אתה מגייס עם יותר ודאות, מפחית מיסמאצ׳ים יקרים, ומעלה את איכות הגיוס לאורך זמן.
+                </p>
               </div>
             </div>
             <div>
@@ -1053,18 +1055,18 @@ export default function LandingPage({
       </section>
 
       {/* Why Section */}
-      <section className="bg-[#040a35] pb-28 pt-16 text-white sm:pb-36 sm:pt-20" dir="rtl">
+      <section className="bg-[#040a35] pb-16 pt-12 text-white sm:pb-20 sm:pt-14" dir="rtl">
         <div className="mx-auto w-full max-w-[1320px] px-4 sm:px-6">
           <div className="ml-auto max-w-[560px] text-right">
             <h2 className="faq-title-semibold text-[25px] min-[450px]:text-[32px] min-[580px]:text-[42px] min-[700px]:text-[52px] lg:text-[68px] text-white scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
               למה דווקא אצלנו?
             </h2>
-            <p className="mt-4 text-[14px] min-[670px]:text-[18px] font-light text-[#D3D7EF] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
+            <p className="mt-4 text-[20px] min-[450px]:text-[24px] min-[670px]:text-[32px] lg:text-[38px] leading-[1.4] font-light text-[#D3D7EF] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
               {selectedRole === "agent" ? (
                 <>פלטפורמה שבנויה בשביל אנשי מכירות — לא בשביל כולם.</>
               ) : (
                 <>
-                  כל הכלים שצריך כדי לגייס את איש המכירות הנכון — בלי לבזבז זמן על מי שלא מתאים.
+                  כל הכלים שצריך כדי לגייס את איש המכירות הנכון עבורכם במקום אחד - בלי לבזבז זמן על מי שלא מתאים.
                 </>
               )}
             </p>
@@ -1158,7 +1160,7 @@ export default function LandingPage({
       </section>
 
       {/* Chart Section */}
-      <section className="relative overflow-hidden bg-[#F2F4F8] py-16 sm:min-h-[844px] sm:py-20" dir="rtl">
+      <section className="relative overflow-hidden bg-[#F2F4F8] py-12 sm:py-16" dir="rtl">
         <Image
           src="/images/chart-particle1.svg"
           alt=""
@@ -1195,17 +1197,13 @@ export default function LandingPage({
         <div className="relative z-10 mx-auto w-full max-w-[1320px] px-4 sm:px-6">
           <div className="mx-auto max-w-[980px] text-center">
             <p className="footer-title-regular text-[32px] min-[600px]:text-[40px] min-[700px]:text-[48px] lg:text-[56px] font-light text-[#20253B] scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
-              אבחון מועמדים
+              התאמה באחוזים
             </p>
             <h1 className="text-[35px] min-[450px]:text-[40px] min-[600px]:text-[50px] min-[700px]:text-[58px] lg:text-[68px] font-semibold text-[#0A0C23] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
-              לורם איפסום לורם איפסום
+              תראו מיד מי באמת מתאים למשרה שלכם - בלי לנחש ובלי לבזבז זמן
             </h1>
-            <p className="mt-6 h-16 w-full max-w-[981px] self-stretch text-center text-[14px] min-[510px]:text-[17px] lg:text-[20px] font-light text-[#535768] scroll-animate" data-animation="fade-up" style={{ animationDelay: "300ms" }}>
-              לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית. סד קמצעטור
-              <br />
-              אדיפיסינג איילום וסטיבולום. פרינציפלוס פוסיליס קוויסק אליט לקטוס
-              <br />
-              פלטה פטנטה, ולופטה קראסוס קונסקטורר קוויס.
+            <p className="mt-6 w-full max-w-[981px] self-stretch text-center text-[14px] min-[510px]:text-[17px] lg:text-[20px] font-light leading-[1.6] text-[#535768] scroll-animate" data-animation="fade-up" style={{ animationDelay: "300ms" }}>
+              ב-Clever כל מעסיק/מגייס מקבל אחוז התאמה ברור לכל מועמד לפי הקריטריונים שאתם והמועמד הזנתם. התוצאה: אתם מקבלים רשימת מועמדים מדורגת מהכי מתאים למשרה להכי פחות. כך אתם מצמצמים מיסמאצ׳ים, חוסכים שעות סינון, ומגיעים מהר יותר למועמד הנכון עבורכם.
             </p>
           </div>
 
@@ -1268,7 +1266,7 @@ export default function LandingPage({
                   </span>
 
                   <span
-                    className={`employer-faq-answer block overflow-hidden transition-all duration-300 ${isOpen ? "mt-2 max-h-48 opacity-100 sm:mt-3" : "max-h-0 opacity-0"
+                    className={`employer-faq-answer block overflow-hidden transition-all duration-300 ${isOpen ? "mt-2 max-h-[480px] opacity-100 sm:mt-3" : "max-h-0 opacity-0"
                       }`}
                   >
                     {item.answer}
