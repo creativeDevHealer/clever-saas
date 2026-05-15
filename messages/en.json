@@ -209,7 +209,8 @@
     "availability": {
       "immediate": "Available immediately",
       "within_1_week": "Available within 1 week",
-      "within_2_weeks": "Available within 2 weeks"
+      "within_2_weeks": "Available within 2 weeks",
+      "within_1_month": "Available within 1 month"
     },
     "benefitsPerks": {
       "boutique_company": "Boutique company",
@@ -939,6 +940,7 @@
     "regular": "Regular",
     "advanced": "Advanced",
     "editorViewAria": "Editor view",
+    "editorViewTooltip": "You can create your job ad in regular or advanced mode. We recommend the advanced mode so you can provide more information about the role. Potential candidates will get a clearer picture of the position, which increases the number of applications you receive.",
     "placeholderSelect": "Select",
     "placeholderTypeHere": "Type here",
     "adVisibilityPublic": "Public",
@@ -1416,7 +1418,8 @@
     "leadOriginField": "What type of leads did you work with at the company? (You can pick more than one option.)",
     "customerTypes": "What types of customers did you work with at the company?",
     "employmentDates": "What was your employment period at the company? Entering this refines your total experience duration.",
-    "currentlyEmployed": "If you're currently employed at this company, you can check this box. After adding the record, you'll be able to keep it discreet and hide the current employer's name."
+    "currentlyEmployed": "If you're currently employed at this company, you can check this box. After adding the record, you'll be able to keep it discreet and hide the current employer's name.",
+    "assessment": "The professional sales assessment does not affect your match percentages for jobs. It's meant to give candidates a deeper understanding of their work and sales abilities, and to give employers/recruiters an extra layer of insight about the sales agent. An assessed profile earns the Blue Badge."
   },
   "assessmentBreakdown": {
     "overallResultTitle": "Overall result (average across all nine skill dimensions)",

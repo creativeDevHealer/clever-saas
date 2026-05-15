@@ -544,6 +544,13 @@ model Notification {
   type        NotificationType
   title       String
   body        String
+  /// Optional pointer to a job the notification refers to. Lets the UI
+  /// deep-link a click straight to that job's details modal rather than
+  /// dumping the user onto a list. Nullable because not every type carries
+  /// a job (e.g. MESSAGE), and because legacy rows pre-migration have no
+  /// id. We don't add a FK constraint here so a deleted job doesn't
+  /// cascade-delete user notification history.
+  jobId       String?
   readAt      DateTime?
   createdAt   DateTime         @default(now())
   user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)

@@ -458,6 +458,7 @@ export async function PATCH(request: Request, { params }: Params) {
         type: string;
         title: string;
         body: string;
+        jobId?: string;
       }> = [];
 
       if (updated.status === "LIVE" && existing.status !== "LIVE") {
@@ -479,8 +480,9 @@ export async function PATCH(request: Request, { params }: Params) {
           notifications.push({
             userId: match.candidate.userId,
             type: "MATCH_UPDATE",
-            title: "New matching job is now live",
-            body: `A role matching your profile is now live: "${updated.title}".`,
+            title: "יש לך התאמה חדשה",
+            body: `משרה חדשה פורסמה: "${updated.title}"`,
+            jobId: updated.id,
           });
         }
       }
@@ -496,8 +498,9 @@ export async function PATCH(request: Request, { params }: Params) {
           notifications.push({
             userId: applicant.candidateUserId,
             type: "EXPIRY",
-            title: "Job posting expired",
-            body: `The job "${updated.title}" is no longer accepting applications.`,
+            title: "המשרה הסתיימה",
+            body: `המשרה "${updated.title}" כבר לא מקבלת מועמדויות.`,
+            jobId: updated.id,
           });
         }
       }
@@ -517,8 +520,9 @@ export async function PATCH(request: Request, { params }: Params) {
           notifications.push({
             userId: applicant.candidateUserId,
             type: "MATCH_UPDATE",
-            title: "Job posting was updated",
-            body: `A posting you applied for was updated: "${updated.title}".`,
+            title: "משרה שהגשת אליה עודכנה",
+            body: `המשרה "${updated.title}" עודכנה על ידי המעסיק.`,
+            jobId: updated.id,
           });
         }
       }
@@ -530,6 +534,7 @@ export async function PATCH(request: Request, { params }: Params) {
             type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY";
             title: string;
             body: string;
+            jobId?: string;
           }>,
         });
       }

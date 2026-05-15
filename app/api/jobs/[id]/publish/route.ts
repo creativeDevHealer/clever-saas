@@ -141,9 +141,10 @@ export async function POST(request: Request, { params }: Params) {
         data: candidateMatches.map((match) => ({
           userId: match.candidate.userId,
           type: NotificationType.MATCH_UPDATE,
-          title: "A matching job was published",
-          body: `A new job is now live: "${updatedJob.title}". `,
-        })),
+          title: "יש לך התאמה חדשה",
+          body: `משרה חדשה פורסמה: "${updatedJob.title}"`,
+          jobId: updatedJob.id,
+        })) as any,
       });
     }
 

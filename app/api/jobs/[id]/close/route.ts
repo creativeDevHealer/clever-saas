@@ -59,9 +59,10 @@ export async function POST(request: Request, { params }: Params) {
       data: {
         userId: auth.user.id,
         type: NotificationType.EXPIRY,
-        title: "Job closed",
-        body: `Your job "${job.title}" was closed.`,
-      },
+        title: "המשרה נסגרה",
+        body: `המשרה "${job.title}" נסגרה.`,
+        jobId: job.id,
+      } as any,
     });
 
     return NextResponse.json({ job: updated });

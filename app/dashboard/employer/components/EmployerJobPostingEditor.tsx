@@ -1131,21 +1131,33 @@ export default function EmployerJobPostingEditor({
               <MagicStar className="h-4 w-4" />
               <span className="hidden sm:inline">{t("fillWithAi")}</span>
             </button>
-            <div className="flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5" role="group" aria-label={t("editorViewAria")}>
-              <button
-                type="button"
-                onClick={() => setEditorView("regular")}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer sm:text-sm ${editorView === "regular" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+            {/*
+              Toggle is wrapped with a brand-accent ring + tooltip so employers
+              actually notice the advanced editor exists. Testers in the soft
+              launch didn't realise it was clickable.
+            */}
+            <div className="flex items-center gap-1.5">
+              <div
+                className="flex rounded-lg border-2 border-[#2146f5] bg-[#EEF2FF] p-0.5 shadow-[0_0_0_4px_rgba(33,70,245,0.12)]"
+                role="group"
+                aria-label={t("editorViewAria")}
               >
-                {t("regular")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditorView("advanced")}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer sm:text-sm ${editorView === "advanced" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
-              >
-                {t("advanced")}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setEditorView("regular")}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer sm:text-sm ${editorView === "regular" ? "bg-white text-[#2146f5] shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+                >
+                  {t("regular")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditorView("advanced")}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer sm:text-sm ${editorView === "advanced" ? "bg-white text-[#2146f5] shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+                >
+                  {t("advanced")}
+                </button>
+              </div>
+              <HelpHint hint={t("editorViewTooltip")} />
             </div>
             <button
               type="button"

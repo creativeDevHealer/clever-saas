@@ -741,6 +741,7 @@ export async function PATCH(request: Request) {
         id: true,
         candidateUserId: true,
         stage: true,
+        jobId: true,
       },
     });
 
@@ -758,13 +759,23 @@ export async function PATCH(request: Request) {
     });
 
     if (application.stage !== body.stage) {
+      // Map the pipeline stage enum to its Hebrew label. Mirrors
+      // employerCandidates.stage* in messages/he.json — keep aligned.
+      const STAGE_LABELS_HE: Record<string, string> = {
+        NEW: "חדש",
+        CONTACTED: "נוצר קשר",
+        INTERVIEW: "ראיון",
+        HIRED: "התקבל",
+      };
+      const stageLabel = STAGE_LABELS_HE[body.stage] ?? body.stage;
       await prisma.notification.create({
         data: {
           userId: application.candidateUserId,
           type: "APPLICATION",
-          title: "Application status updated",
-          body: `Your application moved to: ${body.stage.toLowerCase()}.`,
-        },
+          title: "עדכון סטאטוס מועמדות",
+          body: `המועמדות שלך הועברה ל: ${stageLabel}`,
+          jobId: application.jobId,
+        } as any,
       });
     }
 

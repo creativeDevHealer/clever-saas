@@ -87,9 +87,10 @@ export async function POST(request: Request, { params }: Params) {
         data: {
           userId: candidate.user.id,
           type: NotificationType.REJECTION,
-          title: `You are rejected for "${job.title}"`,
-          body: `The employer has decided not to move forward with your candidacy for this role. Reason: ${reason.trim()}`,
-        },
+          title: `מועמדותך נדחתה במשרה "${job.title}"`,
+          body: `המעסיק החליט לא להתקדם עם מועמדותך למשרה זו. סיבה: ${reason.trim()}`,
+          jobId: job.id,
+        } as any,
       }),
     ]);
 
@@ -164,9 +165,10 @@ export async function DELETE(request: Request, { params }: Params) {
         data: {
           userId: candidate.user.id,
           type: NotificationType.REJECTION,
-          title: `Rejection withdrawn for "${job.title}"`,
-          body: "The employer has cancelled your rejection for this role. Your application may be considered again.",
-        },
+          title: `בוטלה הדחייה למשרה "${job.title}"`,
+          body: "המעסיק ביטל את הדחייה למשרה זו. מועמדותך עשויה להישקל מחדש.",
+          jobId: job.id,
+        } as any,
       }),
     ]);
 

@@ -67,6 +67,7 @@ export const AVAILABILITY_OPTIONS = [
   { value: "immediate", label: "Available immediately", i18nKey: "availability.immediate" },
   { value: "within_1_week", label: "Available within 1 week", i18nKey: "availability.within_1_week" },
   { value: "within_2_weeks", label: "Available within 2 weeks", i18nKey: "availability.within_2_weeks" },
+  { value: "within_1_month", label: "Available within 1 month", i18nKey: "availability.within_1_month" },
 ];
 
 export const CANDIDATE_BENEFITS_PERKS_OPTIONS = [

@@ -103,8 +103,9 @@ export async function POST(request: Request) {
         data: {
           userId: candidate.userId,
           type: NotificationType.INVITE,
-          title: "Invitation to apply",
-          body: job.title,
+          title: "קיבלת הזמנה להגיש מועמדות",
+          body: `הוזמנת להגיש מועמדות למשרה "${job.title}"`,
+          jobId: job.id,
         } as any,
       })
       .catch((err) => logApiError(context, err, { phase: "invite-notification" }));

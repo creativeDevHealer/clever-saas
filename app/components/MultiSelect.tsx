@@ -115,7 +115,7 @@ export function MultiSelect({
   return (
     <div ref={containerRef} className={`relative ${className}`} dir="rtl">
       {label ? (
-        <label className="mb-1.5 flex items-center justify-end gap-1.5 text-sm font-medium text-slate-700 text-right">
+        <label className="mb-1.5 flex items-center justify-start gap-1.5 text-sm font-medium text-slate-700 text-right">
           <span>{label}</span>
           {hint ? <HelpHint hint={hint} /> : null}
         </label>

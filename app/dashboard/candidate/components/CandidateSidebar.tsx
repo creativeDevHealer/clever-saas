@@ -27,6 +27,7 @@ type SidebarNotification = {
   createdAt: string;
   readAt: string | null;
   type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY" | "REJECTION" | "INVITE";
+  jobId?: string | null;
 };
 
 const iconMap: Record<
@@ -45,21 +46,30 @@ const iconMap: Record<
 // Keep these aligned with the API write-paths that create each type — see
 // app/api/jobs/[id]/{publish,close,route}, /apply, employer invite/reject,
 // employer candidate stage updates.
+//
+// When the notification carries a `jobId`, we deep-link to the job details
+// modal on the appropriate list page using the `?openJob=<id>` convention
+// already wired in CandidateJobsGrid + candidate/jobs/page.tsx.
 function destinationForCandidateNotification(
   type: SidebarNotification["type"],
+  jobId?: string | null,
 ): string {
+  const openParam = jobId ? `&openJob=${encodeURIComponent(jobId)}` : "";
+  const openParamFirst = jobId ? `?openJob=${encodeURIComponent(jobId)}` : "";
   switch (type) {
     case "INVITE":
-      return "/dashboard/candidate/jobs?mode=invites";
+      return `/dashboard/candidate/jobs?mode=invites${openParam}`;
     case "APPLICATION":
     case "REJECTION":
     case "EXPIRY":
-      return "/dashboard/candidate/jobs?mode=applied";
+      return `/dashboard/candidate/jobs?mode=applied${openParam}`;
     case "MESSAGE":
       return "/dashboard/candidate/messages";
     case "MATCH_UPDATE":
     default:
-      return "/dashboard/candidate";
+      // Match notifications point at the recommendations dashboard; open the
+      // specific job's details modal if we know which one.
+      return `/dashboard/candidate${openParamFirst}`;
   }
 }
 
@@ -145,7 +155,8 @@ export default function CandidateSidebar() {
             body: string;
             createdAt: string;
             readAt: string | null;
-            type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY" | "REJECTION";
+            type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY" | "REJECTION" | "INVITE";
+            jobId?: string | null;
           }>;
           unreadCount?: number;
           hasMore?: boolean;
@@ -626,7 +637,7 @@ export default function CandidateSidebar() {
                       if (!item.readAt) {
                         void markNotificationRead(item.id);
                       }
-                      router.push(destinationForCandidateNotification(item.type));
+                      router.push(destinationForCandidateNotification(item.type, item.jobId));
                     };
 
                     return (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { DocumentText, SearchNormal, Setting4, TickCircle } from "@/lib/iconsax";
 import { Loader2, X } from "lucide-react";
@@ -63,6 +64,16 @@ export default function CandidateDashboardPage() {
   const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false);
   const [jobDetailsModalOpen, setJobDetailsModalOpen] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  // Deep-link `?openJob=<id>` from notification clicks (and elsewhere) opens
+  // the job-details modal for that specific job.
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    const jobIdFromUrl = searchParams?.get("openJob");
+    if (jobIdFromUrl) {
+      setSelectedJobId(jobIdFromUrl);
+      setJobDetailsModalOpen(true);
+    }
+  }, [searchParams]);
   const [applyModalVisible, setApplyModalVisible] = useState(false);
   const [applyModalShouldRender, setApplyModalShouldRender] = useState(false);
   const [candidateId, setCandidateId] = useState<string | null>(null);

@@ -1329,6 +1329,7 @@ export default function CandidateProfilePage() {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-base font-semibold text-slate-900">{t("assessmentTitle")}</p>
+                  <HelpHint hint={tTip("assessment")} />
                   <span
                     className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${assessmentStatusBadge.className}`}
                   >
@@ -1439,7 +1440,7 @@ export default function CandidateProfilePage() {
               placeholder={t("salesAgentPlaceholder")}
             />
             <div>
-              <label className="mb-1.5 flex items-center justify-end gap-1.5 text-sm font-medium text-slate-700">
+              <label className="mb-1.5 flex items-center justify-start gap-1.5 text-sm font-medium text-slate-700">
                 <span>{t("availability")}</span>
                 <HelpHint hint={tTip("availability")} />
               </label>
@@ -1460,7 +1461,7 @@ export default function CandidateProfilePage() {
               placeholder={t("employmentScopePh")}
             />
             <div>
-              <label className="mb-1.5 flex items-center justify-end gap-1.5 text-sm font-medium text-slate-700">
+              <label className="mb-1.5 flex items-center justify-start gap-1.5 text-sm font-medium text-slate-700">
                 <span>{t("employmentType")}</span>
                 <HelpHint hint={tTip("employmentType")} />
               </label>
