@@ -97,8 +97,8 @@ export async function POST(request: Request, { params }: Params) {
         data: {
           userId: job.employer.userId,
           type: "APPLICATION",
-          title: "התקבלה מועמדות חדשה",
-          body: `${auth.user.fullName} הגיש/ה מועמדות למשרה "${job.title}"`,
+          title: "התראה חדשה",
+          body: `${auth.user.fullName} הגיש מועמד ל- "${job.title}"`,
           jobId: job.id,
         } as any,
       }),

@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 
@@ -66,6 +67,20 @@ function AuthDialog({ open, onClose, children }: AuthDialogProps) {
         aria-modal="true"
         onClick={(event) => event.stopPropagation()}
       >
+        {/*
+          Explicit close affordance — testers expected an X icon and were
+          surprised to find dismissal only worked by clicking the backdrop.
+          Positioned at the logical inline-end so it lands top-right in LTR
+          and top-left in RTL.
+        */}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t("closeDialog")}
+          className="absolute end-3 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-slate-600 shadow-[0_2px_6px_rgba(15,23,42,0.18)] transition hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40 cursor-pointer"
+        >
+          <X className="h-4 w-4" aria-hidden />
+        </button>
         {children}
       </div>
     </div>

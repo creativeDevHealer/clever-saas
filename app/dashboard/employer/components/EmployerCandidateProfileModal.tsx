@@ -7,6 +7,7 @@ import { Activity, AddCircle, ArrowRight2, Award, ClipboardTick, DocumentText, E
 import { BrainCircuit, Handshake, Loader2, Megaphone, Undo2, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { EmploymentHistoryTableHead, EmploymentHistoryTableRow } from "@/app/components/EmploymentHistoryTable";
+import HelpHint from "@/app/components/HelpHint";
 import { isPrivacyMaskString } from "@/lib/employer-candidate-privacy";
 import ConfirmDialog from "@/app/dashboard/components/ConfirmDialog";
 import { formatPhoneForDisplay } from "@/lib/phone";
@@ -366,7 +367,7 @@ export function CandidateProfileModalContent({
                         })}
                     </p>
                     <p className="mt-1 text-xs text-slate-600">
-                      {tAssessment("instruction", { percent: PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT })}
+                      {tAssessment("instructionEmployer")}
                     </p>
                   </div>
                   <div className="grid gap-2 sm:grid-cols-2">
@@ -430,7 +431,10 @@ export function CandidateProfileModalContent({
 
       {(resumeUrl || coverLetterUrl || otherFileUrl) && (
         <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
-          <h3 className="text-sm font-semibold text-slate-900 mb-3">{t("attachments")}</h3>
+          <h3 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+            <span>{t("attachments")}</span>
+            <HelpHint hint={t("attachmentsTooltip")} />
+          </h3>
           <div className="grid gap-2">
             {[
               { key: "resume", label: t("resume"), url: resumeUrl },

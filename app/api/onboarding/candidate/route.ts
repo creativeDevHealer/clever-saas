@@ -18,6 +18,7 @@ import {
   PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
   type ProfessionalSalesModelScores,
 } from "@/lib/static-professional-sales-assessment";
+import { getNationalAverages } from "@/lib/assessment-benchmark";
 import { candidateOnboardingSchema } from "@/lib/validators";
 
 export const runtime = "nodejs";
@@ -121,6 +122,8 @@ export async function GET(request: Request) {
         : null;
     const assessmentAverageScore =
       assessmentScores != null ? averageProfessionalSalesModelScores(assessmentScores) : null;
+    const nationalAverages =
+      assessmentScores != null ? await getNationalAverages() : null;
 
     return NextResponse.json({
       candidate: {
@@ -130,6 +133,7 @@ export async function GET(request: Request) {
         customerTypes,
         assessmentScores,
         assessmentAverageScore,
+        assessmentNationalAverages: nationalAverages,
         passingAveragePercent: PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
       },
       user: {

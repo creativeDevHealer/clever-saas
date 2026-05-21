@@ -335,6 +335,8 @@ export default function CandidateProfilePage() {
   const [assessmentBlueBadgeEarned, setAssessmentBlueBadgeEarned] = useState(false);
   const [assessmentScores, setAssessmentScores] = useState<Record<string, number> | null>(null);
   const [assessmentAverageScore, setAssessmentAverageScore] = useState<number | null>(null);
+  const [assessmentNationalAverages, setAssessmentNationalAverages] =
+    useState<Record<string, number> | null>(null);
   const [passingAveragePercent, setPassingAveragePercent] = useState(
     PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
   );
@@ -698,6 +700,7 @@ export default function CandidateProfilePage() {
             assessmentRetakeAvailableAt?: string | null;
             assessmentScores?: Record<string, number> | null;
             assessmentAverageScore?: number | null;
+            assessmentNationalAverages?: Record<string, number> | null;
             passingAveragePercent?: number;
             about?: string | null;
             achievements?: string | null;
@@ -764,6 +767,7 @@ export default function CandidateProfilePage() {
         setAssessmentAverageScore(
           typeof candidate.assessmentAverageScore === "number" ? candidate.assessmentAverageScore : null,
         );
+        setAssessmentNationalAverages(candidate.assessmentNationalAverages ?? null);
         const avg = typeof candidate.assessmentAverageScore === "number" ? candidate.assessmentAverageScore : null;
         const threshold =
           typeof candidate.passingAveragePercent === "number"
@@ -1404,6 +1408,7 @@ export default function CandidateProfilePage() {
                         scores={assessmentScores}
                         averageScore={assessmentAverageScore}
                         passingAveragePercent={passingAveragePercent}
+                        nationalAverages={assessmentNationalAverages}
                       />
                     ) : null}
                   </div>

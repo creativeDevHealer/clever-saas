@@ -15,6 +15,10 @@ import {
   PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
   scoreStaticProfessionalSalesAssessment,
 } from "@/lib/static-professional-sales-assessment";
+import {
+  getNationalAverages,
+  recordAssessmentForBenchmark,
+} from "@/lib/assessment-benchmark";
 import { prisma } from "@/lib/prisma";
 import { assessmentSubmissionSchema } from "@/lib/validators";
 
@@ -115,6 +119,7 @@ export async function GET(request: Request) {
       scoresForResult != null ? averageProfessionalSalesModelScores(scoresForResult) : null;
     const blueBadgeEarned =
       averageScore != null && averageScore >= PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT;
+    const nationalAverages = await getNationalAverages();
 
     return NextResponse.json({
       completed: scoresRow != null,
@@ -132,6 +137,7 @@ export async function GET(request: Request) {
       ).map((q) => ({ ...q, options: shuffle(q.options) })),
       scores: scoresForResult,
       averageScore,
+      nationalAverages,
       passingAveragePercent: PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
     });
   } catch (error) {
@@ -250,6 +256,8 @@ export async function POST(request: Request) {
         },
       });
 
+      await recordAssessmentForBenchmark(tx, scoring.modelScores);
+
       return assessment;
     });
     const createdWithStatus = created as typeof created & {
@@ -261,6 +269,7 @@ export async function POST(request: Request) {
     const postScores = assessmentScoresPayload(createdWithStatus);
     const postAverage = averageProfessionalSalesModelScores(postScores);
     const postBlueBadgeEarned = postAverage >= PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT;
+    const nationalAverages = await getNationalAverages();
 
     return NextResponse.json(
       {
@@ -271,6 +280,7 @@ export async function POST(request: Request) {
         retakeAvailableAt: createdWithStatus.retakeAvailableAt ?? null,
         scores: postScores,
         averageScore: postAverage,
+        nationalAverages,
         passingAveragePercent: PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
       },
       { status: 201 },

@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useLayoutEffect, useMemo, useState } from "react";
 
 import {
+  defaultNationalAverages,
   PROFESSIONAL_SALES_MODEL_KEYS,
   PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
 } from "@/lib/static-professional-sales-assessment";
@@ -13,14 +14,18 @@ import {
 const ApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
 export type SalesAssessmentScores = Record<string, number>;
+export type SalesAssessmentNationalAverages = Record<string, number>;
 
 const SCORE_BAR_COLOR = "#8CD4E1";
+const NATIONAL_AVERAGE_BAR_COLOR = "#F5C400";
+const NATIONAL_AVERAGE_STROKE_COLOR = "#D9AE00";
 
 type SalesAssessmentScoresBreakdownProps = {
   variant: "badge_earned" | "badge_not_earned";
   scores: SalesAssessmentScores;
   averageScore: number;
   passingAveragePercent?: number;
+  nationalAverages?: SalesAssessmentNationalAverages | null;
   className?: string;
 };
 
@@ -29,6 +34,7 @@ export default function SalesAssessmentScoresBreakdown({
   scores,
   averageScore,
   passingAveragePercent = PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
+  nationalAverages,
   className,
 }: SalesAssessmentScoresBreakdownProps) {
   const t = useTranslations("assessmentBreakdown");
@@ -47,6 +53,10 @@ export default function SalesAssessmentScoresBreakdown({
     );
     const candidateSeries = keysRtl.map((key) =>
       Math.min(100, Math.max(0, Math.round(Number(scores[key]) || 0))),
+    );
+    const nationalSource = nationalAverages ?? defaultNationalAverages();
+    const nationalSeries = keysRtl.map((key) =>
+      Math.min(100, Math.max(0, Math.round(Number(nationalSource[key]) || 0))),
     );
 
     const opts: ApexOptions = {
@@ -74,7 +84,7 @@ export default function SalesAssessmentScoresBreakdown({
       plotOptions: {
         bar: {
           horizontal: false,
-          columnWidth: "48%",
+          columnWidth: "72%",
           borderRadius: 8,
           borderRadiusApplication: "end",
           dataLabels: {
@@ -82,9 +92,10 @@ export default function SalesAssessmentScoresBreakdown({
           },
         },
       },
-      colors: [SCORE_BAR_COLOR],
+      colors: [SCORE_BAR_COLOR, NATIONAL_AVERAGE_BAR_COLOR],
       dataLabels: {
         enabled: true,
+        enabledOnSeries: [0, 1],
         offsetY: -18,
         style: {
           fontSize: "10px",
@@ -99,7 +110,7 @@ export default function SalesAssessmentScoresBreakdown({
       stroke: {
         show: true,
         width: 2,
-        colors: ["#5ec4d4"],
+        colors: ["#5ec4d4", NATIONAL_AVERAGE_STROKE_COLOR],
       },
       xaxis: {
         categories,
@@ -140,7 +151,14 @@ export default function SalesAssessmentScoresBreakdown({
         yaxis: { lines: { show: true } },
       },
       legend: {
-        show: false,
+        show: true,
+        position: "top",
+        horizontalAlign: "right",
+        fontSize: "12px",
+        fontFamily: chartFont,
+        markers: { size: 6 },
+        itemMargin: { horizontal: 12, vertical: 4 },
+        labels: { colors: "#334155" },
       },
       tooltip: {
         shared: true,
@@ -163,7 +181,7 @@ export default function SalesAssessmentScoresBreakdown({
           options: {
             chart: { height: 400 },
             plotOptions: {
-              bar: { columnWidth: "72%" },
+              bar: { columnWidth: "86%" },
             },
             grid: {
               padding: { bottom: 8, top: 8, left: 8, right: 8 },
@@ -183,9 +201,12 @@ export default function SalesAssessmentScoresBreakdown({
 
     return {
       options: opts,
-      series: [{ name: t("seriesName"), data: candidateSeries }],
+      series: [
+        { name: t("seriesName"), data: candidateSeries },
+        { name: t("nationalAverageSeriesName"), data: nationalSeries },
+      ],
     };
-  }, [scores, chartFont, t]);
+  }, [scores, nationalAverages, chartFont, t]);
 
   return (
     <div className={`space-y-4 text-right ${className ?? "mt-5"}`} dir="rtl">
@@ -223,6 +244,17 @@ export default function SalesAssessmentScoresBreakdown({
             height={380}
             width="100%"
           />
+        </div>
+
+        <div className="mt-3 flex items-start justify-end gap-2 text-right">
+          <span
+            aria-hidden
+            className="mt-1 inline-block h-3 w-3 shrink-0 rounded-sm"
+            style={{ backgroundColor: NATIONAL_AVERAGE_BAR_COLOR }}
+          />
+          <p className="text-xs leading-5 text-slate-600">
+            {t("nationalAverageCaption")}
+          </p>
         </div>
       </div>
     </div>

@@ -20,6 +20,33 @@ export type ProfessionalSalesModelScores = {
 
 export const PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT = 65;
 
+// Starting national-average shown for every dimension before any
+// completions accumulate. Each new submission shifts the displayed value
+// toward the empirical mean using Bayesian smoothing against a pseudo-
+// count of PRIOR_COUNT responses at PRIOR_PERCENT.
+export const PROFESSIONAL_SALES_NATIONAL_AVERAGE_BASELINE_PERCENT = 75;
+export const PROFESSIONAL_SALES_NATIONAL_AVERAGE_PRIOR_COUNT = 30;
+
+export type ProfessionalSalesNationalAverages = ProfessionalSalesModelScores;
+
+export function smoothedNationalAveragePercent(
+  totalScore: number,
+  responses: number,
+): number {
+  const priorCount = PROFESSIONAL_SALES_NATIONAL_AVERAGE_PRIOR_COUNT;
+  const priorSum = PROFESSIONAL_SALES_NATIONAL_AVERAGE_BASELINE_PERCENT * priorCount;
+  const blended = (priorSum + totalScore) / (priorCount + responses);
+  return Math.max(0, Math.min(100, Math.round(blended)));
+}
+
+export function defaultNationalAverages(): ProfessionalSalesNationalAverages {
+  const out = emptyModelTotals();
+  for (const key of PROFESSIONAL_SALES_MODEL_KEYS) {
+    out[key] = PROFESSIONAL_SALES_NATIONAL_AVERAGE_BASELINE_PERCENT;
+  }
+  return out;
+}
+
 export function averageProfessionalSalesModelScores(
   modelScores: ProfessionalSalesModelScores,
 ): number {

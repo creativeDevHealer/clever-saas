@@ -181,6 +181,21 @@ model CandidateAssessment {
   candidate                CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
 }
 
+/// Running aggregate of submitted assessment scores per skill dimension.
+/// One row per dimension key (e.g. `empathyScore`). `totalScore` is the
+/// sum of all submitted scores; `responses` is the count. The national
+/// average shown to candidates is computed by Bayesian smoothing against
+/// a starting 75% prior so a freshly-seeded system shows a sensible
+/// benchmark and the displayed value migrates toward the empirical mean
+/// as completions accumulate.
+model AssessmentBenchmarkStat {
+  dimension   String   @id
+  totalScore  Int      @default(0)
+  responses   Int      @default(0)
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+}
+
 model EmployerProfile {
   id                         String                 @id @default(cuid())
   userId                      String                 @unique

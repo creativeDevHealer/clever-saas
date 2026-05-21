@@ -8,8 +8,10 @@ import { Award, InfoCircle, Lock, TickCircle } from "@/lib/iconsax";
 import SalesAssessmentScoresBreakdown from "@/app/components/SalesAssessmentScoresBreakdown";
 import {
   averageProfessionalSalesModelScores,
+  defaultNationalAverages,
   PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
   type ProfessionalSalesModelScores,
+  type ProfessionalSalesNationalAverages,
 } from "@/lib/static-professional-sales-assessment";
 
 type Question = {
@@ -90,6 +92,8 @@ export default function ProfessionalSalesAssessmentFlow({
   const [passingAveragePercent, setPassingAveragePercent] = useState(
     PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
   );
+  const [nationalAverages, setNationalAverages] =
+    useState<ProfessionalSalesNationalAverages>(() => defaultNationalAverages());
   const [blueBadgeEarned, setBlueBadgeEarned] = useState(false);
   const [cooldownUntil, setCooldownUntil] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -110,6 +114,7 @@ export default function ProfessionalSalesAssessmentFlow({
         questions?: Question[];
         scores?: Scores | null;
         averageScore?: number | null;
+        nationalAverages?: ProfessionalSalesNationalAverages | null;
         passingAveragePercent?: number;
         retakeAvailableAt?: string | null;
         blueBadgeEarned?: boolean;
@@ -125,6 +130,9 @@ export default function ProfessionalSalesAssessmentFlow({
       setQuestions(payload.questions);
       if (typeof payload.passingAveragePercent === "number") {
         setPassingAveragePercent(payload.passingAveragePercent);
+      }
+      if (payload.nationalAverages) {
+        setNationalAverages(payload.nationalAverages);
       }
       if (payload.completed && payload.scores) {
         setBlueBadgeEarned(Boolean(payload.blueBadgeEarned));
@@ -219,6 +227,7 @@ export default function ProfessionalSalesAssessmentFlow({
         status?: string;
         scores?: Scores | null;
         averageScore?: number | null;
+        nationalAverages?: ProfessionalSalesNationalAverages | null;
         passingAveragePercent?: number;
         retakeAvailableAt?: string | null;
         blueBadgeEarned?: boolean;
@@ -240,6 +249,9 @@ export default function ProfessionalSalesAssessmentFlow({
       }
       if (typeof payload.passingAveragePercent === "number") {
         setPassingAveragePercent(payload.passingAveragePercent);
+      }
+      if (payload.nationalAverages) {
+        setNationalAverages(payload.nationalAverages);
       }
       if (payload.scores) {
         setBlueBadgeEarned(Boolean(payload.blueBadgeEarned));
@@ -314,6 +326,7 @@ export default function ProfessionalSalesAssessmentFlow({
                 scores={scores}
                 averageScore={effectiveAverage}
                 passingAveragePercent={passingAveragePercent}
+                nationalAverages={nationalAverages}
               />
               {!blueBadgeEarned && cooldownActive ? (
                 <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-right text-sm text-amber-900">
@@ -321,7 +334,7 @@ export default function ProfessionalSalesAssessmentFlow({
                   <p className="mt-1 text-amber-800">
                     {t("retakeAvailabilityBodyStart")}{" "}
                     {cooldownUntil
-                      ? new Date(cooldownUntil).toLocaleString()
+                      ? new Date(cooldownUntil).toLocaleDateString()
                       : t("retakeAvailabilityFallback")}
                     .
                   </p>
@@ -354,7 +367,7 @@ export default function ProfessionalSalesAssessmentFlow({
             <p className="max-w-md text-sm text-amber-800">
               {t("lockedHintStart")}{" "}
               {cooldownUntil
-                ? new Date(cooldownUntil).toLocaleString()
+                ? new Date(cooldownUntil).toLocaleDateString()
                 : t("retakeAvailabilityFallback")}
               .
             </p>
