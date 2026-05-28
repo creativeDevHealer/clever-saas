@@ -20,6 +20,7 @@ import {
 } from "@/lib/job-posting";
 import { recalculateJobMatches } from "@/lib/match-service";
 import { getMatchThreshold } from "@/lib/matching";
+import { notify } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { updateJobSchema } from "@/lib/validators";
 
@@ -53,6 +54,10 @@ export async function GET(_request: Request, { params }: Params) {
             companyName: true,
             logoUrl: true,
             industry: true,
+            website: true,
+            companySize: true,
+            hideCompanySize: true,
+            companyDescription: true,
             companyAnonymous: true,
             user: {
               select: { fullName: true },
@@ -141,14 +146,33 @@ export async function GET(_request: Request, { params }: Params) {
     }
 
     if (isAnonymous) {
+      // Anonymous postings: strip identifying employer details. Industry
+      // stays because it's a category, not a name, and helps candidates
+      // judge fit.
       jobResponse.employer = {
         id: job.employer.id,
         companyName: null,
         logoUrl: null,
         industry: job.employer.industry,
+        website: null,
+        companySize: null,
+        companyDescription: null,
         companyAnonymous: true,
         user: { fullName: null },
       };
+    } else if (auth.user.role === "CANDIDATE") {
+      // Non-anonymous posting viewed by a candidate: honour the
+      // per-employer "hide company size" toggle. Other fields stay
+      // visible. `hideCompanySize` itself is an internal flag — don't
+      // leak it to the candidate payload.
+      const employerSlice = jobResponse.employer as {
+        companySize?: string | null;
+        hideCompanySize?: boolean | null;
+      };
+      if (employerSlice.hideCompanySize) {
+        employerSlice.companySize = null;
+      }
+      delete employerSlice.hideCompanySize;
     }
 
     return NextResponse.json({
@@ -453,13 +477,13 @@ export async function PATCH(request: Request, { params }: Params) {
     await recalculateJobMatches(prisma, updated.id);
 
     if (existing.status !== updated.status || existing.title !== updated.title || existing.adVisibility !== nextAdVisibility) {
-      const notifications: Array<{
-        userId: string;
-        type: string;
-        title: string;
-        body: string;
-        jobId?: string;
-      }> = [];
+      const employerSlice = await prisma.employerProfile.findUnique({
+        where: { id: updated.employerId },
+        select: { companyName: true, companyAnonymous: true },
+      });
+      const anonymous =
+        updated.adVisibility === "Anonymous" || employerSlice?.companyAnonymous;
+      const companyLabel = anonymous ? "" : employerSlice?.companyName ?? "";
 
       if (updated.status === "LIVE" && existing.status !== "LIVE") {
         const threshold = getMatchThreshold();
@@ -468,23 +492,25 @@ export async function PATCH(request: Request, { params }: Params) {
             jobId: updated.id,
             scorePercent: { gte: threshold },
           },
-          include: {
-            candidate: {
-              select: { userId: true },
-            },
-          },
+          include: { candidate: { select: { userId: true } } },
           take: 200,
         });
 
-        for (const match of candidateMatches) {
-          notifications.push({
-            userId: match.candidate.userId,
-            type: "MATCH_UPDATE",
-            title: "יש לך התאמה חדשה",
-            body: `משרה חדשה פורסמה: "${updated.title}"`,
-            jobId: updated.id,
-          });
-        }
+        await Promise.allSettled(
+          candidateMatches.map((match) =>
+            notify(match.candidate.userId, {
+              type: "MATCH_UPDATE_CANDIDATE",
+              title: "יש לך התאמה חדשה",
+              body: `משרה חדשה פורסמה: "${updated.title}"`,
+              jobId: updated.id,
+              data: {
+                jobTitle: updated.title,
+                companyLabel,
+                matchPercent: match.scorePercent,
+              },
+            }),
+          ),
+        );
       }
 
       if (updated.status === "EXPIRED" && existing.status !== "EXPIRED") {
@@ -494,15 +520,16 @@ export async function PATCH(request: Request, { params }: Params) {
           distinct: ["candidateUserId"],
         });
 
-        for (const applicant of applicantUsers) {
-          notifications.push({
-            userId: applicant.candidateUserId,
-            type: "EXPIRY",
-            title: "המשרה הסתיימה",
-            body: `המשרה "${updated.title}" כבר לא מקבלת מועמדויות.`,
-            jobId: updated.id,
-          });
-        }
+        await Promise.allSettled(
+          applicantUsers.map((applicant) =>
+            notify(applicant.candidateUserId, {
+              type: "EXPIRY",
+              title: "המשרה הסתיימה",
+              body: `המשרה "${updated.title}" כבר לא מקבלת מועמדויות.`,
+              jobId: updated.id,
+            }),
+          ),
+        );
       }
 
       if (
@@ -516,27 +543,16 @@ export async function PATCH(request: Request, { params }: Params) {
           distinct: ["candidateUserId"],
         });
 
-        for (const applicant of applicantUsers) {
-          notifications.push({
-            userId: applicant.candidateUserId,
-            type: "MATCH_UPDATE",
-            title: "משרה שהגשת אליה עודכנה",
-            body: `המשרה "${updated.title}" עודכנה על ידי המעסיק.`,
-            jobId: updated.id,
-          });
-        }
-      }
-
-      if (notifications.length > 0) {
-        await prisma.notification.createMany({
-          data: notifications as Array<{
-            userId: string;
-            type: "MATCH_UPDATE" | "APPLICATION" | "MESSAGE" | "EXPIRY";
-            title: string;
-            body: string;
-            jobId?: string;
-          }>,
-        });
+        await Promise.allSettled(
+          applicantUsers.map((applicant) =>
+            notify(applicant.candidateUserId, {
+              type: "MESSAGE",
+              title: "משרה שהגשת אליה עודכנה",
+              body: `המשרה "${updated.title}" עודכנה על ידי המעסיק.`,
+              jobId: updated.id,
+            }),
+          ),
+        );
       }
     }
 

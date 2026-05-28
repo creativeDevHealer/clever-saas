@@ -7,37 +7,14 @@ import { Camera, ExportCircle, Minus, Status, TaskSquare, TickCircle } from "@/l
 import { Loader2, UploadCloud, X } from "lucide-react";
 import { toast } from "sonner";
 
+import HelpHint from "@/app/components/HelpHint";
 import { ImageCropDialog } from "@/app/components/ImageCropDialog";
 import { ProfileSelect } from "@/app/components/ProfileSelect";
 import { EmployerProfileSkeleton } from "@/app/components/ProfilePageSkeleton";
 import RequiredAsterisk from "@/app/components/RequiredAsterisk";
 import RequiredFieldsHint from "@/app/components/RequiredFieldsHint";
+import { INDUSTRY_OPTIONS } from "@/lib/industries";
 import ProfileScoreRing from "../../components/ProfileScoreRing";
-
-const INDUSTRY_META = [
-  { value: "Software Engineering", key: "softwareEngineering" },
-  { value: "Healthcare", key: "healthcare" },
-  { value: "Finance & Banking", key: "financeBanking" },
-  { value: "Retail", key: "retail" },
-  { value: "Manufacturing", key: "manufacturing" },
-  { value: "Professional Services", key: "professionalServices" },
-  { value: "Media & Communications", key: "mediaCommunications" },
-  { value: "Education", key: "education" },
-  { value: "Real Estate", key: "realEstate" },
-  { value: "Energy & Utilities", key: "energyUtilities" },
-  { value: "Transportation & Logistics", key: "transportationLogistics" },
-  { value: "Hospitality", key: "hospitality" },
-  { value: "Construction", key: "construction" },
-  { value: "Training & Courses", key: "trainingsAndCourses" },
-  { value: "Sports & Lifestyle", key: "sportsAndLifestyle" },
-  { value: "Personal Development", key: "personalDevelopment" },
-  { value: "Digital Marketing", key: "digitalMarketing" },
-  { value: "Business Advisory", key: "businessAdvisory" },
-  { value: "Recruitment", key: "recruitment" },
-  { value: "IT & Computing", key: "computing" },
-  { value: "E-commerce", key: "ecommerce" },
-  { value: "Other", key: "other" },
-] as const;
 
 const COMPANY_SIZE_META = [
   { value: "1-10", key: "1to10" },
@@ -63,6 +40,7 @@ export default function EmployerProfilePage() {
   const [website, setWebsite] = useState("");
   const [industry, setIndustry] = useState("");
   const [companySize, setCompanySize] = useState("");
+  const [hideCompanySize, setHideCompanySize] = useState(false);
   const [companyDescription, setCompanyDescription] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -93,6 +71,7 @@ export default function EmployerProfilePage() {
     website: string;
     industry: string;
     companySize: string;
+    hideCompanySize: boolean;
     companyDescription: string;
     logoUrl: string;
     businessIdType: string;
@@ -102,10 +81,7 @@ export default function EmployerProfilePage() {
     contactName: string;
   } | null>(null);
 
-  const industryOptions = useMemo(
-    () => INDUSTRY_META.map(({ value, key }) => ({ value, label: t(`industry.${key}`) })),
-    [t],
-  );
+  const industryOptions = INDUSTRY_OPTIONS;
   const companySizeOptions = useMemo(
     () => COMPANY_SIZE_META.map(({ value, key }) => ({ value, label: t(`companySize.${key}`) })),
     [t],
@@ -170,6 +146,7 @@ export default function EmployerProfilePage() {
             website?: string | null;
             industry?: string | null;
             companySize?: string | null;
+            hideCompanySize?: boolean | null;
             companyDescription?: string | null;
             logoUrl?: string | null;
             businessIdType?: string | null;
@@ -205,6 +182,7 @@ export default function EmployerProfilePage() {
         setWebsite(employer.website ?? "");
         setIndustry(employer.industry ?? "");
         setCompanySize(employer.companySize ?? "");
+        setHideCompanySize(Boolean(employer.hideCompanySize));
         setCompanyDescription(employer.companyDescription ?? "");
         setLogoUrl(employer.logoUrl ?? "");
         setBusinessIdType(employer.businessIdType ?? "");
@@ -224,6 +202,7 @@ export default function EmployerProfilePage() {
           website: employer.website ?? "",
           industry: employer.industry ?? "",
           companySize: employer.companySize ?? "",
+          hideCompanySize: Boolean(employer.hideCompanySize),
           companyDescription: employer.companyDescription ?? "",
           logoUrl: employer.logoUrl ?? "",
           businessIdType: employer.businessIdType ?? "",
@@ -402,6 +381,7 @@ export default function EmployerProfilePage() {
           website: website.trim() || null,
           industry: industry || null,
           companySize: companySize || null,
+          hideCompanySize,
           companyDescription: companyDescription.trim() || null,
           logoUrl: logoUrl || null,
           businessIdType: businessIdType.trim() || null,
@@ -432,6 +412,7 @@ export default function EmployerProfilePage() {
         website: website.trim(),
         industry,
         companySize,
+        hideCompanySize,
         companyDescription: companyDescription.trim(),
         logoUrl,
         businessIdType: businessIdType.trim(),
@@ -455,6 +436,7 @@ export default function EmployerProfilePage() {
       website !== initial.website ||
       industry !== initial.industry ||
       companySize !== initial.companySize ||
+      hideCompanySize !== initial.hideCompanySize ||
       companyDescription !== initial.companyDescription ||
       logoUrl !== initial.logoUrl ||
       businessIdType !== initial.businessIdType ||
@@ -468,6 +450,7 @@ export default function EmployerProfilePage() {
     website,
     industry,
     companySize,
+    hideCompanySize,
     companyDescription,
     logoUrl,
     businessIdType,
@@ -567,7 +550,10 @@ export default function EmployerProfilePage() {
         <section id="profile-company" className="scroll-mt-6 rounded-xl border border-slate-200 bg-white p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">{t("companySectionTitle")}</h2>
+              <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+                {t("companySectionTitle")}
+                <HelpHint hint={t("companySectionTooltip")} />
+              </h2>
               <p className="mt-1 text-sm text-slate-600">{t("companySectionHint")}</p>
             </div>
             <RequiredFieldsHint />
@@ -658,16 +644,28 @@ export default function EmployerProfilePage() {
               />
             </label>
 
-            <label className="text-sm font-medium text-slate-700">
-              {t("labelCompanySize")}
-              <ProfileSelect
-                value={companySize}
-                options={companySizeOptions}
-                onChange={setCompanySize}
-                placeholder={t("placeholderSelect")}
-                aria-label={t("ariaCompanySize")}
-              />
-            </label>
+            <div className="text-sm font-medium text-slate-700">
+              <label className="block">
+                {t("labelCompanySize")}
+                <ProfileSelect
+                  value={companySize}
+                  options={companySizeOptions}
+                  onChange={setCompanySize}
+                  placeholder={t("placeholderSelect")}
+                  aria-label={t("ariaCompanySize")}
+                />
+              </label>
+              <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={hideCompanySize}
+                  onChange={(event) => setHideCompanySize(event.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]/30"
+                />
+                <span>{t("labelHideCompanySize")}</span>
+                <HelpHint hint={t("hideCompanySizeHint")} />
+              </label>
+            </div>
           </div>
 
           <label className="mt-4 block text-sm font-medium text-slate-700 md:col-span-2">
@@ -694,6 +692,19 @@ export default function EmployerProfilePage() {
                 placeholder={t("placeholderContactName")}
               />
             </label>
+            {/* Contact phone number sits next to the primary contact name —
+                it's a property of the contact person, not a billing detail,
+                so it belongs above the billing email / company ID fields. */}
+            <label className="text-sm font-medium text-slate-700">
+              {t("labelBusinessIdValue")}
+              <input
+                type="tel"
+                value={businessIdValue}
+                onChange={(e) => setBusinessIdValue(e.target.value)}
+                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                placeholder={t("placeholderBusinessIdValue")}
+              />
+            </label>
             <label className="text-sm font-medium text-slate-700">
               {t("labelBillingEmail")}
               <input
@@ -711,15 +722,6 @@ export default function EmployerProfilePage() {
                 onChange={(e) => setBusinessIdType(e.target.value)}
                 className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                 placeholder={t("placeholderBusinessIdType")}
-              />
-            </label>
-            <label className="text-sm font-medium text-slate-700">
-              {t("labelBusinessIdValue")}
-              <input
-                value={businessIdValue}
-                onChange={(e) => setBusinessIdValue(e.target.value)}
-                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                placeholder={t("placeholderBusinessIdValue")}
               />
             </label>
             <label className="text-sm font-medium text-slate-700 md:col-span-2">

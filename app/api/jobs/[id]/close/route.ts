@@ -1,4 +1,4 @@
-import { JobStatus, NotificationType, UserRole } from "@prisma/client";
+import { JobStatus, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { serverErrorResponse } from "@/lib/api";
@@ -8,6 +8,7 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
+import { notify } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -55,14 +56,11 @@ export async function POST(request: Request, { params }: Params) {
       },
     });
 
-    await prisma.notification.create({
-      data: {
-        userId: auth.user.id,
-        type: NotificationType.EXPIRY,
-        title: "המשרה נסגרה",
-        body: `המשרה "${job.title}" נסגרה.`,
-        jobId: job.id,
-      } as any,
+    await notify(auth.user.id, {
+      type: "EXPIRY",
+      title: "המשרה נסגרה",
+      body: `המשרה "${job.title}" נסגרה.`,
+      jobId: job.id,
     });
 
     return NextResponse.json({ job: updated });

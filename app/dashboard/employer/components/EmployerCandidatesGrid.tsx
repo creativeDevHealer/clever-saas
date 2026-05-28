@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowRight, Call, DocumentText, Eye } from "@/lib/iconsax";
+import { StickyNote, X } from "lucide-react";
 
 import { type EmployerAgentType } from "./ads-types";
 import {
@@ -123,6 +124,7 @@ function CandidateCard({
   onAdvanceStage,
   onViewDetails,
   onViewJob,
+  onViewNote,
 }: {
   candidate: EmployerCandidateRow & {
     candidateId?: string;
@@ -132,13 +134,16 @@ function CandidateCard({
     invited?: boolean;
     applied?: boolean;
     notRelevant?: boolean;
+    note?: string | null;
   };
   onAdvanceStage: (id: string) => void;
   onViewDetails: (candidateId: string, jobId: string) => void;
   onViewJob: (jobId: string) => void;
+  onViewNote: (note: string) => void;
 }) {
   const t = useTranslations("employerCandidates");
   const tAds = useTranslations("employerAds");
+  const hasNote = typeof candidate.note === "string" && candidate.note.trim().length > 0;
 
   const stageLabels = useMemo(
     () =>
@@ -168,7 +173,9 @@ function CandidateCard({
 
   return (
     <div className="group relative rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-shadow hover:shadow-[0_18px_40px_rgba(15,23,42,0.1)] overflow-hidden">
-      <div className="absolute inset-0 bg-slate-100/20 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity duration-200 rounded-2xl z-10 flex items-center justify-center gap-3">
+      {/* Desktop hover overlay — hidden on touch widths since hover doesn't
+          fire there; the inline strip below covers mobile. */}
+      <div className="absolute inset-0 bg-slate-100/20 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity duration-200 rounded-2xl z-10 hidden sm:flex items-center justify-center gap-3">
         <div className="relative group/btn">
           <button
             type="button"
@@ -209,6 +216,22 @@ function CandidateCard({
             ) : null}
           </div>
         ) : null}
+        {hasNote ? (
+          <div className="relative group/btn">
+            <button
+              type="button"
+              onClick={() => onViewNote(candidate.note as string)}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-amber-300 text-amber-600 shadow-md transition-colors hover:bg-amber-50 cursor-pointer"
+              aria-label={t("viewCandidateNote")}
+            >
+              <StickyNote className="h-4 w-4" />
+            </button>
+            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-white bg-slate-900 rounded whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-20">
+              {t("viewCandidateNote")}
+              <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900" />
+            </div>
+          </div>
+        ) : null}
         {candidate.jobId ? (
           <div className="relative group/btn">
             <button
@@ -228,6 +251,55 @@ function CandidateCard({
               </div>
             ) : null}
           </div>
+        ) : null}
+      </div>
+
+      {/* Mobile-only inline action strip. Hover overlays don't fire on
+          touch, so the same actions need to be reachable as static
+          buttons directly on the card. */}
+      <div className="mb-3 flex flex-wrap items-center justify-end gap-2 sm:hidden">
+        <button
+          type="button"
+          onClick={() => onAdvanceStage(candidate.id)}
+          disabled={candidate.stage === "hired" || isProcessing || isInvitedOnly}
+          className={`inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-[#2146f5] ${candidate.stage === "hired" || isProcessing || isInvitedOnly
+              ? "opacity-50 cursor-not-allowed"
+              : "active:bg-blue-50 cursor-pointer"
+            }`}
+          aria-label={advanceLabel}
+        >
+          <ArrowRight className="h-4 w-4" />
+        </button>
+        {candidate.candidateId ? (
+          <button
+            type="button"
+            onClick={() => onViewDetails(candidate.candidateId!, candidate.jobId ?? "")}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 cursor-pointer"
+            aria-label={t("viewDetails")}
+          >
+            <Eye className="h-4 w-4" />
+          </button>
+        ) : null}
+        {hasNote ? (
+          <button
+            type="button"
+            onClick={() => onViewNote(candidate.note as string)}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-amber-300 bg-amber-50 text-amber-600 cursor-pointer"
+            aria-label={t("viewCandidateNote")}
+            title={t("viewCandidateNote")}
+          >
+            <StickyNote className="h-4 w-4" />
+          </button>
+        ) : null}
+        {candidate.jobId ? (
+          <button
+            type="button"
+            onClick={() => onViewJob(candidate.jobId!)}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 cursor-pointer"
+            aria-label={t("viewJobPosting")}
+          >
+            <DocumentText className="h-4 w-4" />
+          </button>
         ) : null}
       </div>
 
@@ -317,6 +389,7 @@ export default function EmployerCandidatesGrid({
   onViewJob,
 }: EmployerCandidatesGridProps) {
   const t = useTranslations("employerCandidates");
+  const [noteToView, setNoteToView] = useState<string | null>(null);
 
   if (loading) {
     return (
@@ -351,9 +424,49 @@ export default function EmployerCandidatesGrid({
             onAdvanceStage={onAdvanceStage}
             onViewDetails={onViewDetails}
             onViewJob={onViewJob}
+            onViewNote={setNoteToView}
           />
         ))}
       </div>
+      <CandidateNoteDialog note={noteToView} onClose={() => setNoteToView(null)} />
     </section>
+  );
+}
+
+function CandidateNoteDialog({ note, onClose }: { note: string | null; onClose: () => void }) {
+  const t = useTranslations("employerCandidates");
+  if (note == null) return null;
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      dir="rtl"
+      onClick={onClose}
+    >
+      <div className="absolute inset-0 bg-slate-900/50" aria-hidden />
+      <div
+        className="relative z-10 w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+            <StickyNote className="h-4 w-4 text-amber-500" aria-hidden />
+            {t("applicationNoteTitle")}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 cursor-pointer"
+            aria-label={t("ariaCloseModal")}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+          {note.trim().length > 0 ? note : t("noteEmpty")}
+        </p>
+      </div>
+    </div>
   );
 }

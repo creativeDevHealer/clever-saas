@@ -253,6 +253,71 @@ async function sendViaTwilio(
   }
 }
 
+/**
+ * Generic plain-text WhatsApp send used by the notifications fan-out.
+ * Only works through Twilio's free-form messaging (requires the user to
+ * have messaged us in the last 24h, OR a pre-registered Content
+ * template). Meta's WhatsApp Cloud API rejects free-form for cold
+ * outreach — for that path you need an approved template, which we
+ * only have for the "invite" flow (see `sendWhatsAppInvite`).
+ *
+ * When no provider is set / Meta is selected for a non-invite type, we
+ * soft-fail and rely on email + in-app. Future work: add approved
+ * templates per notification type and dispatch them through Meta.
+ */
+export async function sendWhatsAppText(input: {
+  toPhone: string | null | undefined;
+  text: string;
+}): Promise<WhatsAppSendResult> {
+  const digits = formatPhoneForWhatsApp(input.toPhone ?? null);
+  if (!digits) return { sent: false, reason: "no_recipient_phone" };
+
+  const provider = (process.env.WHATSAPP_PROVIDER ?? "none").toLowerCase();
+  if (provider !== "twilio") {
+    // Meta needs an approved template per content shape; only the invite
+    // template is approved today. Skip silently in dev / unconfigured
+    // environments.
+    return { sent: false, reason: "no_provider" };
+  }
+
+  const accountSid = process.env.TWILIO_ACCOUNT_SID;
+  const authToken = process.env.TWILIO_AUTH_TOKEN;
+  const from = process.env.TWILIO_WHATSAPP_FROM;
+  if (!accountSid || !authToken || !from) {
+    return { sent: false, reason: "no_provider" };
+  }
+
+  try {
+    const res = await fetch(
+      `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString("base64")}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({
+          From: from,
+          To: `whatsapp:+${digits}`,
+          Body: input.text,
+        }),
+      },
+    );
+    if (!res.ok) {
+      const rbody = await res.text().catch(() => "");
+      console.error("[whatsapp] Twilio text API error", {
+        status: res.status,
+        body: rbody.slice(0, 500),
+      });
+      return { sent: false, reason: "api_error", status: res.status };
+    }
+    return { sent: true, status: res.status };
+  } catch (err) {
+    console.error("[whatsapp] Twilio text network error", err);
+    return { sent: false, reason: "network_error" };
+  }
+}
+
 export type WhatsAppMessageContext =
   | {
       kind: "postApplication";

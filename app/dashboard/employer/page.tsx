@@ -1,7 +1,7 @@
 "use client";
 
 import { Call, Card, ExportCircle, Sms, Trash, UserRemove } from "@/lib/iconsax";
-import { Loader2, Rocket, UserPlus, X } from "lucide-react";
+import { Heart, Loader2, Rocket, UserPlus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -238,6 +238,11 @@ export default function EmployerDashboard() {
   const tCand = useTranslations("employerCandidates");
   const tAds = useTranslations("employerAds");
   const [postings, setPostings] = useState<EmployerPosting[]>([]);
+  const [dashboardStats, setDashboardStats] = useState<{
+    activeCandidates: number;
+    highMatchCandidates: number;
+    applicationsReceived: number;
+  } | null>(null);
   const [needCreditsDialog, setNeedCreditsDialog] = useState<{
     jobId: string;
     durationWeeks: 2 | 4;
@@ -266,6 +271,7 @@ export default function EmployerDashboard() {
   // const [packageDuration, setPackageDuration] = useState<2 | 4>(2); // Commented out - purchase feature skipped
   const [publishChoice, setPublishChoice] = useState<{
     jobId: string;
+    jobTitle: string;
     durationWeeks: 2 | 4;
     availableCount: number;
   } | null>(null);
@@ -516,6 +522,35 @@ export default function EmployerDashboard() {
   useEffect(() => {
     void fetchData();
   }, [fetchData]);
+
+  // Top-of-screen dashboard counters. Re-fetched whenever the postings
+  // list changes (publishing a job changes the high-match count) so the
+  // numbers stay in sync with the page.
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const res = await fetch("/api/employer/dashboard-stats", { cache: "no-store" });
+        if (!res.ok) return;
+        const payload = (await res.json()) as {
+          activeCandidates?: number;
+          highMatchCandidates?: number;
+          applicationsReceived?: number;
+        };
+        if (!active) return;
+        setDashboardStats({
+          activeCandidates: payload.activeCandidates ?? 0,
+          highMatchCandidates: payload.highMatchCandidates ?? 0,
+          applicationsReceived: payload.applicationsReceived ?? 0,
+        });
+      } catch {
+        /* non-critical */
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [postings]);
 
   // Refetch postings when other parts of the app signal that billing
   // (and therefore status) has changed — e.g. an auto-publish kicked off
@@ -926,7 +961,12 @@ export default function EmployerDashboard() {
         durationOverride ?? (posting?.adDuration === 4 ? 4 : 2);
       const availableCount =
         durationWeeks === 4 ? postBuckets.fourWeek : postBuckets.twoWeek;
-      setPublishChoice({ jobId: postingId, durationWeeks, availableCount });
+      setPublishChoice({
+        jobId: postingId,
+        jobTitle: posting?.title ?? "",
+        durationWeeks,
+        availableCount,
+      });
     },
     [postings, postBuckets],
   );
@@ -1010,10 +1050,15 @@ export default function EmployerDashboard() {
         return;
       }
 
+      const publishedJobId = choice.jobId;
+      const publishedJobTitle = choice.jobTitle;
       setPublishChoice(null);
       toast.success(tAds("toastPublished"));
       await fetchData();
       window.dispatchEvent(new Event("clever-billing-updated"));
+      // Drop the employer straight into the matched candidates for the
+      // job they just published — no extra "View Candidates" click.
+      openViewCandidates(publishedJobId, publishedJobTitle);
     });
   };
 
@@ -1099,6 +1144,49 @@ export default function EmployerDashboard() {
         // onOpenPurchase={() => setPurchaseOpen(true)} // Commented out - purchase feature skipped
         />
       </DashboardToolbarSlot>
+
+      {/* Top-of-screen counters, mirroring the candidate dashboard.
+          Active candidates (platform-wide), high-match candidates for
+          this employer's live jobs, and applications received. */}
+      <section className="px-4 pt-4 sm:px-6" dir="rtl">
+        {/* Mobile: compact horizontal chip strip. */}
+        <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:hidden [&::-webkit-scrollbar]:hidden">
+          <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5">
+            <span className="text-sm text-slate-500">{tAds("dashActiveCandidates")}</span>
+            <span className="text-sm font-semibold text-slate-900">{dashboardStats?.activeCandidates ?? 0}</span>
+          </div>
+          <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5">
+            <span className="text-sm text-slate-500">{tAds("dashHighMatch")}</span>
+            <span className="text-sm font-semibold text-slate-900">{dashboardStats?.highMatchCandidates ?? 0}</span>
+          </div>
+          <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5">
+            <span className="text-sm text-slate-500">{tAds("dashApplications")}</span>
+            <span className="text-sm font-semibold text-slate-900">{dashboardStats?.applicationsReceived ?? 0}</span>
+          </div>
+        </div>
+        {/* Desktop: full stat cards. */}
+        <div className="hidden grid-cols-3 gap-4 sm:grid">
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">
+              {tAds("dashActiveCandidates")}
+            </p>
+            <p className="mt-2 text-2xl font-semibold">{dashboardStats?.activeCandidates ?? 0}</p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">
+              {tAds("dashHighMatch")}
+            </p>
+            <p className="mt-2 text-2xl font-semibold">{dashboardStats?.highMatchCandidates ?? 0}</p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">
+              {tAds("dashApplications")}
+            </p>
+            <p className="mt-2 text-2xl font-semibold">{dashboardStats?.applicationsReceived ?? 0}</p>
+          </div>
+        </div>
+      </section>
+
       <EmployerAdsGrid
         postings={visiblePostings}
         loading={loading}
@@ -1550,11 +1638,12 @@ export default function EmployerDashboard() {
           >
             <h3
               id="welcome-free-ads-title"
-              className="text-lg font-semibold text-slate-900"
+              className="flex items-center gap-2 text-lg font-semibold text-slate-900"
             >
               {tAds("welcomeFreeAdsTitle")}
+              <Heart className="h-5 w-5 shrink-0 fill-[#ff4d6d] text-[#ff4d6d]" aria-hidden />
             </h3>
-            <p className="mt-3 text-sm leading-6 text-slate-700">
+            <p className="mt-3 text-2xl leading-snug text-slate-700">
               {tAds("welcomeFreeAdsBody")}
             </p>
             <div className="mt-5 flex items-center justify-start">
@@ -1568,6 +1657,9 @@ export default function EmployerDashboard() {
                       new Date().toISOString(),
                     );
                   }
+                  // Drop the employer straight into job creation so they
+                  // don't land on an empty board wondering what to do next.
+                  openCreateEditor();
                 }}
                 className="inline-flex h-10 items-center rounded-full bg-[#2146f5] px-6 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 cursor-pointer"
               >

@@ -48,7 +48,6 @@ export default function CandidateDashboardPage() {
   const [assessmentScores, setAssessmentScores] = useState<
     Array<{ name: string; score: number; average: number }>
   >([]);
-  const [assessmentCompleted, setAssessmentCompleted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [freeLoading, setFreeLoading] = useState(false);
   const [error, setError] = useState("");
@@ -79,21 +78,6 @@ export default function CandidateDashboardPage() {
   const [candidateId, setCandidateId] = useState<string | null>(null);
   const [showProfileCompletionPrompt, setShowProfileCompletionPrompt] = useState(false);
   const jobChannelRef = useRef<RealtimeChannel | null>(null);
-
-  const fetchAssessmentStatus = useCallback(async () => {
-    try {
-      const response = await fetch("/api/assessment", { cache: "no-store" });
-      if (response.status === 401) {
-        return;
-      }
-      if (!response.ok) {
-        return;
-      }
-      const payload = (await response.json()) as { completed?: boolean };
-      setAssessmentCompleted(Boolean(payload.completed));
-    } catch {
-    }
-  }, []);
 
   const visibleJobs = useMemo(() => {
     const list = favoritesOnly ? jobs.filter((job) => job.favorited) : jobs;
@@ -369,10 +353,6 @@ export default function CandidateDashboardPage() {
     minSalaryFilter,
     query,
   ]);
-
-  useEffect(() => {
-    void fetchAssessmentStatus();
-  }, [fetchAssessmentStatus]);
 
   useEffect(() => {
     if (tab === "recommended") {
@@ -886,37 +866,31 @@ export default function CandidateDashboardPage() {
           {/* Mobile: compact horizontal scroll strip of stat chips. */}
           <section className="-mx-3 flex items-center gap-2 overflow-x-auto px-3 pb-1 sm:hidden [&::-webkit-scrollbar]:hidden">
             <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5">
-              <span className="text-[11px] text-slate-500">{t("statsMatched")}</span>
+              <span className="text-sm text-slate-500">{t("statsMatched")}</span>
               <span className="text-sm font-semibold text-slate-900">{jobs.length}</span>
             </div>
             <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5">
-              <span className="text-[11px] text-slate-500">{t("statsHigh")}</span>
+              <span className="text-sm text-slate-500">{t("statsHigh")}</span>
               <span className="text-sm font-semibold text-slate-900">
                 {jobs.filter((job) => job.match >= 70).length}
               </span>
             </div>
             <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5">
-              <span className="text-[11px] text-slate-500">{t("statsApplied")}</span>
+              <span className="text-sm text-slate-500">{t("statsApplied")}</span>
               <span className="text-sm font-semibold text-slate-900">{appliedCount}</span>
-            </div>
-            <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5">
-              <span className="text-[11px] text-slate-500">{t("statsAssessment")}</span>
-              <span className="text-xs font-semibold text-[#1c3ed6]">
-                {assessmentCompleted ? t("assessmentCompleted") : t("assessmentNotDone")}
-              </span>
             </div>
           </section>
 
           {/* Desktop: full stat cards. */}
-          <section className="hidden grid-cols-2 gap-4 sm:grid md:grid-cols-4">
+          <section className="hidden grid-cols-2 gap-4 sm:grid md:grid-cols-3">
             <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
+              <p className="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">
                 {t("statsMatched")}
               </p>
               <p className="mt-2 text-2xl font-semibold">{jobs.length}</p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
+              <p className="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">
                 {t("statsHigh")}
               </p>
               <p className="mt-2 text-2xl font-semibold">
@@ -924,18 +898,10 @@ export default function CandidateDashboardPage() {
               </p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
+              <p className="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">
                 {t("statsApplied")}
               </p>
               <p className="mt-2 text-2xl font-semibold">{appliedCount}</p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-                {t("statsAssessment")}
-              </p>
-              <p className="mt-2 text-sm font-semibold text-[#1c3ed6]">
-                {assessmentCompleted ? t("assessmentCompleted") : t("assessmentNotDone")}
-              </p>
             </div>
           </section>
 

@@ -1,0 +1,49 @@
+"use client";
+
+import { MessageQuestion } from "@/lib/iconsax";
+
+type Props = {
+  hint: string;
+  className?: string;
+};
+
+/**
+ * Small "?" affordance with a styled tooltip on hover/focus. CSS-only
+ * — uses Tailwind's `group-hover` / `group-focus-within` so we don't
+ * need a tooltip library.
+ */
+export default function HelpHint({ hint, className }: Props) {
+  // Outer span carries the consumer's positioning (e.g. `absolute end-0`).
+  // Keeping `relative` on a separate inner span avoids Tailwind v4's
+  // alphabetical order issue where `relative` would otherwise override
+  // an `absolute` passed via className.
+  return (
+    <span className={className}>
+      <span className="group relative inline-flex">
+        <span
+          tabIndex={0}
+          role="img"
+          aria-label={hint}
+          className="inline-flex h-5 w-5 cursor-help items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-[#2146f5]/40 hover:text-[#2146f5] focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+        >
+          <MessageQuestion className="h-3 w-3" aria-hidden />
+        </span>
+        {/*
+          On sm+ the tooltip is icon-anchored, with its right edge aligned to
+          the icon's right edge so it grows leftward (the natural reading
+          direction in RTL). Centering caused overflow inside modals.
+          On mobile the icon can sit near the middle of a narrow viewport,
+          which made the 288px tooltip overflow the screen's left edge.
+          Below `sm` we pin it as a bottom sheet so it's always fully visible
+          regardless of where the icon ended up horizontally.
+        */}
+        <span
+          role="tooltip"
+          className="pointer-events-none z-50 hidden whitespace-pre-line rounded-xl bg-slate-900 px-3 py-2 text-[11px] font-medium leading-snug text-white shadow-lg group-hover:block group-focus-within:block fixed inset-x-3 bottom-4 sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-2 sm:w-72 sm:max-w-[80vw] sm:rounded-lg"
+        >
+          {hint}
+        </span>
+      </span>
+    </span>
+  );
+}

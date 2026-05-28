@@ -41,6 +41,16 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: "Candidate profile missing" }, { status: 404 });
       }
 
+      // Record platform activity. The jobs feed is the candidate's home
+      // screen, so loading it is a reliable "the candidate is active"
+      // signal that feeds the employer dashboard's active-candidate
+      // metric. Fire-and-forget so it never delays the response.
+      void prisma.user
+        .update({ where: { id: auth.user.id }, data: { lastActiveAt: new Date() } })
+        .catch(() => {
+          /* non-critical — don't fail the jobs request over a touch */
+        });
+
       const q = searchParams.get("q")?.toLowerCase().trim() ?? "";
       const salesInteractionFormat = searchParams.get("salesInteractionFormat")?.trim() ?? "";
       const employmentType = searchParams.get("employmentType")?.trim() ?? "";
@@ -58,6 +68,11 @@ export async function GET(request: Request) {
         prisma.jobPosting.findMany({
           where: {
             status: "LIVE",
+            // Exclude jobs whose ad window has already lapsed even if no
+            // employer dashboard load has flipped them to EXPIRED yet
+            // (status reconcile only runs on the employer side). A null
+            // expiresAt means "no expiry set" and stays visible.
+            OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
             AND: [
               q
                 ? {
@@ -222,9 +237,47 @@ export async function GET(request: Request) {
           : undefined;
       const salesInteractionFormat = searchParams.get("salesInteractionFormat") ?? "";
 
+      // Reconcile expiry on this employer's live postings before reading.
+      // adDuration is what the employer enters and edits, so we treat it as
+      // the source of truth: expiresAt = publishedAt + adDuration weeks.
+      // If the recomputed expiry has already passed we flip the status to
+      // EXPIRED so the UI can show the renewal CTA. We have no scheduled
+      // expiry job, so doing this on read is what keeps statuses honest.
+      const employerId = auth.user.employer.id;
+      const liveJobs = await prisma.jobPosting.findMany({
+        where: { employerId, status: "LIVE" },
+        select: { id: true, publishedAt: true, expiresAt: true, adDuration: true },
+      });
+      const now = Date.now();
+      const idsToExpire: string[] = [];
+      for (const job of liveJobs) {
+        let effectiveExpiresAt: Date | null = job.expiresAt;
+        if (job.publishedAt && job.adDuration && job.adDuration > 0) {
+          const computed = new Date(
+            job.publishedAt.getTime() + job.adDuration * 7 * 24 * 60 * 60 * 1000,
+          );
+          if (!job.expiresAt || job.expiresAt.getTime() !== computed.getTime()) {
+            await prisma.jobPosting.update({
+              where: { id: job.id },
+              data: { expiresAt: computed },
+            });
+            effectiveExpiresAt = computed;
+          }
+        }
+        if (effectiveExpiresAt && effectiveExpiresAt.getTime() < now) {
+          idsToExpire.push(job.id);
+        }
+      }
+      if (idsToExpire.length > 0) {
+        await prisma.jobPosting.updateMany({
+          where: { id: { in: idsToExpire } },
+          data: { status: "EXPIRED" },
+        });
+      }
+
       const jobs = await prisma.jobPosting.findMany({
         where: {
-          employerId: auth.user.employer.id,
+          employerId,
           ...(status !== undefined ? { status } : {}),
           salesInteractionFormat: salesInteractionFormat || undefined,
           OR: q

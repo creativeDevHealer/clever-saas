@@ -1,0 +1,692 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  // Supabase runs on PostgreSQL, so Prisma provider remains `postgresql`.
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  CANDIDATE
+  EMPLOYER
+  ADMIN
+}
+
+enum JobStatus {
+  DRAFT
+  PENDING_PAYMENT
+  LIVE
+  CLOSED
+  EXPIRED
+}
+
+enum SubscriptionType {
+  BASIC
+  PREMIUM
+}
+
+enum CandidatePipelineStage {
+  NEW
+  CONTACTED
+  INTERVIEW
+  HIRED
+}
+
+enum NotificationType {
+  MATCH_UPDATE
+  APPLICATION
+  MESSAGE
+  EXPIRY
+  REJECTION
+  INVITE
+}
+
+enum PaymentOrderType {
+  CREDITS
+  SUBSCRIPTION
+  AD_SUBSCRIPTION
+}
+
+enum PaymentOrderStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum ReportTargetType {
+  CANDIDATE
+  EMPLOYER
+  JOB
+}
+
+enum CandidateAssessmentStatus {
+  NOT_STARTED
+  PASSED
+  FAILED
+}
+
+enum CompanyRegistrationStatus {
+  NOT_SUBMITTED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+model User {
+  id             String           @id @default(cuid())
+  email          String           @unique
+  phone          String?
+  fullName       String
+  firstName      String?
+  lastName       String?
+  authUserId     String?          @unique @db.Uuid
+  role           UserRole?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  candidate      CandidateProfile?
+  employer       EmployerProfile?
+  applications   Application[]
+  sentMessages   Message[]        @relation("SentMessages")
+  employerCandidateRejectionsCreated EmployerCandidateJobRejection[] @relation("EmployerCandidateRejectionCreatedBy")
+  invitationsCreated Invitation[] @relation("InvitationCreatedBy")
+  notifications  Notification[]
+  reports        Report[]
+  checkoutSessions StripeCheckoutSession[]
+  paymentOrders  PaymentOrder[]
+  supportThread  SupportThread?
+  supportMessages SupportMessage[] @relation("SupportMessageSender")
+}
+
+model CandidateProfile {
+  id                            String             @id @default(cuid())
+  userId                        String             @unique
+  onboardingCompleted           Boolean            @default(false)
+  onboardingStep                Int                @default(1)
+  profilePictureUrl             String?
+  jobRegion                     String?
+  agentType                     String?
+  residenceCity                 String?
+  availability                  String?
+  employmentScope               String?
+  employmentType                String?
+  leadTypes                     String?
+  baseSalaryExpectation         Int?
+  totalSalaryExpectation        Int?
+  languages                     String?
+  candidateBenefitsPerks        String?
+  currentEmployerAnonymous      Boolean            @default(false)
+  about                         String?
+  achievements                  String?
+  resumeUrl                     String?
+  coverLetterUrl                String?
+  introVideoUrl                 String?
+  salesCallRecordingUrl         String?
+  otherFileUrl                  String?
+  educationInstitution          String?
+  educationProgram              String?
+  educationStartYear            Int?
+  educationEndYear              Int?
+  certificationIssuer           String?
+  certificationName             String?
+  certificationStartYear        Int?
+  certificationEndYear          Int?
+  assessmentCompletedAt         DateTime?
+  assessmentStatus              CandidateAssessmentStatus @default(NOT_STARTED)
+  assessmentFailedAt            DateTime?
+  assessmentRetakeAvailableAt   DateTime?
+  // Whether the candidate opts into the paid employer database search.
+  // When true, paying employers see full contact details; when false,
+  // the candidate doesn't appear in search results at all.
+  databaseOptIn                 Boolean            @default(true)
+  whatsappConsent               Boolean            @default(true)
+  user                          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assessment                    CandidateAssessment?
+  employmentHistory             EmploymentHistory[]
+  applications                  Application[]
+  conversations                 Conversation[]
+  candidateJobMatches           CandidateJobMatch[]
+  favorites                     EmployerCandidateFavorite[]
+  employerJobRejections         EmployerCandidateJobRejection[]
+  jobFavorites                  CandidateJobFavorite[]
+  notRelevantMarks              CandidateJobNotRelevant[]
+  employerNotRelevantMarks      EmployerCandidateNotRelevant[]
+  invitations                   Invitation[]
+  reports                       Report[]
+  updatedAt                     DateTime           @updatedAt
+  createdAt                     DateTime           @default(now())
+}
+
+model CandidateAssessment {
+  id                       String           @id @default(cuid())
+  candidateId              String           @unique
+  confidenceScore          Int
+  objectionHandlingScore   Int
+  proactivityScore         Int
+  resilienceScore          Int
+  communicationScore       Int
+  processDisciplineScore   Int
+  learningAgilityScore     Int
+  empathyScore             Int
+  assertivenessScore       Int
+  rawAnswersJson           String
+  status                   CandidateAssessmentStatus
+  failedAt                 DateTime?
+  retakeAvailableAt        DateTime?
+  createdAt                DateTime         @default(now())
+  updatedAt                DateTime         @updatedAt
+  candidate                CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+}
+
+/// Running aggregate of submitted assessment scores per skill dimension.
+/// One row per dimension key (e.g. `empathyScore`). `totalScore` is the
+/// sum of all submitted scores; `responses` is the count. The national
+/// average shown to candidates is computed by Bayesian smoothing against
+/// a starting 75% prior so a freshly-seeded system shows a sensible
+/// benchmark and the displayed value migrates toward the empirical mean
+/// as completions accumulate.
+model AssessmentBenchmarkStat {
+  dimension   String   @id
+  totalScore  Int      @default(0)
+  responses   Int      @default(0)
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+}
+
+model EmployerProfile {
+  id                         String                 @id @default(cuid())
+  userId                      String                 @unique
+  onboardingCompleted         Boolean                @default(false)
+  companyName                 String?
+  website                     String?
+  industry                    String?
+  companySize                 String?
+  companyDescription          String?
+  businessIdType              String?
+  businessIdValue             String?
+  billingEmail                String?
+  billingAddress              String?
+  companyRegistrationDocumentUrl String?
+  companyRegistrationStatus   CompanyRegistrationStatus @default(NOT_SUBMITTED)
+  companyRegistrationSubmittedAt DateTime?
+  companyRegistrationReviewedAt DateTime?
+  companyRegistrationRejectedReason String?
+  contactName                 String?
+  logoUrl                     String?
+  companyAnonymous            Boolean                @default(false)
+  hideCompanySize             Boolean                @default(false)
+  postingDurationWeeks        Int                    @default(2)
+  postingPackageSize          Int                    @default(0)
+  user                        User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription                EmployerSubscription?
+  postings                    JobPosting[]
+  applications                Application[]
+  conversations               Conversation[]
+  checkoutSessions            StripeCheckoutSession[]
+  paymentOrders               PaymentOrder[]
+  favorites                   EmployerCandidateFavorite[]
+  employerCandidateRejections EmployerCandidateJobRejection[]
+  employerCandidateNotRelevant EmployerCandidateNotRelevant[]
+  invitations                 Invitation[]
+  reports                     Report[]
+  adSubscription              AdSubscription?
+  /// Stripe Customer ID — created on first checkout, reused for all
+  /// subsequent one-time purchases and subscriptions so Stripe shows
+  /// a single customer history per employer.
+  stripeCustomerId            String?                @unique
+  updatedAt                   DateTime               @updatedAt
+  createdAt                   DateTime               @default(now())
+}
+
+/// Monthly-recurring ad credit plan. Distinct from EmployerSubscription
+/// (which gates candidate-database access). A completed `AD_SUBSCRIPTION`
+/// PaymentOrder creates or renews this row and grants `adsPerCycle` new
+/// job credits. The daily renewal cron charges the stored `providerToken`
+/// when `nextRenewalAt <= now`; a failed charge flips `active: false`
+/// immediately (no grace period).
+model AdSubscription {
+  id                    String          @id @default(cuid())
+  employerId            String          @unique
+  packageCode           String
+  adsPerCycle           Int
+  adDurationWeeks       Int
+  priceAgorot           Int
+  active                Boolean         @default(true)
+  /// Stripe subscription id. Null while we run a pre-migration
+  /// Tranzila record; populated after migration to Stripe billing.
+  stripeSubscriptionId  String?         @unique
+  nextRenewalAt         DateTime
+  lastChargedAt         DateTime?
+  lastFailedAt          DateTime?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  employer              EmployerProfile @relation(fields: [employerId], references: [id], onDelete: Cascade)
+
+  @@index([active, nextRenewalAt])
+}
+
+model EmployerCandidateFavorite {
+  id          String          @id @default(cuid())
+  employerId  String
+  candidateId String
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  employer    EmployerProfile @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@unique([employerId, candidateId])
+  @@index([candidateId])
+}
+
+model EmployerSubscription {
+  id                    String            @id @default(cuid())
+  employerId            String            @unique
+  active                Boolean           @default(false)
+  planType              SubscriptionType  @default(BASIC)
+  tokensRemaining       Int               @default(0)
+  durationWeeks         Int               @default(2)
+  expiresAt             DateTime?
+  /// Stripe subscription id for the recurring candidate-database
+  /// subscription. `active` + `expiresAt` are driven by Stripe webhook
+  /// events on this subscription, so no expiry cron is needed.
+  stripeDbSubscriptionId String?          @unique
+  // Post-credit buckets split by ad duration and source. Monthly buckets
+  // are refilled by the ad-subscription renewal cron; one-time buckets
+  // are filled by CREDITS orders and stay until used or refunded. The
+  // publish route decrements monthly first, then one-time, for the
+  // ad duration requested.
+  postsTwoWeekOneTime   Int               @default(0)
+  postsTwoWeekMonthly   Int               @default(0)
+  postsFourWeekOneTime  Int               @default(0)
+  postsFourWeekMonthly  Int               @default(0)
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+  employer              EmployerProfile   @relation(fields: [employerId], references: [id], onDelete: Cascade)
+}
+
+model JobPosting {
+  id                        String                 @id @default(cuid())
+  employerId                String
+  title                     String
+  requiredExperience        String?
+  adVisibility              String?
+  adDuration                Int?
+  description               String?
+  keyResponsibilities       String?
+  minimumRequirements       String?
+  jobRegion                 String?
+  workLocation              String?
+  salesInteractionFormat    String?
+  employmentScope           String?
+  daysWorkingHoursRange     String?
+  languagesRequired         String?
+  employmentType            String?
+  productsServicesSold      String?
+  customerTypes             String?
+  leadOrigin                String?
+  averageTenureSalesReps    String?
+  averageDealSize           Int?
+  baseSalary                Int?
+  averageTotalCompensation  Int?
+  maximumTotalCompensation  Int?
+  hideBaseSalary               Boolean              @default(false)
+  hideAverageTotalCompensation Boolean              @default(false)
+  trainingProgramAvailable  String?
+  trainingProgramDuration   String?
+  salesDepartmentTenure     String?
+  salesDepartmentSize       String?
+  salesManagerTenure        String?
+  companyTenure             String?
+  salesMethodology          String?
+  salesRepBenefitsPerks     String?
+  kpisMeasurements         String?
+  coachingRoutineCoachType  String?
+  totalSalary               Int?
+  status                    JobStatus              @default(DRAFT)
+  mandatoryCriteriaCount    Int                    @default(0)
+  editorMode                String?                // "REGULAR" | "ADVANCED" - which editor view was used
+  publishedAt               DateTime?
+  expiresAt                 DateTime?
+  viewsCount                Int                    @default(0)
+  createdAt                 DateTime               @default(now())
+  updatedAt                 DateTime               @updatedAt
+  employer                  EmployerProfile        @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  applications              Application[]
+  matches                   CandidateJobMatch[]
+  conversations             Conversation[]
+  reports                   Report[]
+  favorites                 CandidateJobFavorite[]
+  employerCandidateRejections EmployerCandidateJobRejection[]
+  employerCandidateNotRelevant EmployerCandidateNotRelevant[]
+  candidateJobNotRelevant   CandidateJobNotRelevant[]
+  invitations               Invitation[]
+}
+
+model EmployerCandidateJobRejection {
+  id          String   @id @default(cuid())
+  employerId  String
+  candidateId String
+  jobId       String
+  reason      String
+  createdById String
+  createdAt   DateTime @default(now())
+  employer    EmployerProfile  @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job         JobPosting       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  createdBy   User             @relation("EmployerCandidateRejectionCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@unique([employerId, candidateId, jobId])
+  @@index([candidateId])
+  @@index([jobId])
+}
+
+/// Reversible "not relevant" marker an employer places on a recommended
+/// candidate for a specific job. Distinct from EmployerCandidateJobRejection
+/// (a hard rejection with a reason). The candidate is never notified.
+model EmployerCandidateNotRelevant {
+  id          String           @id @default(cuid())
+  employerId  String
+  candidateId String
+  jobId       String
+  createdAt   DateTime         @default(now())
+  employer    EmployerProfile  @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job         JobPosting       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([employerId, candidateId, jobId])
+  @@index([candidateId])
+  @@index([jobId])
+}
+
+/// Reversible "not relevant" marker a candidate places on a recommended or
+/// invited job. The employer is never notified. Used to push jobs to the
+/// bottom of candidate recommendations and disable the Apply button on
+/// invites until untoggled.
+model CandidateJobNotRelevant {
+  id          String           @id @default(cuid())
+  candidateId String
+  jobId       String
+  createdAt   DateTime         @default(now())
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job         JobPosting       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([candidateId, jobId])
+  @@index([candidateId])
+  @@index([jobId])
+}
+
+/// Employer invites a recommended candidate to apply for a specific job.
+/// One invite per candidate-job pair (cannot resend; cannot cancel). An
+/// Application row supersedes the invite conceptually — if the candidate
+/// applies, the invite still exists but UIs filter/hide it.
+model Invitation {
+  id          String           @id @default(cuid())
+  employerId  String
+  candidateId String
+  jobId       String
+  note        String?
+  createdById String
+  createdAt   DateTime         @default(now())
+  employer    EmployerProfile  @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job         JobPosting       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  createdBy   User             @relation("InvitationCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@unique([employerId, candidateId, jobId])
+  @@index([candidateId])
+  @@index([jobId])
+}
+
+model CandidateJobMatch {
+  id            String            @id @default(cuid())
+  candidateId   String
+  jobId         String
+  scorePercent  Int
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  candidate     CandidateProfile  @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job           JobPosting        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([candidateId, jobId])
+  @@index([jobId, scorePercent(sort: Desc)])
+}
+
+model CandidateJobFavorite {
+  id          String           @id @default(cuid())
+  candidateId String
+  jobId       String
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job         JobPosting       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([candidateId, jobId])
+  @@index([candidateId])
+}
+
+model EmploymentHistory {
+  id                      String           @id @default(cuid())
+  candidateId             String
+  startMonth              Int
+  startYear               Int
+  endMonth                Int?
+  endYear                 Int?
+  isCurrent               Boolean          @default(false)
+  companyName             String
+  companySells            String
+  averageDealSize         String
+  leadOrigin              String
+  customerTypes           String
+  salesInteractionFormat  String
+  roleTitle               String
+  createdAt               DateTime         @default(now())
+  updatedAt               DateTime         @updatedAt
+  candidate               CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([candidateId])
+}
+
+model Application {
+  id                  String                 @id @default(cuid())
+  candidateId         String
+  candidateUserId     String
+  jobId               String
+  employerId          String
+  note                String?
+  bookmarked          Boolean                @default(false)
+  stage               CandidatePipelineStage @default(NEW)
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  candidate           CandidateProfile       @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  candidateUser       User                   @relation(fields: [candidateUserId], references: [id], onDelete: Cascade)
+  job                 JobPosting             @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  employer            EmployerProfile        @relation(fields: [employerId], references: [id], onDelete: Cascade)
+
+  @@unique([candidateId, jobId])
+}
+
+model ContactRequest {
+  id         String   @id @default(cuid())
+  fullName   String
+  email      String
+  phone      String?
+  company    String?
+  source     String?
+  message    String
+  handledAt  DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([createdAt])
+  @@index([handledAt])
+}
+
+model Conversation {
+  id                   String            @id @default(cuid())
+  employerId           String
+  candidateId          String
+  jobId                String?
+  createdById          String
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  candidateLastReadAt  DateTime?
+  employerLastReadAt   DateTime?
+  employer             EmployerProfile   @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  candidate      CandidateProfile  @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job            JobPosting?       @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  messages       Message[]
+
+  @@index([employerId, candidateId])
+}
+
+model Message {
+  id              String        @id @default(cuid())
+  conversationId  String
+  senderId        String
+  body            String
+  createdAt       DateTime      @default(now())
+  conversation    Conversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender          User          @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+model Notification {
+  id          String           @id @default(cuid())
+  userId      String
+  type        NotificationType
+  title       String
+  body        String
+  /// Optional pointer to a job the notification refers to. Lets the UI
+  /// deep-link a click straight to that job's details modal rather than
+  /// dumping the user onto a list. Nullable because not every type carries
+  /// a job (e.g. MESSAGE), and because legacy rows pre-migration have no
+  /// id. We don't add a FK constraint here so a deleted job doesn't
+  /// cascade-delete user notification history.
+  jobId       String?
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model Report {
+  id               String           @id @default(cuid())
+  reporterId       String
+  targetType       ReportTargetType
+  targetCandidateId String?
+  targetEmployerId  String?
+  targetJobId       String?
+  reason           String
+  details          String?
+  createdAt        DateTime         @default(now())
+  reporter         User             @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  targetCandidate  CandidateProfile? @relation(fields: [targetCandidateId], references: [id], onDelete: SetNull)
+  targetEmployer   EmployerProfile?  @relation(fields: [targetEmployerId], references: [id], onDelete: SetNull)
+  targetJob        JobPosting?       @relation(fields: [targetJobId], references: [id], onDelete: SetNull)
+
+  @@index([reporterId])
+  @@index([targetType])
+}
+
+model StripeCheckoutSession {
+  id                 String            @id @default(cuid())
+  sessionId          String            @unique
+  employerId         String
+  userId             String
+  planType           SubscriptionType
+  postingPackageSize Int
+  durationWeeks      Int
+  amountCents        Int
+  currency           String            @default("usd")
+  status             String            @default("PENDING")
+  completedAt        DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  employer           EmployerProfile   @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([employerId])
+  @@index([userId])
+}
+
+/// Tranzila purchase order. Created PENDING when the employer clicks Buy;
+/// flipped to COMPLETED by the webhook, at which point we apply the
+/// package effect (grant credits or activate subscription).
+///
+/// `amountAgorot` is the full amount in agorot (1/100 ILS) for integer
+/// math. Tranzila returns its confirmation code as `index` — stored in
+/// `providerIndex` for reconciliation.
+model PaymentOrder {
+  id             String              @id @default(cuid())
+  employerId     String
+  userId         String
+  orderType      PaymentOrderType
+  packageCode    String
+  amountAgorot   Int
+  currency       String              @default("ILS")
+  status         PaymentOrderStatus  @default(PENDING)
+  provider       String              @default("TRANZILA")
+  providerIndex  String?
+  providerData   Json?
+  createdAt      DateTime            @default(now())
+  completedAt    DateTime?
+
+  employer       EmployerProfile     @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoice        Invoice?
+
+  @@index([employerId, createdAt(sort: Desc)])
+}
+
+/// Tax-invoice record issued by an external Israeli invoicing provider
+/// (Green Invoice / iCount). We don't generate PDFs ourselves — the
+/// provider handles numbering, legal compliance, and PDF rendering.
+/// We just store pointers so the billing page can offer a download link
+/// and so reconciliation can follow the chain back to the PaymentOrder.
+model Invoice {
+  id               String   @id @default(cuid())
+  paymentOrderId   String   @unique
+  provider         String   @default("GREEN_INVOICE")
+  providerInvoiceId String
+  number           String?
+  downloadUrl      String?
+  issuedAt         DateTime @default(now())
+  createdAt        DateTime @default(now())
+
+  paymentOrder     PaymentOrder @relation(fields: [paymentOrderId], references: [id], onDelete: Cascade)
+
+  @@index([paymentOrderId])
+}
+
+model SupportThread {
+  id                 String            @id @default(cuid())
+  userId             String            @unique
+  userLastReadAt     DateTime?
+  operatorLastReadAt DateTime?
+  lastMessageAt      DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages           SupportMessage[]
+
+  @@index([lastMessageAt(sort: Desc)])
+}
+
+model SupportMessage {
+  id           String        @id @default(cuid())
+  threadId     String
+  senderId     String
+  fromOperator Boolean       @default(false)
+  body         String
+  attachments  Json?
+  createdAt    DateTime      @default(now())
+  thread       SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender       User          @relation("SupportMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+}

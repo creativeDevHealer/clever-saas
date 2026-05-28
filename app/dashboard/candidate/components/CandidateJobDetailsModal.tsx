@@ -7,6 +7,7 @@ import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { translateCriterionList, translateCriterionValue } from "@/lib/matching-criteria-labels";
+import { useHistoryBackToClose } from "@/lib/use-history-back-to-close";
 
 type CandidateJobDetailsModalProps = {
   isOpen: boolean;
@@ -34,6 +35,16 @@ export default function CandidateJobDetailsModal({
   const t = useTranslations("candidateJobDetails");
   const tm = useTranslations("matchingCriteria");
   const tEmployer = useTranslations("employerProfile");
+  const tJobView = useTranslations("employerJobView");
+
+  // Training-program is stored as "Yes"/"No" (or free text). Localize the
+  // boolean values so they don't surface as English inside the RTL view.
+  const localizeTraining = (value: string): string => {
+    const lower = value.trim().toLowerCase();
+    if (lower === "yes" || lower === "y") return tJobView("trainingProgram.yes");
+    if (lower === "no" || lower === "n") return tJobView("trainingProgram.no");
+    return value;
+  };
 
   // Employer industry is stored as the raw English label (e.g. "Recruitment").
   // Map back to the slug used in `employerProfile.industry.*` so the candidate
@@ -70,6 +81,15 @@ export default function CandidateJobDetailsModal({
     } catch {
       return value;
     }
+  };
+  // Employers often enter websites without a scheme ("example.com").
+  // Prepend https:// so the anchor doesn't resolve relative to our own
+  // origin and open as `/example.com`.
+  const normalizeWebsiteUrl = (raw: string): string => {
+    const trimmed = raw.trim();
+    if (!trimmed) return trimmed;
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    return `https://${trimmed}`;
   };
   const [shouldRender, setShouldRender] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -230,8 +250,11 @@ export default function CandidateJobDetailsModal({
     };
   }, [isOpen, jobId, t]);
 
+  // Bind device Back / browser Back to close THIS modal instead of
+  // navigating the underlying jobs page away.
+  const { requestClose } = useHistoryBackToClose(isOpen, onClose);
   const handleClose = () => {
-    onClose();
+    requestClose();
   };
 
   if (!shouldRender) {
@@ -266,6 +289,9 @@ export default function CandidateJobDetailsModal({
       companyAnonymous?: boolean;
       logoUrl?: string;
       industry?: string;
+      website?: string | null;
+      companySize?: string | null;
+      companyDescription?: string | null;
       user?: { fullName?: string };
     };
   } | null;
@@ -331,13 +357,24 @@ export default function CandidateJobDetailsModal({
               </div>
             </div>
           ) : jd ? (
-            <div className="space-y-6" dir="rtl">
-              <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                <h3 className="mb-4 text-base font-semibold text-slate-900">{t("sectionJobInfo")}</h3>
-                <div className="space-y-4">
-                  <div>
-                    <p className="text-xs font-medium text-slate-500">{t("labelTitle")}</p>
-                    <p className="mt-1 text-sm text-slate-900">{jd.title}</p>
+            <div className="space-y-4" dir="rtl">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+                <h3 className="mb-3 text-base font-semibold text-slate-900">{t("sectionJobInfo")}</h3>
+                <div className="space-y-3">
+                  {/* Short scalar fields share a 2-col grid so they don't
+                      each occupy a near-empty row. Long-form text stays
+                      full-width below. */}
+                  <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                    <div>
+                      <p className="text-xs font-medium text-slate-500">{t("labelTitle")}</p>
+                      <p className="mt-1 text-sm text-slate-900">{jd.title}</p>
+                    </div>
+                    {jd.workLocation ? (
+                      <div>
+                        <p className="text-xs font-medium text-slate-500">{t("labelLocation")}</p>
+                        <p className="mt-1 text-sm text-slate-900">{String(jd.workLocation)}</p>
+                      </div>
+                    ) : null}
                   </div>
                   {jd.description ? (
                     <div>
@@ -357,18 +394,12 @@ export default function CandidateJobDetailsModal({
                       <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{String(jd.minimumRequirements)}</p>
                     </div>
                   ) : null}
-                  {jd.workLocation ? (
-                    <div>
-                      <p className="text-xs font-medium text-slate-500">{t("labelLocation")}</p>
-                      <p className="mt-1 text-sm text-slate-900">{String(jd.workLocation)}</p>
-                    </div>
-                  ) : null}
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                <h3 className="mb-4 text-base font-semibold text-slate-900">{t("sectionCompany")}</h3>
-                <div className="space-y-4">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+                <h3 className="mb-3 text-base font-semibold text-slate-900">{t("sectionCompany")}</h3>
+                <div className="space-y-3">
                   {!loadingJobDetails &&
                     jd &&
                     jd.adVisibility !== "Anonymous" &&
@@ -385,28 +416,65 @@ export default function CandidateJobDetailsModal({
                       />
                     </div>
                   ) : null}
+                  {/* Short company fields packed two-up; description spans
+                      full width below. */}
+                  <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                    {jd.adVisibility !== "Anonymous" &&
+                      !jd.employer?.companyAnonymous &&
+                      (jd.employer?.companyName || jd.employer?.user?.fullName) ? (
+                      <div>
+                        <p className="text-xs font-medium text-slate-500">{t("labelCompany")}</p>
+                        <p className="mt-1 text-sm text-slate-900">
+                          {jd.employer!.companyName ?? jd.employer!.user!.fullName}
+                        </p>
+                      </div>
+                    ) : null}
+                    {jd.employer?.industry ? (
+                      <div>
+                        <p className="text-xs font-medium text-slate-500">{t("labelIndustry")}</p>
+                        <p className="mt-1 text-sm text-slate-900">{localizeIndustry(String(jd.employer.industry))}</p>
+                      </div>
+                    ) : null}
+                    {jd.adVisibility !== "Anonymous" &&
+                      !jd.employer?.companyAnonymous &&
+                      jd.employer?.website ? (
+                      <div>
+                        <p className="text-xs font-medium text-slate-500">{t("labelWebsite")}</p>
+                        <p className="mt-1 break-all text-sm text-[#2146f5]">
+                          <a
+                            href={normalizeWebsiteUrl(String(jd.employer.website))}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="hover:underline"
+                          >
+                            {String(jd.employer.website)}
+                          </a>
+                        </p>
+                      </div>
+                    ) : null}
+                    {jd.adVisibility !== "Anonymous" &&
+                      !jd.employer?.companyAnonymous &&
+                      jd.employer?.companySize ? (
+                      <div>
+                        <p className="text-xs font-medium text-slate-500">{t("labelCompanySize")}</p>
+                        <p className="mt-1 text-sm text-slate-900">{String(jd.employer.companySize)}</p>
+                      </div>
+                    ) : null}
+                  </div>
                   {jd.adVisibility !== "Anonymous" &&
                     !jd.employer?.companyAnonymous &&
-                    (jd.employer?.companyName || jd.employer?.user?.fullName) ? (
+                    jd.employer?.companyDescription ? (
                     <div>
-                      <p className="text-xs font-medium text-slate-500">{t("labelCompany")}</p>
-                      <p className="mt-1 text-sm text-slate-900">
-                        {jd.employer!.companyName ?? jd.employer!.user!.fullName}
-                      </p>
-                    </div>
-                  ) : null}
-                  {jd.employer?.industry ? (
-                    <div>
-                      <p className="text-xs font-medium text-slate-500">{t("labelIndustry")}</p>
-                      <p className="mt-1 text-sm text-slate-900">{localizeIndustry(String(jd.employer.industry))}</p>
+                      <p className="text-xs font-medium text-slate-500">{t("labelCompanyDescription")}</p>
+                      <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{String(jd.employer.companyDescription)}</p>
                     </div>
                   ) : null}
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                <h3 className="mb-4 text-base font-semibold text-slate-900">{t("sectionRequirements")}</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+                <h3 className="mb-3 text-base font-semibold text-slate-900">{t("sectionRequirements")}</h3>
+                <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
                   {jd.salesInteractionFormat ? (
                     <div>
                       <p className="text-xs font-medium text-slate-500">{t("labelSalesFormat")}</p>
@@ -474,9 +542,9 @@ export default function CandidateJobDetailsModal({
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                <h3 className="mb-4 text-base font-semibold text-slate-900">{t("sectionCompensation")}</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+                <h3 className="mb-3 text-base font-semibold text-slate-900">{t("sectionCompensation")}</h3>
+                <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
                   <div>
                     <p className="text-xs font-medium text-slate-500">{t("labelBaseSalary")}</p>
                     <p className="mt-1 text-sm text-slate-900">
@@ -513,26 +581,30 @@ export default function CandidateJobDetailsModal({
               </div>
 
               {jd.productsServicesSold || jd.trainingProgramAvailable || jd.salesRepBenefitsPerks ? (
-                <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                  <h3 className="mb-4 text-base font-semibold text-slate-900">{t("sectionAdditional")}</h3>
-                  <div className="space-y-4">
-                    {jd.productsServicesSold ? (
-                      <div>
-                        <p className="text-xs font-medium text-slate-500">{t("labelProductsServices")}</p>
-                        <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{String(jd.productsServicesSold)}</p>
-                      </div>
-                    ) : null}
-                    {jd.trainingProgramAvailable ? (
-                      <div>
-                        <p className="text-xs font-medium text-slate-500">{t("labelTrainingProgram")}</p>
-                        <p className="mt-1 text-sm text-slate-700">{String(jd.trainingProgramAvailable)}</p>
-                        {jd.trainingProgramDuration ? (
-                          <p className="mt-1 text-xs text-slate-600">
-                            {t("labelTrainingDuration")}: {String(jd.trainingProgramDuration)}
-                          </p>
-                        ) : null}
-                      </div>
-                    ) : null}
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+                  <h3 className="mb-3 text-base font-semibold text-slate-900">{t("sectionAdditional")}</h3>
+                  <div className="space-y-3">
+                    {/* Products + training are short — keep them side by
+                        side; benefits (free text) stays full-width. */}
+                    <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                      {jd.productsServicesSold ? (
+                        <div>
+                          <p className="text-xs font-medium text-slate-500">{t("labelProductsServices")}</p>
+                          <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{String(jd.productsServicesSold)}</p>
+                        </div>
+                      ) : null}
+                      {jd.trainingProgramAvailable ? (
+                        <div>
+                          <p className="text-xs font-medium text-slate-500">{t("labelTrainingProgram")}</p>
+                          <p className="mt-1 text-sm text-slate-700">{localizeTraining(String(jd.trainingProgramAvailable))}</p>
+                          {jd.trainingProgramDuration ? (
+                            <p className="mt-1 text-sm text-slate-700">
+                              {t("labelTrainingDuration")}: {String(jd.trainingProgramDuration)}
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
                     {jd.salesRepBenefitsPerks ? (
                       <div>
                         <p className="text-xs font-medium text-slate-500">{t("labelBenefits")}</p>

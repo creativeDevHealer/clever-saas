@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth";
 import { serverErrorResponse } from "@/lib/api";
 import { buildEmployerMaskedIdentity, redactEmailForEmployer } from "@/lib/employer-candidate-privacy";
+import { notify } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -768,14 +769,14 @@ export async function PATCH(request: Request) {
         HIRED: "התקבל",
       };
       const stageLabel = STAGE_LABELS_HE[body.stage] ?? body.stage;
-      await prisma.notification.create({
-        data: {
-          userId: application.candidateUserId,
-          type: "APPLICATION",
-          title: "עדכון סטאטוס מועמדות",
-          body: `המועמדות שלך הועברה ל: ${stageLabel}`,
-          jobId: application.jobId,
-        } as any,
+      // Treat stage updates as a generic "your application changed"
+      // message — they get the in-app record always; channels honour
+      // the user's MESSAGE preferences.
+      await notify(application.candidateUserId, {
+        type: "MESSAGE",
+        title: "עדכון סטאטוס מועמדות",
+        body: `המועמדות שלך הועברה ל: ${stageLabel}`,
+        jobId: application.jobId,
       });
     }
 

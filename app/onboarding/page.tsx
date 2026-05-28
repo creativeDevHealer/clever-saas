@@ -172,14 +172,6 @@ function OnboardingStepOneContent() {
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(96,106,194,0.45),transparent_55%)]" />
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
 
-          <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
-            <div className="w-full space-y-2">
-              <p className="text-[40px] font-semibold">{t("step1.asideTitle")}</p>
-              <p className="text-lg text-white/80 whitespace-pre-line">
-                {t("step1.asideBody")}
-              </p>
-            </div>
-          </div>
         </aside>
       </div>
     </div>

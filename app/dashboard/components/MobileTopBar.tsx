@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { HambergerMenu } from "@/lib/iconsax";
 import { useTranslations } from "next-intl";
 
@@ -14,6 +16,15 @@ import { useMobileNav } from "./MobileNavContext";
 export default function MobileTopBar() {
   const t = useTranslations("common");
   const { openNav } = useMobileNav();
+  const pathname = usePathname() ?? "";
+
+  // Logo always sends the user "home" for their role. Candidates land on
+  // job search, employers on their job postings list. We infer the role
+  // from the current path since the top bar is rendered inside each
+  // dashboard shell — no extra session lookup needed.
+  const homeHref = pathname.startsWith("/dashboard/candidate")
+    ? "/dashboard/candidate/jobs"
+    : "/dashboard/employer";
 
   return (
     <div
@@ -28,14 +39,20 @@ export default function MobileTopBar() {
       >
         <HambergerMenu className="h-5 w-5" aria-hidden />
       </button>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/images/logo-black.svg"
-        alt="clever."
-        width={102}
-        height={24}
-        className="h-6 w-auto"
-      />
+      <Link
+        href={homeHref}
+        aria-label={t("goHome")}
+        className="inline-flex h-10 items-center justify-center rounded-lg px-2 transition hover:bg-slate-100 active:bg-slate-200 cursor-pointer"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/logo-black.svg"
+          alt="clever."
+          width={102}
+          height={24}
+          className="h-6 w-auto"
+        />
+      </Link>
       {/* Spacer to balance the hamburger so the logo is centered visually. */}
       <span className="h-10 w-10" aria-hidden />
     </div>

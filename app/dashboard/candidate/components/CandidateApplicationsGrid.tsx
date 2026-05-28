@@ -90,7 +90,7 @@ function MatchProgressBar({ match, label }: { match: number; label: string }) {
   }
 
   return (
-    <div className="mt-4 pt-4 border-t border-slate-200">
+    <div className="mt-2 pt-2 border-t border-slate-200 sm:mt-4 sm:pt-4">
       <div className="relative h-2 w-full overflow-visible">
         <div
           className="absolute left-0 top-0 h-full bg-[#FF98BD] rounded-full"
@@ -290,14 +290,18 @@ function ApplicationCard({
       </h3>
 
       {descriptionPreview ? (
-        <p className="mb-4 min-h-[3.75rem] text-sm text-slate-600 line-clamp-3">
+        <p className="mb-2 text-sm text-slate-600 line-clamp-3 sm:mb-4 sm:min-h-[3.75rem]">
           {descriptionPreview}
         </p>
       ) : null}
 
-      <div className="border-t border-slate-200 my-4" />
+      <div className="border-t border-slate-200 my-2 sm:my-4" />
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
+      {/* Salary + languages share a row so the language chip wraps next
+          to the salary blocks instead of taking a whole line. Matches
+          the recommended-jobs and employer cards for visual consistency
+          across every place a candidate sees a job card. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-2 sm:mb-4">
         <div className="flex items-center gap-1.5">
           <Wallet className="h-4 w-4 text-slate-500 shrink-0" />
           <div>
@@ -320,29 +324,28 @@ function ApplicationCard({
             </p>
           </div>
         </div>
+        {languages.length > 0 ? (
+          <div className="flex items-center gap-2 flex-wrap">
+            {languages.slice(0, 3).map((lang, index) => (
+              <span
+                key={index}
+                className="inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700"
+              >
+                {translateCriterionValue(tm, "language", lang)}
+              </span>
+            ))}
+            {languages.length > 3 ? (
+              <span className="inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700">
+                +{languages.length - 3}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
-
-      {languages.length > 0 && (
-        <div className="flex items-center gap-2 flex-wrap mb-4">
-          {languages.slice(0, 3).map((lang, index) => (
-            <span
-              key={index}
-              className="inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700"
-            >
-              {translateCriterionValue(tm, "language", lang)}
-            </span>
-          ))}
-          {languages.length > 3 && (
-            <span className="inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700">
-              +{languages.length - 3}
-            </span>
-          )}
-        </div>
-      )}
 
       <MatchProgressBar match={application.matchPercent} label={matchLabel} />
 
-      <div className="mt-auto flex items-center justify-between gap-2 pt-4">
+      <div className="mt-auto flex items-center justify-between gap-2 pt-2 sm:pt-4">
         <p className="text-xs text-slate-400">
           {t("updated", { date: application.updatedAt })}
         </p>

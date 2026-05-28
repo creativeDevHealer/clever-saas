@@ -1,4 +1,4 @@
-import { JobStatus, NotificationType, UserRole } from "@prisma/client";
+import { JobStatus, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
@@ -11,6 +11,7 @@ import {
 import { validateMandatoryCriteria } from "@/lib/job-posting";
 import { recalculateJobMatches } from "@/lib/match-service";
 import { getMatchThreshold } from "@/lib/matching";
+import { notify } from "@/lib/notifications";
 import { decrementPostBucket } from "@/lib/post-credit-buckets";
 import { prisma } from "@/lib/prisma";
 import { publishJobSchema } from "@/lib/validators";
@@ -42,6 +43,9 @@ export async function POST(request: Request, { params }: Params) {
   try {
     const job = await prisma.jobPosting.findUnique({
       where: { id },
+      include: {
+        employer: { select: { companyName: true, companyAnonymous: true } },
+      },
     });
     if (!job) {
       return NextResponse.json({ error: "Job not found" }, { status: 404 });
@@ -136,17 +140,29 @@ export async function POST(request: Request, { params }: Params) {
       take: 200,
     });
 
-    if (candidateMatches.length > 0) {
-      await prisma.notification.createMany({
-        data: candidateMatches.map((match) => ({
-          userId: match.candidate.userId,
-          type: NotificationType.MATCH_UPDATE,
+    const anonymous =
+      updatedJob.adVisibility === "Anonymous" || job.employer.companyAnonymous;
+    const companyLabel = anonymous ? "" : job.employer.companyName ?? "";
+
+    // Per PRD §1.1 each match ≥50% fires a MATCH_UPDATE. Channels
+    // (email/WhatsApp/digest) are resolved per-candidate inside notify().
+    // We don't await per-row to keep the response snappy — the in-app
+    // row is what the candidate UI listens for; email is bonus.
+    await Promise.allSettled(
+      candidateMatches.map((match) =>
+        notify(match.candidate.userId, {
+          type: "MATCH_UPDATE_CANDIDATE",
           title: "יש לך התאמה חדשה",
           body: `משרה חדשה פורסמה: "${updatedJob.title}"`,
           jobId: updatedJob.id,
-        })) as any,
-      });
-    }
+          data: {
+            jobTitle: updatedJob.title,
+            companyLabel,
+            matchPercent: match.scorePercent,
+          },
+        }),
+      ),
+    );
 
     return NextResponse.json({ job: updatedJob });
   } catch (error) {

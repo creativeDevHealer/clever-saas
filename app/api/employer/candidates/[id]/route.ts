@@ -13,6 +13,7 @@ import {
   redactEmailForEmployer,
   redactPhoneForEmployer,
 } from "@/lib/employer-candidate-privacy";
+import { getNationalAverages } from "@/lib/assessment-benchmark";
 import { prisma } from "@/lib/prisma";
 
 type Params = {
@@ -105,6 +106,7 @@ export async function GET(request: Request, { params }: Params) {
       rejectionRows,
       invitationForJob,
       notRelevantForJob,
+      nationalAverages,
     ] = await Promise.all([
       jobIdParam
         ? prisma.application.findFirst({
@@ -174,6 +176,7 @@ export async function GET(request: Request, { params }: Params) {
           select: { id: true },
         })
         : Promise.resolve(null),
+      getNationalAverages(prisma),
     ]);
 
     const candidateOptedInToDatabase = Boolean(
@@ -296,6 +299,7 @@ export async function GET(request: Request, { params }: Params) {
           ),
         })),
         assessment: candidate.assessment,
+        assessmentNationalAverages: nationalAverages,
         fitPercent: match?.scorePercent ?? 0,
         applicationNote: applicationForContext?.note ?? null,
         appliedFor: applicationForContext?.job.title ?? null,

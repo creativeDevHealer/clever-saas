@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Add, Briefcase, Edit2, More, Profile2User, Refresh2, Status, Trash, Wallet } from "@/lib/iconsax";
+import { Add, Briefcase, Edit2, More, Profile2User, Status, Trash, Wallet } from "@/lib/iconsax";
 import { Rocket } from "lucide-react";
 
 import { LANGUAGE_OPTIONS } from "@/lib/matching-criteria";
@@ -209,7 +209,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
   return (
     <div
       dir="rtl"
-      className={`relative flex h-full cursor-pointer flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_24px_48px_rgba(15,23,42,0.12)] ${actionsMenuShouldRender ? "z-30" : ""}`}
+      className={`relative flex h-full cursor-pointer flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_24px_48px_rgba(15,23,42,0.12)] sm:p-5 ${actionsMenuShouldRender ? "z-30" : ""}`}
       onClick={openPostingView}
       role="button"
       tabIndex={0}
@@ -364,13 +364,17 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
       {/* Job title */}
       <h3 className="text-base font-semibold text-slate-900 mb-3">{posting.title}</h3>
 
-      {/* Job description */}
-      <p className="text-sm text-slate-600 mb-4 min-h-[3.75rem] line-clamp-3">{description}</p>
+      {/* Job description. min-h reserves three lines of space on desktop
+          so cards align in the grid, but on mobile we let it shrink to
+          actual content to keep cards compact. */}
+      <p className="text-sm text-slate-600 mb-2 sm:mb-4 sm:min-h-[3.75rem] line-clamp-3">{description}</p>
 
       {/* Divider */}
-      <div className="border-t border-slate-200 my-4" />
+      <div className="border-t border-slate-200 my-2 sm:my-4" />
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
+      {/* Salary + languages share a row so the language chip wraps next
+          to the salary blocks instead of sitting on its own line. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-2 sm:mb-4">
         <div className="flex items-center gap-1.5">
           <Wallet className="h-4 w-4 text-slate-500 shrink-0" />
           <div>
@@ -401,29 +405,27 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
             </p>
           </div>
         </div>
+        {languages.length > 0 ? (
+          <div className="flex items-center gap-2 flex-wrap">
+            {languages.slice(0, 3).map((lang, index) => (
+              <span
+                key={index}
+                className="inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700"
+              >
+                {getLanguageLabel(lang, (key) => tm(key as never))}
+              </span>
+            ))}
+            {languages.length > 3 ? (
+              <span className="inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700">
+                +{languages.length - 3}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
-      {/* Languages/Skills tags */}
-      {languages.length > 0 && (
-        <div className="flex items-center gap-2 flex-wrap mb-4">
-          {languages.slice(0, 3).map((lang, index) => (
-            <span
-              key={index}
-              className="inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700"
-            >
-              {getLanguageLabel(lang, (key) => tm(key as never))}
-            </span>
-          ))}
-          {languages.length > 3 && (
-            <span className="inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700">
-              +{languages.length - 3}
-            </span>
-          )}
-        </div>
-      )}
-
       {/* Status and criteria badges */}
-      <div className="flex items-center gap-2 flex-wrap mb-4">
+      <div className="flex items-center gap-2 flex-wrap mb-2 sm:mb-4">
         <div className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
           <Status
             className={`h-2.5 w-2.5 fill-current ${criteriaValid ? "text-[#12B29C]" : "text-[#F06C63]"
@@ -440,45 +442,30 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
         </span>
       </div>
 
-      {(posting.status !== "draft" && posting.status !== "pending_payment") && (
-        <div className="pt-2 border-t border-slate-100">
+      <div className="pt-2 border-t border-slate-100">
+        {posting.status === "closed" ? (
           <div className="flex items-center justify-between">
-            {posting.status === "expired" ? (
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  handlers.onRenew(posting.id);
-                }}
-                className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#2146f5] px-3 py-1.5 text-xs font-semibold text-white"
-              >
-                <Refresh2 className="h-3.5 w-3.5" />
-                {t("renew")}
-              </button>
-            ) : posting.status === "closed" ? (
-              <span className="inline-flex items-center justify-center rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-400">
-                {t("closedBadge")}
-              </span>
-            ) : null}
+            <span className="inline-flex items-center justify-center rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-400">
+              {t("closedBadge")}
+            </span>
             <div className="flex-1" />
           </div>
-          <p className="mt-2 text-[11px] text-slate-400">{statusHint}</p>
-        </div>
-      )}
-      {(posting.status === "draft" || posting.status === "pending_payment") && (
-        <div className="pt-2 border-t border-slate-100">
-          <p className="text-[11px] text-slate-400">{statusHint}</p>
-        </div>
-      )}
+        ) : null}
+        <p className="mt-2 text-[11px] text-slate-400">{statusHint}</p>
+      </div>
 
       {handlers.onViewCandidates ? (
         <div className="mt-auto w-full pt-4">
-          {posting.status === "draft" || posting.status === "pending_payment" ? (
+          {posting.status === "draft" || posting.status === "pending_payment" || posting.status === "expired" ? (
             <button
               type="button"
               onClick={(event) => {
                 event.stopPropagation();
-                handlers.onPublish(posting.id);
+                if (posting.status === "expired") {
+                  handlers.onRenew(posting.id);
+                } else {
+                  handlers.onPublish(posting.id);
+                }
               }}
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1b39c7] cursor-pointer"
             >
@@ -492,7 +479,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
                 event.stopPropagation();
                 handlers.onViewCandidates?.(posting.id, posting.title);
               }}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 cursor-pointer"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#12B29C] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#0f9d8a] cursor-pointer"
             >
               <Profile2User className="h-4 w-4 shrink-0" />
               {t("viewCandidates")}

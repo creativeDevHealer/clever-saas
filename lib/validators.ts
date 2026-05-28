@@ -69,6 +69,7 @@ export const employerOnboardingSchema = z.object({
   billingAddress: z.string().optional().nullable(),
   contactName: z.string().optional().nullable(),
   companyAnonymous: z.boolean().optional(),
+  hideCompanySize: z.boolean().optional(),
   postingDurationWeeks: z.number().int().refine((value) => value === 2 || value === 4).optional(),
   postingPackageSize: z.number().int().nonnegative().optional(),
   subscription: z

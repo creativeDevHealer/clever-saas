@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { NotificationType } from "@prisma/client";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
+import { notify } from "@/lib/notifications";
 import {
   forbiddenResponse,
   requireSession,
@@ -73,26 +73,21 @@ export async function POST(request: Request, { params }: Params) {
       return NextResponse.json({ error: "Candidate is already rejected for this job" }, { status: 409 });
     }
 
-    await prisma.$transaction([
-      prisma.employerCandidateJobRejection.create({
-        data: {
-          employerId: auth.user.employer.id,
-          candidateId,
-          jobId,
-          reason: reason.trim(),
-          createdById: auth.user.id,
-        },
-      }),
-      prisma.notification.create({
-        data: {
-          userId: candidate.user.id,
-          type: NotificationType.REJECTION,
-          title: `מועמדותך נדחתה במשרה "${job.title}"`,
-          body: `המעסיק החליט לא להתקדם עם מועמדותך למשרה זו. סיבה: ${reason.trim()}`,
-          jobId: job.id,
-        } as any,
-      }),
-    ]);
+    await prisma.employerCandidateJobRejection.create({
+      data: {
+        employerId: auth.user.employer.id,
+        candidateId,
+        jobId,
+        reason: reason.trim(),
+        createdById: auth.user.id,
+      },
+    });
+    await notify(candidate.user.id, {
+      type: "REJECTION",
+      title: `מועמדותך נדחתה במשרה "${job.title}"`,
+      body: `המעסיק החליט לא להתקדם עם מועמדותך למשרה זו. סיבה: ${reason.trim()}`,
+      jobId: job.id,
+    });
 
     return NextResponse.json({ ok: true });
   } catch (error) {
@@ -157,20 +152,15 @@ export async function DELETE(request: Request, { params }: Params) {
       return NextResponse.json({ error: "No rejection found for this job" }, { status: 404 });
     }
 
-    await prisma.$transaction([
-      prisma.employerCandidateJobRejection.delete({
-        where: { id: existing.id },
-      }),
-      prisma.notification.create({
-        data: {
-          userId: candidate.user.id,
-          type: NotificationType.REJECTION,
-          title: `בוטלה הדחייה למשרה "${job.title}"`,
-          body: "המעסיק ביטל את הדחייה למשרה זו. מועמדותך עשויה להישקל מחדש.",
-          jobId: job.id,
-        } as any,
-      }),
-    ]);
+    await prisma.employerCandidateJobRejection.delete({
+      where: { id: existing.id },
+    });
+    await notify(candidate.user.id, {
+      type: "REJECTION",
+      title: `בוטלה הדחייה למשרה "${job.title}"`,
+      body: "המעסיק ביטל את הדחייה למשרה זו. מועמדותך עשויה להישקל מחדש.",
+      jobId: job.id,
+    });
 
     return NextResponse.json({ ok: true });
   } catch (error) {

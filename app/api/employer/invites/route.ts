@@ -1,4 +1,4 @@
-import { NotificationType, UserRole } from "@prisma/client";
+import { UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -9,7 +9,8 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
-import { appUrl, buildInviteEmail, sendMail } from "@/lib/mail";
+import { appUrl } from "@/lib/mail";
+import { notify } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { sendWhatsAppInvite } from "@/lib/whatsapp";
 
@@ -97,39 +98,25 @@ export async function POST(request: Request) {
       throw err;
     }
 
-    // In-app notification (always).
-    await prisma.notification
-      .create({
-        data: {
-          userId: candidate.userId,
-          type: NotificationType.INVITE,
-          title: "קיבלת הזמנה להגיש מועמדות",
-          body: `הוזמנת להגיש מועמדות למשרה "${job.title}"`,
-          jobId: job.id,
-        } as any,
-      })
-      .catch((err) => logApiError(context, err, { phase: "invite-notification" }));
-
-    // Transactional email via MailerSend. No-ops silently if
-    // MAILERSEND_API_KEY isn't set, so this can't break the invite flow.
-    // WhatsApp outbound is still TODO (pending Business-template
-    // registration).
-    const employerName = employer?.companyAnonymous
+    // Centralised fan-out: writes the in-app row + dispatches email
+    // (respecting per-user prefs) using the invite template with the
+    // employer's note. WhatsApp uses an approved Meta template — kept
+    // on the dedicated `sendWhatsAppInvite` path below.
+    const employerLabel = employer?.companyAnonymous
       ? "A company"
       : employer?.companyName?.trim() || "A company";
-    const email = buildInviteEmail({
-      candidateName: candidate.user.firstName ?? candidate.user.fullName ?? null,
-      jobTitle: job.title,
-      employerName,
-      note: note?.trim() || null,
-      applyUrl: appUrl("/dashboard/candidate/jobs"),
-    });
-    void sendMail({
-      to: { email: candidate.user.email, name: candidate.user.fullName ?? null },
-      subject: email.subject,
-      html: email.html,
-      text: email.text,
-    }).catch((err) => logApiError(context, err, { phase: "invite-mail" }));
+    await notify(candidate.userId, {
+      type: "INVITE",
+      title: "קיבלת הזמנה להגיש מועמדות",
+      body: `הוזמנת להגיש מועמדות למשרה "${job.title}"`,
+      jobId: job.id,
+      data: {
+        jobTitle: job.title,
+        employerLabel,
+        candidateFirstName: candidate.user.firstName ?? candidate.user.fullName ?? null,
+        note: note?.trim() || null,
+      },
+    }).catch((err) => logApiError(context, err, { phase: "invite-notification" }));
 
     // WhatsApp outbound — only if the candidate explicitly consented
     // (PRD §4.2). No-ops silently if WHATSAPP_PROVIDER isn't configured.
@@ -138,7 +125,7 @@ export async function POST(request: Request) {
         toPhone: candidate.user.phone,
         candidateFirstName: candidate.user.firstName ?? null,
         jobTitle: job.title,
-        employerName,
+        employerName: employerLabel,
         jobUrl: appUrl("/dashboard/candidate/jobs"),
       }).catch((err) => logApiError(context, err, { phase: "invite-whatsapp" }));
     }

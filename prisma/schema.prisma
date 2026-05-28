@@ -42,6 +42,30 @@ enum NotificationType {
   EXPIRY
   REJECTION
   INVITE
+  // T-3 / T-1 day warning to the employer about their own job ending.
+  JOB_EXPIRING
+  // T-3 / T-1 day warning to the employer about their paid candidate-DB
+  // subscription ending. Auto-renew is separate; this is the "your card
+  // failed / your plan is wrapping up" reminder track.
+  SUBSCRIPTION_EXPIRING
+  // Stripe payment_failed webhook fan-out.
+  PAYMENT_FAILED
+  // Reply from Clever Support in the support thread.
+  SUPPORT_MESSAGE
+  // Day-after-onboarding nudge for candidates with incomplete profiles.
+  PROFILE_NUDGE
+  // Platform-wide announcement (admin scheduled) about the free→paid
+  // candidate-DB switch.
+  DB_PRICING_SWITCH
+  // Candidate applied via an Invite-to-Apply (subset of APPLICATION with
+  // a different email template). Kept distinct so an employer can opt
+  // in/out separately.
+  APPLICATION_FROM_INVITE
+}
+
+enum NotificationTiming {
+  IMMEDIATE
+  DAILY_DIGEST
 }
 
 enum PaymentOrderType {
@@ -85,6 +109,17 @@ model User {
   lastName       String?
   authUserId     String?          @unique @db.Uuid
   role           UserRole?
+  /// IANA timezone (e.g. "Asia/Jerusalem"). Used by the daily-digest and
+  /// profile-nudge crons to fire at a sensible local hour for each user.
+  /// We default to Asia/Jerusalem since this is the Israeli market — easy
+  /// to expose in settings later if we go international.
+  timezone       String           @default("Asia/Jerusalem")
+  /// Last time the user actively used the platform (e.g. loaded their
+  /// jobs feed). Distinct from `updatedAt`, which only moves on writes.
+  /// Drives the employer dashboard's "active candidates" metric — a
+  /// candidate counts as active if they've been seen within the last
+  /// calendar month.
+  lastActiveAt   DateTime?
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   candidate      CandidateProfile?
@@ -94,6 +129,7 @@ model User {
   employerCandidateRejectionsCreated EmployerCandidateJobRejection[] @relation("EmployerCandidateRejectionCreatedBy")
   invitationsCreated Invitation[] @relation("InvitationCreatedBy")
   notifications  Notification[]
+  notificationPrefs NotificationPreference[]
   reports        Report[]
   checkoutSessions StripeCheckoutSession[]
   paymentOrders  PaymentOrder[]
@@ -217,6 +253,7 @@ model EmployerProfile {
   contactName                 String?
   logoUrl                     String?
   companyAnonymous            Boolean                @default(false)
+  hideCompanySize             Boolean                @default(false)
   postingDurationWeeks        Int                    @default(2)
   postingPackageSize          Int                    @default(0)
   user                        User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -567,10 +604,37 @@ model Notification {
   /// cascade-delete user notification history.
   jobId       String?
   readAt      DateTime?
+  /// Set when this row has been included in a daily digest email. Lets
+  /// the cron pick up only un-digested rows on each run without sending
+  /// duplicates.
+  digestedAt  DateTime?
+  /// Set when this row's immediate email has actually been sent. We use
+  /// it to avoid double-sending if a trigger site retries.
+  emailedAt   DateTime?
   createdAt   DateTime         @default(now())
   user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt(sort: Desc)])
+  @@index([type, digestedAt, createdAt])
+}
+
+/// Per-user, per-type channel + timing settings. Created lazily — if a
+/// row is missing for a (user, type) combo we treat the user as opted
+/// in to email + WhatsApp (when they have WhatsApp consent) and timed
+/// IMMEDIATE. Daily digest is only honoured for MATCH_UPDATE; every
+/// other type ignores the timing column and sends immediately.
+model NotificationPreference {
+  id               String             @id @default(cuid())
+  userId           String
+  type             NotificationType
+  emailEnabled     Boolean            @default(true)
+  whatsappEnabled  Boolean            @default(true)
+  timing           NotificationTiming @default(IMMEDIATE)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type])
 }
 
 model Report {

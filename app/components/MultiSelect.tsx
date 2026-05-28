@@ -6,8 +6,16 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 
 import HelpHint from "./HelpHint";
+import RequiredAsterisk from "./RequiredAsterisk";
 
-const DROPDOWN_OPEN_UP_THRESHOLD = 250;
+// Preferred panel height. Used when there's enough space below the
+// trigger; otherwise we shrink to fit the available viewport room.
+const DROPDOWN_PREFERRED_HEIGHT = 240;
+// Floor for the panel height — below this, options are too cramped to
+// be usable, so we'd rather open in the other direction.
+const DROPDOWN_MIN_USABLE_HEIGHT = 160;
+// Distance kept between the panel edge and the viewport edge.
+const DROPDOWN_VIEWPORT_PADDING = 12;
 const ANIMATION_DURATION_MS = 200;
 
 export type MultiSelectOption = { value: string; label: string; i18nKey?: string };
@@ -19,6 +27,7 @@ type MultiSelectProps = {
   placeholder?: string;
   label?: string;
   hint?: string;
+  required?: boolean;
   className?: string;
   error?: boolean;
 };
@@ -30,12 +39,14 @@ export function MultiSelect({
   placeholder = "Select",
   label,
   hint,
+  required = false,
   className = "",
   error = false,
 }: MultiSelectProps) {
   const tm = useTranslations("matchingCriteria");
   const [isOpen, setIsOpen] = useState(false);
   const [openUp, setOpenUp] = useState(false);
+  const [panelMaxHeight, setPanelMaxHeight] = useState<number>(DROPDOWN_PREFERRED_HEIGHT);
   const [isVisible, setIsVisible] = useState(false);
   const [shouldRender, setShouldRender] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -87,8 +98,17 @@ export function MultiSelect({
     }
     if (!isOpen && containerRef.current) {
       const rect = containerRef.current.getBoundingClientRect();
-      const spaceBelow = typeof window !== "undefined" ? window.innerHeight - rect.bottom : 0;
-      setOpenUp(spaceBelow < DROPDOWN_OPEN_UP_THRESHOLD);
+      const viewportHeight = typeof window !== "undefined" ? window.innerHeight : 0;
+      const spaceBelow = Math.max(0, viewportHeight - rect.bottom - DROPDOWN_VIEWPORT_PADDING);
+      const spaceAbove = Math.max(0, rect.top - DROPDOWN_VIEWPORT_PADDING);
+      // Prefer opening downward when there's enough room (or when down has
+      // more room than up). Only flip upward when up has materially more
+      // space AND that space is actually usable.
+      const flipUp =
+        spaceBelow < DROPDOWN_MIN_USABLE_HEIGHT && spaceAbove > spaceBelow;
+      const available = flipUp ? spaceAbove : spaceBelow;
+      setOpenUp(flipUp);
+      setPanelMaxHeight(Math.min(DROPDOWN_PREFERRED_HEIGHT, Math.max(80, available)));
       setShouldRender(true);
       setIsOpen(true);
       requestAnimationFrame(() => {
@@ -116,7 +136,10 @@ export function MultiSelect({
     <div ref={containerRef} className={`relative ${className}`} dir="rtl">
       {label ? (
         <label className="mb-1.5 flex items-center justify-start gap-1.5 text-sm font-medium text-slate-700 text-right">
-          <span>{label}</span>
+          <span>
+            {label}
+            {required ? <RequiredAsterisk className="ms-0.5 text-rose-500" /> : null}
+          </span>
           {hint ? <HelpHint hint={hint} /> : null}
         </label>
       ) : null}
@@ -170,7 +193,8 @@ export function MultiSelect({
           role="listbox"
           aria-multiselectable="true"
           dir="rtl"
-          className={`absolute inset-x-0 z-40 max-h-60 w-full overflow-y-auto overflow-x-hidden rounded-xl border border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.15)] transition-all duration-200 ${openUp ? "bottom-full mb-1" : "top-full mt-1"} ${isVisible ? "translate-y-0 opacity-100" : openUp ? "translate-y-2 opacity-0" : "-translate-y-2 opacity-0"}`}
+          style={{ maxHeight: `${panelMaxHeight}px` }}
+          className={`absolute inset-x-0 z-40 w-full overflow-y-auto overflow-x-hidden rounded-xl border border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.15)] transition-all duration-200 ${openUp ? "bottom-full mb-1" : "top-full mt-1"} ${isVisible ? "translate-y-0 opacity-100" : openUp ? "translate-y-2 opacity-0" : "-translate-y-2 opacity-0"}`}
         >
           {options.map((option) => {
             const selected = value.includes(option.value);

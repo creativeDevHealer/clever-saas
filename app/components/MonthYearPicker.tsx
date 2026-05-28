@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { ArrowDown2, ArrowLeft2, ArrowRight2, Calendar2, TickSquare } from "@/lib/iconsax";
 
 import HelpHint from "./HelpHint";
+import RequiredAsterisk from "./RequiredAsterisk";
 
 const POPOVER_MIN_VIEWPORT_SPACE = 340;
 const MIN_YEAR = 1900;
@@ -18,6 +19,7 @@ function clampYear(y: number, maxYear: number) {
 type MonthYearPickerProps = {
   label: string;
   hint?: string;
+  required?: boolean;
   monthValue: string;
   yearValue: string;
   onChange: (month: string, year: string) => void;
@@ -31,6 +33,7 @@ type MonthYearPickerProps = {
 export function MonthYearPicker({
   label,
   hint,
+  required = false,
   monthValue,
   yearValue,
   onChange,
@@ -170,7 +173,10 @@ export function MonthYearPicker({
   return (
     <div className={className}>
       <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
-        <span>{label}</span>
+        <span>
+          {label}
+          {required ? <RequiredAsterisk className="ms-0.5 text-rose-500" /> : null}
+        </span>
         {hint ? <HelpHint hint={hint} /> : null}
       </span>
       <div ref={containerRef} className="relative">

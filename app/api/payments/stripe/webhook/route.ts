@@ -9,6 +9,7 @@ import {
   findSubscriptionPackage,
 } from "@/lib/billing-packages";
 import { appUrl, buildOrderReceiptEmail, sendMail } from "@/lib/mail";
+import { notify } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
 
@@ -511,6 +512,46 @@ async function handleInvoiceFailed(invoice: Stripe.Invoice) {
   // a failed charge — Stripe retries on its own dunning schedule. We
   // only flip inactive when Stripe ultimately cancels the subscription
   // (handleSubscriptionDeleted).
+
+  // Tell the employer their charge failed. PRD §3.4 — in-app always,
+  // email default-on. We resolve the employer either from the adSub
+  // we already loaded (job-posting plan) or from the EmployerSubscription
+  // (candidate-DB plan).
+  let notifyEmployerId: string | null = null;
+  // `adSub` is null in this branch because the early-return above
+  // already handled that case — narrow it manually so TS keeps the
+  // employer-DB-sub lookup path live.
+  const adSubAfter = adSub as { employerId: string } | null;
+  if (adSubAfter) {
+    notifyEmployerId = adSubAfter.employerId;
+  } else {
+    const dbSub = await prisma.employerSubscription.findFirst({
+      where: { stripeDbSubscriptionId: subscriptionId },
+      select: { employerId: true },
+    });
+    notifyEmployerId = dbSub?.employerId ?? null;
+  }
+
+  if (notifyEmployerId) {
+    const employer = await prisma.employerProfile.findUnique({
+      where: { id: notifyEmployerId },
+      select: { userId: true },
+    });
+    if (employer?.userId) {
+      const amountIls =
+        typeof invoice.amount_due === "number"
+          ? agorotToIls(invoice.amount_due)
+          : null;
+      await notify(employer.userId, {
+        type: "PAYMENT_FAILED",
+        title: "התשלום לא עבר",
+        body: amountIls != null
+          ? `ניסיון החיוב האחרון על ₪${amountIls.toLocaleString("he-IL")} נכשל.`
+          : "ניסיון החיוב האחרון נכשל.",
+        data: { amountIls },
+      }).catch((err) => console.error("[stripe] payment_failed notify error", err));
+    }
+  }
 }
 
 async function handleSubscriptionDeleted(subscription: Stripe.Subscription) {

@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { Building, DocumentText, Star, TickCircle, Wallet } from "@/lib/iconsax";
+import { ArrowLeft, Building, DocumentText, Star, TickCircle, Wallet } from "@/lib/iconsax";
 import { Loader2 } from "lucide-react";
 import { translateCriterionValue } from "@/lib/matching-criteria-labels";
 
@@ -94,7 +95,7 @@ function MatchProgressBar({ match }: { match: number }) {
   }
 
   return (
-    <div className="mt-4 pt-4 border-t border-slate-200">
+    <div className="mt-2 pt-2 border-t border-slate-200 sm:mt-4 sm:pt-4">
       <div className="relative h-2 w-full overflow-visible">
         <div
           className="absolute left-0 top-0 h-full bg-[#FF98BD] rounded-full"
@@ -301,12 +302,15 @@ function JobCard({
       </h3>
 
       {descriptionPreview ? (
-        <p className="mb-4 min-h-[3.75rem] text-sm text-slate-600 line-clamp-3">{descriptionPreview}</p>
+        <p className="mb-2 text-sm text-slate-600 line-clamp-3 sm:mb-4 sm:min-h-[3.75rem]">{descriptionPreview}</p>
       ) : null}
 
-      <div className="border-t border-slate-200 my-4" />
+      <div className="border-t border-slate-200 my-2 sm:my-4" />
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
+      {/* Salary + languages share a row so the language chip wraps next
+          to the salary blocks instead of taking a whole line of its own —
+          matches the employer card layout for consistency. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-2 sm:mb-4">
         <div className="flex items-center gap-1.5">
           <Wallet className="h-4 w-4 text-slate-500 shrink-0" />
           <div>
@@ -329,26 +333,24 @@ function JobCard({
             </p>
           </div>
         </div>
+        {languages.length > 0 ? (
+          <div className="flex items-center gap-2 flex-wrap">
+            {languages.slice(0, 3).map((lang, index) => (
+              <span
+                key={index}
+                className="inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700"
+              >
+                {translateCriterionValue(tm, "language", lang)}
+              </span>
+            ))}
+            {languages.length > 3 ? (
+              <span className="inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700">
+                +{languages.length - 3}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
-
-      {/* Languages/Skills tags */}
-      {languages.length > 0 && (
-        <div className="flex items-center gap-2 flex-wrap mb-4">
-          {languages.slice(0, 3).map((lang, index) => (
-            <span
-              key={index}
-              className="inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700"
-            >
-              {translateCriterionValue(tm, "language", lang)}
-            </span>
-          ))}
-          {languages.length > 3 && (
-            <span className="inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700">
-              +{languages.length - 3}
-            </span>
-          )}
-        </div>
-      )}
 
       {showMatch ? <MatchProgressBar match={job.match} /> : null}
 
@@ -416,9 +418,7 @@ export default function CandidateJobsGrid({
       <section className="flex flex-col h-full overflow-hidden bg-transparent sm:rounded-xl sm:border sm:border-slate-200 sm:bg-white">
         <div className="flex-shrink-0 px-0 py-3 sm:border-b sm:border-slate-200 sm:px-5 sm:py-4">
           {showProfileCompletionPrompt ? (
-            <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-md font-medium text-amber-800">
-              {t("profilePrompt")}
-            </p>
+            <ProfileCompletionPrompt t={t} />
           ) : null}
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold">{title}</h2>
@@ -441,9 +441,7 @@ export default function CandidateJobsGrid({
       <section className="flex flex-col h-full overflow-hidden bg-transparent sm:rounded-xl sm:border sm:border-slate-200 sm:bg-white">
         <div className="flex-shrink-0 px-0 py-3 sm:border-b sm:border-slate-200 sm:px-5 sm:py-4">
           {showProfileCompletionPrompt ? (
-            <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-md font-medium text-amber-800">
-              {t("profilePrompt")}
-            </p>
+            <ProfileCompletionPrompt t={t} />
           ) : null}
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold">{title}</h2>
@@ -462,9 +460,7 @@ export default function CandidateJobsGrid({
     <section className="flex flex-col h-full overflow-hidden bg-transparent sm:rounded-xl sm:border sm:border-slate-200 sm:bg-white">
       <div className="flex-shrink-0 px-0 py-3 sm:border-b sm:border-slate-200 sm:px-5 sm:py-4">
         {showProfileCompletionPrompt ? (
-          <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-md font-medium text-amber-800">
-            {t("profilePrompt")}
-          </p>
+          <ProfileCompletionPrompt t={t} />
         ) : null}
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold">{title}</h2>
@@ -490,5 +486,29 @@ export default function CandidateJobsGrid({
         </div>
       </div>
     </section>
+  );
+}
+
+// Reusable amber prompt that nags the candidate to finish their 10
+// mandatory matching criteria. Visibility is controlled by the parent
+// (`showProfileCompletionPrompt`) which already flips off the moment all
+// criteria are filled in the candidate profile, so the prompt + CTA
+// disappear together as soon as the candidate is ready.
+function ProfileCompletionPrompt({
+  t,
+}: {
+  t: ReturnType<typeof useTranslations<"candidateJobsGrid">>;
+}) {
+  return (
+    <div className="mb-3 flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <p className="text-md font-medium text-amber-800">{t("profilePrompt")}</p>
+      <Link
+        href="/dashboard/candidate/profile"
+        className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-amber-700"
+      >
+        <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden />
+        {t("profilePromptCta")}
+      </Link>
+    </div>
   );
 }

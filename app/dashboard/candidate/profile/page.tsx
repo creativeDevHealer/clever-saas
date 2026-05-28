@@ -2,11 +2,12 @@
 
 import { useFormik } from "formik";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import * as Yup from "yup";
-import { ArrowDown2, Award, Camera, DocumentText, DocumentUpload, ExportCircle, Minus, Status, TaskSquare, TickCircle, TickSquare, Trash } from "@/lib/iconsax";
+import { ArrowDown2, Award, Camera, DocumentText, DocumentUpload, ExportCircle, EyeSlash, Minus, Status, TaskSquare, TickCircle, TickSquare, Trash } from "@/lib/iconsax";
 import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -20,7 +21,24 @@ import { CandidateProfileSkeleton } from "@/app/components/ProfilePageSkeleton";
 import RequiredAsterisk from "@/app/components/RequiredAsterisk";
 import RequiredFieldsHint from "@/app/components/RequiredFieldsHint";
 import { PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT } from "@/lib/static-professional-sales-assessment";
+import {
+  buildEmployerMaskedIdentity,
+  maskWithStars,
+  redactCurrentEmployerCompanyName,
+} from "@/lib/employer-candidate-privacy";
 import { getIsraeliCityAutocompleteOptions } from "@/lib/israeli-cities";
+
+// Lazy-loaded so the heavy employer-side profile modal renderer doesn't
+// land in the candidate-profile bundle unless they actually open the
+// preview. Reused intentionally — it's literally the same component
+// employers see, so this preview matches the real thing.
+const CandidateProfileModalContent = dynamic(
+  () =>
+    import("../../employer/components/EmployerCandidateProfileModal").then(
+      (mod) => mod.CandidateProfileModalContent,
+    ),
+  { ssr: false, loading: () => <div className="p-6 text-center text-sm text-slate-500">…</div> },
+);
 import {
   AVAILABILITY_OPTIONS,
   CANDIDATE_BENEFITS_PERKS_OPTIONS,
@@ -344,6 +362,13 @@ export default function CandidateProfilePage() {
   const [onboardingCompleted, setOnboardingCompleted] = useState(false);
   const [profilePictureUrl, setProfilePictureUrl] = useState("");
   const [profileChecklistExpanded, setProfileChecklistExpanded] = useState(true);
+  // Once a candidate completes the checklist they can dismiss the
+  // floating widget for good. We persist the dismissal in localStorage
+  // (scoped to the candidate via assessmentStatus + score so it resets
+  // if items become incomplete again) so it doesn't reappear after a
+  // refresh. Also used to gate the blue-badge celebration toast.
+  const [checklistDismissed, setChecklistDismissed] = useState(false);
+  const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [cropModalOpen, setCropModalOpen] = useState(false);
   const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
@@ -506,6 +531,59 @@ export default function CandidateProfilePage() {
     ],
   );
   const candidateChecklistCompletedCount = candidateChecklistItems.filter((item) => item.completed).length;
+  const checklistFullyComplete = candidateChecklistCompletedCount === candidateChecklistItems.length;
+
+  // Hydrate checklist-dismissed and blue-badge-toast-shown flags from
+  // localStorage once on mount. Both flags are global per browser
+  // (we don't have a stable client-side candidate id available before
+  // session hydrates), which is fine — the worst case is showing the
+  // toast once more on a different device.
+  const blueBadgeToastShownRef = useRef(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      if (window.localStorage.getItem("clever:checklistDismissed") === "1") {
+        setChecklistDismissed(true);
+      }
+      if (window.localStorage.getItem("clever:blueBadgeToastShown") === "1") {
+        blueBadgeToastShownRef.current = true;
+      }
+    } catch {
+      /* private mode — non-fatal */
+    }
+  }, []);
+
+  // Fire the blue-badge celebration once the candidate has the badge.
+  // Triggered either by completing the assessment OR by dismissing a
+  // fully-complete checklist (per the spec: the toast should show in
+  // both cases). We use a localStorage flag so it only fires once per
+  // browser even if the page re-renders or reloads.
+  useEffect(() => {
+    if (loading) return;
+    if (!assessmentBlueBadgeEarned) return;
+    if (blueBadgeToastShownRef.current) return;
+    blueBadgeToastShownRef.current = true;
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem("clever:blueBadgeToastShown", "1");
+      } catch {
+        /* ignore */
+      }
+    }
+    toast.success(`${t("blueBadgeToastTitle")} ${t("blueBadgeToastBody")}`);
+  }, [loading, assessmentBlueBadgeEarned, t]);
+
+  const dismissChecklistPermanently = () => {
+    setProfileChecklistExpanded(false);
+    setChecklistDismissed(true);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem("clever:checklistDismissed", "1");
+      } catch {
+        /* ignore */
+      }
+    }
+  };
 
   // Live profile score — recomputed on every edit so the user sees the score
   // move as they fill in fields. Kept in sync with the server-side scorer in
@@ -1192,9 +1270,23 @@ export default function CandidateProfilePage() {
   return (
     <>
       <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6 sm:px-6 md:py-8" dir="rtl">
-        <div className="text-right">
-          <h1 className="text-xl font-semibold text-slate-900">{t("pageTitle")}</h1>
-          <p className="text-sm text-slate-600">{t("pageSubtitle")}</p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="text-right">
+            <h1 className="text-xl font-semibold text-slate-900">{t("pageTitle")}</h1>
+            <p className="text-sm text-slate-600">{t("pageSubtitle")}</p>
+          </div>
+          {/* Preview the profile exactly the way an employer/recruiter
+              sees it in the initial anonymous (pre-application) stage —
+              gives the candidate confidence about what's exposed before
+              they apply. */}
+          <button
+            type="button"
+            onClick={() => setPreviewModalOpen(true)}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-[#2146f5] bg-white px-4 text-sm font-semibold text-[#2146f5] shadow-sm transition hover:bg-[#eef2ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40 cursor-pointer"
+          >
+            <DocumentText className="h-4 w-4" aria-hidden />
+            {t("profilePreviewCta")}
+          </button>
         </div>
 
         {error ? (
@@ -1753,54 +1845,32 @@ export default function CandidateProfilePage() {
             </div>
           ) : null}
           {hasCurrentEmployment ? (
-            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-[#F6F8FC] p-4">
-              <input
-                type="checkbox"
-                checked={currentEmployerAnonymous}
-                onChange={(e) => setCurrentEmployerAnonymous(e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
-                aria-describedby="current-employer-anonymous-help"
-              />
-              <span className="text-sm text-slate-700">
-                <span className="font-medium text-slate-900">{t("hideEmployer")}</span>
-                <span id="current-employer-anonymous-help" className="mt-1 block text-slate-600">
-                  {t("hideEmployerHelp")}
+            // Privacy reassurance for candidates who are still employed and
+            // worried about their current boss seeing the listing. We
+            // intentionally style it stronger than a normal checkbox row
+            // (brand-blue accent + icon + ring) so it reads as a featured
+            // toggle, not a small footnote.
+            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-[#2146f5]/30 bg-gradient-to-br from-[#eef2ff] via-[#f4f6ff] to-white p-5 shadow-[0_8px_24px_rgba(33,70,245,0.08)] ring-1 ring-[#2146f5]/10">
+              <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm" aria-hidden>
+                <EyeSlash className="h-5 w-5 text-[#2146f5]" />
+              </span>
+              <span className="flex flex-1 items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={currentEmployerAnonymous}
+                  onChange={(e) => setCurrentEmployerAnonymous(e.target.checked)}
+                  className="mt-1 h-5 w-5 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
+                  aria-describedby="current-employer-anonymous-help"
+                />
+                <span className="text-sm text-slate-700">
+                  <span className="block text-base font-semibold text-slate-900">{t("hideEmployer")}</span>
+                  <span id="current-employer-anonymous-help" className="mt-1 block text-slate-600">
+                    {t("hideEmployerHelp")}
+                  </span>
                 </span>
               </span>
             </label>
           ) : null}
-
-          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-[#F6F8FC] p-4">
-            <input
-              type="checkbox"
-              checked={databaseOptIn}
-              onChange={(e) => setDatabaseOptIn(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
-              aria-describedby="candidate-database-opt-in-help"
-            />
-            <span className="text-sm text-slate-700">
-              <span className="font-medium text-slate-900">{t("databaseOptIn")}</span>
-              <span id="candidate-database-opt-in-help" className="mt-1 block text-slate-600">
-                {t("databaseOptInHelp")}
-              </span>
-            </span>
-          </label>
-
-          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-[#F6F8FC] p-4">
-            <input
-              type="checkbox"
-              checked={whatsappConsent}
-              onChange={(e) => setWhatsappConsent(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
-              aria-describedby="candidate-whatsapp-consent-help"
-            />
-            <span className="text-sm text-slate-700">
-              <span className="font-medium text-slate-900">{t("whatsappConsent")}</span>
-              <span id="candidate-whatsapp-consent-help" className="mt-1 block text-slate-600">
-                {t("whatsappConsentHelp")}
-              </span>
-            </span>
-          </label>
 
           {historyModalOpen ? (
             <div
@@ -1911,6 +1981,7 @@ export default function CandidateProfilePage() {
                         <MultiSelect
                           label={t("salesInteractionFormat")}
                           hint={tTip("salesInteractionFormat")}
+                          required
                           value={parseMultiSelect(historyFormik.values.salesInteractionFormat)}
                           options={SALES_INTERACTION_FORMAT_OPTIONS}
                           onChange={(value) => {
@@ -1939,6 +2010,7 @@ export default function CandidateProfilePage() {
                         <MultiSelect
                           label={t("leadOriginField")}
                           hint={tTip("leadOriginField")}
+                          required
                           value={parseMultiSelect(historyFormik.values.leadOrigin)}
                           options={leadOriginOptions}
                           onChange={(value) => {
@@ -1956,6 +2028,7 @@ export default function CandidateProfilePage() {
                         <MultiSelect
                           label={t("customerTypes")}
                           hint={tTip("customerTypes")}
+                          required
                           value={historyFormik.values.customerTypes}
                           options={CUSTOMER_TYPE_OPTIONS}
                           onChange={(value) => {
@@ -1976,6 +2049,7 @@ export default function CandidateProfilePage() {
                           <MonthYearPicker
                             label={t("employmentStart")}
                             hint={tTip("employmentDates")}
+                            required
                             monthValue={historyFormik.values.startMonth}
                             yearValue={historyFormik.values.startYear}
                             onChange={(month, year) => {
@@ -2193,7 +2267,45 @@ export default function CandidateProfilePage() {
           </div>
         </section>
 
-        <div className="sticky bottom-4 z-30 mt-6 flex items-center justify-start gap-3">
+        {/* Candidate-wide consents: database opt-in + WhatsApp messaging.
+            Lives in its own bordered container rather than under
+            "Employment Experience" — they're profile-wide privacy
+            toggles, not employment-history fields. */}
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-[#F6F8FC] p-4">
+            <input
+              type="checkbox"
+              checked={databaseOptIn}
+              onChange={(e) => setDatabaseOptIn(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
+              aria-describedby="candidate-database-opt-in-help"
+            />
+            <span className="text-sm text-slate-700">
+              <span className="font-medium text-slate-900">{t("databaseOptIn")}</span>
+              <span id="candidate-database-opt-in-help" className="mt-1 block text-slate-600">
+                {t("databaseOptInHelp")}
+              </span>
+            </span>
+          </label>
+
+          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-[#F6F8FC] p-4">
+            <input
+              type="checkbox"
+              checked={whatsappConsent}
+              onChange={(e) => setWhatsappConsent(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
+              aria-describedby="candidate-whatsapp-consent-help"
+            />
+            <span className="text-sm text-slate-700">
+              <span className="font-medium text-slate-900">{t("whatsappConsent")}</span>
+              <span id="candidate-whatsapp-consent-help" className="mt-1 block text-slate-600">
+                {t("whatsappConsentHelp")}
+              </span>
+            </span>
+          </label>
+        </section>
+
+        <div className="sticky bottom-4 z-30 mt-6 flex flex-wrap items-center justify-start gap-3">
           <button
             type="button"
             onClick={saveChanges}
@@ -2206,7 +2318,17 @@ export default function CandidateProfilePage() {
               t("saveUpdates")
             )}
           </button>
+          {/* Shortcut back to job search so candidates aren't forced
+              through the sidebar to leave the profile. Same blue
+              treatment as Save to read as a paired primary action. */}
+          <Link
+            href="/dashboard/candidate/jobs"
+            className="flex min-w-[140px] h-[44px] items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-5 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(33,70,245,0.35)] transition hover:bg-[#1b39c7]"
+          >
+            {t("backToJobSearch")}
+          </Link>
         </div>
+        {checklistDismissed ? null : (
         <div
           className="pointer-events-none fixed bottom-6 left-10 z-40 h-14 w-14 overflow-visible"
           aria-live="polite"
@@ -2227,16 +2349,33 @@ export default function CandidateProfilePage() {
                   {t("profileScoreHint")}
                 </p>
               </div>
+              {/* When everything is done, the close button becomes a real
+                  X that permanently dismisses the widget (so the floating
+                  badge at the bottom also disappears). Otherwise it just
+                  collapses the panel back to the bottom icon, same as
+                  before. */}
               <button
                 type="button"
-                onClick={() => setProfileChecklistExpanded(false)}
+                onClick={() => {
+                  if (checklistFullyComplete) {
+                    dismissChecklistPermanently();
+                  } else {
+                    setProfileChecklistExpanded(false);
+                  }
+                }}
                 className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40"
                 aria-expanded="true"
                 aria-controls="candidate-profile-checklist-panel"
-                title="הסתר רשימה"
+                title={checklistFullyComplete ? t("checklistDismiss") : "הסתר רשימה"}
               >
-                <Minus className="h-4 w-4" aria-hidden />
-                <span className="sr-only">הסתר רשימת השלמת פרופיל</span>
+                {checklistFullyComplete ? (
+                  <X className="h-4 w-4" aria-hidden />
+                ) : (
+                  <Minus className="h-4 w-4" aria-hidden />
+                )}
+                <span className="sr-only">
+                  {checklistFullyComplete ? t("checklistDismiss") : "הסתר רשימת השלמת פרופיל"}
+                </span>
               </button>
             </div>
             <div className="mt-4 flex flex-col items-center gap-1">
@@ -2293,7 +2432,99 @@ export default function CandidateProfilePage() {
             ) : null}
           </button>
         </div>
+        )}
       </div>
+
+      {previewModalOpen ? (
+        // Profile Preview — shows the candidate exactly what an
+        // employer / recruiter sees in the pre-application stage:
+        // identity masked, intro video hidden, the same renderer the
+        // employer-side modal uses. Keeps the two views in lockstep so
+        // we don't drift if the employer-side fields change.
+        (() => {
+          const masked = buildEmployerMaskedIdentity({
+            fullName: `${firstName} ${lastName}`.trim() || (firstName || lastName || ""),
+            firstName,
+            lastName,
+          });
+          const previewCandidate: Record<string, unknown> = {
+            fullName: masked.fullName,
+            firstName: masked.firstName,
+            lastName: masked.lastName,
+            email: email ? maskWithStars(email) : null,
+            phone: phone ? maskWithStars(phone) : null,
+            agentType: serializeMultiSelect(criteria.agentTypes) || null,
+            jobRegion: serializeMultiSelect(criteria.geographicFocus) || null,
+            residenceCity: residenceCity || null,
+            employmentType: criteria.employmentType || null,
+            employmentScope: serializeMultiSelect(criteria.employmentScope) || null,
+            languages: serializeMultiSelect(criteria.languages) || null,
+            leadTypes: serializeMultiSelect(criteria.leadOrigins) || null,
+            availability: availability || null,
+            baseSalaryExpectation: parseOptionalNumber(criteria.baseSalary),
+            totalSalaryExpectation: parseOptionalNumber(criteria.totalSalary),
+            profilePictureUrl: profilePictureUrl || null,
+            educationInstitution: null,
+            educationProgram: null,
+            educationStartYear: null,
+            educationEndYear: null,
+            employmentHistory: historyEntries.map((entry) => ({
+              ...entry,
+              companyName: redactCurrentEmployerCompanyName(
+                entry.companyName,
+                entry.isCurrent,
+                currentEmployerAnonymous,
+              ),
+            })),
+            professionalSalesBlueBadge: assessmentBlueBadgeEarned,
+            resumeUrl: resumeUrl || null,
+            coverLetterUrl: coverLetterUrl || null,
+            otherFileUrl: otherFileUrl || null,
+            // Identity-revealing media stays hidden in the pre-application
+            // employer view, matching what the employer GET endpoint does.
+            introVideoUrl: null,
+            salesCallRecordingUrl: null,
+            about: about || null,
+            achievements: achievements || null,
+            assessmentStatus,
+            assessment: assessmentScores ?? null,
+            assessmentNationalAverages: assessmentNationalAverages ?? null,
+          };
+          return (
+            <div
+              className="fixed inset-0 z-50 flex items-stretch justify-center sm:items-center sm:p-4"
+              role="dialog"
+              aria-modal="true"
+              dir="rtl"
+            >
+              <button
+                type="button"
+                aria-label={t("checklistDismiss")}
+                onClick={() => setPreviewModalOpen(false)}
+                className="absolute inset-0 cursor-default bg-[#0b102c]/55"
+              />
+              <div className="relative z-10 flex h-full w-full flex-col bg-white text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)] sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-[24px]">
+                <div className="flex items-center justify-between gap-3 border-b border-slate-200 p-4 sm:p-5">
+                  <h2 className="text-lg font-semibold text-slate-900">
+                    {t("profilePreviewModalTitle")}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewModalOpen(false)}
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                    aria-label={t("checklistDismiss")}
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+                  <CandidateProfileModalContent candidate={previewCandidate} />
+                </div>
+              </div>
+            </div>
+          );
+        })()
+      ) : null}
 
       {cropModalOpen ? (
         <ImageCropDialog

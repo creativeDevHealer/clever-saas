@@ -206,8 +206,8 @@ export default function EmployerBillingPage() {
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-4 sm:px-6 sm:py-6 md:py-8" dir="rtl">
       <header className="text-right">
-        <h1 className="text-xl font-semibold text-slate-900">{t("pageTitle")}</h1>
-        <p className="mt-1 text-sm text-slate-600">{t("pageSubtitle")}</p>
+        <h1 className="text-2xl font-semibold text-slate-900 sm:text-xl">{t("pageTitle")}</h1>
+        <p className="mt-1 text-base text-slate-600 sm:text-sm">{t("pageSubtitle")}</p>
       </header>
 
       {loading ? (
@@ -219,11 +219,15 @@ export default function EmployerBillingPage() {
           {/* Credits */}
           <section id="credits" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm">
             <div>
-              <h2 className="text-lg font-semibold text-slate-900">{t("creditsTitle")}</h2>
-              <p className="mt-1 text-sm text-slate-600">{t("creditsSubtitle")}</p>
+              <h2 className="text-xl font-semibold text-slate-900 sm:text-lg">{t("creditsTitle")}</h2>
+              <p className="mt-1 text-base text-slate-600 sm:text-sm">{t("creditsSubtitle")}</p>
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center gap-5">
+            {/* Centred on mobile (where toggles are the most prominent
+                control on the screen) and right-aligned on sm+ where they
+                share a row with other controls. Pill buttons get bumped
+                ~2x on mobile so they're easier to tap. */}
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-5 sm:justify-start">
               <div className="relative inline-block pt-3">
                 <HelpHint
                   hint={t("purchaseTypeTooltip")}
@@ -238,7 +242,7 @@ export default function EmployerBillingPage() {
                     type="button"
                     onClick={() => setCreditsPurchaseType("oneTime")}
                     aria-pressed={creditsPurchaseType === "oneTime"}
-                    className={`rounded-full px-4 py-1.5 text-xs font-semibold transition cursor-pointer ${creditsPurchaseType === "oneTime"
+                    className={`rounded-full px-7 py-3 text-sm font-semibold transition cursor-pointer sm:px-4 sm:py-1.5 sm:text-xs ${creditsPurchaseType === "oneTime"
                       ? "bg-white text-slate-900 shadow-sm"
                       : "text-slate-600 hover:text-slate-900"
                       }`}
@@ -249,7 +253,7 @@ export default function EmployerBillingPage() {
                     type="button"
                     onClick={() => setCreditsPurchaseType("monthly")}
                     aria-pressed={creditsPurchaseType === "monthly"}
-                    className={`rounded-full px-4 py-1.5 text-xs font-semibold transition cursor-pointer ${creditsPurchaseType === "monthly"
+                    className={`rounded-full px-7 py-3 text-sm font-semibold transition cursor-pointer sm:px-4 sm:py-1.5 sm:text-xs ${creditsPurchaseType === "monthly"
                       ? "bg-white text-slate-900 shadow-sm"
                       : "text-slate-600 hover:text-slate-900"
                       }`}
@@ -273,7 +277,7 @@ export default function EmployerBillingPage() {
                     type="button"
                     onClick={() => setCreditsDurationWeeks(4)}
                     aria-pressed={creditsDurationWeeks === 4}
-                    className={`rounded-full px-4 py-1.5 text-xs font-semibold transition cursor-pointer ${creditsDurationWeeks === 4
+                    className={`rounded-full px-7 py-3 text-sm font-semibold transition cursor-pointer sm:px-4 sm:py-1.5 sm:text-xs ${creditsDurationWeeks === 4
                       ? "bg-white text-slate-900 shadow-sm"
                       : "text-slate-600 hover:text-slate-900"
                       }`}
@@ -284,7 +288,7 @@ export default function EmployerBillingPage() {
                     type="button"
                     onClick={() => setCreditsDurationWeeks(2)}
                     aria-pressed={creditsDurationWeeks === 2}
-                    className={`rounded-full px-4 py-1.5 text-xs font-semibold transition cursor-pointer ${creditsDurationWeeks === 2
+                    className={`rounded-full px-7 py-3 text-sm font-semibold transition cursor-pointer sm:px-4 sm:py-1.5 sm:text-xs ${creditsDurationWeeks === 2
                       ? "bg-white text-slate-900 shadow-sm"
                       : "text-slate-600 hover:text-slate-900"
                       }`}

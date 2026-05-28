@@ -3,6 +3,7 @@ import { UserRole } from "@prisma/client";
 
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import { forbiddenResponse, requireSession, unauthorizedResponse } from "@/lib/auth";
+import { notify } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { serializeMessage } from "@/lib/support";
 
@@ -38,9 +39,9 @@ export async function POST(
 
     const thread = await (prisma as unknown as {
       supportThread: {
-        findUnique: (args: { where: { id: string }; select: { id: true } }) => Promise<{ id: string } | null>;
+        findUnique: (args: { where: { id: string }; select: { id: true; userId: true } }) => Promise<{ id: string; userId: string } | null>;
       };
-    }).supportThread.findUnique({ where: { id }, select: { id: true } });
+    }).supportThread.findUnique({ where: { id }, select: { id: true, userId: true } });
     if (!thread) {
       return NextResponse.json({ error: "Thread not found." }, { status: 404 });
     }
@@ -95,6 +96,14 @@ export async function POST(
       where: { id },
       data: { lastMessageAt: now, operatorLastReadAt: now },
     });
+
+    // PRD §4 — operator reply fans out to the thread owner.
+    await notify(thread.userId, {
+      type: "SUPPORT_MESSAGE",
+      title: "הודעה חדשה מצוות התמיכה",
+      body: rawBody.slice(0, 200),
+      data: { excerpt: rawBody.slice(0, 600) },
+    }).catch((err) => logApiError(context, err, { phase: "support-reply-notify" }));
 
     return NextResponse.json({ message: serializeMessage(message) });
   } catch (err) {

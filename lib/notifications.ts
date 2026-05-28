@@ -1,0 +1,424 @@
+/**
+ * Central notification fan-out.
+ *
+ * Every site that wants to tell a user "something happened" should call
+ * `notify(...)` rather than touching `prisma.notification.create` and
+ * `sendMail` separately. This file owns:
+ *
+ *   1. Writing the in-app row (always — PRD §0: in-app is mandatory).
+ *   2. Reading the user's `NotificationPreference` for the given type.
+ *      Missing preference row defaults to email ON + WhatsApp ON
+ *      (subject to candidate WhatsApp consent) + IMMEDIATE timing.
+ *   3. Dispatching email and/or WhatsApp accordingly — but only for
+ *      types whose timing is IMMEDIATE. DAILY_DIGEST timing skips the
+ *      immediate email; the digest cron picks the row up by querying
+ *      `digestedAt IS NULL` later.
+ *
+ * Templates live in `lib/mail.ts`. Build the SendMail payload here once
+ * for a notification kind so trigger sites just pass the data.
+ */
+
+import { NotificationType, type PrismaClient } from "@prisma/client";
+
+import { prisma as defaultPrisma } from "@/lib/prisma";
+import {
+  appUrl,
+  buildApplicationFromInviteEmail,
+  buildCandidateMatchEmail,
+  buildDbPricingSwitchEmail,
+  buildEmployerMatchEmail,
+  buildInviteEmail,
+  buildJobExpiringEmail,
+  buildNewApplicationEmail,
+  buildPaymentFailedEmail,
+  buildProfileNudgeEmail,
+  buildSubscriptionExpiryEmail,
+  buildSupportMessageEmail,
+  sendMail,
+} from "@/lib/mail";
+import { sendWhatsAppText } from "@/lib/whatsapp";
+
+type Tx = PrismaClient | Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
+
+// Which types respect the DAILY_DIGEST timing toggle. Everything else
+// ships immediately regardless of the user's `timing` column — per
+// PRD §0 only match notifications have a timing choice.
+const DIGESTABLE_TYPES = new Set<NotificationType>([NotificationType.MATCH_UPDATE]);
+
+export type NotifyPayload =
+  | {
+      type: "MATCH_UPDATE_CANDIDATE";
+      title: string;
+      body: string;
+      jobId: string;
+      data: {
+        jobTitle: string;
+        companyLabel: string;
+        matchPercent: number;
+      };
+    }
+  | {
+      type: "MATCH_UPDATE_EMPLOYER";
+      title: string;
+      body: string;
+      jobId: string;
+      data: {
+        candidateLabel: string;
+        jobTitle: string;
+        matchPercent: number;
+      };
+    }
+  | {
+      type: "APPLICATION";
+      title: string;
+      body: string;
+      jobId: string;
+      data: {
+        candidateName: string;
+        jobTitle: string;
+        matchPercent: number | null;
+      };
+    }
+  | {
+      type: "APPLICATION_FROM_INVITE";
+      title: string;
+      body: string;
+      jobId: string;
+      data: {
+        candidateName: string;
+        jobTitle: string;
+      };
+    }
+  | {
+      type: "MESSAGE";
+      title: string;
+      body: string;
+      jobId?: string;
+    }
+  | {
+      type: "INVITE";
+      title: string;
+      body: string;
+      jobId: string;
+      data: {
+        jobTitle: string;
+        employerLabel: string;
+        candidateFirstName: string | null;
+        note: string | null;
+      };
+    }
+  | {
+      type: "REJECTION";
+      title: string;
+      body: string;
+      jobId: string;
+    }
+  | {
+      type: "EXPIRY";
+      title: string;
+      body: string;
+      jobId: string;
+    }
+  | {
+      type: "JOB_EXPIRING";
+      title: string;
+      body: string;
+      jobId: string;
+      data: { jobTitle: string; daysRemaining: number };
+    }
+  | {
+      type: "SUBSCRIPTION_EXPIRING";
+      title: string;
+      body: string;
+      data: { daysRemaining: number; expiresAtLabel: string };
+    }
+  | {
+      type: "PAYMENT_FAILED";
+      title: string;
+      body: string;
+      data: { amountIls: number | null };
+    }
+  | {
+      type: "SUPPORT_MESSAGE";
+      title: string;
+      body: string;
+      data: { excerpt: string };
+    }
+  | {
+      type: "PROFILE_NUDGE";
+      title: string;
+      body: string;
+    }
+  | {
+      type: "DB_PRICING_SWITCH";
+      title: string;
+      body: string;
+      data: { switchAtLabel: string };
+    };
+
+type RecipientUser = {
+  id: string;
+  email: string;
+  fullName: string;
+  phone: string | null;
+  role: "CANDIDATE" | "EMPLOYER" | null;
+  candidate: { whatsappConsent: boolean } | null;
+  employer: { companyName: string | null } | null;
+};
+
+type Channels = {
+  emailEnabled: boolean;
+  whatsappEnabled: boolean;
+  isDigest: boolean;
+};
+
+function resolveChannels(
+  pref: { emailEnabled: boolean; whatsappEnabled: boolean; timing: "IMMEDIATE" | "DAILY_DIGEST" } | null,
+  user: RecipientUser,
+  type: NotificationType,
+): Channels {
+  // Missing preference row = opted in to everything respecting consent,
+  // immediate timing.
+  const emailEnabled = pref ? pref.emailEnabled : true;
+  const whatsappRequested = pref ? pref.whatsappEnabled : true;
+  const whatsappConsent = user.candidate?.whatsappConsent !== false;
+  const whatsappEnabled = whatsappRequested && whatsappConsent;
+  const isDigest = DIGESTABLE_TYPES.has(type) && (pref?.timing ?? "IMMEDIATE") === "DAILY_DIGEST";
+  return { emailEnabled, whatsappEnabled, isDigest };
+}
+
+function mapToDbType(t: NotifyPayload["type"]): NotificationType {
+  switch (t) {
+    case "MATCH_UPDATE_CANDIDATE":
+    case "MATCH_UPDATE_EMPLOYER":
+      return NotificationType.MATCH_UPDATE;
+    case "APPLICATION":
+      return NotificationType.APPLICATION;
+    case "APPLICATION_FROM_INVITE":
+      return NotificationType.APPLICATION_FROM_INVITE;
+    case "MESSAGE":
+      return NotificationType.MESSAGE;
+    case "INVITE":
+      return NotificationType.INVITE;
+    case "REJECTION":
+      return NotificationType.REJECTION;
+    case "EXPIRY":
+      return NotificationType.EXPIRY;
+    case "JOB_EXPIRING":
+      return NotificationType.JOB_EXPIRING;
+    case "SUBSCRIPTION_EXPIRING":
+      return NotificationType.SUBSCRIPTION_EXPIRING;
+    case "PAYMENT_FAILED":
+      return NotificationType.PAYMENT_FAILED;
+    case "SUPPORT_MESSAGE":
+      return NotificationType.SUPPORT_MESSAGE;
+    case "PROFILE_NUDGE":
+      return NotificationType.PROFILE_NUDGE;
+    case "DB_PRICING_SWITCH":
+      return NotificationType.DB_PRICING_SWITCH;
+  }
+}
+
+function buildEmail(
+  user: RecipientUser,
+  payload: NotifyPayload,
+): { subject: string; html: string; text: string } | null {
+  switch (payload.type) {
+    case "MATCH_UPDATE_CANDIDATE":
+      return buildCandidateMatchEmail({
+        fullName: user.fullName,
+        jobTitle: payload.data.jobTitle,
+        companyLabel: payload.data.companyLabel,
+        matchPercent: payload.data.matchPercent,
+        jobUrl: appUrl(`/dashboard/candidate/jobs?openJob=${encodeURIComponent(payload.jobId)}`),
+      });
+    case "MATCH_UPDATE_EMPLOYER":
+      return buildEmployerMatchEmail({
+        employerName: user.employer?.companyName ?? user.fullName ?? null,
+        candidateLabel: payload.data.candidateLabel,
+        jobTitle: payload.data.jobTitle,
+        matchPercent: payload.data.matchPercent,
+        recommendationsUrl: appUrl(`/dashboard/employer?openJob=${encodeURIComponent(payload.jobId)}`),
+      });
+    case "APPLICATION":
+      return buildNewApplicationEmail({
+        employerName: user.employer?.companyName ?? user.fullName ?? null,
+        jobTitle: payload.data.jobTitle,
+        candidateName: payload.data.candidateName,
+        matchPercent: payload.data.matchPercent,
+        candidatesUrl: appUrl("/dashboard/employer/candidates"),
+      });
+    case "APPLICATION_FROM_INVITE":
+      return buildApplicationFromInviteEmail({
+        employerName: user.employer?.companyName ?? user.fullName ?? null,
+        jobTitle: payload.data.jobTitle,
+        candidateName: payload.data.candidateName,
+        candidatesUrl: appUrl("/dashboard/employer/candidates"),
+      });
+    case "JOB_EXPIRING":
+      return buildJobExpiringEmail({
+        employerName: user.employer?.companyName ?? user.fullName ?? null,
+        jobTitle: payload.data.jobTitle,
+        daysRemaining: payload.data.daysRemaining,
+        billingUrl: appUrl("/dashboard/employer/billing"),
+        renewUrl: appUrl(`/dashboard/employer?openJob=${encodeURIComponent(payload.jobId)}`),
+      });
+    case "SUBSCRIPTION_EXPIRING":
+      return buildSubscriptionExpiryEmail({
+        fullName: user.fullName,
+        daysRemaining: payload.data.daysRemaining,
+        expiresAtLabel: payload.data.expiresAtLabel,
+        renewUrl: appUrl("/dashboard/employer/billing"),
+      });
+    case "PAYMENT_FAILED":
+      return buildPaymentFailedEmail({
+        employerName: user.employer?.companyName ?? user.fullName ?? null,
+        amountIls: payload.data.amountIls,
+        billingUrl: appUrl("/dashboard/employer/billing"),
+      });
+    case "SUPPORT_MESSAGE":
+      return buildSupportMessageEmail({
+        fullName: user.fullName,
+        excerpt: payload.data.excerpt,
+        supportUrl: appUrl(
+          user.role === "CANDIDATE"
+            ? "/dashboard/candidate/messages"
+            : "/dashboard/employer/messages",
+        ),
+      });
+    case "PROFILE_NUDGE":
+      return buildProfileNudgeEmail({
+        fullName: user.fullName,
+        profileUrl: appUrl("/dashboard/candidate/profile"),
+      });
+    case "DB_PRICING_SWITCH":
+      return buildDbPricingSwitchEmail({
+        fullName: user.fullName,
+        switchAtLabel: payload.data.switchAtLabel,
+        billingUrl: appUrl("/dashboard/employer/billing"),
+      });
+    case "INVITE":
+      return buildInviteEmail({
+        candidateName: payload.data.candidateFirstName,
+        jobTitle: payload.data.jobTitle,
+        employerName: payload.data.employerLabel,
+        note: payload.data.note,
+        applyUrl: appUrl("/dashboard/candidate/jobs"),
+      });
+    case "MESSAGE":
+    case "REJECTION":
+    case "EXPIRY":
+      // No bespoke templates today — these live in-app only. Add a
+      // template here when copy is approved for the channel.
+      return null;
+  }
+}
+
+/**
+ * Send one notification to one user.
+ *
+ *   - Always writes the in-app Notification row.
+ *   - For IMMEDIATE timing types: sends email (if user opted in) and
+ *     WhatsApp (if user opted in AND has WhatsApp consent AND a phone).
+ *   - For DIGEST timing types: just writes the row with
+ *     `digestedAt = null`; the digest cron will pick it up.
+ *
+ * Pass an optional `client` to participate in an outer transaction.
+ */
+export async function notify(
+  userId: string,
+  payload: NotifyPayload,
+  client: Tx = defaultPrisma,
+): Promise<{ notificationId: string }> {
+  const dbType = mapToDbType(payload.type);
+
+  // Best-effort fetch — if the user is gone we just skip silently.
+  const user = (await (client as PrismaClient).user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      fullName: true,
+      phone: true,
+      role: true,
+      candidate: { select: { whatsappConsent: true } },
+      employer: { select: { companyName: true } },
+    },
+  })) as RecipientUser | null;
+
+  if (!user) {
+    return { notificationId: "" };
+  }
+
+  const pref = await (client as PrismaClient).notificationPreference.findUnique({
+    where: { userId_type: { userId, type: dbType } },
+  });
+
+  const channels = resolveChannels(pref, user, dbType);
+
+  // Step 1 — in-app row. The `digestedAt` column gets set later by the
+  // digest cron once the row is rolled into a batched email.
+  const notif = await (client as PrismaClient).notification.create({
+    data: {
+      userId,
+      type: dbType,
+      title: payload.title,
+      body: payload.body,
+      jobId: "jobId" in payload ? payload.jobId ?? null : null,
+    },
+  });
+
+  // Step 2 — digest types stop here.
+  if (channels.isDigest) {
+    return { notificationId: notif.id };
+  }
+
+  // Step 3 — immediate channels. We fire in parallel; both are best-
+  // effort. Failures don't block the in-app row that's already written.
+  const tasks: Promise<unknown>[] = [];
+
+  if (channels.emailEnabled && user.email) {
+    const message = buildEmail(user, payload);
+    if (message) {
+      tasks.push(
+        sendMail({
+          to: { email: user.email, name: user.fullName ?? null },
+          subject: message.subject,
+          html: message.html,
+          text: message.text,
+        }).then((result) => {
+          if (result.sent) {
+            return (client as PrismaClient).notification.update({
+              where: { id: notif.id },
+              data: { emailedAt: new Date() },
+            });
+          }
+        }),
+      );
+    }
+  }
+
+  if (channels.whatsappEnabled && user.phone) {
+    const message = buildEmail(user, payload);
+    if (message) {
+      // We reuse the email's plain-text body as the WhatsApp body.
+      // Coarse but consistent; once we have approved Meta templates per
+      // type we'll branch on `payload.type` here.
+      tasks.push(
+        sendWhatsAppText({ toPhone: user.phone, text: message.text }),
+      );
+    }
+  }
+
+  await Promise.allSettled(tasks);
+  return { notificationId: notif.id };
+}
+
+/** Fan-out helper for multi-recipient events (e.g. expiry → all applicants). */
+export async function notifyMany(
+  userIds: string[],
+  payloadFor: (userId: string) => NotifyPayload,
+  client: Tx = defaultPrisma,
+): Promise<void> {
+  await Promise.allSettled(userIds.map((uid) => notify(uid, payloadFor(uid), client)));
+}

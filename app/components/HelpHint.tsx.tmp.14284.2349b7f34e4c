@@ -1,0 +1,147 @@
+"use client";
+
+import { MessageQuestion } from "@/lib/iconsax";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+
+type Props = {
+  hint: string;
+  className?: string;
+};
+
+const TOOLTIP_WIDTH_PX = 288;
+const VIEWPORT_EDGE_GUTTER_PX = 12;
+const ICON_GAP_PX = 8;
+
+/**
+ * Small "?" affordance with a styled tooltip on hover/focus/tap. The
+ * tooltip is rendered in a React portal to `document.body` so it isn't
+ * trapped by ancestor `transform` / `overflow` / `containment` rules
+ * — those are common in modals (e.g. a scale-based open animation) and
+ * silently turn `position: fixed` descendants into containing-block-
+ * scoped boxes, which used to break the bottom-sheet fallback we tried
+ * here.
+ *
+ * Positioning logic is deliberately tiny: compute the trigger's
+ * viewport rect on open, pick the side with more room (default below),
+ * and clamp the horizontal anchor so the bubble can't run off either
+ * edge. RTL is handled implicitly — the tooltip's leading edge is
+ * whichever side fits, regardless of writing direction.
+ */
+export default function HelpHint({ hint, className }: Props) {
+  const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const triggerRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => setMounted(true), []);
+
+  const computePosition = useCallback(() => {
+    const el = triggerRef.current;
+    if (!el || typeof window === "undefined") return;
+    const rect = el.getBoundingClientRect();
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const width = Math.min(
+      TOOLTIP_WIDTH_PX,
+      viewportWidth - VIEWPORT_EDGE_GUTTER_PX * 2,
+    );
+    // Prefer below the icon, flip above when the bottom edge is tight.
+    const spaceBelow = viewportHeight - rect.bottom;
+    const placeBelow = spaceBelow > 120 || spaceBelow >= rect.top;
+    const top = placeBelow
+      ? rect.bottom + ICON_GAP_PX
+      : Math.max(VIEWPORT_EDGE_GUTTER_PX, rect.top - ICON_GAP_PX);
+    // Center on the icon, then clamp to viewport edges so the bubble
+    // never crosses either side of the screen.
+    const idealLeft = rect.left + rect.width / 2 - width / 2;
+    const maxLeft = viewportWidth - VIEWPORT_EDGE_GUTTER_PX - width;
+    const left = Math.max(VIEWPORT_EDGE_GUTTER_PX, Math.min(idealLeft, maxLeft));
+    setPos({ top, left, width });
+  }, []);
+
+  // Recompute on open, and keep the bubble in sync if the user scrolls
+  // or resizes while it's visible.
+  useLayoutEffect(() => {
+    if (!open) return;
+    computePosition();
+    const onChange = () => computePosition();
+    window.addEventListener("scroll", onChange, true);
+    window.addEventListener("resize", onChange);
+    return () => {
+      window.removeEventListener("scroll", onChange, true);
+      window.removeEventListener("resize", onChange);
+    };
+  }, [open, computePosition]);
+
+  // Dismiss on outside pointer / Escape so a tapped tooltip can be
+  // closed on touch devices (where there's no hover-out event).
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const trigger = triggerRef.current;
+      if (trigger && trigger.contains(event.target as Node)) return;
+      setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <span className={className}>
+      <span
+        ref={triggerRef}
+        tabIndex={0}
+        role="button"
+        aria-label={hint}
+        aria-expanded={open}
+        onPointerEnter={() => setOpen(true)}
+        onPointerLeave={(event) => {
+          // Keep open on touch (pointerType "touch" / "pen") so tapping
+          // the icon stays sticky; tap outside to dismiss.
+          if (event.pointerType === "mouse") setOpen(false);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onClick={(event) => {
+          event.stopPropagation();
+          setOpen((prev) => !prev);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            setOpen((prev) => !prev);
+          }
+        }}
+        className="inline-flex h-5 w-5 cursor-help items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-[#2146f5]/40 hover:text-[#2146f5] focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+      >
+        <MessageQuestion className="h-3 w-3" aria-hidden />
+      </span>
+      {mounted && open && pos
+        ? createPortal(
+            <span
+              role="tooltip"
+              dir="auto"
+              className="pointer-events-none fixed z-[100] whitespace-pre-line rounded-xl bg-slate-900 px-3 py-2 text-[11px] font-medium leading-snug text-white shadow-lg"
+              style={{
+                top: `${pos.top}px`,
+                left: `${pos.left}px`,
+                width: `${pos.width}px`,
+                maxWidth: `${pos.width}px`,
+              }}
+            >
+              {hint}
+            </span>,
+            document.body,
+          )
+        : null}
+    </span>
+  );
+}

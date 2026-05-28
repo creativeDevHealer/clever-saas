@@ -9,9 +9,11 @@ import { useFormik } from "formik";
 import * as Yup from "yup";
 
 import type { EmployerJobPostingPayload, EmployerPosting } from "./ads-types";
+import { Autocomplete } from "@/app/components/Autocomplete";
 import HelpHint from "@/app/components/HelpHint";
 import RequiredAsterisk from "@/app/components/RequiredAsterisk";
 import RequiredFieldsHint from "@/app/components/RequiredFieldsHint";
+import { getIsraeliCityAutocompleteOptions } from "@/lib/israeli-cities";
 import {
   CUSTOMER_TYPE_OPTIONS,
   EMPLOYMENT_TYPE_OPTIONS,
@@ -760,10 +762,23 @@ export default function EmployerJobPostingEditor({
   const [publishing, setPublishing] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
   const [currentStep, setCurrentStep] = useState<number>(1);
-  const [editorView, setEditorView] = useState<"regular" | "advanced">("regular");
+  // Default to the Extended (advanced) editor — we want employers to
+  // fill in the richer form by default. Editing an existing posting
+  // respects the mode it was created in.
+  const [editorView, setEditorView] = useState<"regular" | "advanced">(
+    initialPosting?.editorMode === "regular" ? "regular" : "advanced",
+  );
   const [aiFillModalOpen, setAiFillModalOpen] = useState(false);
   const [aiFillDescription, setAiFillDescription] = useState("");
   const [aiFillLoading, setAiFillLoading] = useState(false);
+  // Scrolls the form body back to the top whenever the advanced wizard
+  // changes step. Without this, the previous step's scroll position
+  // carries over and the user lands mid-page on the new step.
+  const formScrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (editorView !== "advanced") return;
+    formScrollRef.current?.scrollTo({ top: 0 });
+  }, [currentStep, editorView]);
 
   const t = useTranslations("jobPostingEditor");
   const tm = useTranslations("matchingCriteria");
@@ -772,6 +787,13 @@ export default function EmployerJobPostingEditor({
   const locale = useLocale();
 
   const phHere = t("placeholderTypeHere");
+
+  // Israeli-city options for the work-location field — same source the
+  // candidate profile uses, so the employer gets identical autocomplete.
+  const cityAutocompleteOptions = useMemo(
+    () => getIsraeliCityAutocompleteOptions(locale),
+    [locale],
+  );
 
   const requiredExperienceOptions = useMemo(
     () =>
@@ -1030,6 +1052,8 @@ export default function EmployerJobPostingEditor({
   useEffect(() => {
     if (open) {
       setCurrentStep(1);
+      // New job → Extended by default; editing → the posting's own mode.
+      setEditorView(initialPosting?.editorMode === "regular" ? "regular" : "advanced");
       if (initialPosting) {
         const initialValues = buildInitialForm(initialPosting);
         formik.setValues(initialValues);
@@ -1170,7 +1194,7 @@ export default function EmployerJobPostingEditor({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <div ref={formScrollRef} className="flex-1 overflow-y-auto p-4 sm:p-6">
           <form id="job-posting-form" className="space-y-5" onSubmit={formik.handleSubmit} dir="rtl">
             <div className="flex justify-start">
               <RequiredFieldsHint />
@@ -1281,13 +1305,16 @@ export default function EmployerJobPostingEditor({
                     {t("labelWorkLocationOffice")}
                     <HelpHint hint={tTip("workLocation")} />
                   </span>
-                  <input
-                    name="workLocation"
+                  <Autocomplete
                     value={formik.values.workLocation}
-                    onChange={formik.handleChange}
-                    onBlur={formik.handleBlur}
-                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                    options={cityAutocompleteOptions}
+                    onChange={(value) => {
+                      void formik.setFieldValue("workLocation", value, true);
+                    }}
                     placeholder={phHere}
+                    aria-label={t("labelWorkLocationOffice")}
+                    dir={locale === "he" ? "rtl" : "ltr"}
+                    className="mt-2"
                   />
                 </label>
                 <label>
@@ -1694,13 +1721,16 @@ export default function EmployerJobPostingEditor({
                       {t("labelWorkLocationOffice")}
                       <HelpHint hint={tTip("workLocation")} />
                     </span>
-                    <input
-                      name="workLocation"
+                    <Autocomplete
                       value={formik.values.workLocation}
-                      onChange={formik.handleChange}
-                      onBlur={formik.handleBlur}
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      options={cityAutocompleteOptions}
+                      onChange={(value) => {
+                        void formik.setFieldValue("workLocation", value, true);
+                      }}
                       placeholder={phHere}
+                      aria-label={t("labelWorkLocationOffice")}
+                      dir={locale === "he" ? "rtl" : "ltr"}
+                      className="mt-2"
                     />
                   </label>
 

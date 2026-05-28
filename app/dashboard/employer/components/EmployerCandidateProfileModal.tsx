@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Activity, AddCircle, ArrowRight2, Award, ClipboardTick, DocumentText, ExportCircle, Flash, Heart, Message, MinusCirlce, Send2, ShieldTick, Sms, UserRemove } from "@/lib/iconsax";
+import { Activity, AddCircle, ArrowDown2, ArrowRight2, Award, ClipboardTick, DocumentText, ExportCircle, Flash, Heart, Message, MinusCirlce, Send2, ShieldTick, Sms, UserRemove } from "@/lib/iconsax";
 import { BrainCircuit, Handshake, Loader2, Megaphone, Undo2, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { EmploymentHistoryTableHead, EmploymentHistoryTableRow } from "@/app/components/EmploymentHistoryTable";
@@ -20,6 +20,7 @@ import {
   PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT,
 } from "@/lib/static-professional-sales-assessment";
 import { getIsraeliCityDisplayLabel } from "@/lib/israeli-cities";
+import { useHistoryBackToClose } from "@/lib/use-history-back-to-close";
 import EmployerRejectCandidateModal from "./EmployerRejectCandidateModal";
 
 /** Inline WhatsApp mark — avoids shipping another icon file. */
@@ -165,6 +166,11 @@ export function CandidateProfileModalContent({
   const salesCallRecordingUrl = candidate.salesCallRecordingUrl as string | null | undefined;
   const about = candidate.about as string | null | undefined;
   const achievements = candidate.achievements as string | null | undefined;
+  const applicationNoteRaw = candidate.applicationNote as string | null | undefined;
+  const applicationNote =
+    typeof applicationNoteRaw === "string" && applicationNoteRaw.trim().length > 0
+      ? applicationNoteRaw
+      : null;
   const assessmentStatus = candidate.assessmentStatus as "NOT_STARTED" | "PASSED" | "FAILED" | null | undefined;
   const assessment = candidate.assessment as
     | {
@@ -187,10 +193,23 @@ export function CandidateProfileModalContent({
     assessmentScores.length > 0
       ? Math.round(assessmentScores.reduce((sum, value) => sum + value, 0) / assessmentScores.length)
       : null;
+  const nationalAverages = candidate.assessmentNationalAverages as
+    | Partial<Record<(typeof PROFESSIONAL_SALES_MODEL_KEYS)[number], number>>
+    | null
+    | undefined;
   const assessmentBreakdownItems = PROFESSIONAL_SALES_MODEL_KEYS
-    .map((key) => ({ key, value: assessment?.[key] }))
-    .filter((item): item is { key: (typeof PROFESSIONAL_SALES_MODEL_KEYS)[number]; value: number } => typeof item.value === "number");
+    .map((key) => ({
+      key,
+      value: assessment?.[key],
+      average: nationalAverages?.[key],
+    }))
+    .filter((item): item is {
+      key: (typeof PROFESSIONAL_SALES_MODEL_KEYS)[number];
+      value: number;
+      average: number | undefined;
+    } => typeof item.value === "number");
   const blueBadgeEarned = assessmentAverage != null && assessmentAverage >= PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT;
+  const [assessmentBreakdownOpen, setAssessmentBreakdownOpen] = useState(true);
 
   return (
     <div className="space-y-5" dir="rtl">
@@ -248,6 +267,17 @@ export function CandidateProfileModalContent({
           {field(t("languages"), displayLanguages(languages))}
         </div>
       </div>
+
+      {applicationNote ? (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+          <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-amber-900">
+            {t("applicationNoteTitle")}
+          </h3>
+          <p className="whitespace-pre-wrap text-sm leading-relaxed text-amber-900">
+            {applicationNote}
+          </p>
+        </div>
+      ) : null}
 
       <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
         <h3 className="text-sm font-semibold text-slate-900 mb-3">{t("profile")}</h3>
@@ -370,26 +400,81 @@ export function CandidateProfileModalContent({
                       {tAssessment("instructionEmployer")}
                     </p>
                   </div>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {assessmentBreakdownItems.map((item) => (
-                      <div
-                        key={item.key}
-                        className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2"
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#2146f5]/10 text-[#2146f5]">
-                            {getAssessmentSkillIcon(item.key)}
-                          </span>
-                          <p className="text-sm font-medium text-slate-700">
-                            {tAssessment(`dimensions.${item.key}`)}
-                          </p>
-                        </div>
-                        <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm font-semibold text-slate-800">
-                          {item.value}%
+                  <button
+                    type="button"
+                    onClick={() => setAssessmentBreakdownOpen((open) => !open)}
+                    aria-expanded={assessmentBreakdownOpen}
+                    className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                  >
+                    <span>
+                      {assessmentBreakdownOpen
+                        ? tAssessment("collapseSection")
+                        : tAssessment("expandSection")}
+                    </span>
+                    <ArrowDown2
+                      className={`h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform ${assessmentBreakdownOpen ? "rotate-180" : ""}`}
+                      aria-hidden
+                    />
+                  </button>
+                  {assessmentBreakdownOpen && (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                        <span className="flex items-center gap-1.5">
+                          <span className="inline-block h-2.5 w-4 rounded-full bg-pink-500" aria-hidden />
+                          {tAssessment("candidateSeriesLabel")}
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                          <span className="inline-block h-2.5 w-4 rounded-full bg-amber-400" aria-hidden />
+                          {tAssessment("cleverStatsSeriesLabel")}
                         </span>
                       </div>
-                    ))}
-                  </div>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {assessmentBreakdownItems.map((item) => (
+                          <div
+                            key={item.key}
+                            className="rounded-lg border border-slate-200 bg-white p-3"
+                          >
+                            <div className="mb-2 flex items-center gap-2">
+                              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#2146f5]/10 text-[#2146f5]">
+                                {getAssessmentSkillIcon(item.key)}
+                              </span>
+                              <p className="text-sm font-medium text-slate-700">
+                                {tAssessment(`dimensions.${item.key}`)}
+                              </p>
+                            </div>
+                            <div className="space-y-1.5">
+                              <div className="flex items-center gap-2">
+                                <span className="h-2 w-2 shrink-0 rounded-full bg-pink-500" aria-hidden />
+                                <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                                  <div
+                                    className="h-full rounded-full bg-pink-500"
+                                    style={{ width: `${Math.max(0, Math.min(100, item.value))}%` }}
+                                  />
+                                </div>
+                                <span className="w-10 text-end text-xs font-semibold text-slate-700 tabular-nums">
+                                  {item.value}%
+                                </span>
+                              </div>
+                              {typeof item.average === "number" && (
+                                <div className="flex items-center gap-2">
+                                  <span className="h-2 w-2 shrink-0 rounded-full bg-amber-400" aria-hidden />
+                                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                                    <div
+                                      className="h-full rounded-full bg-amber-400"
+                                      style={{ width: `${Math.max(0, Math.min(100, item.average))}%` }}
+                                    />
+                                  </div>
+                                  <span className="w-10 text-end text-xs font-semibold text-slate-500 tabular-nums">
+                                    {item.average}%
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <p className="text-sm text-slate-500">{t("assessmentUnavailable")}</p>
@@ -448,11 +533,11 @@ export function CandidateProfileModalContent({
                   href={item.url as string}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 hover:border-[#2146f5]/40"
+                  className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 hover:border-[#2146f5]/40"
                 >
-                  <span className="flex min-w-0 items-center gap-2 text-sm text-slate-700">
+                  <span className="flex min-w-0 flex-1 items-center gap-2 text-sm text-slate-700">
                     <DocumentText className="h-4 w-4 shrink-0 text-[#2146f5]" />
-                    <span className="truncate">
+                    <span className="min-w-0 flex-1 truncate">
                       {item.label}
                       {fileNameFromUrl(item.url) ? ` - ${fileNameFromUrl(item.url)}` : ""}
                     </span>
@@ -497,6 +582,9 @@ export function EmployerCandidateProfileModal({
   variant = "modal",
 }: EmployerCandidateProfileModalProps) {
   const t = useTranslations("employerCandidateProfileModal");
+  // Make device Back (Android) close the modal instead of unwinding
+  // the underlying page navigation.
+  const { requestClose } = useHistoryBackToClose(open, onClose);
   const [profileModalData, setProfileModalData] = useState<Record<string, unknown> | null>(null);
   const [profileModalLoading, setProfileModalLoading] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
@@ -728,7 +816,7 @@ export function EmployerCandidateProfileModal({
   return (
     <div
       className={overlayClass}
-      onClick={onClose}
+      onClick={requestClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="employer-candidate-profile-modal-title"
@@ -743,7 +831,7 @@ export function EmployerCandidateProfileModal({
             {isDrawer ? (
               <button
                 type="button"
-                onClick={onClose}
+                onClick={requestClose}
                 className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
                 aria-label={t("closeAria")}
               >
@@ -764,7 +852,7 @@ export function EmployerCandidateProfileModal({
           {isDrawer ? null : (
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
               aria-label={t("closeAria")}
             >

@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { ImageCropDialog } from "@/app/components/ImageCropDialog";
 import RequiredAsterisk from "@/app/components/RequiredAsterisk";
 import RequiredFieldsHint from "@/app/components/RequiredFieldsHint";
+import { INDUSTRY_OPTIONS } from "@/lib/industries";
 import { useOnboardingFiles } from "@/app/onboarding/components/OnboardingFilesContext";
 import {
   buildEmployerOnboardingPatchBody,
@@ -26,30 +27,6 @@ import { useSession } from "@/app/dashboard/components/SessionProvider";
 
 const DROPDOWN_OPEN_UP_THRESHOLD = 250;
 
-const INDUSTRY_META = [
-  { value: "Software Engineering", key: "softwareEngineering" },
-  { value: "Healthcare", key: "healthcare" },
-  { value: "Finance & Banking", key: "financeBanking" },
-  { value: "Retail", key: "retail" },
-  { value: "Manufacturing", key: "manufacturing" },
-  { value: "Professional Services", key: "professionalServices" },
-  { value: "Media & Communications", key: "mediaCommunications" },
-  { value: "Education", key: "education" },
-  { value: "Real Estate", key: "realEstate" },
-  { value: "Energy & Utilities", key: "energyUtilities" },
-  { value: "Transportation & Logistics", key: "transportationLogistics" },
-  { value: "Hospitality", key: "hospitality" },
-  { value: "Construction", key: "construction" },
-  { value: "Training & Courses", key: "trainingsAndCourses" },
-  { value: "Sports & Lifestyle", key: "sportsAndLifestyle" },
-  { value: "Personal Development", key: "personalDevelopment" },
-  { value: "Digital Marketing", key: "digitalMarketing" },
-  { value: "Business Advisory", key: "businessAdvisory" },
-  { value: "Recruitment", key: "recruitment" },
-  { value: "IT & Computing", key: "computing" },
-  { value: "E-commerce", key: "ecommerce" },
-  { value: "Other", key: "other" },
-] as const;
 
 const COMPANY_SIZE_META = [
   { value: "1-10", key: "1to10" },
@@ -193,10 +170,7 @@ export default function EmployerOnboardingStepTwoPage() {
   const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
   const pendingOriginalNameRef = useRef("");
 
-  const industryOptions = useMemo(
-    () => INDUSTRY_META.map(({ value, key }) => ({ value, label: tProfile(`industry.${key}`) })),
-    [tProfile],
-  );
+  const industryOptions = INDUSTRY_OPTIONS;
   const companySizeOptions = useMemo(
     () => COMPANY_SIZE_META.map(({ value, key }) => ({ value, label: tProfile(`companySize.${key}`) })),
     [tProfile],
@@ -378,7 +352,7 @@ export default function EmployerOnboardingStepTwoPage() {
     <div className="onboarding-shell min-h-screen bg-[#F7F8FB] text-slate-900">
       <div className="flex min-h-screen flex-col lg:flex-row" dir="rtl">
         <section className="onboarding-main-col flex flex-1 flex-col px-4 py-6 sm:px-14 sm:py-10 lg:px-16">
-          <div className="flex items-center justify-start">
+          <div className="flex items-center justify-end">
             <Image
               loading="eager"
               src="/images/logo-black.svg"
@@ -570,14 +544,6 @@ export default function EmployerOnboardingStepTwoPage() {
         <aside className="onboarding-aside-col relative hidden min-h-[320px] flex-[0_0_38%] items-start justify-end overflow-hidden bg-gradient-to-b from-[#171a3f] to-[#0c1030] px-10 py-12 text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:min-h-0 lg:self-start">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(96,106,194,0.45),transparent_55%)]" />
           <div className="pointer-events-none absolute inset-0 opacity-30 bg-[repeating-conic-gradient(from_210deg_at_0%_0%,rgba(255,255,255,0.12)_0deg,rgba(255,255,255,0.12)_6deg,transparent_6deg,transparent_16deg)]" />
-          <div className="relative z-10 ml-auto flex w-full max-w-sm flex-col items-end gap-6 text-right">
-            <div className="w-full space-y-2">
-              <p className="text-[40px] font-semibold">{t("employerStep2.asideTitle")}</p>
-              <p className="text-lg text-white/80">
-                {t("employerStep2.asideBody")}
-              </p>
-            </div>
-          </div>
         </aside>
       </div>
 

@@ -138,11 +138,14 @@ export default function EmployerAdsToolbar({
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <button
-              className="inline-flex h-10 items-center justify-center gap-1 rounded-[10px] bg-[#2146f5] px-3 text-xs font-semibold text-white cursor-pointer sm:px-4 sm:text-sm"
+              // Extended via min-width (not extra padding) and a notch
+              // larger text so the primary CTA is more eye-catching
+              // without inflating its internal spacing.
+              className="inline-flex h-12 min-w-[13rem] items-center justify-center gap-2 rounded-[12px] bg-[#2146f5] px-5 text-base font-semibold text-white cursor-pointer sm:h-11 sm:min-w-[12rem] sm:gap-2 sm:rounded-[10px] sm:px-4"
               type="button"
               onClick={onCreateDraft}
             >
-              <Add className="h-4 w-4 sm:h-5 sm:w-5" />
+              <Add className="h-5 w-5" />
               {t("createPosting")}
             </button>
           </div>

@@ -1,16 +1,24 @@
 /**
- * Outbound transactional email via MailerSend REST API.
+ * Outbound transactional email via Resend REST API.
  *
  * Env:
- *   MAILERSEND_API_KEY       — required. If unset, `sendMail` is a no-op
- *                              (logged as a warning) so local/dev flows
- *                              don't fail just because credentials aren't
- *                              set up yet.
- *   MAILERSEND_FROM_EMAIL    — sender email (must be a verified domain in
- *                              the MailerSend dashboard). Falls back to
- *                              `noreply@clever.sale`.
- *   MAILERSEND_FROM_NAME     — sender display name. Falls back to "Clever".
- *   APP_URL                  — used to build absolute URLs in email bodies.
+ *   RESEND_API_KEY     — required. If unset, `sendMail` is a no-op (logged
+ *                        as a warning) so local/dev flows don't fail just
+ *                        because credentials aren't set up yet.
+ *   RESEND_FROM_EMAIL  — sender email (must live on a domain you've
+ *                        verified in the Resend dashboard). Falls back to
+ *                        `noreply@clvr.co.il` (the production domain).
+ *   RESEND_FROM_NAME   — sender display name. Falls back to "Clever".
+ *   APP_URL            — used to build absolute URLs in email bodies.
+ *
+ * Notes:
+ *  - Resend expects `from` as a single string formatted "Name <email>".
+ *    `to` is an array of bare addresses; recipient display name isn't
+ *    supported by the REST API, only by the SDK's tagged variant — we
+ *    intentionally stay on plain fetch to avoid the dependency.
+ *  - On error we log and return `{ sent: false }`. Callers should treat
+ *    email as best-effort: the in-app notification is the source of truth,
+ *    email is a courtesy on top.
  */
 
 export type SendMailParams = {
@@ -24,32 +32,40 @@ export type SendMailResult = {
   sent: boolean;
   reason?: "no_api_key" | "api_error" | "network_error";
   status?: number;
+  id?: string;
 };
 
+function formatFromHeader(email: string, name: string): string {
+  // Resend's `from` is a single header-style string. Sanitize the display
+  // name so a stray "<" or quote can't break the parse.
+  const cleanName = name.replace(/["<>]/g, "").trim();
+  return cleanName ? `${cleanName} <${email}>` : email;
+}
+
 export async function sendMail(params: SendMailParams): Promise<SendMailResult> {
-  const apiKey = process.env.MAILERSEND_API_KEY;
+  const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     // Not configured yet — treat as a soft-fail so caller flows succeed.
     console.warn(
-      "[mail] MAILERSEND_API_KEY is not set — skipping email send.",
+      "[mail] RESEND_API_KEY is not set — skipping email send.",
       { to: params.to.email, subject: params.subject },
     );
     return { sent: false, reason: "no_api_key" };
   }
 
-  const fromEmail = process.env.MAILERSEND_FROM_EMAIL ?? "noreply@clever.sale";
-  const fromName = process.env.MAILERSEND_FROM_NAME ?? "Clever";
+  const fromEmail = process.env.RESEND_FROM_EMAIL ?? "noreply@clvr.co.il";
+  const fromName = process.env.RESEND_FROM_NAME ?? "Clever";
 
   try {
-    const response = await fetch("https://api.mailersend.com/v1/email", {
+    const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: { email: fromEmail, name: fromName },
-        to: [{ email: params.to.email, name: params.to.name ?? undefined }],
+        from: formatFromHeader(fromEmail, fromName),
+        to: [params.to.email],
         subject: params.subject,
         html: params.html,
         text: params.text ?? htmlToText(params.html),
@@ -58,7 +74,7 @@ export async function sendMail(params: SendMailParams): Promise<SendMailResult> 
 
     if (!response.ok) {
       const body = await response.text().catch(() => "");
-      console.error("[mail] MailerSend API error", {
+      console.error("[mail] Resend API error", {
         status: response.status,
         body: body.slice(0, 500),
         to: params.to.email,
@@ -67,9 +83,18 @@ export async function sendMail(params: SendMailParams): Promise<SendMailResult> 
       return { sent: false, reason: "api_error", status: response.status };
     }
 
-    return { sent: true, status: response.status };
+    // Resend returns `{ id: "..." }` on success. Surface it so callers can
+    // log/correlate with the Resend dashboard.
+    let id: string | undefined;
+    try {
+      const payload = (await response.json()) as { id?: string };
+      id = payload?.id;
+    } catch {
+      /* non-JSON body — ignore */
+    }
+    return { sent: true, status: response.status, id };
   } catch (err) {
-    console.error("[mail] MailerSend network error", err);
+    console.error("[mail] Resend network error", err);
     return { sent: false, reason: "network_error" };
   }
 }
@@ -320,5 +345,316 @@ export function buildSubscriptionExpiryEmail(input: {
     `חידוש: ${input.renewUrl}`,
   ].join("\n");
 
+  return { subject, html, text };
+}
+
+// ── New application received (employer) ───────────────────────────────────
+
+export function buildNewApplicationEmail(input: {
+  employerName: string | null;
+  jobTitle: string;
+  candidateName: string;
+  matchPercent: number | null;
+  candidatesUrl: string;
+}): { subject: string; html: string; text: string } {
+  const greeting = input.employerName?.trim() ? `שלום ${input.employerName.trim()},` : "שלום,";
+  const subject = `מועמדות חדשה למשרה: ${input.jobTitle}`;
+  const matchLine =
+    input.matchPercent != null
+      ? `<p style="margin:0 0 12px;font-size:14px;color:#475569;">אחוז התאמה: <strong style="color:#2146f5;">${input.matchPercent}%</strong></p>`
+      : "";
+  const html = emailLayout(`
+    <p style="margin:0 0 12px;font-size:15px;color:#475569;">${greeting}</p>
+    <h1 style="margin:0 0 8px;font-size:22px;color:#0f172a;">מועמדות חדשה התקבלה</h1>
+    <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">
+      ${escapeHtml(input.candidateName)} הגיש/ה מועמדות למשרה
+      <strong style="color:#2146f5;">${escapeHtml(input.jobTitle)}</strong>.
+    </p>
+    ${matchLine}
+    ${emailButton(input.candidatesUrl, "צפייה במועמדים")}
+  `);
+  const text = [
+    greeting,
+    `${input.candidateName} הגיש/ה מועמדות למשרה ${input.jobTitle}.`,
+    input.matchPercent != null ? `אחוז התאמה: ${input.matchPercent}%` : "",
+    `צפייה במועמדים: ${input.candidatesUrl}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return { subject, html, text };
+}
+
+// ── Candidate applied from invite (employer) ──────────────────────────────
+
+export function buildApplicationFromInviteEmail(input: {
+  employerName: string | null;
+  jobTitle: string;
+  candidateName: string;
+  candidatesUrl: string;
+}): { subject: string; html: string; text: string } {
+  const greeting = input.employerName?.trim() ? `שלום ${input.employerName.trim()},` : "שלום,";
+  const subject = `${input.candidateName} הגיש/ה מועמדות מההזמנה ששלחת — ${input.jobTitle}`;
+  const html = emailLayout(`
+    <p style="margin:0 0 12px;font-size:15px;color:#475569;">${greeting}</p>
+    <h1 style="margin:0 0 8px;font-size:22px;color:#0f172a;">המועמד שהזמנת הגיש מועמדות</h1>
+    <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">
+      <strong>${escapeHtml(input.candidateName)}</strong> הגיש/ה מועמדות למשרה
+      <strong style="color:#2146f5;">${escapeHtml(input.jobTitle)}</strong>
+      בעקבות ההזמנה ששלחת.
+    </p>
+    ${emailButton(input.candidatesUrl, "צפייה במועמדים")}
+  `);
+  const text = [
+    greeting,
+    `${input.candidateName} הגיש/ה מועמדות למשרה ${input.jobTitle} בעקבות ההזמנה ששלחת.`,
+    `צפייה במועמדים: ${input.candidatesUrl}`,
+  ].join("\n");
+  return { subject, html, text };
+}
+
+// ── Job posting expiring (T-3 / T-1) — employer ───────────────────────────
+
+export function buildJobExpiringEmail(input: {
+  employerName: string | null;
+  jobTitle: string;
+  daysRemaining: number;
+  billingUrl: string;
+  renewUrl: string;
+}): { subject: string; html: string; text: string } {
+  const greeting = input.employerName?.trim() ? `שלום ${input.employerName.trim()},` : "שלום,";
+  const dayLabel =
+    input.daysRemaining <= 1 ? "מחר" : `בעוד ${input.daysRemaining} ימים`;
+  const subject = `המשרה "${input.jobTitle}" תפוג ${dayLabel}`;
+  const html = emailLayout(`
+    <p style="margin:0 0 12px;font-size:15px;color:#475569;">${greeting}</p>
+    <h1 style="margin:0 0 8px;font-size:22px;color:#0f172a;">תוקף המשרה מסתיים ${escapeHtml(dayLabel)}</h1>
+    <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">
+      פרסום המשרה <strong style="color:#2146f5;">${escapeHtml(input.jobTitle)}</strong>
+      יסתיים ${escapeHtml(dayLabel)}. ניתן לחדש או לפרסם מחדש כדי להמשיך לקבל מועמדים.
+    </p>
+    ${emailButton(input.renewUrl, "חידוש המשרה")}
+    <p style="margin:16px 0 0;font-size:13px;color:#475569;">
+      או <a href="${input.billingUrl}" style="color:#2146f5;">מעבר לעמוד החיוב</a> לרכישת חבילה חדשה.
+    </p>
+  `);
+  const text = [
+    greeting,
+    `המשרה "${input.jobTitle}" תפוג ${dayLabel}.`,
+    `חידוש: ${input.renewUrl}`,
+    `חיוב: ${input.billingUrl}`,
+  ].join("\n");
+  return { subject, html, text };
+}
+
+// ── Payment failed (employer) ─────────────────────────────────────────────
+
+export function buildPaymentFailedEmail(input: {
+  employerName: string | null;
+  amountIls: number | null;
+  billingUrl: string;
+}): { subject: string; html: string; text: string } {
+  const greeting = input.employerName?.trim() ? `שלום ${input.employerName.trim()},` : "שלום,";
+  const amountLine =
+    input.amountIls != null
+      ? `<p style="margin:0 0 12px;font-size:14px;color:#475569;">סכום החיוב: ₪${input.amountIls.toLocaleString("he-IL")}</p>`
+      : "";
+  const subject = "התשלום לא עבר — Clever";
+  const html = emailLayout(`
+    <p style="margin:0 0 12px;font-size:15px;color:#475569;">${greeting}</p>
+    <h1 style="margin:0 0 8px;font-size:22px;color:#0f172a;">התשלום לא עבר</h1>
+    <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">
+      נסיון החיוב האחרון נכשל. כדי להמשיך להשתמש בשירות יש לעדכן את אמצעי התשלום.
+    </p>
+    ${amountLine}
+    ${emailButton(input.billingUrl, "עדכון אמצעי תשלום")}
+  `);
+  const text = [
+    greeting,
+    "ניסיון החיוב האחרון נכשל.",
+    input.amountIls != null ? `סכום: ₪${input.amountIls.toLocaleString("he-IL")}` : "",
+    `עדכון אמצעי תשלום: ${input.billingUrl}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return { subject, html, text };
+}
+
+// ── Support chat reply (both roles) ───────────────────────────────────────
+
+export function buildSupportMessageEmail(input: {
+  fullName: string | null;
+  excerpt: string;
+  supportUrl: string;
+}): { subject: string; html: string; text: string } {
+  const greeting = input.fullName?.trim() ? `שלום ${input.fullName.trim()},` : "שלום,";
+  const subject = "הודעה חדשה מהתמיכה של Clever";
+  const html = emailLayout(`
+    <p style="margin:0 0 12px;font-size:15px;color:#475569;">${greeting}</p>
+    <h1 style="margin:0 0 8px;font-size:22px;color:#0f172a;">קיבלת הודעה חדשה מצוות התמיכה</h1>
+    <p style="margin:0 0 12px;font-size:14px;padding:14px 16px;background:#f6f8fc;border-radius:10px;color:#334155;white-space:pre-wrap;">
+      ${escapeHtml(input.excerpt)}
+    </p>
+    ${emailButton(input.supportUrl, "פתיחת צ'אט התמיכה")}
+  `);
+  const text = [greeting, "קיבלת הודעה חדשה מצוות התמיכה.", "", input.excerpt, "", `פתיחה: ${input.supportUrl}`].join("\n");
+  return { subject, html, text };
+}
+
+// ── Match notification — candidate side (immediate) ───────────────────────
+
+export function buildCandidateMatchEmail(input: {
+  fullName: string | null;
+  jobTitle: string;
+  companyLabel: string;
+  matchPercent: number;
+  jobUrl: string;
+}): { subject: string; html: string; text: string } {
+  const greeting = input.fullName?.trim() ? `שלום ${input.fullName.trim()},` : "שלום,";
+  const subject = `משרה חדשה בהתאמה של ${input.matchPercent}% — ${input.jobTitle}`;
+  const html = emailLayout(`
+    <p style="margin:0 0 12px;font-size:15px;color:#475569;">${greeting}</p>
+    <h1 style="margin:0 0 8px;font-size:22px;color:#0f172a;">${input.matchPercent}% התאמה למשרה חדשה</h1>
+    <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">
+      <strong style="color:#2146f5;">${escapeHtml(input.jobTitle)}</strong>
+      ${input.companyLabel ? `ב־${escapeHtml(input.companyLabel)}` : ""}
+    </p>
+    ${emailButton(input.jobUrl, "צפייה במשרה")}
+  `);
+  const text = [
+    greeting,
+    `התאמה חדשה ${input.matchPercent}% למשרה: ${input.jobTitle}${input.companyLabel ? ` ב־${input.companyLabel}` : ""}.`,
+    `צפייה: ${input.jobUrl}`,
+  ].join("\n");
+  return { subject, html, text };
+}
+
+// ── Match notification — employer side (immediate) ────────────────────────
+
+export function buildEmployerMatchEmail(input: {
+  employerName: string | null;
+  candidateLabel: string;
+  jobTitle: string;
+  matchPercent: number;
+  recommendationsUrl: string;
+}): { subject: string; html: string; text: string } {
+  const greeting = input.employerName?.trim() ? `שלום ${input.employerName.trim()},` : "שלום,";
+  const subject = `מועמד חדש בהתאמה של ${input.matchPercent}% — ${input.jobTitle}`;
+  const html = emailLayout(`
+    <p style="margin:0 0 12px;font-size:15px;color:#475569;">${greeting}</p>
+    <h1 style="margin:0 0 8px;font-size:22px;color:#0f172a;">מועמד חדש בהתאמה גבוהה</h1>
+    <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">
+      <strong>${escapeHtml(input.candidateLabel)}</strong> נמצא בהתאמה של
+      <strong style="color:#2146f5;">${input.matchPercent}%</strong> למשרה
+      <strong>${escapeHtml(input.jobTitle)}</strong>.
+    </p>
+    ${emailButton(input.recommendationsUrl, "צפייה בהמלצות המערכת")}
+  `);
+  const text = [
+    greeting,
+    `${input.candidateLabel} — ${input.matchPercent}% התאמה למשרה ${input.jobTitle}.`,
+    `המלצות מערכת: ${input.recommendationsUrl}`,
+  ].join("\n");
+  return { subject, html, text };
+}
+
+// ── Match digest (either role, batched) ───────────────────────────────────
+
+export type DigestItem = { title: string; subtitle: string; href: string };
+
+export function buildMatchDigestEmail(input: {
+  fullName: string | null;
+  role: "CANDIDATE" | "EMPLOYER";
+  items: DigestItem[];
+  homeUrl: string;
+}): { subject: string; html: string; text: string } {
+  const greeting = input.fullName?.trim() ? `שלום ${input.fullName.trim()},` : "שלום,";
+  const subject =
+    input.role === "CANDIDATE"
+      ? `${input.items.length} משרות חדשות בהתאמה גבוהה`
+      : `${input.items.length} מועמדים חדשים בהתאמה גבוהה`;
+  const intro =
+    input.role === "CANDIDATE"
+      ? "אלו המשרות החדשות שהותאמו לך מאז העדכון האחרון:"
+      : "אלו המועמדים החדשים שהותאמו למשרות שלך מאז העדכון האחרון:";
+
+  const rows = input.items
+    .slice(0, 20)
+    .map(
+      (item) => `
+      <tr>
+        <td style="padding:10px 12px;border-bottom:1px solid #eef1f5;">
+          <a href="${item.href}" style="color:#0f172a;text-decoration:none;font-weight:600;font-size:14px;">${escapeHtml(item.title)}</a>
+          <div style="margin-top:2px;font-size:12px;color:#64748b;">${escapeHtml(item.subtitle)}</div>
+        </td>
+      </tr>`,
+    )
+    .join("");
+
+  const html = emailLayout(`
+    <p style="margin:0 0 12px;font-size:15px;color:#475569;">${greeting}</p>
+    <h1 style="margin:0 0 8px;font-size:22px;color:#0f172a;">${escapeHtml(subject)}</h1>
+    <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">${escapeHtml(intro)}</p>
+    <table style="width:100%;border-collapse:collapse;background:#fff;border:1px solid #eef1f5;border-radius:10px;overflow:hidden;">
+      ${rows}
+    </table>
+    ${emailButton(input.homeUrl, input.role === "CANDIDATE" ? "מעבר לחיפוש משרות" : "מעבר לפאנל המעסיק")}
+  `);
+
+  const text = [
+    greeting,
+    subject + ".",
+    intro,
+    ...input.items.slice(0, 20).map((it) => `• ${it.title} — ${it.subtitle} (${it.href})`),
+  ].join("\n");
+  return { subject, html, text };
+}
+
+// ── Profile completion nudge (candidate) ──────────────────────────────────
+
+export function buildProfileNudgeEmail(input: {
+  fullName: string | null;
+  profileUrl: string;
+}): { subject: string; html: string; text: string } {
+  const greeting = input.fullName?.trim() ? `שלום ${input.fullName.trim()},` : "שלום,";
+  const subject = "השלימו את הפרופיל שלכם כדי לקבל התאמות מדויקות יותר";
+  const html = emailLayout(`
+    <p style="margin:0 0 12px;font-size:15px;color:#475569;">${greeting}</p>
+    <h1 style="margin:0 0 8px;font-size:22px;color:#0f172a;">חסרות לכם מספר פרטים בפרופיל</h1>
+    <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">
+      פרופיל מלא מקבל יותר התאמות והזדמנויות. ההשלמה לוקחת כמה דקות בלבד.
+    </p>
+    ${emailButton(input.profileUrl, "קח אותי לפרופיל")}
+  `);
+  const text = [
+    greeting,
+    "השלימו את הפרופיל כדי לקבל יותר התאמות.",
+    `מעבר לפרופיל: ${input.profileUrl}`,
+  ].join("\n");
+  return { subject, html, text };
+}
+
+// ── Platform-wide free → paid switch announcement ─────────────────────────
+
+export function buildDbPricingSwitchEmail(input: {
+  fullName: string | null;
+  switchAtLabel: string;
+  billingUrl: string;
+}): { subject: string; html: string; text: string } {
+  const greeting = input.fullName?.trim() ? `שלום ${input.fullName.trim()},` : "שלום,";
+  const subject = `מאגר המועמדים יעבור לתשלום בתאריך ${input.switchAtLabel}`;
+  const html = emailLayout(`
+    <p style="margin:0 0 12px;font-size:15px;color:#475569;">${greeting}</p>
+    <h1 style="margin:0 0 8px;font-size:22px;color:#0f172a;">מעבר מאגר המועמדים למודל בתשלום</h1>
+    <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">
+      החל מ־<strong style="color:#2146f5;">${escapeHtml(input.switchAtLabel)}</strong>
+      הגישה למאגר המועמדים תדרוש מנוי בתשלום. ניתן להפעיל מנוי כבר עכשיו דרך עמוד החיוב.
+    </p>
+    ${emailButton(input.billingUrl, "מעבר לעמוד החיוב")}
+  `);
+  const text = [
+    greeting,
+    `החל מ־${input.switchAtLabel} הגישה למאגר המועמדים תדרוש מנוי בתשלום.`,
+    `חיוב: ${input.billingUrl}`,
+  ].join("\n");
   return { subject, html, text };
 }

@@ -51,6 +51,9 @@ export async function GET(request: Request) {
     const jobs = await prisma.jobPosting.findMany({
       where: {
         status: "LIVE",
+        // Hide jobs past their ad window even if not yet flipped to
+        // EXPIRED in the DB (reconcile runs employer-side only).
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
         AND: [
           q
             ? {

@@ -7,6 +7,7 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
+import { notify } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { applyJobSchema } from "@/lib/validators";
 
@@ -82,27 +83,64 @@ export async function POST(request: Request, { params }: Params) {
       return NextResponse.json({ error: "Already applied to this job" }, { status: 409 });
     }
 
-    const [application] = await Promise.all([
-      prisma.application.create({
-        data: {
-          candidateId: auth.user.candidate.id,
-          candidateUserId: auth.user.id,
+    const application = await prisma.application.create({
+      data: {
+        candidateId: auth.user.candidate.id,
+        candidateUserId: auth.user.id,
+        employerId: job.employer.id,
+        jobId: job.id,
+        note: parsed.data.note ?? null,
+        stage: "NEW",
+      },
+    });
+
+    // Was there an outstanding invitation from this employer for this
+    // job? If yes, fire the more specific "candidate applied from your
+    // invite" notification so the employer can opt in/out of that
+    // specifically. Otherwise fall through to the generic APPLICATION
+    // path.
+    const invite = await (prisma as any).invitation.findUnique({
+      where: {
+        employerId_candidateId_jobId: {
           employerId: job.employer.id,
+          candidateId: auth.user.candidate.id,
           jobId: job.id,
-          note: parsed.data.note ?? null,
-          stage: "NEW",
         },
-      }),
-      prisma.notification.create({
+      },
+      select: { id: true },
+    });
+
+    const match = await prisma.candidateJobMatch.findUnique({
+      where: {
+        candidateId_jobId: { candidateId: auth.user.candidate.id, jobId: job.id },
+      },
+      select: { scorePercent: true },
+    });
+
+    if (invite) {
+      await notify(job.employer.userId, {
+        type: "APPLICATION_FROM_INVITE",
+        title: "המועמד שהזמנת הגיש מועמדות",
+        body: `${auth.user.fullName} הגיש/ה מועמדות למשרה "${job.title}" בעקבות ההזמנה ששלחת.`,
+        jobId: job.id,
         data: {
-          userId: job.employer.userId,
-          type: "APPLICATION",
-          title: "התראה חדשה",
-          body: `${auth.user.fullName} הגיש מועמד ל- "${job.title}"`,
-          jobId: job.id,
-        } as any,
-      }),
-    ]);
+          candidateName: auth.user.fullName,
+          jobTitle: job.title,
+        },
+      });
+    } else {
+      await notify(job.employer.userId, {
+        type: "APPLICATION",
+        title: "מועמדות חדשה",
+        body: `${auth.user.fullName} הגיש/ה מועמדות למשרה "${job.title}"`,
+        jobId: job.id,
+        data: {
+          candidateName: auth.user.fullName,
+          jobTitle: job.title,
+          matchPercent: match?.scorePercent ?? null,
+        },
+      });
+    }
 
     return NextResponse.json({ application }, { status: 201 });
   } catch (error) {

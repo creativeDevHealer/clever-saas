@@ -43,6 +43,7 @@ type CandidateRowWithMeta = EmployerCandidateRow & {
   profilePictureUrl: string | null;
   hasConversation?: boolean;
   rejected?: boolean;
+  note?: string | null;
 };
 
 function mapAgentType(value: string | null | undefined): EmployerAgentType {
@@ -255,6 +256,7 @@ export default function EmployerCandidatesPage() {
           applied?: boolean;
           invited?: boolean;
           notRelevant?: boolean;
+          note?: string | null;
         }>;
       };
 
@@ -292,6 +294,7 @@ export default function EmployerCandidatesPage() {
           applied: candidate.applied ?? false,
           invited: candidate.invited ?? false,
           notRelevant: candidate.notRelevant ?? false,
+          note: candidate.note ?? null,
         })),
       );
     } catch {
