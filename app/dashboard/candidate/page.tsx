@@ -863,45 +863,26 @@ export default function CandidateDashboardPage() {
             </div>
           </section>
 
-          {/* Mobile: compact horizontal scroll strip of stat chips. */}
-          <section className="-mx-3 flex items-center gap-2 overflow-x-auto px-3 pb-1 sm:hidden [&::-webkit-scrollbar]:hidden">
-            <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5">
-              <span className="text-sm text-slate-500">{t("statsMatched")}</span>
-              <span className="text-sm font-semibold text-slate-900">{jobs.length}</span>
+          {/* Compact inline counters: label - value on one line, both
+              mobile and desktop. Same pattern as the employer dashboard
+              so the two sides feel consistent. */}
+          <section className="flex flex-wrap items-center gap-2" dir="rtl">
+            <div className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700">
+              <span className="font-medium text-slate-600">{t("statsMatched")}</span>
+              <span className="mx-1 text-slate-400">-</span>
+              <span className="font-semibold text-slate-900">{jobs.length}</span>
             </div>
-            <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5">
-              <span className="text-sm text-slate-500">{t("statsHigh")}</span>
-              <span className="text-sm font-semibold text-slate-900">
+            <div className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700">
+              <span className="font-medium text-slate-600">{t("statsHigh")}</span>
+              <span className="mx-1 text-slate-400">-</span>
+              <span className="font-semibold text-slate-900">
                 {jobs.filter((job) => job.match >= 70).length}
               </span>
             </div>
-            <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5">
-              <span className="text-sm text-slate-500">{t("statsApplied")}</span>
-              <span className="text-sm font-semibold text-slate-900">{appliedCount}</span>
-            </div>
-          </section>
-
-          {/* Desktop: full stat cards. */}
-          <section className="hidden grid-cols-2 gap-4 sm:grid md:grid-cols-3">
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <p className="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">
-                {t("statsMatched")}
-              </p>
-              <p className="mt-2 text-2xl font-semibold">{jobs.length}</p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <p className="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">
-                {t("statsHigh")}
-              </p>
-              <p className="mt-2 text-2xl font-semibold">
-                {jobs.filter((job) => job.match >= 70).length}
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <p className="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">
-                {t("statsApplied")}
-              </p>
-              <p className="mt-2 text-2xl font-semibold">{appliedCount}</p>
+            <div className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700">
+              <span className="font-medium text-slate-600">{t("statsApplied")}</span>
+              <span className="mx-1 text-slate-400">-</span>
+              <span className="font-semibold text-slate-900">{appliedCount}</span>
             </div>
           </section>
 

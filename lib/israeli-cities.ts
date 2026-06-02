@@ -1328,12 +1328,23 @@ export type IsraeliCityAutocompleteOption = {
   searchAliases?: string[];
 };
 
+/**
+ * Strip CBS-style classifier suffixes (currently just " (שבט)" — "tribe"
+ * — used by some Bedouin localities) from a Hebrew label so the picker
+ * shows just the place name. Kept on the data rows themselves because
+ * that's where the official census/admin label comes from; we only
+ * clean at the display boundary.
+ */
+function cleanCityLabel(label: string): string {
+  return label.replace(/\s*\(שבט\)\s*$/u, "").trim();
+}
+
 export function getIsraeliCityAutocompleteOptions(locale: string): IsraeliCityAutocompleteOption[] {
   const he = localeUsesHebrew(locale);
   return ISRAELI_CITIES_DATA.map((c) => ({
     value: c.value,
-    label: he ? c.labelHe : c.labelEn,
-    searchAliases: [c.labelEn, c.labelHe],
+    label: he ? cleanCityLabel(c.labelHe) : c.labelEn,
+    searchAliases: [c.labelEn, c.labelHe, cleanCityLabel(c.labelHe)],
   }));
 }
 
@@ -1348,7 +1359,7 @@ export function getIsraeliCityDisplayLabel(
     (c) => c.value === t || c.labelEn === t || c.labelHe === t,
   );
   if (!row) return stored;
-  return localeUsesHebrew(locale) ? row.labelHe : row.labelEn;
+  return localeUsesHebrew(locale) ? cleanCityLabel(row.labelHe) : row.labelEn;
 }
 
 /** English options only (legacy); prefer {@link getIsraeliCityAutocompleteOptions}. */

@@ -23,7 +23,7 @@ export default function MobileTopBar() {
   // from the current path since the top bar is rendered inside each
   // dashboard shell — no extra session lookup needed.
   const homeHref = pathname.startsWith("/dashboard/candidate")
-    ? "/dashboard/candidate/jobs"
+    ? "/dashboard/candidate"
     : "/dashboard/employer";
 
   return (

@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { AddCircle, MinusCirlce, Send2, TickCircle } from "@/lib/iconsax";
 import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 
+import { getIsraeliCityDisplayLabel } from "@/lib/israeli-cities";
 import { translateCriterionList, translateCriterionValue } from "@/lib/matching-criteria-labels";
 import { useHistoryBackToClose } from "@/lib/use-history-back-to-close";
 
@@ -35,6 +36,7 @@ export default function CandidateJobDetailsModal({
   const t = useTranslations("candidateJobDetails");
   const tm = useTranslations("matchingCriteria");
   const tEmployer = useTranslations("employerProfile");
+  const locale = useLocale();
   const tJobView = useTranslations("employerJobView");
 
   // Training-program is stored as "Yes"/"No" (or free text). Localize the
@@ -372,7 +374,7 @@ export default function CandidateJobDetailsModal({
                     {jd.workLocation ? (
                       <div>
                         <p className="text-xs font-medium text-slate-500">{t("labelLocation")}</p>
-                        <p className="mt-1 text-sm text-slate-900">{String(jd.workLocation)}</p>
+                        <p className="mt-1 text-sm text-slate-900">{getIsraeliCityDisplayLabel(String(jd.workLocation), locale)}</p>
                       </div>
                     ) : null}
                   </div>

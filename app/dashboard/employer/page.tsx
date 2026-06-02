@@ -1030,6 +1030,7 @@ export default function EmployerDashboard() {
         reason?: string;
         durationWeeks?: 2 | 4;
         jobId?: string;
+        job?: { id?: string; title?: string };
       };
 
       if (response.status === 401) {
@@ -1051,7 +1052,11 @@ export default function EmployerDashboard() {
       }
 
       const publishedJobId = choice.jobId;
-      const publishedJobTitle = choice.jobTitle;
+      // Prefer the title from the publish API response — for a brand-new
+      // job, our local `postings` cache hasn't been refreshed yet so
+      // `choice.jobTitle` may be empty. The response is the source of
+      // truth at this moment; fall back to the choice value when present.
+      const publishedJobTitle = payload.job?.title?.trim() || choice.jobTitle;
       setPublishChoice(null);
       toast.success(tAds("toastPublished"));
       await fetchData();
@@ -1129,6 +1134,31 @@ export default function EmployerDashboard() {
   return (
     <>
       <DashboardToolbarSlot>
+        {/* Dashboard counters rendered inside the toolbar slot, ABOVE
+            the search/filter card. Compact inline pills (label - value)
+            so the row stays light visually — these are a quick glance,
+            not the main focus of the page. */}
+        <section
+          className="flex flex-wrap items-center gap-2 px-4 pt-3 sm:px-6 sm:pt-4"
+          dir="rtl"
+          aria-label={tAds("myJobPostings", { count: stats.total })}
+        >
+          <div className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700">
+            <span className="font-medium text-slate-600">{tAds("dashActiveCandidates")}</span>
+            <span className="mx-1 text-slate-400">-</span>
+            <span className="font-semibold text-slate-900">{dashboardStats?.activeCandidates ?? 0}</span>
+          </div>
+          <div className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700">
+            <span className="font-medium text-slate-600">{tAds("dashHighMatch")}</span>
+            <span className="mx-1 text-slate-400">-</span>
+            <span className="font-semibold text-slate-900">{dashboardStats?.highMatchCandidates ?? 0}</span>
+          </div>
+          <div className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700">
+            <span className="font-medium text-slate-600">{tAds("dashApplications")}</span>
+            <span className="mx-1 text-slate-400">-</span>
+            <span className="font-semibold text-slate-900">{dashboardStats?.applicationsReceived ?? 0}</span>
+          </div>
+        </section>
         <EmployerAdsToolbar
           subscription={subscription}
           searchValue={searchValue}
@@ -1144,48 +1174,6 @@ export default function EmployerDashboard() {
         // onOpenPurchase={() => setPurchaseOpen(true)} // Commented out - purchase feature skipped
         />
       </DashboardToolbarSlot>
-
-      {/* Top-of-screen counters, mirroring the candidate dashboard.
-          Active candidates (platform-wide), high-match candidates for
-          this employer's live jobs, and applications received. */}
-      <section className="px-4 pt-4 sm:px-6" dir="rtl">
-        {/* Mobile: compact horizontal chip strip. */}
-        <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:hidden [&::-webkit-scrollbar]:hidden">
-          <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5">
-            <span className="text-sm text-slate-500">{tAds("dashActiveCandidates")}</span>
-            <span className="text-sm font-semibold text-slate-900">{dashboardStats?.activeCandidates ?? 0}</span>
-          </div>
-          <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5">
-            <span className="text-sm text-slate-500">{tAds("dashHighMatch")}</span>
-            <span className="text-sm font-semibold text-slate-900">{dashboardStats?.highMatchCandidates ?? 0}</span>
-          </div>
-          <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5">
-            <span className="text-sm text-slate-500">{tAds("dashApplications")}</span>
-            <span className="text-sm font-semibold text-slate-900">{dashboardStats?.applicationsReceived ?? 0}</span>
-          </div>
-        </div>
-        {/* Desktop: full stat cards. */}
-        <div className="hidden grid-cols-3 gap-4 sm:grid">
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">
-              {tAds("dashActiveCandidates")}
-            </p>
-            <p className="mt-2 text-2xl font-semibold">{dashboardStats?.activeCandidates ?? 0}</p>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">
-              {tAds("dashHighMatch")}
-            </p>
-            <p className="mt-2 text-2xl font-semibold">{dashboardStats?.highMatchCandidates ?? 0}</p>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">
-              {tAds("dashApplications")}
-            </p>
-            <p className="mt-2 text-2xl font-semibold">{dashboardStats?.applicationsReceived ?? 0}</p>
-          </div>
-        </div>
-      </section>
 
       <EmployerAdsGrid
         postings={visiblePostings}
@@ -1246,6 +1234,18 @@ export default function EmployerDashboard() {
               </button>
             </div>
             <div className="flex-1 min-h-0 px-5 py-4 flex flex-col">
+              {/* Brief explanation of what's in this list. The text
+                  differs per tab: Recommendations describes the matching
+                  + masked-identity rule; Applications describes the
+                  already-applied state with full details visible. */}
+              <p
+                className="mb-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs leading-5 text-slate-600"
+                dir="rtl"
+              >
+                {candidatesModalSource === "applied"
+                  ? tCand("modalIntroApplied")
+                  : tCand("modalIntro")}
+              </p>
               <div className="flex w-full justify-end">
                 <div
                   className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1"

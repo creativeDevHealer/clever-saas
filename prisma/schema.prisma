@@ -160,6 +160,12 @@ model CandidateProfile {
   resumeUrl                     String?
   coverLetterUrl                String?
   introVideoUrl                 String?
+  /// Candidate-controlled gate for their intro video. When false
+  /// (default) the video is hidden from employers until the candidate
+  /// applies to their job — matching the rest of the pre-application
+  /// identity-masking rules. When true the candidate has opted into
+  /// having the video visible in the pre-application stage too.
+  introVideoVisibleBeforeApply  Boolean            @default(false)
   salesCallRecordingUrl         String?
   otherFileUrl                  String?
   educationInstitution          String?

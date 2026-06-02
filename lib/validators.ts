@@ -42,6 +42,7 @@ export const candidateOnboardingSchema = z.object({
   resumeUrl: z.string().optional().nullable(),
   coverLetterUrl: z.string().optional().nullable(),
   introVideoUrl: z.string().optional().nullable(),
+  introVideoVisibleBeforeApply: z.boolean().optional(),
   salesCallRecordingUrl: z.string().optional().nullable(),
   otherFileUrl: z.string().optional().nullable(),
   educationInstitution: z.string().optional().nullable(),

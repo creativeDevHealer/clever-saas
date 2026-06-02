@@ -420,11 +420,11 @@ export function CandidateProfileModalContent({
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
                         <span className="flex items-center gap-1.5">
-                          <span className="inline-block h-2.5 w-4 rounded-full bg-pink-500" aria-hidden />
+                          <span className="inline-block h-2.5 w-4 rounded-full bg-emerald-500" aria-hidden />
                           {tAssessment("candidateSeriesLabel")}
                         </span>
                         <span className="flex items-center gap-1.5">
-                          <span className="inline-block h-2.5 w-4 rounded-full bg-amber-400" aria-hidden />
+                          <span className="inline-block h-2.5 w-4 rounded-full bg-[#2146f5]" aria-hidden />
                           {tAssessment("cleverStatsSeriesLabel")}
                         </span>
                       </div>
@@ -444,10 +444,10 @@ export function CandidateProfileModalContent({
                             </div>
                             <div className="space-y-1.5">
                               <div className="flex items-center gap-2">
-                                <span className="h-2 w-2 shrink-0 rounded-full bg-pink-500" aria-hidden />
+                                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" aria-hidden />
                                 <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
                                   <div
-                                    className="h-full rounded-full bg-pink-500"
+                                    className="h-full rounded-full bg-emerald-500"
                                     style={{ width: `${Math.max(0, Math.min(100, item.value))}%` }}
                                   />
                                 </div>
@@ -457,10 +457,10 @@ export function CandidateProfileModalContent({
                               </div>
                               {typeof item.average === "number" && (
                                 <div className="flex items-center gap-2">
-                                  <span className="h-2 w-2 shrink-0 rounded-full bg-amber-400" aria-hidden />
+                                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#2146f5]" aria-hidden />
                                   <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
                                     <div
-                                      className="h-full rounded-full bg-amber-400"
+                                      className="h-full rounded-full bg-[#2146f5]"
                                       style={{ width: `${Math.max(0, Math.min(100, item.average))}%` }}
                                     />
                                   </div>

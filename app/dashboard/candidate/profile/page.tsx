@@ -334,6 +334,10 @@ export default function CandidateProfilePage() {
   const [coverLetterUrl, setCoverLetterUrl] = useState("");
   const [otherFileUrl, setOtherFileUrl] = useState("");
   const [introVideoUrl, setIntroVideoUrl] = useState("");
+  // Candidate's choice for when employers can see their intro video.
+  // Default false (hidden until the candidate applies) matches the rest
+  // of the pre-application identity-mask behaviour.
+  const [introVideoVisibleBeforeApply, setIntroVideoVisibleBeforeApply] = useState(false);
   const [uploadingAttachmentKind, setUploadingAttachmentKind] = useState<CandidateUploadKind | null>(null);
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -652,6 +656,7 @@ export default function CandidateProfilePage() {
       coverLetterUrl,
       otherFileUrl,
       introVideoUrl,
+      introVideoVisibleBeforeApply,
       historyEntries: historyEntries.map(({ id, ...rest }) => rest),
     });
 
@@ -685,6 +690,7 @@ export default function CandidateProfilePage() {
     coverLetterUrl,
     otherFileUrl,
     introVideoUrl,
+    introVideoVisibleBeforeApply,
     historyEntries,
   ]);
 
@@ -709,6 +715,7 @@ export default function CandidateProfilePage() {
     coverLetterUrl,
     otherFileUrl,
     introVideoUrl,
+    introVideoVisibleBeforeApply,
     historyEntries,
   ]);
 
@@ -786,6 +793,7 @@ export default function CandidateProfilePage() {
             coverLetterUrl?: string | null;
             otherFileUrl?: string | null;
             introVideoUrl?: string | null;
+            introVideoVisibleBeforeApply?: boolean | null;
           };
           user?: {
             firstName?: string | null;
@@ -859,6 +867,7 @@ export default function CandidateProfilePage() {
         setCoverLetterUrl(candidate.coverLetterUrl ?? "");
         setOtherFileUrl(candidate.otherFileUrl ?? "");
         setIntroVideoUrl(candidate.introVideoUrl ?? "");
+        setIntroVideoVisibleBeforeApply(Boolean(candidate.introVideoVisibleBeforeApply));
         if (typeof candidate.passingAveragePercent === "number") {
           setPassingAveragePercent(candidate.passingAveragePercent);
         }
@@ -1145,6 +1154,7 @@ export default function CandidateProfilePage() {
           coverLetterUrl: coverLetterUrl || null,
           otherFileUrl: otherFileUrl || null,
           introVideoUrl: introVideoUrl || null,
+          introVideoVisibleBeforeApply,
         }),
       });
 
@@ -1781,6 +1791,20 @@ export default function CandidateProfilePage() {
                     {t("introVideoRemoveCta")}
                   </button>
                 </div>
+                {/* Candidate-controlled pre-application visibility. Off
+                    by default — video stays hidden until the candidate
+                    applies (matching the rest of the masking flow). */}
+                <label className="mt-2 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-[#F6F8FC] p-3">
+                  <input
+                    type="checkbox"
+                    checked={introVideoVisibleBeforeApply}
+                    onChange={(event) => setIntroVideoVisibleBeforeApply(event.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-[#2146f5] focus:ring-[#2146f5]"
+                  />
+                  <span className="text-sm text-slate-700">
+                    {t("introVideoVisibleBeforeApply")}
+                  </span>
+                </label>
               </div>
             ) : (
               <button
@@ -2322,7 +2346,7 @@ export default function CandidateProfilePage() {
               through the sidebar to leave the profile. Same blue
               treatment as Save to read as a paired primary action. */}
           <Link
-            href="/dashboard/candidate/jobs"
+            href="/dashboard/candidate"
             className="flex min-w-[140px] h-[44px] items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-5 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(33,70,245,0.35)] transition hover:bg-[#1b39c7]"
           >
             {t("backToJobSearch")}
@@ -2481,8 +2505,11 @@ export default function CandidateProfilePage() {
             coverLetterUrl: coverLetterUrl || null,
             otherFileUrl: otherFileUrl || null,
             // Identity-revealing media stays hidden in the pre-application
-            // employer view, matching what the employer GET endpoint does.
-            introVideoUrl: null,
+            // employer view, matching what the employer GET endpoint does
+            // — unless the candidate opted in via
+            // `introVideoVisibleBeforeApply`, in which case the video
+            // shows here too so the preview is honest.
+            introVideoUrl: introVideoVisibleBeforeApply ? (introVideoUrl || null) : null,
             salesCallRecordingUrl: null,
             about: about || null,
             achievements: achievements || null,
@@ -2518,6 +2545,11 @@ export default function CandidateProfilePage() {
                   </button>
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+                  {/* Explains the preview's purpose + the identity-reveal
+                      rule and the "hide current employer" caveat. */}
+                  <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
+                    {t("profilePreviewModalNote")}
+                  </p>
                   <CandidateProfileModalContent candidate={previewCandidate} />
                 </div>
               </div>

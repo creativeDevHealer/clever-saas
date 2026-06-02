@@ -276,7 +276,16 @@ export async function GET(request: Request, { params }: Params) {
         // standalone Database Search, the employer has an active sub and
         // the candidate has opted in. Anonymous/masked candidates have
         // their video withheld so a Recommendations preview can't doxx them.
-        introVideoUrl: identityRevealed ? candidate.introVideoUrl : null,
+        //
+        // Exception: the candidate can opt in (via their profile) to
+        // having the intro video visible in the pre-application stage
+        // too. When `introVideoVisibleBeforeApply` is true we honour the
+        // opt-in regardless of the identity gate.
+        introVideoUrl:
+          identityRevealed ||
+          (candidate as { introVideoVisibleBeforeApply?: boolean }).introVideoVisibleBeforeApply
+            ? candidate.introVideoUrl
+            : null,
         salesCallRecordingUrl: candidate.salesCallRecordingUrl,
         otherFileUrl: candidate.otherFileUrl,
         about: candidate.about,

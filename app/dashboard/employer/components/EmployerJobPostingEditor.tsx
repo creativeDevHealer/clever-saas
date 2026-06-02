@@ -1899,10 +1899,16 @@ export default function EmployerJobPostingEditor({
                       onChange={formik.handleChange}
                       onBlur={formik.handleBlur}
                       name="averageDealSize"
-                      className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      className={`mt-2 h-11 w-full rounded-xl border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 ${formik.touched.averageDealSize && formik.errors.averageDealSize
+                        ? "border-red-300 bg-red-50"
+                        : "border-slate-200 bg-[#F6F8FC]"
+                      }`}
                       inputMode="numeric"
                       placeholder={phHere}
                     />
+                    {formik.touched.averageDealSize && formik.errors.averageDealSize ? (
+                      <p className="mt-1 text-xs text-red-600">{formik.errors.averageDealSize}</p>
+                    ) : null}
                   </label>
 
                   <label>
