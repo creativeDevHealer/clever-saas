@@ -39,9 +39,9 @@ const faqs: FaqItem[] = [
       "כן. אפשר לערוך משרה גם אחרי שהיא באוויר, והמערכת תעדכן בהתאם את ההמלצות והמועמדים המוצעים למשרה.",
   },
   {
-    question: "מה ההבדל בין סוכן מאובחן לסוכן לא מאובחן?",
+    question: "מה ההבדל בין סוכן מכירות מאובחן לסוכן מכירות לא מאובחן?",
     answer:
-      "סוכן שעבר אבחון מכירות מקצועי מציג פרופיל מקצועי מעמיק יותר - כולל סגנון מכירה וחוזקות. זה נותן לכם יותר מידע לפני קבלת החלטה, אבל גם סוכנים לא מאובחנים עדיין מופיעים במערכת עם אחוזי התאמה למשרה שלכם.",
+      "סוכן מכירות שעבר אבחון מכירות מקצועי מציג פרופיל מקצועי מעמיק יותר - כולל סגנון מכירה וחוזקות. זה נותן לכם יותר מידע לפני קבלת החלטה, אבל גם סוכנים לא מאובחנים עדיין מופיעים במערכת עם אחוזי התאמה למשרה שלכם.",
   },
   {
     question: "האם כל הסוכנים מעלים הקלטות/סרטון הכרות?",
@@ -136,10 +136,10 @@ const mobileCompareAgent: MobileCompareRow[] = [
 ];
 
 const heroAgentTypeOptions = [
-  "סוכן טלפוני",
-  "סוכן פרונטלי",
-  "סוכן היברידי",
-  "סוכן שטח",
+  "סוכן מכירות טלפוני",
+  "סוכן מכירות פרונטלי",
+  "סוכן מכירות היברידי",
+  "סוכן מכירות שטח",
   "מנהל מכירות",
 ] as const;
 
@@ -182,7 +182,7 @@ const heroAreaOfResidenceOptions = [
   "כל הארץ",
 ] as const;
 
-const featureCards = [
+const featureCardsEmployer = [
   {
     title: "הגשת מועמדות אנונימית",
     description: "אנחנו ב-Clever דואגים להנגיש לך מועמדים איכותיים שכבר מועסקים - בלי שהם יחששו להיחשף. יותר היענות, יותר מועמדים רלוונטיים, ופחות \"נעלמים באמצע\" תהליך הגיוס בגלל חוסר דיסקרטיות.",
@@ -208,7 +208,35 @@ const featureCards = [
     description: "אתה מקבל רשימה מדורגת של המועמדים הכי מתאימים — בלי לנחש. Clever מצמצמת מיסמאצ'ים וחוסכת שעות סינון, כדי שתגיע מהר למועמד הנכון.",
     icon: "percentage"
   }
-];
+] as const;
+
+const featureCardsAgent = [
+  {
+    title: "הגשת מועמדות אנונימית",
+    description: "נשארים אנונימים עד שמחליטים להגיש מועמדות. עד לרגע ההגשה, מעסיקים רואים רק שם פרטי - בלי טלפון ובלי מייל. רק לאחר הגשת מועמדות הפרטים המלאים נחשפים.",
+    icon: "percentage"
+  },
+  {
+    title: "דרושים במכירות בלבד",
+    description: "כאן תמצאו רק תפקידי מכירות. בלי רעש מסביב ובלי מודעות לא רלוונטיות - כדי להגיע מהר להזדמנויות שבאמת מתאימות לך וליכולות שלך.",
+    icon: "chat"
+  },
+  {
+    title: "פרופיל שבאמת מציג אותך",
+    description: "מוסיפים אודות, הישגים וקבצים רלוונטיים כדי שהצד השני יבין את הערך שלך עוד לפני השיחה. יותר בהירות בפרופיל = יותר פניות איכותיות.",
+    icon: "document"
+  },
+  {
+    title: "אבחון מכירות מקצועי",
+    description: "אבחון מכירות מקצועי שממפה סגנון מכירה וחוזקות מקצועיות. מוסיף עומק לפרופיל ועוזר לבלוט מול מעסיקים - בלי \"עבר/נכשל\", רק תובנות.",
+    icon: "checkmark"
+  },
+  {
+    title: "הצגת אחוזי התאמה למשרה",
+    description: "רואים מיד אילו משרות באמת מתאימות, לפי אחוז התאמה ברור. פחות ניחושים, יותר דיוק - כדי להתמקד במה ששווה להגיש אליו מועמדות.",
+    icon: "percentage"
+  }
+] as const;
 
 export default function LandingPage({
   variant,
@@ -223,6 +251,8 @@ export default function LandingPage({
     selectedRole === "business" ? compareRowsEmployer : compareRowsAgent;
   const mobileCompareRows =
     selectedRole === "business" ? mobileCompareEmployer : mobileCompareAgent;
+  const featureCards =
+    selectedRole === "business" ? featureCardsEmployer : featureCardsAgent;
 
   const [heroAudienceType, setHeroAudienceType] = useState("");
   const [heroLeadType, setHeroLeadType] = useState("");
@@ -476,13 +506,13 @@ export default function LandingPage({
                     }`}
                 />
               </button>
-              <span className={`${selectedRole === "agent" ? "text-white" : "text-[#828194]"} text-[18px] sm:text-[20px] lg:text-[24px]`}>סוכן</span>
+              <span className={`${selectedRole === "agent" ? "text-white" : "text-[#828194]"} text-[18px] sm:text-[20px] lg:text-[24px]`}>סוכן מכירות</span>
             </div>
             <p className="mt-6 text-center text-[36px] font-light leading-[44px] text-white sm:text-[44px] sm:leading-[52px] lg:text-[52px] lg:leading-[62px] xl:mt-8 xl:text-right xl:text-[58px] xl:leading-[66px]">
-              גם לחפש וגם לגייס
+              {selectedRole === "business" ? "גם לחפש וגם לגייס" : "גם לחפש וגם לקבל פניות"}
             </p>
             <p className="text-center text-[36px] font-semibold leading-[44px] text-white sm:text-[44px] sm:leading-[52px] lg:text-[52px] lg:leading-[62px] xl:text-right xl:text-[58px] xl:leading-[66px]">
-              אנשי מכירות במקום אחד
+              {selectedRole === "business" ? "אנשי מכירות במקום אחד" : "משרות מכירה במקום אחד"}
             </p>
             <p className="mt-5 text-center text-[15px] font-medium leading-[24px] text-[#D9D9D9] sm:text-[17px] sm:leading-[26px] xl:mt-8 xl:max-w-[645px] xl:text-right xl:text-[18px] xl:leading-[28px]">
               {selectedRole === "business" ? (
@@ -493,13 +523,17 @@ export default function LandingPage({
                 </>
               ) : (
                 <>
-                  הפלטפורמה שמחברת אותך ישר לאנשי המכירות<br />
-                  שמתאימים לעסק שלך, עם אחוזי התאמה ברורים שחוסכים<br />
-                  לך זמן וכסף על מועמדים לא רלוונטיים.
+                  הפלטפורמה שמחברת אותך ישר למשרות מכירה<br />
+                  שמתאימות לך עם אחוזי התאמה ברורים. פחות מודעות דרושים מעורפלות<br />
+                  ופחות בזבוז זמן - יותר פניות רלוונטיות והחלטות מהירות ובטוחות.
                 </>
               )}
             </p>
-            <button className="footer-title-regular mx-auto mt-6 h-12 w-full max-w-[355px] rounded-2xl bg-[#1F4CEF] text-[18px] leading-[20px] text-white sm:text-[22px] sm:leading-[24px] xl:mx-0 xl:mt-8 xl:text-[26px] xl:leading-[26px] modern-cta">
+            <button
+              type="button"
+              onClick={onSignUp}
+              className="footer-title-regular mx-auto mt-6 h-12 w-full max-w-[355px] rounded-2xl bg-[#1F4CEF] text-[18px] leading-[20px] text-white sm:text-[22px] sm:leading-[24px] xl:mx-0 xl:mt-8 xl:text-[26px] xl:leading-[26px] modern-cta cursor-pointer"
+            >
               {selectedRole === "agent" ? "חפש משרה" : "פרסם מודעה"}
             </button>
             <p className="mt-8 text-center text-[15px] font-medium leading-[24px] text-white sm:text-[16px] sm:leading-[26px] xl:mt-10 xl:text-right">
@@ -511,8 +545,8 @@ export default function LandingPage({
               <div className="grid grid-cols-1 gap-2 rounded-[24px] border border-[#4E557A] bg-[#1E1F34] p-2.5 sm:grid-cols-[auto_1fr_1fr_1fr] sm:items-center sm:gap-2 sm:rounded-full sm:p-3.5">
                 <button
                   type="button"
-                  onClick={handleHeroSearch}
-                  className="order-last inline-flex h-[46px] w-full items-center justify-center rounded-full border border-[#AEB4D6] bg-[#323760] text-white transition-colors hover:bg-[#3B4170] sm:order-first sm:h-[54px] sm:w-[54px]"
+                  onClick={onSignUp}
+                  className="order-last inline-flex h-[46px] w-full items-center justify-center rounded-full border border-[#AEB4D6] bg-[#323760] text-white transition-colors hover:bg-[#3B4170] sm:order-first sm:h-[54px] sm:w-[54px] cursor-pointer"
                   aria-label="חיפוש"
                 >
                   <SearchNormal className="h-5 w-5 sm:h-7 sm:w-7" />
@@ -864,7 +898,9 @@ export default function LandingPage({
               הכירו את Clever!
             </p>
             <h2 className="text-[30px] min-[510px]:text-[40px] min-[670px]:text-[52px] lg:text-[62px] leading-[68px] text-[#12162F] font-semibold scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
-              פתרונות גיוס חכמים ומדויקים
+              {selectedRole === "business"
+                ? "פתרונות גיוס חכמים ומדויקים"
+                : "הדרך החכמה למצוא עבודה במכירות"}
             </h2>
           </div>
 
@@ -933,22 +969,47 @@ export default function LandingPage({
           <div className="grid grid-cols-1 items-center gap-8 xl:grid-cols-[1.15fr_1fr] xl:[direction:ltr]">
             <div className="order-1 w-full flex flex-col items-center xl:order-2 xl:items-start xl:[direction:rtl]">
               <h1 className="faq-title-semibold w-full max-w-[776px] text-center text-[34px] leading-[42px] sm:text-[44px] sm:leading-[52px] lg:text-[52px] lg:leading-[60px] xl:text-right xl:text-[60px] xl:leading-[70px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
-                מצא את המועמדים
-                <br />
-                שלך בקלות לפי אחוזי
-                <br />
-                התאמה למשרה
+                {selectedRole === "business" ? (
+                  <>
+                    מצא את המועמדים
+                    <br />
+                    שלך בקלות לפי אחוזי
+                    <br />
+                    התאמה למשרה
+                  </>
+                ) : (
+                  <>
+                    מצא את המשרות
+                    <br />
+                    הכי מתאימות לך בקלות
+                    <br />
+                    לפי אחוזי התאמה
+                  </>
+                )}
               </h1>
               <p className="footer-link-light mt-4 w-full max-w-[685px] text-center text-[14px] leading-[22px] sm:mt-5 sm:text-[16px] sm:leading-[24px] xl:text-right xl:text-[18px] xl:leading-[26px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
-                גלו מועמדים שמתאימים בדיוק למשרה שלכם, עם אחוזי
-                <br />
-                התאמה שמאפשרים סינון מהיר ובחירה חכמה של הסוכן הנכון
-                <br />
-                – הכל במקום אחד, ברור וממוקד.
+                {selectedRole === "business" ? (
+                  <>
+                    גלו מועמדים שמתאימים בדיוק למשרה שלכם, עם אחוזי
+                    <br />
+                    התאמה שמאפשרים סינון מהיר ובחירה חכמה של הסוכן מכירות הנכון
+                    <br />
+                    – הכל במקום אחד, ברור וממוקד.
+                  </>
+                ) : (
+                  <>
+                    גלה את המשרות שהכי מתאימות לך, עם אחוזי
+                    <br />
+                    התאמה ברורים שמאפשרים לך לבחור בחוכמה -
+                    <br />
+                    הכל במקום אחד, ברור וממוקד.
+                  </>
+                )}
               </p>
               <button
                 type="button"
-                className="footer-title-regular mt-6 h-12 w-full max-w-[355px] rounded-2xl bg-[#1F4CEF] text-[18px] leading-[20px] text-white sm:text-[22px] sm:leading-[24px] xl:mt-7 xl:text-[26px] xl:leading-[26px] scroll-animate modern-cta"
+                onClick={onSignUp}
+                className="footer-title-regular mt-6 h-12 w-full max-w-[355px] rounded-2xl bg-[#1F4CEF] text-[18px] leading-[20px] text-white sm:text-[22px] sm:leading-[24px] xl:mt-7 xl:text-[26px] xl:leading-[26px] scroll-animate modern-cta cursor-pointer"
                 data-animation="fade-up"
                 style={{ animationDelay: "300ms" }}
               >
@@ -979,10 +1040,10 @@ export default function LandingPage({
         <div className="relative z-10 mx-auto w-full max-w-[1320px] px-4 sm:px-6">
           <div className="mx-auto max-w-[980px] text-center">
             <p className="text-[22px] min-[580px]:text-[32px] min-[700px]:text-[42px] lg:text-[56px] font-light leading-[52px] text-[#20253B] scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
-              אבחון מועמדים
+              {selectedRole === "business" ? "אבחון מועמדים" : "אבחון מכירות מקצועי"}
             </p>
             <p className="min-[700px]:mt-2 lg:mt-5 text-[25px] min-[450px]:text-[32px] min-[580px]:text-[42px] min-[700px]:text-[52px] lg:text-[68px] font-semibold leading-[60px] text-[#0A0C23] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
-              שחוסך לך זמן, כסף ומאמץ.
+              {selectedRole === "business" ? "שחוסך לך זמן, כסף ומאמץ." : "הדרך שלך לבלוט מול המעסיקים"}
             </p>
           </div>
         </div>
@@ -993,11 +1054,17 @@ export default function LandingPage({
                 <span className="text-white font-semibold text-[24px]">1</span>
               </div>
               <div>
-                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">סינון חכם ומהיר יותר</p>
+                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">
+                  {selectedRole === "business"
+                    ? "סינון חכם ומהיר יותר"
+                    : "סגנון המכירה האישי שלך, בולט"}
+                </p>
               </div>
               <div>
                 <p className="text-[12px] min-[610px]:text-[15px] leading-[1.6] text-[#535768]">
-                  אבחון המכירות המקצועי שלנו ב-Clever מוסיף לך שכבת מידע מעבר לקו״ח - איך הסוכן מכירות חושב ומגיב בסיטואציות מכירה. כך תוכל לזהות התאמה לתפקיד מהר יותר ותקצר את זמן הסינון והראיונות.
+                  {selectedRole === "business"
+                    ? "אבחון המכירות המקצועי שלנו ב-Clever מוסיף לך שכבת מידע מעבר לקו״ח - איך הסוכן מכירות חושב ומגיב בסיטואציות מכירה. כך תוכל לזהות התאמה לתפקיד מהר יותר ותקצר את זמן הסינון והראיונות."
+                    : "אבחון המכירות המקצועי שלנו ב-Clever מאפשר לך להציג לא רק קו״ח, אלא איך אתה חושב ופועל במכירה. כך תוכל למצב את עצמך מול מעסיקים בצורה מדויקת ולמשוך פניות מתאימות יותר לסגנון שלך."}
                 </p>
               </div>
             </div>
@@ -1019,11 +1086,17 @@ export default function LandingPage({
                 <span className="text-white font-semibold text-[24px]">2</span>
               </div>
               <div>
-                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">התאמה מדויקת לתפקיד ולסגנון מכירה</p>
+                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">
+                  {selectedRole === "business"
+                    ? "התאמה מדויקת לתפקיד ולסגנון מכירה"
+                    : "התאמה מדויקת לסוג התפקיד הנכון בשבילך"}
+                </p>
               </div>
               <div>
                 <p className="text-[12px] min-[610px]:text-[15px] leading-[1.6] text-[#535768]">
-                  במקום "נראה בראיון", אתה מקבל אינדיקציה ברורה לכישורי מכירה מרכזיים ולסגנון עבודה של סוכן המכירות. זה עוזר לבחור מועמדים שמתאימים ספציפית לסוג סוכן המכירות שאתה מחפש ולתהליך המכירה אצלך.
+                  {selectedRole === "business"
+                    ? "במקום \"נראה בראיון\", אתה מקבל אינדיקציה ברורה לכישורי מכירה מרכזיים ולסגנון עבודה של סוכן המכירות. זה עוזר לבחור מועמדים שמתאימים ספציפית לסוג סוכן המכירות שאתה מחפש ולתהליך המכירה אצלך."
+                    : "במקום \"ניסיון במכירות\" כללי, אתה מקבל אינדיקציה ברורה לכישורי המכירה והחוזקות שלך. זה עוזר לך לזהות תפקידים שמתאימים בדיוק לסגנון שלך - ולהימנע מתפקידים שגוזלים זמן ולא יתאימו לך."}
                 </p>
               </div>
             </div>
@@ -1039,11 +1112,17 @@ export default function LandingPage({
                 <span className="text-white font-semibold text-[24px]">3</span>
               </div>
               <div>
-                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">יותר ביטחון בהחלטה - פחות טעויות בגיוס</p>
+                <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">
+                  {selectedRole === "business"
+                    ? "יותר ביטחון בהחלטה - פחות טעויות בגיוס"
+                    : "יותר ביטחון בבחירה - פחות החלטות שגויות"}
+                </p>
               </div>
               <div>
                 <p className="text-[12px] min-[610px]:text-[15px] leading-[1.6] text-[#535768]">
-                  כשיש לך תוצאות אבחון לצד פרופיל מועמד - ההחלטה לא נשענת על תחושת בטן. אתה מגייס עם יותר ודאות, מפחית מיסמאצ׳ים יקרים, ומעלה את איכות הגיוס לאורך זמן.
+                  {selectedRole === "business"
+                    ? "כשיש לך תוצאות אבחון לצד פרופיל מועמד - ההחלטה לא נשענת על תחושת בטן. אתה מגייס עם יותר ודאות, מפחית מיסמאצ׳ים יקרים, ומעלה את איכות הגיוס לאורך זמן."
+                    : "כשיש לך תוצאות אבחון לצד פרופיל מלא, ההחלטה אם להגיש מועמדות לא נשענת רק על תחושת בטן. אתה ניגש למשרות בצורה ממוקדת יותר, מצמצם מועמדויות לא רלוונטיות, ומשפר את סיכוייך לעבור לראיון."}
                 </p>
               </div>
             </div>
@@ -1200,10 +1279,14 @@ export default function LandingPage({
               התאמה באחוזים
             </p>
             <h1 className="text-[35px] min-[450px]:text-[40px] min-[600px]:text-[50px] min-[700px]:text-[58px] lg:text-[68px] font-semibold text-[#0A0C23] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
-              תראו מיד מי באמת מתאים למשרה שלכם - בלי לנחש ובלי לבזבז זמן
+              {selectedRole === "business"
+                ? "תראו מיד מי באמת מתאים למשרה שלכם - בלי לנחש ובלי לבזבז זמן"
+                : "תראו מיד אילו משרות באמת מתאימות לכם - בלי לנחש ובלי לבזבז זמן"}
             </h1>
             <p className="mt-6 w-full max-w-[981px] self-stretch text-center text-[14px] min-[510px]:text-[17px] lg:text-[20px] font-light leading-[1.6] text-[#535768] scroll-animate" data-animation="fade-up" style={{ animationDelay: "300ms" }}>
-              ב-Clever כל מעסיק/מגייס מקבל אחוז התאמה ברור לכל מועמד לפי הקריטריונים שאתם והמועמד הזנתם. התוצאה: אתם מקבלים רשימת מועמדים מדורגת מהכי מתאים למשרה להכי פחות. כך אתם מצמצמים מיסמאצ׳ים, חוסכים שעות סינון, ומגיעים מהר יותר למועמד הנכון עבורכם.
+              {selectedRole === "business"
+                ? "ב-Clever כל מעסיק/מגייס מקבל אחוז התאמה ברור לכל מועמד לפי הקריטריונים שאתם והמועמד הזנתם. התוצאה: אתם מקבלים רשימת מועמדים מדורגת מהכי מתאים למשרה להכי פחות. כך אתם מצמצמים מיסמאצ׳ים, חוסכים שעות סינון, ומגיעים מהר יותר למועמד הנכון עבורכם."
+                : "ב-Clever כל סוכן מכירות מקבל אחוז התאמה ברור לכל משרה לפי הקריטריונים שאתה והמעסיק הזנתם. התוצאה: אתה מקבל רשימת משרות מדורגת מהכי מתאימה לך להכי פחות. כך אתה ממקד את הזמן והאנרגיה - ושולח מועמדויות רק למה שבאמת רלוונטי עבורך."}
             </p>
           </div>
 
@@ -1294,22 +1377,43 @@ export default function LandingPage({
             <div className="absolute inset-0 z-10 flex items-center justify-center px-3 py-4 sm:px-6 sm:py-5 md:px-8">
               <div className="mx-auto w-full max-w-[760px] text-center">
                 <h3 className="faq-title-semibold text-[18px] leading-[23px] text-white max-[420px]:text-[16px] max-[420px]:leading-[20px] sm:text-[28px] sm:leading-[36px] md:text-[42px] md:leading-[52px] lg:text-[58px] lg:leading-[66px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
-                  איש המכירות הבא שלך
-                  <br />
-                  במרחק מודעה אחת
+                  {selectedRole === "business" ? (
+                    <>
+                      איש המכירות הבא שלך
+                      <br />
+                      במרחק מודעה אחת
+                    </>
+                  ) : (
+                    <>
+                      המשרה הבאה שלך
+                      <br />
+                      במרחק לחיצה אחת
+                    </>
+                  )}
                 </h3>
                 <p className="footer-link-light mx-auto mt-1.5 max-w-[580px] text-[11px] leading-[15px] text-[#E9EDFF] max-[420px]:text-[10px] max-[420px]:leading-[13px] sm:mt-3 sm:text-[14px] sm:leading-[20px] md:text-[16px] md:leading-[24px] lg:mt-4 lg:text-[18px] lg:leading-[28px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "300ms" }}>
-                  לא עוד מעבר בין אינספור קורות חיים, קבלו רק מועמדים
-                  <br className="hidden sm:block" />
-                  מסוננים עם התאמה גבוהה בדיוק לצרכים של העסק שלך.
+                  {selectedRole === "business" ? (
+                    <>
+                      לא עוד מעבר בין אינספור קורות חיים, קבלו רק מועמדים
+                      <br className="hidden sm:block" />
+                      מסוננים עם התאמה גבוהה בדיוק לצרכים של העסק שלך.
+                    </>
+                  ) : (
+                    <>
+                      לא עוד מעבר בין אינספור משרות, ראה רק משרות
+                      <br className="hidden sm:block" />
+                      שמתאימות לך - וגלה את אחוז ההתאמה שלך לכל אחת מהן.
+                    </>
+                  )}
                 </p>
                 <button
                   type="button"
-                  className="mx-auto mt-3 inline-flex h-12 w-full max-w-[355px] items-center justify-center rounded-2xl bg-[#1F4CEF] px-4 footer-title-regular text-[18px] leading-[20px] text-white sm:mt-5 sm:text-[22px] sm:leading-[24px] lg:mt-7 lg:text-[26px] lg:leading-[26px] scroll-animate modern-cta"
+                  onClick={onSignUp}
+                  className="mx-auto mt-3 inline-flex h-12 w-full max-w-[355px] items-center justify-center rounded-2xl bg-[#1F4CEF] px-4 footer-title-regular text-[18px] leading-[20px] text-white sm:mt-5 sm:text-[22px] sm:leading-[24px] lg:mt-7 lg:text-[26px] lg:leading-[26px] scroll-animate modern-cta cursor-pointer"
                   data-animation="fade-up"
                   style={{ animationDelay: "400ms" }}
                 >
-                  פרסם מודעה עכשיו
+                  {selectedRole === "business" ? "פרסם מודעה עכשיו" : "הירשם עכשיו"}
                 </button>
               </div>
             </div>
@@ -1329,9 +1433,7 @@ export default function LandingPage({
                 className="mr-0 h-8 w-auto"
               />
               <p className="footer-title-regular mt-4 max-w-[395px] text-right text-[15px] leading-[22px] text-[#FAFDFF]">
-                לורם איפסום דולור סיט אמט, קונסקטורר אדיפיסינג אלית קונסקטורר אדיפיסינג אלית.
-                סת אלמנקום ניסי נון ניבאה. דס איאקוליס וולופטה דיאם. וסטיבולום אט דולור, קראס
-                אגת לקטוס וואל אאוגו וסטיבולום סוליסי טידום בעליק.
+                קליבר נולדה מתוך הניסיון האישי של אבירם, מנכ״ל החברה, שעשה את הדרך משטח המכירות, דרך גיוס סוכני מכירות עבור חברתו הקודמת, ועד הקמת קליבר. אחרי שנים של תהליכי גיוס שבהם רוב הזמן הוקדש לסינון מועמדים לא רלוונטיים, במקום לדבר עם המתאימים באמת - הוא הבין שצריך לעשות את זה אחרת. ככה נולדה קליבר: פלטפורמה ייעודית לעולם המכירות, שמייצרת חיבור ישיר ויעיל בין סוכני מכירות ומעסיקים.
               </p>
               <div className="mt-5 flex items-center justify-end gap-2.5" dir="ltr">
                 <a
