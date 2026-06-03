@@ -1061,7 +1061,7 @@ export default function LandingPage({
                 </p>
               </div>
               <div>
-                <p className="text-[12px] min-[610px]:text-[15px] leading-[1.6] text-[#535768]">
+                <p className="text-[24px] min-[610px]:text-[30px] leading-[1.6] text-[#535768]">
                   {selectedRole === "business"
                     ? "אבחון המכירות המקצועי שלנו ב-Clever מוסיף לך שכבת מידע מעבר לקו״ח - איך הסוכן מכירות חושב ומגיב בסיטואציות מכירה. כך תוכל לזהות התאמה לתפקיד מהר יותר ותקצר את זמן הסינון והראיונות."
                     : "אבחון המכירות המקצועי שלנו ב-Clever מאפשר לך להציג לא רק קו״ח, אלא איך אתה חושב ופועל במכירה. כך תוכל למצב את עצמך מול מעסיקים בצורה מדויקת ולמשוך פניות מתאימות יותר לסגנון שלך."}
@@ -1087,13 +1087,23 @@ export default function LandingPage({
               </div>
               <div>
                 <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">
-                  {selectedRole === "business"
-                    ? "התאמה מדויקת לתפקיד ולסגנון מכירה"
-                    : "התאמה מדויקת לסוג התפקיד הנכון בשבילך"}
+                  {selectedRole === "business" ? (
+                    <>
+                      התאמה מדויקת לתפקיד
+                      <br />
+                      ולסגנון מכירה
+                    </>
+                  ) : (
+                    <>
+                      התאמה מדויקת לסוג התפקיד
+                      <br />
+                      הנכון בשבילך
+                    </>
+                  )}
                 </p>
               </div>
               <div>
-                <p className="text-[12px] min-[610px]:text-[15px] leading-[1.6] text-[#535768]">
+                <p className="text-[24px] min-[610px]:text-[30px] leading-[1.6] text-[#535768]">
                   {selectedRole === "business"
                     ? "במקום \"נראה בראיון\", אתה מקבל אינדיקציה ברורה לכישורי מכירה מרכזיים ולסגנון עבודה של סוכן המכירות. זה עוזר לבחור מועמדים שמתאימים ספציפית לסוג סוכן המכירות שאתה מחפש ולתהליך המכירה אצלך."
                     : "במקום \"ניסיון במכירות\" כללי, אתה מקבל אינדיקציה ברורה לכישורי המכירה והחוזקות שלך. זה עוזר לך לזהות תפקידים שמתאימים בדיוק לסגנון שלך - ולהימנע מתפקידים שגוזלים זמן ולא יתאימו לך."}
@@ -1113,16 +1123,40 @@ export default function LandingPage({
               </div>
               <div>
                 <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">
-                  {selectedRole === "business"
-                    ? "יותר ביטחון בהחלטה - פחות טעויות בגיוס"
-                    : "יותר ביטחון בבחירה - פחות החלטות שגויות"}
+                  {selectedRole === "business" ? (
+                    <>
+                      יותר ביטחון בהחלטה -
+                      <br />
+                      פחות טעויות בגיוס
+                    </>
+                  ) : (
+                    <>
+                      יותר ביטחון בבחירה -
+                      <br />
+                      פחות החלטות שגויות
+                    </>
+                  )}
                 </p>
               </div>
               <div>
-                <p className="text-[12px] min-[610px]:text-[15px] leading-[1.6] text-[#535768]">
-                  {selectedRole === "business"
-                    ? "כשיש לך תוצאות אבחון לצד פרופיל מועמד - ההחלטה לא נשענת על תחושת בטן. אתה מגייס עם יותר ודאות, מפחית מיסמאצ׳ים יקרים, ומעלה את איכות הגיוס לאורך זמן."
-                    : "כשיש לך תוצאות אבחון לצד פרופיל מלא, ההחלטה אם להגיש מועמדות לא נשענת רק על תחושת בטן. אתה ניגש למשרות בצורה ממוקדת יותר, מצמצם מועמדויות לא רלוונטיות, ומשפר את סיכוייך לעבור לראיון."}
+                <p className="text-[24px] min-[610px]:text-[30px] leading-[1.6] text-[#535768]">
+                  {selectedRole === "business" ? (
+                    <>
+                      כשיש לך תוצאות אבחון לצד פרופיל מועמד - ההחלטה לא נשענת על תחושת בטן.
+                      <br />
+                      אתה מגייס עם יותר ודאות, מפחית מיסמאצ׳ים יקרים,
+                      <br />
+                      ומעלה את איכות הגיוס לאורך זמן.
+                    </>
+                  ) : (
+                    <>
+                      כשיש לך תוצאות אבחון לצד פרופיל מלא, ההחלטה אם להגיש מועמדות לא נשענת רק על תחושת בטן.
+                      <br />
+                      אתה ניגש למשרות בצורה ממוקדת יותר, מצמצם מועמדויות לא רלוונטיות,
+                      <br />
+                      ומשפר את סיכוייך לעבור לראיון.
+                    </>
+                  )}
                 </p>
               </div>
             </div>
@@ -1210,7 +1244,8 @@ export default function LandingPage({
                   </div>
                   <button
                     type="button"
-                    className="mt-auto min-h-[52px] w-full rounded-2xl bg-[#1F4CEF] px-6 py-2.5 footer-title-regular text-[18px] leading-[22px] text-white sm:min-h-[54px] sm:px-7 sm:py-2.5 sm:text-[18px] sm:leading-[22px] lg:min-h-[58px] lg:px-8 lg:py-3 lg:text-[22px] lg:leading-[24px] modern-cta"
+                    onClick={onSignUp}
+                    className="mt-auto min-h-[52px] w-full rounded-2xl bg-[#1F4CEF] px-6 py-2.5 footer-title-regular text-[18px] leading-[22px] text-white sm:min-h-[54px] sm:px-7 sm:py-2.5 sm:text-[18px] sm:leading-[22px] lg:min-h-[58px] lg:px-8 lg:py-3 lg:text-[22px] lg:leading-[24px] modern-cta cursor-pointer"
                   >
                     הצטרפו אלינו עכשיו
                   </button>
@@ -1433,7 +1468,7 @@ export default function LandingPage({
                 className="mr-0 h-8 w-auto"
               />
               <p className="footer-title-regular mt-4 max-w-[395px] text-right text-[15px] leading-[22px] text-[#FAFDFF]">
-                קליבר נולדה מתוך הניסיון האישי של אבירם, מנכ״ל החברה, שעשה את הדרך משטח המכירות, דרך גיוס סוכני מכירות עבור חברתו הקודמת, ועד הקמת קליבר. אחרי שנים של תהליכי גיוס שבהם רוב הזמן הוקדש לסינון מועמדים לא רלוונטיים, במקום לדבר עם המתאימים באמת - הוא הבין שצריך לעשות את זה אחרת. ככה נולדה קליבר: פלטפורמה ייעודית לעולם המכירות, שמייצרת חיבור ישיר ויעיל בין סוכני מכירות ומעסיקים.
+                ב-Clever אנחנו מאמינים בגיוס מכירות מדויק, שקוף ומהיר. חיבור חכם בין מעסיקים לסוכני מכירות, עם התאמה באחוזים וכלים שמכבדים פרטיות. פחות ניחושים, יותר תוצאות. יחד בונים שוק הוגן לשני הצדדים בכל שלב בדרך.
               </p>
               <div className="mt-5 flex items-center justify-end gap-2.5" dir="ltr">
                 <a
