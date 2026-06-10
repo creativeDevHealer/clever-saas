@@ -288,10 +288,21 @@ export default function EmployerSidebar() {
             return;
           }
 
+          // Mirror the candidate sidebar: surface a toast and bump the
+          // unread badge so the bell lights up live. Without the unread
+          // increment the dot only appeared after a manual reload.
+          toast.info(newNotification.title, {
+            description: newNotification.body,
+            duration: 5000,
+          });
+
           setNotifications((prev) => {
             const exists = prev.some((n) => n.id === newNotification.id);
             if (exists) {
               return prev;
+            }
+            if (!newNotification.readAt) {
+              setUnreadNotifications((prevCount) => prevCount + 1);
             }
             return [newNotification, ...prev];
           });

@@ -105,6 +105,8 @@ export type WhatsAppSendResult = {
   sent: boolean;
   reason?: "no_provider" | "no_recipient_phone" | "api_error" | "network_error";
   status?: number;
+  /** Provider message id when the send was accepted (Gupshup returns one). */
+  messageId?: string;
 };
 
 export type WhatsAppInviteParams = {
@@ -125,12 +127,40 @@ export async function sendWhatsAppInvite(
 
   if (provider === "meta") return sendViaMeta(digits, params);
   if (provider === "twilio") return sendViaTwilio(digits, params);
+  if (provider === "gupshup") return sendInviteViaGupshup(digits, params);
 
   console.warn(
     "[whatsapp] WHATSAPP_PROVIDER is not configured — skipping invite WhatsApp.",
     { to: digits, jobTitle: params.jobTitle },
   );
   return { sent: false, reason: "no_provider" };
+}
+
+async function sendInviteViaGupshup(
+  digits: string,
+  params: WhatsAppInviteParams,
+): Promise<WhatsAppSendResult> {
+  const templateId = process.env.GUPSHUP_TEMPLATE_INVITE;
+  if (!templateId) {
+    // No approved Gupshup invite template yet — only the Authentication
+    // (OTP) template is live. Soft-fail so invites keep working via the
+    // in-app + email channels until an invite template is approved.
+    console.warn(
+      "[whatsapp] Gupshup chosen but GUPSHUP_TEMPLATE_INVITE is unset — skipping invite WhatsApp.",
+    );
+    return { sent: false, reason: "no_provider" };
+  }
+  // Positional params must match the approved template body order.
+  return sendGupshupTemplate({
+    destination: digits,
+    templateId,
+    params: [
+      params.candidateFirstName?.trim() || "",
+      params.employerName.trim(),
+      params.jobTitle.trim(),
+      params.jobUrl?.trim() || "",
+    ],
+  });
 }
 
 async function sendViaMeta(
@@ -273,6 +303,26 @@ export async function sendWhatsAppText(input: {
   if (!digits) return { sent: false, reason: "no_recipient_phone" };
 
   const provider = (process.env.WHATSAPP_PROVIDER ?? "none").toLowerCase();
+
+  // Gupshup path: send through a single approved "notification" template
+  // whose body is one variable ({{1}} = the full notification text). Once
+  // that template is approved, set GUPSHUP_TEMPLATE_NOTIFICATION and flip
+  // WHATSAPP_PROVIDER=gupshup and notifications flow without further code.
+  if (provider === "gupshup") {
+    const templateId = process.env.GUPSHUP_TEMPLATE_NOTIFICATION;
+    if (!templateId) {
+      console.warn(
+        "[whatsapp] Gupshup chosen but GUPSHUP_TEMPLATE_NOTIFICATION is unset — skipping notification WhatsApp.",
+      );
+      return { sent: false, reason: "no_provider" };
+    }
+    return sendGupshupTemplate({
+      destination: digits,
+      templateId,
+      params: [input.text],
+    });
+  }
+
   if (provider !== "twilio") {
     // Meta needs an approved template per content shape; only the invite
     // template is approved today. Skip silently in dev / unconfigured
@@ -316,6 +366,116 @@ export async function sendWhatsAppText(input: {
     console.error("[whatsapp] Twilio text network error", err);
     return { sent: false, reason: "network_error" };
   }
+}
+
+// ── Gupshup (template messaging) ──────────────────────────────────────────
+//
+// Gupshup is wired in specifically for the approved Authentication / OTP
+// template. Sending an approved template uses the form-urlencoded endpoint:
+//
+//   POST https://api.gupshup.io/wa/api/v1/template/msg
+//   headers: { apikey, Content-Type: application/x-www-form-urlencoded }
+//   body:    channel=whatsapp
+//            source=<business number>        (GUPSHUP_SOURCE_NUMBER)
+//            src.name=<app name>             (GUPSHUP_APP_NAME)
+//            destination=<recipient digits>
+//            template={"id":"<templateId>","params":["<v1>", ...]}
+//
+// Env:
+//   GUPSHUP_API_KEY        partner/app API key (sk_...)
+//   GUPSHUP_APP_NAME       app name registered with Gupshup (e.g. "CleverApp")
+//   GUPSHUP_SOURCE_NUMBER  business WhatsApp number in E.164 digits (no '+')
+//   GUPSHUP_TEMPLATE_OTP   approved Authentication template id ({{1}} = code)
+
+const GUPSHUP_TEMPLATE_ENDPOINT = "https://api.gupshup.io/wa/api/v1/template/msg";
+
+/**
+ * Low-level: send an approved Gupshup WhatsApp template by id. `params`
+ * are the positional body variables ({{1}}, {{2}}, ...). Returns a
+ * soft-fail result rather than throwing so callers can fire-and-forget.
+ */
+export async function sendGupshupTemplate(input: {
+  destination: string; // digits, no '+'
+  templateId: string;
+  params: string[];
+}): Promise<WhatsAppSendResult> {
+  const apiKey = process.env.GUPSHUP_API_KEY;
+  const appName = process.env.GUPSHUP_APP_NAME;
+  const source = process.env.GUPSHUP_SOURCE_NUMBER;
+  if (!apiKey || !appName || !source) {
+    console.warn(
+      "[whatsapp] Gupshup env incomplete (need GUPSHUP_API_KEY, GUPSHUP_APP_NAME, GUPSHUP_SOURCE_NUMBER) — skipping.",
+    );
+    return { sent: false, reason: "no_provider" };
+  }
+
+  const body = new URLSearchParams({
+    channel: "whatsapp",
+    source,
+    "src.name": appName,
+    destination: input.destination,
+    template: JSON.stringify({ id: input.templateId, params: input.params }),
+  });
+
+  try {
+    const res = await fetch(GUPSHUP_TEMPLATE_ENDPOINT, {
+      method: "POST",
+      headers: {
+        apikey: apiKey,
+        "Content-Type": "application/x-www-form-urlencoded",
+        accept: "application/json",
+      },
+      body,
+    });
+    const text = await res.text().catch(() => "");
+    if (!res.ok) {
+      console.error("[whatsapp] Gupshup template API error", {
+        status: res.status,
+        body: text.slice(0, 500),
+      });
+      return { sent: false, reason: "api_error", status: res.status };
+    }
+    // Success body looks like {"status":"submitted","messageId":"..."}.
+    let messageId: string | undefined;
+    try {
+      messageId = (JSON.parse(text) as { messageId?: string }).messageId;
+    } catch {
+      // Non-JSON success body — still treat 2xx as accepted.
+    }
+    return { sent: true, status: res.status, messageId };
+  } catch (err) {
+    console.error("[whatsapp] Gupshup network error", err);
+    return { sent: false, reason: "network_error" };
+  }
+}
+
+/**
+ * Send a verification / OTP code over WhatsApp using the approved Gupshup
+ * Authentication template (variable {{1}} = code). Provider-independent:
+ * it always goes through Gupshup since that's where the auth template is
+ * approved, regardless of WHATSAPP_PROVIDER.
+ *
+ * Soft-fails (sent: false) when Gupshup env / template id is missing so a
+ * caller can fall back to email or surface a retry without throwing.
+ */
+export async function sendWhatsAppOtp(input: {
+  toPhone: string | null | undefined;
+  code: string;
+}): Promise<WhatsAppSendResult> {
+  const digits = formatPhoneForWhatsApp(input.toPhone ?? null);
+  if (!digits) return { sent: false, reason: "no_recipient_phone" };
+
+  const templateId = process.env.GUPSHUP_TEMPLATE_OTP;
+  if (!templateId) {
+    console.warn("[whatsapp] GUPSHUP_TEMPLATE_OTP is unset — cannot send OTP.");
+    return { sent: false, reason: "no_provider" };
+  }
+
+  return sendGupshupTemplate({
+    destination: digits,
+    templateId,
+    params: [input.code],
+  });
 }
 
 export type WhatsAppMessageContext =
