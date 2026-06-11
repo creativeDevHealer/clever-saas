@@ -10,7 +10,7 @@ import {
   unauthorizedResponse,
 } from "@/lib/auth";
 import { computeCustomerTypes, computeExperienceBracket } from "@/lib/experience";
-import { recalculateCandidateMatches } from "@/lib/match-service";
+import { recalculateCandidateMatchesAndNotify } from "@/lib/match-service";
 import { normalizePhoneForStorage } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 import {
@@ -236,7 +236,7 @@ export async function PATCH(request: Request) {
     const candidateId = auth.user.candidate.id;
     after(async () => {
       try {
-        await recalculateCandidateMatches(prisma, candidateId);
+        await recalculateCandidateMatchesAndNotify(prisma, candidateId);
       } catch (error) {
         logApiError(context, error, { phase: "post-response-match-recalc" });
       }

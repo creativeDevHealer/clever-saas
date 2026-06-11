@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import { forbiddenResponse, requireSession, unauthorizedResponse } from "@/lib/auth";
+import { notifyAdminsOfSupportMessage } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { getOrCreateThreadForUser, serializeMessage } from "@/lib/support";
 
@@ -82,6 +83,18 @@ export async function POST(request: Request) {
     }).supportThread.update({
       where: { id: thread.id },
       data: { lastMessageAt: now, userLastReadAt: now },
+    });
+
+    // Alert admins/operators that a user replied. Deferred post-response so
+    // the sender's request isn't blocked on the admin fan-out (email).
+    const senderName = message.sender?.fullName?.trim() || "משתמש";
+    const excerpt = rawBody.slice(0, 200) || "(קובץ מצורף)";
+    after(async () => {
+      try {
+        await notifyAdminsOfSupportMessage({ senderName, excerpt });
+      } catch (err) {
+        logApiError(context, err, { phase: "support-admin-notify" });
+      }
     });
 
     return NextResponse.json({ message: serializeMessage(message) });

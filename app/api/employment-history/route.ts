@@ -17,7 +17,7 @@ import {
   refreshCandidateExperience,
   sortEmploymentHistoryDescending,
 } from "@/lib/employment-history";
-import { recalculateCandidateMatches } from "@/lib/match-service";
+import { recalculateCandidateMatchesAndNotify } from "@/lib/match-service";
 import { serializeMultiSelect } from "@/lib/matching-criteria";
 import { prisma } from "@/lib/prisma";
 import { employmentHistoryCreateSchema } from "@/lib/validators";
@@ -149,7 +149,7 @@ export async function POST(request: Request) {
     const candidateId = auth.user.candidate.id;
     after(async () => {
       try {
-        await recalculateCandidateMatches(prisma, candidateId);
+        await recalculateCandidateMatchesAndNotify(prisma, candidateId);
       } catch (error) {
         logApiError(context, error, { phase: "post-response-match-recalc" });
       }

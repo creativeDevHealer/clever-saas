@@ -50,6 +50,9 @@ enum NotificationType {
   SUBSCRIPTION_EXPIRING
   // Stripe payment_failed webhook fan-out.
   PAYMENT_FAILED
+  // Successful purchase (credits / subscription) — in-app receipt row.
+  // The detailed email receipt is sent separately by the Stripe webhook.
+  PAYMENT_SUCCESS
   // Reply from Clever Support in the support thread.
   SUPPORT_MESSAGE
   // Day-after-onboarding nudge for candidates with incomplete profiles.

@@ -659,6 +659,17 @@ async function sendClevertReceipt(
     html: receipt.html,
     text: receipt.text,
   });
+
+  // In-app receipt row so the purchase shows in the notification bell,
+  // consistent with PAYMENT_FAILED. Email above is the detailed receipt;
+  // this notify() is in-app only (PAYMENT_SUCCESS buildEmail returns null).
+  if (order.userId) {
+    await notify(order.userId, {
+      type: "PAYMENT_SUCCESS",
+      title: "התשלום התקבל בהצלחה",
+      body: `הרכישה הושלמה: ${packageLabel}`,
+    }).catch((err) => console.error("[webhook] payment-success notify failed", err));
+  }
 }
 
 function resolvePackageLabel(

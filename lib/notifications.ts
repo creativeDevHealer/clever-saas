@@ -18,7 +18,7 @@
  * for a notification kind so trigger sites just pass the data.
  */
 
-import { NotificationType, type PrismaClient } from "@prisma/client";
+import { JobStatus, NotificationType, UserRole, type PrismaClient } from "@prisma/client";
 
 import { prisma as defaultPrisma } from "@/lib/prisma";
 import {
@@ -33,6 +33,7 @@ import {
   buildPaymentFailedEmail,
   buildProfileNudgeEmail,
   buildSubscriptionExpiryEmail,
+  buildSupportInboundAdminEmail,
   buildSupportMessageEmail,
   sendMail,
 } from "@/lib/mail";
@@ -154,6 +155,23 @@ export type NotifyPayload =
       title: string;
       body: string;
       data: { switchAtLabel: string };
+    }
+  | {
+      // In-app row for a successful purchase. The detailed receipt email
+      // is sent separately by the Stripe webhook, so this is in-app only
+      // (buildEmail returns null) to avoid a duplicate email.
+      type: "PAYMENT_SUCCESS";
+      title: string;
+      body: string;
+    }
+  | {
+      // Inbound support message from a candidate/employer → alert admins.
+      // Distinct from SUPPORT_MESSAGE (admin→user reply) so the email copy
+      // is admin-facing. Maps to the SUPPORT_MESSAGE db type.
+      type: "SUPPORT_MESSAGE_ADMIN";
+      title: string;
+      body: string;
+      data: { senderName: string; excerpt: string };
     };
 
 type RecipientUser = {
@@ -210,7 +228,10 @@ function mapToDbType(t: NotifyPayload["type"]): NotificationType {
       return NotificationType.SUBSCRIPTION_EXPIRING;
     case "PAYMENT_FAILED":
       return NotificationType.PAYMENT_FAILED;
+    case "PAYMENT_SUCCESS":
+      return NotificationType.PAYMENT_SUCCESS;
     case "SUPPORT_MESSAGE":
+    case "SUPPORT_MESSAGE_ADMIN":
       return NotificationType.SUPPORT_MESSAGE;
     case "PROFILE_NUDGE":
       return NotificationType.PROFILE_NUDGE;
@@ -286,6 +307,16 @@ function buildEmail(
             : "/dashboard/employer/messages",
         ),
       });
+    case "SUPPORT_MESSAGE_ADMIN":
+      return buildSupportInboundAdminEmail({
+        operatorName: user.fullName,
+        senderName: payload.data.senderName,
+        excerpt: payload.data.excerpt,
+        supportUrl: appUrl("/dashboard/admin/support"),
+      });
+    case "PAYMENT_SUCCESS":
+      // In-app only — the Stripe webhook already emails a full receipt.
+      return null;
     case "PROFILE_NUDGE":
       return buildProfileNudgeEmail({
         fullName: user.fullName,
@@ -398,7 +429,20 @@ export async function notify(
     }
   }
 
-  if (channels.whatsappEnabled && user.phone) {
+  // INVITE has a dedicated WhatsApp sender (sendWhatsAppInvite on the
+  // approved template) called at the invite trigger site — sending here
+  // too would double-message the candidate once a non-Meta provider is
+  // live. SUPPORT_MESSAGE_ADMIN targets internal admins who shouldn't be
+  // WhatsApp'd. Both are excluded from the generic text path.
+  const WHATSAPP_EXCLUDED_TYPES = new Set<NotifyPayload["type"]>([
+    "INVITE",
+    "SUPPORT_MESSAGE_ADMIN",
+  ]);
+  if (
+    channels.whatsappEnabled &&
+    user.phone &&
+    !WHATSAPP_EXCLUDED_TYPES.has(payload.type)
+  ) {
     const message = buildEmail(user, payload);
     if (message) {
       // We reuse the email's plain-text body as the WhatsApp body.
@@ -421,4 +465,90 @@ export async function notifyMany(
   client: Tx = defaultPrisma,
 ): Promise<void> {
   await Promise.allSettled(userIds.map((uid) => notify(uid, payloadFor(uid), client)));
+}
+
+/**
+ * Notify the owning employer of each job a candidate has newly matched
+ * (MATCH_UPDATE_EMPLOYER). `jobIds` should be the threshold-crossing set
+ * returned by `recalculateCandidateMatches` so employers aren't
+ * re-notified for matches they already saw. Best-effort.
+ */
+export async function notifyEmployersOfNewCandidateMatches(
+  candidateId: string,
+  jobIds: string[],
+  client: Tx = defaultPrisma,
+): Promise<void> {
+  if (!jobIds.length) return;
+  const prisma = client as PrismaClient;
+
+  const [candidate, jobs, matches] = await Promise.all([
+    prisma.candidateProfile.findUnique({
+      where: { id: candidateId },
+      select: { user: { select: { fullName: true } } },
+    }),
+    prisma.jobPosting.findMany({
+      where: { id: { in: jobIds }, status: JobStatus.LIVE },
+      select: { id: true, title: true, employer: { select: { userId: true } } },
+    }),
+    prisma.candidateJobMatch.findMany({
+      where: { candidateId, jobId: { in: jobIds } },
+      select: { jobId: true, scorePercent: true },
+    }),
+  ]);
+
+  const candidateLabel = candidate?.user?.fullName?.trim() || "מועמד חדש";
+  const scoreByJob = new Map(matches.map((m) => [m.jobId, m.scorePercent]));
+
+  await Promise.allSettled(
+    jobs.map((job) =>
+      notify(
+        job.employer.userId,
+        {
+          type: "MATCH_UPDATE_EMPLOYER",
+          title: "מועמד חדש בהתאמה גבוהה",
+          body: `מועמד חדש תואם למשרה "${job.title}"`,
+          jobId: job.id,
+          data: {
+            candidateLabel,
+            jobTitle: job.title,
+            matchPercent: scoreByJob.get(job.id) ?? 0,
+          },
+        },
+        client,
+      ),
+    ),
+  );
+}
+
+/**
+ * Alert every admin/operator that a user sent an inbound support message.
+ * In-app (+ admin-facing email); excluded from WhatsApp. Best-effort.
+ */
+export async function notifyAdminsOfSupportMessage(
+  input: { senderName: string; excerpt: string },
+  client: Tx = defaultPrisma,
+): Promise<void> {
+  const prisma = client as PrismaClient;
+  const admins = await prisma.user.findMany({
+    where: { role: UserRole.ADMIN },
+    select: { id: true },
+  });
+  if (!admins.length) return;
+
+  const title = "הודעת תמיכה חדשה";
+  const body = `${input.senderName}: ${input.excerpt}`;
+  await Promise.allSettled(
+    admins.map((admin) =>
+      notify(
+        admin.id,
+        {
+          type: "SUPPORT_MESSAGE_ADMIN",
+          title,
+          body,
+          data: { senderName: input.senderName, excerpt: input.excerpt },
+        },
+        client,
+      ),
+    ),
+  );
 }

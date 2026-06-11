@@ -500,6 +500,38 @@ export function buildSupportMessageEmail(input: {
   return { subject, html, text };
 }
 
+// ── Inbound support message → admin/operator alert ────────────────────────
+
+export function buildSupportInboundAdminEmail(input: {
+  operatorName: string | null;
+  senderName: string;
+  excerpt: string;
+  supportUrl: string;
+}): { subject: string; html: string; text: string } {
+  const greeting = input.operatorName?.trim() ? `שלום ${input.operatorName.trim()},` : "שלום,";
+  const subject = `הודעת תמיכה חדשה מ־${input.senderName}`;
+  const html = emailLayout(`
+    <p style="margin:0 0 12px;font-size:15px;color:#475569;">${greeting}</p>
+    <h1 style="margin:0 0 8px;font-size:22px;color:#0f172a;">הודעת תמיכה חדשה</h1>
+    <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">
+      <strong>${escapeHtml(input.senderName)}</strong> שלח/ה הודעה חדשה לצוות התמיכה.
+    </p>
+    <p style="margin:0 0 12px;font-size:14px;padding:14px 16px;background:#f6f8fc;border-radius:10px;color:#334155;white-space:pre-wrap;">
+      ${escapeHtml(input.excerpt)}
+    </p>
+    ${emailButton(input.supportUrl, "פתיחת פאנל התמיכה")}
+  `);
+  const text = [
+    greeting,
+    `${input.senderName} שלח/ה הודעה חדשה לצוות התמיכה.`,
+    "",
+    input.excerpt,
+    "",
+    `פתיחה: ${input.supportUrl}`,
+  ].join("\n");
+  return { subject, html, text };
+}
+
 // ── Match notification — candidate side (immediate) ───────────────────────
 
 export function buildCandidateMatchEmail(input: {
