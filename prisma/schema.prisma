@@ -646,6 +646,17 @@ model NotificationPreference {
   @@unique([userId, type])
 }
 
+/// Singleton table for platform-wide admin settings (id is always
+/// "singleton"). Holds the admin-scheduled free→paid candidate-DB switch
+/// date and a latch so the T-2 announcement (PRD §3.2) fires once.
+/// Setting a new date resets the latch so the announcement re-arms.
+model PlatformSetting {
+  id                        String    @id @default("singleton")
+  dbPricingSwitchAt         DateTime?
+  dbPricingSwitchNotifiedAt DateTime?
+  updatedAt                 DateTime  @updatedAt
+}
+
 model Report {
   id               String           @id @default(cuid())
   reporterId       String

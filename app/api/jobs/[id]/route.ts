@@ -20,7 +20,7 @@ import {
 } from "@/lib/job-posting";
 import { recalculateJobMatches } from "@/lib/match-service";
 import { getMatchThreshold } from "@/lib/matching";
-import { notify } from "@/lib/notifications";
+import { notify, notifyCandidatesOfNewJobMatches } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { updateJobSchema } from "@/lib/validators";
 
@@ -474,7 +474,21 @@ export async function PATCH(request: Request, { params }: Params) {
       },
     });
 
-    await recalculateJobMatches(prisma, updated.id);
+    const newlyMatchedCandidateIds = await recalculateJobMatches(prisma, updated.id);
+
+    // PRD §1.1 — an edit to an already-live job can push a candidate over
+    // the match threshold. The DRAFT→LIVE block below notifies all matches
+    // on (re)publish; here we cover the LIVE→LIVE case (e.g. criteria edit)
+    // by notifying only the candidates who newly crossed the threshold.
+    if (
+      existing.status === "LIVE" &&
+      updated.status === "LIVE" &&
+      newlyMatchedCandidateIds.length
+    ) {
+      await notifyCandidatesOfNewJobMatches(updated.id, newlyMatchedCandidateIds).catch(
+        (err) => logApiError(context, err, { phase: "live-edit-match-notify" }),
+      );
+    }
 
     if (existing.status !== updated.status || existing.title !== updated.title || existing.adVisibility !== nextAdVisibility) {
       const employerSlice = await prisma.employerProfile.findUnique({

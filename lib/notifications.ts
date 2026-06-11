@@ -484,7 +484,7 @@ export async function notifyEmployersOfNewCandidateMatches(
   const [candidate, jobs, matches] = await Promise.all([
     prisma.candidateProfile.findUnique({
       where: { id: candidateId },
-      select: { user: { select: { fullName: true } } },
+      select: { user: { select: { firstName: true, fullName: true } } },
     }),
     prisma.jobPosting.findMany({
       where: { id: { in: jobIds }, status: JobStatus.LIVE },
@@ -496,7 +496,12 @@ export async function notifyEmployersOfNewCandidateMatches(
     }),
   ]);
 
-  const candidateLabel = candidate?.user?.fullName?.trim() || "מועמד חדש";
+  // PRD §1.2: show the candidate's FIRST name only (respecting pre-
+  // application anonymity) — never the full identity.
+  const candidateLabel =
+    candidate?.user?.firstName?.trim() ||
+    candidate?.user?.fullName?.trim()?.split(/\s+/)[0] ||
+    "מועמד חדש";
   const scoreByJob = new Map(matches.map((m) => [m.jobId, m.scorePercent]));
 
   await Promise.allSettled(
@@ -512,6 +517,61 @@ export async function notifyEmployersOfNewCandidateMatches(
             candidateLabel,
             jobTitle: job.title,
             matchPercent: scoreByJob.get(job.id) ?? 0,
+          },
+        },
+        client,
+      ),
+    ),
+  );
+}
+
+/**
+ * Notify candidates who newly match a job (MATCH_UPDATE_CANDIDATE).
+ * `candidateIds` should be the threshold-crossing set returned by
+ * `recalculateJobMatches` — used when an already-live job is edited so
+ * candidates who newly qualify learn about it (PRD §1.1 "updated").
+ * Best-effort. Respects company anonymity in the payload.
+ */
+export async function notifyCandidatesOfNewJobMatches(
+  jobId: string,
+  candidateIds: string[],
+  client: Tx = defaultPrisma,
+): Promise<void> {
+  if (!candidateIds.length) return;
+  const prisma = client as PrismaClient;
+
+  const job = await prisma.jobPosting.findUnique({
+    where: { id: jobId },
+    select: {
+      id: true,
+      title: true,
+      adVisibility: true,
+      employer: { select: { companyName: true, companyAnonymous: true } },
+    },
+  });
+  if (!job) return;
+
+  const anonymous = job.adVisibility === "Anonymous" || job.employer.companyAnonymous;
+  const companyLabel = anonymous ? "" : job.employer.companyName ?? "";
+
+  const matches = await prisma.candidateJobMatch.findMany({
+    where: { jobId, candidateId: { in: candidateIds } },
+    select: { scorePercent: true, candidate: { select: { userId: true } } },
+  });
+
+  await Promise.allSettled(
+    matches.map((match) =>
+      notify(
+        match.candidate.userId,
+        {
+          type: "MATCH_UPDATE_CANDIDATE",
+          title: "יש לך התאמה חדשה",
+          body: `משרה עודכנה ועכשיו מתאימה לך: "${job.title}"`,
+          jobId: job.id,
+          data: {
+            jobTitle: job.title,
+            companyLabel,
+            matchPercent: match.scorePercent,
           },
         },
         client,

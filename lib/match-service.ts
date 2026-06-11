@@ -112,14 +112,23 @@ export async function recalculateCandidateMatchesAndNotify(
   }
 }
 
+/**
+ * Recompute a job's match rows against all onboarded candidates.
+ *
+ * Returns the candidateIds that now match this job at/above threshold but
+ * did NOT before — i.e. candidates who just became a new recommendation
+ * for this job (e.g. after the employer edited criteria on a live job).
+ * Callers use this to fire MATCH_UPDATE_CANDIDATE only on threshold
+ * crossings, never re-notifying candidates who already matched.
+ */
 export async function recalculateJobMatches(
   prisma: PrismaClient,
   jobId: string,
-) {
+): Promise<string[]> {
   const job = await prisma.jobPosting.findUnique({
     where: { id: jobId },
   });
-  if (!job) return;
+  if (!job) return [];
 
   // Job opted out of recommendations by leaving both salary fields
   // blank. Wipe any leftover matches (e.g. from a prior edit when the
@@ -127,8 +136,18 @@ export async function recalculateJobMatches(
   // new state immediately.
   if (!jobHasSalarySignal(job)) {
     await prisma.candidateJobMatch.deleteMany({ where: { jobId } });
-    return;
+    return [];
   }
+
+  const threshold = getMatchThreshold();
+
+  // Snapshot which candidates already qualified for this job, so we only
+  // surface threshold crossings (new recommendations) to candidates.
+  const before = await prisma.candidateJobMatch.findMany({
+    where: { jobId, scorePercent: { gte: threshold } },
+    select: { candidateId: true },
+  });
+  const alreadyMatched = new Set(before.map((row) => row.candidateId));
 
   const candidates = await prisma.candidateProfile.findMany({
     where: { onboardingCompleted: true },
@@ -136,7 +155,7 @@ export async function recalculateJobMatches(
 
   if (!candidates.length) {
     await prisma.candidateJobMatch.deleteMany({ where: { jobId } });
-    return;
+    return [];
   }
 
   const candidateIds = candidates.map((c) => c.id);
@@ -168,4 +187,8 @@ export async function recalculateJobMatches(
     prisma.candidateJobMatch.deleteMany({ where: { jobId } }),
     ...(rows.length ? [prisma.candidateJobMatch.createMany({ data: rows })] : []),
   ]);
+
+  return rows
+    .filter((row) => row.scorePercent >= threshold && !alreadyMatched.has(row.candidateId))
+    .map((row) => row.candidateId);
 }

@@ -45,7 +45,17 @@ function localHour(now: Date, timezone: string): number {
   }
 }
 
-const DIGEST_HOUR = 8;
+// PRD §0: digest schedule is configurable; default 08:00 local time.
+// Override globally with NOTIFICATION_DIGEST_HOUR (0–23).
+function getDigestHour(): number {
+  const raw = process.env.NOTIFICATION_DIGEST_HOUR;
+  if (!raw) return 8;
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 23) return 8;
+  return parsed;
+}
+
+const DIGEST_HOUR = getDigestHour();
 
 export async function GET(request: Request) {
   if (!isAuthorizedCron(request)) {
