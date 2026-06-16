@@ -304,10 +304,10 @@ export async function sendWhatsAppText(input: {
 
   const provider = (process.env.WHATSAPP_PROVIDER ?? "none").toLowerCase();
 
-  // Gupshup path: send through a single approved "notification" template
-  // whose body is one variable ({{1}} = the full notification text). Once
-  // that template is approved, set GUPSHUP_TEMPLATE_NOTIFICATION and flip
-  // WHATSAPP_PROVIDER=gupshup and notifications flow without further code.
+  // Gupshup path: the approved notification template has a single variable
+  // ({{1}} = the message). We pass the full text (greeting with name +
+  // body + link) as {{1}}; sendGupshupTemplate flattens newlines so the
+  // multi-line body is accepted as a template parameter.
   if (provider === "gupshup") {
     const templateId = process.env.GUPSHUP_TEMPLATE_NOTIFICATION;
     if (!templateId) {
@@ -390,6 +390,20 @@ export async function sendWhatsAppText(input: {
 const GUPSHUP_TEMPLATE_ENDPOINT = "https://api.gupshup.io/wa/api/v1/template/msg";
 
 /**
+ * WhatsApp/Meta reject template variables that contain newlines, tabs, or
+ * 4+ consecutive spaces. Multi-line bodies (e.g. a notification's plain
+ * text with a greeting, content, and a link on separate lines) must be
+ * flattened to a single line before being sent as a template parameter.
+ */
+function sanitizeTemplateParam(value: string): string {
+  return value
+    .replace(/[\r\n]+/g, " ")
+    .replace(/\t+/g, " ")
+    .replace(/ {4,}/g, " ")
+    .trim();
+}
+
+/**
  * Low-level: send an approved Gupshup WhatsApp template by id. `params`
  * are the positional body variables ({{1}}, {{2}}, ...). Returns a
  * soft-fail result rather than throwing so callers can fire-and-forget.
@@ -414,7 +428,10 @@ export async function sendGupshupTemplate(input: {
     source,
     "src.name": appName,
     destination: input.destination,
-    template: JSON.stringify({ id: input.templateId, params: input.params }),
+    template: JSON.stringify({
+      id: input.templateId,
+      params: input.params.map(sanitizeTemplateParam),
+    }),
   });
 
   try {

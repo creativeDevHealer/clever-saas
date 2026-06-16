@@ -445,9 +445,11 @@ export async function notify(
   ) {
     const message = buildEmail(user, payload);
     if (message) {
-      // We reuse the email's plain-text body as the WhatsApp body.
-      // Coarse but consistent; once we have approved Meta templates per
-      // type we'll branch on `payload.type` here.
+      // Reuse the email's plain-text body as the single {{1}} of the
+      // approved Gupshup notification template. It already greets by name
+      // ("שלום <name>,") and ends with the CTA link, so the WhatsApp
+      // message carries both the name and the link with no template change.
+      // sendGupshupTemplate flattens its newlines to satisfy Meta.
       tasks.push(
         sendWhatsAppText({ toPhone: user.phone, text: message.text }),
       );
