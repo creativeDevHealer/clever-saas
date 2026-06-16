@@ -47,4 +47,7 @@ proven-saas.mhtml
 tmp_prd_pages
 tmp_prd2_pages
 
+# Editor temp files (e.g. foo.ts.tmp.12345.abcdef)
+*.tmp.*
+
 nul
