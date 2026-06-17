@@ -4,6 +4,7 @@ import { z } from "zod";
 import { parseBody, serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import { invalidateSessionCache, requireSession, unauthorizedResponse } from "@/lib/auth";
+import { appUrl, buildWelcomeEmail, sendMail } from "@/lib/mail";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -32,8 +33,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true });
   }
 
+  // First time this user commits to a role → send the role-specific
+  // welcome email. Skipped on a later role switch so we don't re-welcome.
+  const isFirstRoleSelection = user.role === null;
+
   try {
-    await prisma.user.update({
+    const updated = await prisma.user.update({
       where: { id: user.id },
       data: {
         role,
@@ -75,6 +80,25 @@ export async function POST(request: Request) {
     });
 
     if (user.authUserId) invalidateSessionCache(user.authUserId);
+
+    // Role-specific welcome email — employer vs candidate get different copy.
+    // Fire-and-forget; no-op if email isn't configured.
+    if (isFirstRoleSelection && updated.email) {
+      const welcome = buildWelcomeEmail({
+        fullName: updated.fullName,
+        role,
+        loginUrl: appUrl(
+          role === "EMPLOYER" ? "/onboarding?role=employer" : "/onboarding?role=candidate",
+        ),
+      });
+      void sendMail({
+        to: { email: updated.email, name: updated.fullName },
+        subject: welcome.subject,
+        html: welcome.html,
+        text: welcome.text,
+      }).catch((err) => logApiError(context, err, { phase: "welcome-mail" }));
+    }
+
     return NextResponse.json({ success: true });
   } catch (error) {
     logApiError(context, error);

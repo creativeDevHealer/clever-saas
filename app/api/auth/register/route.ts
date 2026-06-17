@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 
 import { parseBody } from "@/lib/api";
 import { createApiRequestContext, jsonError, logApiError } from "@/lib/api-logger";
-import { appUrl, buildWelcomeEmail, sendMail } from "@/lib/mail";
 import { normalizePhoneForStorage } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
@@ -81,20 +80,11 @@ export async function POST(request: Request) {
         },
       });
 
-      // Welcome email — fire-and-forget. No-op if MAILERSEND_API_KEY is
-      // unset.
-      const welcome = buildWelcomeEmail({
-        fullName: createdUser.fullName,
-        role,
-        loginUrl: appUrl(getRoleOnboardingRoute(role)),
-      });
-      void sendMail({
-        to: { email: createdUser.email, name: createdUser.fullName },
-        subject: welcome.subject,
-        html: welcome.html,
-        text: welcome.text,
-      }).catch((err) => logApiError(context, err, { phase: "welcome-mail" }));
-
+      // The welcome email is sent later, from /api/onboarding/role, once
+      // the user picks their actual role — at registration the role is only
+      // a guess from the landing-page variant and may be wrong (e.g. an
+      // employer who signs up from the candidate landing). See PRD: employer
+      // and candidate must receive different registration emails.
       return NextResponse.json({
         user: createdUser,
         nextRoute: getRoleOnboardingRoute(role),
