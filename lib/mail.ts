@@ -139,8 +139,8 @@ export function buildInviteEmail(input: {
 
   const html = `<!doctype html>
 <html dir="rtl" lang="he">
-<body style="margin:0;padding:24px;background:#f7f8fb;font-family:Arial,sans-serif;color:#0f172a;">
-  <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;padding:28px;box-shadow:0 10px 30px rgba(15,23,42,0.08);">
+<body style="margin:0;padding:24px;background:#f7f8fb;font-family:Arial,sans-serif;color:#0f172a;direction:rtl;text-align:right;">
+  <div dir="rtl" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;padding:28px;box-shadow:0 10px 30px rgba(15,23,42,0.08);direction:rtl;text-align:right;">
     <p style="margin:0 0 12px;font-size:15px;color:#475569;">${greeting}</p>
     <h1 style="margin:0 0 8px;font-size:22px;color:#0f172a;">${escapeHtml(input.employerName)} מזמינים אותך להגיש מועמדות</h1>
     <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">
@@ -184,8 +184,8 @@ function escapeHtml(value: string): string {
 function emailLayout(bodyInner: string): string {
   return `<!doctype html>
 <html dir="rtl" lang="he">
-<body style="margin:0;padding:24px;background:#f7f8fb;font-family:Arial,sans-serif;color:#0f172a;">
-  <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;padding:28px;box-shadow:0 10px 30px rgba(15,23,42,0.08);">
+<body style="margin:0;padding:24px;background:#f7f8fb;font-family:Arial,sans-serif;color:#0f172a;direction:rtl;text-align:right;">
+  <div dir="rtl" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;padding:28px;box-shadow:0 10px 30px rgba(15,23,42,0.08);direction:rtl;text-align:right;">
     ${bodyInner}
     <p style="margin:24px 0 0;font-size:12px;color:#94a3b8;">נשלח באמצעות Clever.</p>
   </div>
