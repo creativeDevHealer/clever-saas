@@ -121,13 +121,33 @@ export async function POST(request: Request) {
     // WhatsApp outbound — only if the candidate explicitly consented
     // (PRD §4.2). No-ops silently if WHATSAPP_PROVIDER isn't configured.
     if (candidate.whatsappConsent) {
+      // The invite template's {{1}} is the candidate name. It MUST be
+      // non-empty — WhatsApp/Meta rejects template sends with an empty
+      // parameter — so fall back from firstName to the first token of
+      // fullName (which is always set at signup).
+      const inviteFirstName =
+        candidate.user.firstName?.trim() ||
+        candidate.user.fullName?.trim().split(/\s+/)[0] ||
+        null;
       void sendWhatsAppInvite({
         toPhone: candidate.user.phone,
-        candidateFirstName: candidate.user.firstName ?? null,
+        candidateFirstName: inviteFirstName,
         jobTitle: job.title,
         employerName: employerLabel,
         jobUrl: appUrl("/dashboard/candidate/jobs"),
-      }).catch((err) => logApiError(context, err, { phase: "invite-whatsapp" }));
+      })
+        .then((result) => {
+          // Surface soft-fails (e.g. a Gupshup/Meta template rejection) in
+          // the logs — sendWhatsAppInvite returns rather than throws.
+          if (!result.sent) {
+            logApiError(
+              context,
+              new Error(`invite WhatsApp not sent: ${result.reason ?? "unknown"}`),
+              { phase: "invite-whatsapp", reason: result.reason, status: result.status },
+            );
+          }
+        })
+        .catch((err) => logApiError(context, err, { phase: "invite-whatsapp" }));
     }
 
     return NextResponse.json({ invite });
