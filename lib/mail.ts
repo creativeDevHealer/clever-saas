@@ -137,10 +137,7 @@ export function buildInviteEmail(input: {
     ? `<p style="margin:16px 0;padding:14px 16px;background:#f6f8fc;border-radius:10px;font-size:14px;line-height:1.6;color:#334155;white-space:pre-wrap;">${escapeHtml(input.note)}</p>`
     : "";
 
-  const html = `<!doctype html>
-<html dir="rtl" lang="he">
-<body style="margin:0;padding:24px;background:#f7f8fb;font-family:Arial,sans-serif;color:#0f172a;direction:rtl;text-align:right;">
-  <div dir="rtl" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;padding:28px;box-shadow:0 10px 30px rgba(15,23,42,0.08);direction:rtl;text-align:right;">
+  const html = emailLayout(`
     <p style="margin:0 0 12px;font-size:15px;color:#475569;">${greeting}</p>
     <h1 style="margin:0 0 8px;font-size:22px;color:#0f172a;">${escapeHtml(input.employerName)} מזמינים אותך להגיש מועמדות</h1>
     <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">
@@ -148,15 +145,8 @@ export function buildInviteEmail(input: {
       <strong style="color:#2146f5;">${escapeHtml(input.jobTitle)}</strong>.
     </p>
     ${notePart}
-    <div style="margin:24px 0 16px;">
-      <a href="${input.applyUrl}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#2146f5;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;">
-        צפייה במשרה והגשת מועמדות
-      </a>
-    </div>
-    <p style="margin:16px 0 0;font-size:12px;color:#94a3b8;">נשלח באמצעות Clever.</p>
-  </div>
-</body>
-</html>`;
+    ${emailButton(input.applyUrl, "צפייה במשרה והגשת מועמדות")}
+  `);
 
   const text = [
     greeting,
@@ -181,11 +171,26 @@ function escapeHtml(value: string): string {
 
 // ── Shared email layout ───────────────────────────────────────────────────
 
+// Brand logo for the email header — a blue rounded badge with a white "C".
+// Built as a table cell (with bgcolor) so it renders without a hosted image
+// and degrades gracefully in Outlook (a blue square if border-radius is
+// dropped). Swap the <td> for an <img src="…"> if a hosted logo is provided.
+function emailLogo(): string {
+  return `<div style="text-align:center;margin:0 0 20px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto;">
+      <tr>
+        <td bgcolor="#2146f5" align="center" valign="middle" width="48" height="48" style="width:48px;height:48px;background:#2146f5;border-radius:14px;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:26px;font-weight:700;text-align:center;line-height:48px;">C</td>
+      </tr>
+    </table>
+  </div>`;
+}
+
 function emailLayout(bodyInner: string): string {
   return `<!doctype html>
 <html dir="rtl" lang="he">
 <body style="margin:0;padding:24px;background:#f7f8fb;font-family:Arial,sans-serif;color:#0f172a;direction:rtl;text-align:right;">
   <div dir="rtl" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;padding:28px;box-shadow:0 10px 30px rgba(15,23,42,0.08);direction:rtl;text-align:right;">
+    ${emailLogo()}
     ${bodyInner}
     <p style="margin:24px 0 0;font-size:12px;color:#94a3b8;">נשלח באמצעות Clever.</p>
   </div>
