@@ -22,7 +22,7 @@ type FaqItem = {
 const footerLinkClass =
   "footer-link-thin block h-[14px] min-w-[105px] w-max whitespace-nowrap flex-none self-stretch text-right text-[14px] leading-[14px] text-[#DFE1EC] transition-colors hover:text-white";
 
-const faqs: FaqItem[] = [
+const faqsEmployer: FaqItem[] = [
   {
     question: "האם השימוש ב-Clever עולה כסף?",
     answer:
@@ -65,6 +65,49 @@ const faqs: FaqItem[] = [
   },
 ];
 
+const faqsAgent: FaqItem[] = [
+  {
+    question: "האם השימוש ב-Clever עולה כסף?",
+    answer:
+      "לא. השימוש ב-Clever חינמי לחלוטין לסוכני מכירות. אתם בונים פרופיל, מקבלים אחוזי התאמה למשרות ומגישים מועמדות - בלי לשלם.",
+  },
+  {
+    question: "כמה זמן לוקח להקים פרופיל ולהתחיל?",
+    answer:
+      "לאחר מילוי הפרטים הבסיסיים, הפרופיל מוכן והמשרות המתאימות מוצגות לכם מיד עם אחוזי התאמה - כדי שתוכלו להתחיל להגיש מועמדות בלי לחכות.",
+  },
+  {
+    question: "מי רואה את הפרטים שלי לפני שאני מגיש מועמדות?",
+    answer:
+      "עד להגשת מועמדות, מעסיקים רואים רק שם פרטי - בלי טלפון ובלי מייל. הפרטים המלאים נחשפים אך ורק לאחר שאתם בוחרים להגיש מועמדות למשרה.",
+  },
+  {
+    question: "מה זה אבחון המכירות וכמה הוא חשוב?",
+    answer:
+      "אבחון מכירות מקצועי וקצר שממפה את סגנון המכירה והחוזקות שלכם. אין בו \"עבר/נכשל\" - הוא רק מוסיף עומק לפרופיל ועוזר לכם לבלוט מול מעסיקים.",
+  },
+  {
+    question: "האם חובה להעלות הקלטות/סרטון הכרות?",
+    answer:
+      "לא. זה אופציונלי לחלוטין ותלוי בבחירה שלכם. פרופיל מלא יותר נותן למעסיק תמונה עשירה יותר עוד לפני השיחה - אבל ההחלטה בידיים שלכם.",
+  },
+  {
+    question: "אילו סוגי משרות אמצא ב-Clever?",
+    answer:
+      "רק תפקידי מכירות. בלי רעש מסביב ובלי מודעות לא רלוונטיות - כדי שתגיעו מהר להזדמנויות שבאמת מתאימות לכם וליכולות שלכם.",
+  },
+  {
+    question: "איך עובדים אחוזי ההתאמה למשרה?",
+    answer:
+      "לפי הפרופיל והאבחון שלכם, המערכת מציגה לכל משרה אחוז התאמה ברור. כך אתם מתמקדים במה ששווה להגיש אליו מועמדות - פחות ניחושים, יותר דיוק.",
+  },
+  {
+    question: "האם אפשר לחפש עבודה בדיסקרטיות, גם אם אני כבר מועסק?",
+    answer:
+      "כן. נשארים אנונימיים עד הרגע שבו מחליטים להגיש מועמדות, כך שאפשר לבדוק הזדמנויות בשקט - בלי לחשוף את עצמכם למעסיק הנוכחי.",
+  },
+];
+
 const compareHeaders = ["אתרי דרושים כלליים", "לינקדאין", "פייסבוק"] as const;
 
 type CompareTableRow = {
@@ -99,23 +142,23 @@ const compareRowsEmployer: CompareTableRow[] = [
 const compareRowsAgent: CompareTableRow[] = [
   {
     label: "איכות",
-    cells: ["כל סוגי הדרושים", "ללא סינון מועמדים", "ללא סינון מועמדים"],
-    clever: "סוכני מכירות בלבד, מסוננים ומוצגים באחוזי התאמה למשרה",
+    cells: ["כל סוגי המשרות", "משרות ללא סינון", "משרות ללא סינון"],
+    clever: "משרות מכירות בלבד, מותאמות לך ומוצגות באחוזי התאמה",
   },
   {
     label: "עלות",
-    cells: ["תשלום גם על קהל לא רלוונטי", "עלות חשיפה משתנה", "עלות חשיפה משתנה" ],
-    clever: "תשלום פר-מודעה או מנוי מודעות חודשי - ברור ומדויק",
+    cells: ["חינמי אך לא ממוקד", "פרימיום בתשלום ליתרון", "חינמי אך לא ממוקד"],
+    clever: "חינמי לחלוטין לסוכני מכירות",
   },
   {
     label: "תמורה",
-    cells: ["קורות חיים בלבד", "חשיפה בלבד", "חשיפה בלבד"],
-    clever: "אחוזי התאמה למשרה + פרופיל מועמד מלא + מידע חיוני נוסף",
+    cells: ["שליחת קורות חיים בלבד", "חשיפה בלבד", "חשיפה בלבד"],
+    clever: "פרופיל מלא + אחוזי התאמה למשרה + כלים לבלוט",
   },
   {
     label: "שקיפות",
-    cells: ["רושם ראשוני רק בראיון", "רושם ראשוני רק בראיון", "רושם ראשוני רק בראיון"],
-    clever: "התרשמות ראשונה עוד לפני הראיון",
+    cells: ["נחשפים כבר בשלב הקו\"ח", "פרופיל גלוי למעסיק הנוכחי", "פרופיל גלוי"],
+    clever: "אנונימי עד שמחליטים להגיש מועמדות",
   },
 ];
 
@@ -132,7 +175,7 @@ const mobileCompareAgent: MobileCompareRow[] = [
   { label: "עלות", value: "חינמי לסוכנים לחלוטין" },
   { label: "איכות", value: "משרות מכירות בלבד" },
   { label: "תמורה", value: "פרופיל + אחוזי התאמה + כלים לבלוט" },
-  { label: "שקיפות", value: "ראה את ציון ההתאמה שלך מראש" },
+  { label: "שקיפות", value: "אנונימי עד שמגישים מועמדות" },
 ];
 
 const heroAgentTypeOptions = [
@@ -247,6 +290,7 @@ export default function LandingPage({
   const [openFaqIndexes, setOpenFaqIndexes] = useState<number[]>([0]);
   const [selectedRole, setSelectedRole] = useState<"agent" | "business">(variant === "employer" ? "business" : "agent");
 
+  const faqList = selectedRole === "business" ? faqsEmployer : faqsAgent;
   const compareRows =
     selectedRole === "business" ? compareRowsEmployer : compareRowsAgent;
   const mobileCompareRows =
@@ -421,7 +465,7 @@ export default function LandingPage({
 
       {/* Hero section */}
       <section
-        className="relative overflow-hidden bg-[linear-gradient(110deg,#0B103D_0%,#080D38_52%,#050B33_100%)] pt-28 pb-40 sm:pt-28 sm:pb-48 lg:pb-56 xl:pt-32 xl:pb-72"
+        className="relative overflow-hidden bg-[linear-gradient(110deg,#0B103D_0%,#080D38_52%,#050B33_100%)] pt-28 pb-28 sm:pt-28 sm:pb-36 lg:pb-44 xl:pt-32 xl:pb-56"
         dir="rtl"
       >
         <div
@@ -846,7 +890,7 @@ export default function LandingPage({
             </div>
           </div>
         </div>
-        <div className="relative z-40 mx-auto mt-12 w-full max-w-[1440px] overflow-hidden px-4 sm:mt-14 sm:px-6 lg:px-8 xl:mt-20 xl:px-10 scroll-animate" data-animation="reveal-blur-up" style={{ animationDelay: "260ms" }}>
+        <div className="relative z-40 mx-auto mt-6 w-full max-w-[1440px] overflow-hidden px-4 sm:mt-8 sm:px-6 lg:px-8 xl:mt-12 xl:px-10 scroll-animate" data-animation="reveal-blur-up" style={{ animationDelay: "260ms" }}>
           <div className="bg-[#0A0C23] border border-[#5D668A] rounded-2xl p-6 sm:p-8 overflow-hidden" dir="ltr">
             <div className="relative overflow-hidden w-full">
               <div className="flex animate-ticker whitespace-nowrap will-change-transform" style={{ width: '200%' }}>
@@ -878,8 +922,8 @@ export default function LandingPage({
             </div>
           </div>
         </div>
-        <div className="pointer-events-none absolute -bottom-[180px] left-1/2 z-20 h-[340px] w-[240%] min-w-[960px] -translate-x-1/2 rounded-t-[100%] bg-[#ECEEF3] sm:-bottom-[220px] sm:h-[420px] sm:w-[210%] sm:min-w-[1200px] xl:-bottom-[250px] xl:h-[500px] xl:w-[180%] xl:min-w-[1500px]" />
-        <div className="pointer-events-none absolute left-1/2 z-30 -translate-x-1/2 bottom-[112px] sm:bottom-[140px] xl:bottom-[170px]">
+        <div className="pointer-events-none absolute -bottom-[150px] left-1/2 z-20 h-[280px] w-[240%] min-w-[960px] -translate-x-1/2 rounded-t-[100%] bg-[#ECEEF3] sm:-bottom-[180px] sm:h-[340px] sm:w-[210%] sm:min-w-[1200px] xl:-bottom-[200px] xl:h-[400px] xl:w-[180%] xl:min-w-[1500px]" />
+        <div className="pointer-events-none absolute left-1/2 z-30 -translate-x-1/2 bottom-[92px] sm:bottom-[112px] xl:bottom-[132px]">
           <Image
             src="/images/arrow-down.svg"
             alt=""
@@ -953,7 +997,7 @@ export default function LandingPage({
 
       {/* Find Section */}
       <section
-        className="relative overflow-hidden text-white py-10 sm:py-14 lg:py-16"
+        className="relative overflow-hidden text-white py-4 sm:py-6 lg:py-8"
         dir="rtl"
       >
         <div className="pointer-events-none absolute inset-0 z-0">
@@ -1050,10 +1094,10 @@ export default function LandingPage({
         <div className="mt-8 sm:mt-10 px-10 flex flex-col">
           <div className="grid min-[1100px]:grid-cols-2 gap-10 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-10 min-[690px]:px-20 min-[780px]:px-30 min-[1100px]:px-10 min-[1330px]:px-40 py-6 min-[780px]:py-8 min-[1040px]:py-10 scroll-animate modern-surface-card" data-animation="reveal-blur-up" style={{ animationDelay: "280ms" }}>
             <div className="flex flex-col gap-3">
-              <div className="flex justify-center items-center bg-[#1F4CEF] border-4 border-[#BDCBFF] rounded-full w-[54px] h-[54px]">
-                <span className="text-white font-semibold text-[24px]">1</span>
-              </div>
-              <div>
+              <div className="flex items-center gap-3">
+                <div className="flex flex-none justify-center items-center bg-[#1F4CEF] border-4 border-[#BDCBFF] rounded-full w-[54px] h-[54px]">
+                  <span className="text-white font-semibold text-[24px]">1</span>
+                </div>
                 <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">
                   {selectedRole === "business"
                     ? "סינון חכם ומהיר יותר"
@@ -1082,10 +1126,10 @@ export default function LandingPage({
               <Image src="/images/assessment2.svg" alt="assessment-flow-1" width={436} height={279} />
             </div>
             <div className="flex flex-col gap-3">
-              <div className="flex justify-center items-center bg-[#1F4CEF] border-4 border-[#BDCBFF] rounded-full w-[54px] h-[54px]">
-                <span className="text-white font-semibold text-[24px]">2</span>
-              </div>
-              <div>
+              <div className="flex items-center gap-3">
+                <div className="flex flex-none justify-center items-center bg-[#1F4CEF] border-4 border-[#BDCBFF] rounded-full w-[54px] h-[54px]">
+                  <span className="text-white font-semibold text-[24px]">2</span>
+                </div>
                 <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">
                   {selectedRole === "business" ? (
                     <>
@@ -1118,10 +1162,10 @@ export default function LandingPage({
           </div>
           <div className="grid min-[1100px]:grid-cols-2 gap-10 bg-white border border-[#F2F2F2] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] rounded-2xl px-10 min-[690px]:px-20 min-[780px]:px-30 min-[1100px]:px-10 min-[1330px]:px-40 py-6 min-[780px]:py-8 min-[1040px]:py-10 scroll-animate modern-surface-card" data-animation="reveal-blur-up" style={{ animationDelay: "560ms" }}>
             <div className="flex flex-col gap-3">
-              <div className="flex justify-center items-center bg-[#1F4CEF] border-4 border-[#BDCBFF] rounded-full w-[54px] h-[54px]">
-                <span className="text-white font-semibold text-[24px]">3</span>
-              </div>
-              <div>
+              <div className="flex items-center gap-3">
+                <div className="flex flex-none justify-center items-center bg-[#1F4CEF] border-4 border-[#BDCBFF] rounded-full w-[54px] h-[54px]">
+                  <span className="text-white font-semibold text-[24px]">3</span>
+                </div>
                 <p className="text-black text-2xl min-[500px]:text-3xl min-[610px]:text-4xl font-medium">
                   {selectedRole === "business" ? (
                     <>
@@ -1313,12 +1357,12 @@ export default function LandingPage({
             <p className="footer-title-regular text-[32px] min-[600px]:text-[40px] min-[700px]:text-[48px] lg:text-[56px] font-light text-[#20253B] scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
               התאמה באחוזים
             </p>
-            <h1 className="text-[35px] min-[450px]:text-[40px] min-[600px]:text-[50px] min-[700px]:text-[58px] lg:text-[68px] font-semibold text-[#0A0C23] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
+            <h1 className="text-[32px] min-[450px]:text-[36px] min-[600px]:text-[44px] min-[700px]:text-[50px] lg:text-[58px] font-semibold text-[#0A0C23] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
               {selectedRole === "business"
                 ? "תראו מיד מי באמת מתאים למשרה שלכם - בלי לנחש ובלי לבזבז זמן"
                 : "תראו מיד אילו משרות באמת מתאימות לכם - בלי לנחש ובלי לבזבז זמן"}
             </h1>
-            <p className="mt-6 w-full max-w-[981px] self-stretch text-center text-[14px] min-[510px]:text-[17px] lg:text-[20px] font-light leading-[1.6] text-[#535768] scroll-animate" data-animation="fade-up" style={{ animationDelay: "300ms" }}>
+            <p className="mt-6 w-full max-w-[981px] self-stretch text-center text-[15px] min-[510px]:text-[18px] lg:text-[22px] font-light leading-[1.6] text-[#535768] scroll-animate" data-animation="fade-up" style={{ animationDelay: "300ms" }}>
               {selectedRole === "business"
                 ? "ב-Clever כל מעסיק/מגייס מקבל אחוז התאמה ברור לכל מועמד לפי הקריטריונים שאתם והמועמד הזנתם. התוצאה: אתם מקבלים רשימת מועמדים מדורגת מהכי מתאים למשרה להכי פחות. כך אתם מצמצמים מיסמאצ׳ים, חוסכים שעות סינון, ומגיעים מהר יותר למועמד הנכון עבורכם."
                 : "ב-Clever כל סוכן מכירות מקבל אחוז התאמה ברור לכל משרה לפי הקריטריונים שאתה והמעסיק הזנתם. התוצאה: אתה מקבל רשימת משרות מדורגת מהכי מתאימה לך להכי פחות. כך אתה ממקד את הזמן והאנרגיה - ושולח מועמדויות רק למה שבאמת רלוונטי עבורך."}
@@ -1356,7 +1400,7 @@ export default function LandingPage({
           </h2>
 
           <div className="mt-8 space-y-3 sm:mt-10 sm:space-y-3.5 lg:mt-12">
-            {faqs.map((item, index) => {
+            {faqList.map((item, index) => {
               const isOpen = openFaqIndexes.includes(index);
               return (
                 <button
