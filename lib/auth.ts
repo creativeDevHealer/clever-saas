@@ -2,7 +2,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import type { User } from "@supabase/supabase-js";
-import type { SubscriptionType } from "@prisma/client";
+import type { SubscriptionType, UserStatus } from "@prisma/client";
 
 import type { UserRole } from "./user-role";
 import { prisma } from "./prisma";
@@ -15,6 +15,7 @@ export type SessionUser = {
   id: string;
   email: string;
   role: UserRole | null;
+  status: UserStatus;
   fullName: string;
   firstName: string | null;
   lastName: string | null;
@@ -66,6 +67,7 @@ const USER_SELECT = {
   id: true,
   email: true,
   role: true,
+  status: true,
   fullName: true,
   firstName: true,
   lastName: true,
@@ -199,6 +201,14 @@ export async function requireSession(allowedRoles?: UserRole[]) {
   const user = await fetchSessionUserByAuthId(authUser.id);
   if (!user) {
     return { error: "UNAUTHORIZED" as const };
+  }
+
+  // Suspended accounts stay authenticated with Supabase but are refused
+  // everywhere. Callers already treat any non-UNAUTHORIZED error as
+  // forbidden, so this needs no changes at call sites. Admin status
+  // routes invalidate the session cache, so this takes effect promptly.
+  if (user.status === "SUSPENDED") {
+    return { error: "SUSPENDED" as const };
   }
 
   if (allowedRoles) {

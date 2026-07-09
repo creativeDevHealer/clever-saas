@@ -71,11 +71,13 @@ export default function SignInCard({ onBack, onSwitchToSignUp }: SignInCardProps
         // /api/auth/me resolves the post-auth landing based on role + onboarding.
         const meResponse = await fetch("/api/auth/me", { cache: "no-store" });
         const me = (await meResponse.json().catch(() => null)) as
-          | { user?: { role?: "CANDIDATE" | "EMPLOYER" | null } }
+          | { user?: { role?: "CANDIDATE" | "EMPLOYER" | "ADMIN" | null } }
           | null;
         const role = me?.user?.role ?? null;
         const dest =
-          role === "EMPLOYER"
+          role === "ADMIN"
+            ? "/dashboard/admin"
+            : role === "EMPLOYER"
             ? "/dashboard/employer"
             : role === "CANDIDATE"
             ? "/dashboard/candidate"

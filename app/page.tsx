@@ -15,6 +15,10 @@ export default async function Home() {
   const session = await fetchDashboardSession();
 
   if (session) {
+    if (session.role === UserRole.ADMIN) {
+      redirect("/dashboard/admin");
+    }
+
     if (session.role === UserRole.CANDIDATE) {
       if (session.candidate?.onboardingCompleted) {
         redirect("/dashboard/candidate");

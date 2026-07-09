@@ -15,6 +15,9 @@ function resolvePostAuthRoute(user: {
 }): string {
   if (!user.role) return "/onboarding";
 
+  // Admins have no onboarding flow — straight to the admin panel.
+  if (user.role === UserRole.ADMIN) return "/dashboard/admin";
+
   if (user.role === UserRole.EMPLOYER) {
     if (!user.employer?.onboardingCompleted) {
       return "/onboarding/employer/step-2";

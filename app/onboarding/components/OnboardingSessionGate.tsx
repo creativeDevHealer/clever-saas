@@ -69,6 +69,13 @@ export function OnboardingSessionGate({ children }: { children: ReactNode }) {
       | null;
     const employer = session.employer as { onboardingCompleted?: boolean } | null;
 
+    // Admins have no onboarding flow — never let them sit on /onboarding.
+    if (role === "ADMIN") {
+      redirectedRef.current = true;
+      router.replace("/dashboard/admin");
+      return;
+    }
+
     // Already-onboarded users should not be on /onboarding.
     if (role === "CANDIDATE" && candidate?.onboardingCompleted) {
       redirectedRef.current = true;
