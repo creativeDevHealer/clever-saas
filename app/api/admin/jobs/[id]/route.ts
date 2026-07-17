@@ -3,17 +3,16 @@
  *
  * GET   → full job details, employer, salary (incl. hide flags),
  *         applications and invited candidates.
- * PATCH → edit title/description, change status (per PRD: status changes
+ * PATCH → edit any job detail field, change status (per PRD: status changes
  *         instead of hard delete). Setting LIVE stamps publishedAt and a
- *         sane expiresAt if missing/past. Note: an admin status flip is a
- *         plain lifecycle change — it intentionally skips the employer
- *         publish pipeline (payment, match generation, notifications).
+ *         sane expiresAt if missing/past. Note: an admin edit / status flip
+ *         is a plain lifecycle change — it intentionally skips the employer
+ *         publish pipeline (payment, match recalculation, notifications).
  * Every mutation is written to AdminAuditLog.
  */
 
 import { JobStatus, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
-import { z } from "zod";
 
 import { logAdminAction } from "@/lib/admin-audit";
 import { parseBody, serverErrorResponse } from "@/lib/api";
@@ -24,6 +23,7 @@ import {
   unauthorizedResponse,
 } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { updateJobSchema } from "@/lib/validators";
 
 export const runtime = "nodejs";
 
@@ -89,15 +89,13 @@ export async function GET(request: Request, { params }: Params) {
   }
 }
 
-const patchSchema = z
-  .object({
-    status: z
-      .enum([JobStatus.DRAFT, JobStatus.LIVE, JobStatus.CLOSED, JobStatus.EXPIRED])
-      .optional(),
-    title: z.string().trim().min(1).max(300).optional(),
-    description: z.string().trim().max(20000).nullable().optional(),
-  })
-  .refine((data) => Object.keys(data).length > 0, { message: "No changes provided" });
+// Admin may edit any job-detail field. Reuse the canonical employer-side
+// update schema (every field optional) so admin edits stay in lockstep with
+// the employer create/edit contract.
+const patchSchema = updateJobSchema.refine(
+  (data) => Object.keys(data).length > 0,
+  { message: "No changes provided" },
+);
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -139,9 +137,10 @@ export async function PATCH(request: Request, { params }: Params) {
     await prisma.jobPosting.update({
       where: { id },
       data: {
-        ...(data.status !== undefined ? { status: data.status } : {}),
-        ...(data.title !== undefined ? { title: data.title } : {}),
-        ...(data.description !== undefined ? { description: data.description } : {}),
+        // `data` only contains the keys the client actually sent, so this
+        // writes exactly the provided fields (title, description, matching
+        // criteria, salary, status, …) and nothing else.
+        ...data,
         ...(goingLive
           ? {
               publishedAt: existing.publishedAt ?? now,

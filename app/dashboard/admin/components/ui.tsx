@@ -118,10 +118,27 @@ export function FilterInput({ label, value, onChange, placeholder, type = "text"
   );
 }
 
-export function Th({ children }: { children?: ReactNode }) {
+export function Th({ children, onClick, sortDirection }: {
+  children?: ReactNode;
+  onClick?: () => void;
+  sortDirection?: "asc" | "desc" | null;
+}) {
   return (
     <th className="whitespace-nowrap px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-      {children}
+      {onClick ? (
+        <button
+          type="button"
+          onClick={onClick}
+          className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500 transition hover:text-slate-800"
+        >
+          {children}
+          <span aria-hidden className={sortDirection ? "text-slate-700" : "text-slate-300"}>
+            {sortDirection === "asc" ? "↑" : sortDirection === "desc" ? "↓" : "↕"}
+          </span>
+        </button>
+      ) : (
+        children
+      )}
     </th>
   );
 }

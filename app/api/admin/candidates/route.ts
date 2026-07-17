@@ -47,6 +47,7 @@ export async function GET(request: Request) {
   const optIn = parseBoolParam(searchParams.get("optIn"));
   const createdFrom = parseDateParam(searchParams.get("createdFrom"));
   const createdTo = parseDateParam(searchParams.get("createdTo"));
+  const sort = searchParams.get("sort") === "asc" ? "asc" : "desc";
 
   try {
     const andConditions: Prisma.UserWhereInput[] = [];
@@ -131,12 +132,14 @@ export async function GET(request: Request) {
             totalSalaryExpectation: true,
             introVideoUrl: true,
             assessmentStatus: true,
+            assessmentCompletedAt: true,
+            assessmentRetakeAvailableAt: true,
             databaseOptIn: true,
             _count: { select: { employmentHistory: true } },
           },
         },
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: { createdAt: sort },
       skip: pagination.skip,
       take: pagination.take,
     });
@@ -164,6 +167,8 @@ export async function GET(request: Request) {
             })
           : 0,
         assessmentStatus: u.candidate?.assessmentStatus ?? "NOT_STARTED",
+        assessmentCompletedAt: u.candidate?.assessmentCompletedAt ?? null,
+        assessmentRetakeAvailableAt: u.candidate?.assessmentRetakeAvailableAt ?? null,
         videoUploaded: Boolean(u.candidate?.introVideoUrl),
         databaseOptIn: u.candidate?.databaseOptIn ?? true,
         status: deriveAccountStatus(u.status, u.candidate?.onboardingCompleted ?? false),
