@@ -18,12 +18,20 @@
  * for a notification kind so trigger sites just pass the data.
  */
 
-import { JobStatus, NotificationType, UserRole, type PrismaClient } from "@prisma/client";
+import {
+  JobStatus,
+  NotificationType,
+  TemplateChannel,
+  UserRole,
+  type PrismaClient,
+} from "@prisma/client";
 
+import { resolveTemplate } from "@/lib/notification-templates";
 import { prisma as defaultPrisma } from "@/lib/prisma";
 import {
   appUrl,
   buildApplicationFromInviteEmail,
+  buildOverrideEmail,
   buildCandidateMatchEmail,
   buildDbPricingSwitchEmail,
   buildEmployerMatchEmail,
@@ -240,6 +248,76 @@ function mapToDbType(t: NotifyPayload["type"]): NotificationType {
   }
 }
 
+/**
+ * Notification type → template registry key (PRD §10.4).
+ *
+ * Only the contexts the PRD names are mapped. An unmapped type has no
+ * admin-editable template and always uses its built-in copy, which is the
+ * safe default — a missing entry costs nothing, a wrong one would send
+ * the wrong words.
+ */
+const TEMPLATE_KEY_BY_TYPE: Partial<Record<NotifyPayload["type"], string>> = {
+  INVITE: "candidate.invited_to_apply",
+  MATCH_UPDATE_CANDIDATE: "candidate.new_matching_job",
+  MATCH_UPDATE_EMPLOYER: "employer.new_matching_candidate",
+  APPLICATION: "employer.new_application",
+  APPLICATION_FROM_INVITE: "employer.new_application",
+  JOB_EXPIRING: "employer.job_expiring",
+  PAYMENT_FAILED: "employer.payment_failed",
+  PROFILE_NUDGE: "candidate.profile_incomplete",
+  SUPPORT_MESSAGE: "support.new_message",
+  DB_PRICING_SWITCH: "employer.db_pricing_switch",
+};
+
+/** Values offered to an admin-authored template as `{{placeholders}}`. */
+function templateVariables(
+  user: RecipientUser,
+  payload: NotifyPayload,
+): Record<string, string | number | null | undefined> {
+  const data = "data" in payload ? (payload.data as Record<string, unknown>) : {};
+  return {
+    candidateName: user.role === "CANDIDATE" ? user.fullName : (data.candidateName as string),
+    employerName: user.employer?.companyName ?? user.fullName ?? null,
+    jobTitle: data.jobTitle as string,
+    matchPercent: data.matchPercent as number,
+    daysRemaining: data.daysRemaining as number,
+    switchDate: data.switchAtLabel as string,
+    amount: data.amount as string,
+    appUrl: appUrl("/dashboard"),
+  };
+}
+
+/**
+ * Apply an admin's template override if one exists (PRD §10.4), otherwise
+ * fall through to the built-in copy. Returning the built-in on every miss
+ * — including on a lookup failure — is what keeps this layer safe to add
+ * to a live notification path.
+ */
+async function buildEmailWithOverride(
+  user: RecipientUser,
+  payload: NotifyPayload,
+): Promise<{ subject: string; html: string; text: string } | null> {
+  const builtIn = buildEmail(user, payload);
+  const key = TEMPLATE_KEY_BY_TYPE[payload.type];
+  if (!key) return builtIn;
+
+  const override = await resolveTemplate(
+    key,
+    TemplateChannel.EMAIL,
+    templateVariables(user, payload),
+  );
+  if (!override) return builtIn;
+
+  return buildOverrideEmail({
+    // An override may customise only the body and leave the subject to the
+    // built-in one.
+    subject: override.subject ?? builtIn?.subject ?? payload.title,
+    body: override.body,
+    actionUrl: appUrl("/dashboard"),
+    actionLabel: "פתיחת Clever",
+  });
+}
+
 function buildEmail(
   user: RecipientUser,
   payload: NotifyPayload,
@@ -409,7 +487,7 @@ export async function notify(
   const tasks: Promise<unknown>[] = [];
 
   if (channels.emailEnabled && user.email) {
-    const message = buildEmail(user, payload);
+    const message = await buildEmailWithOverride(user, payload);
     if (message) {
       tasks.push(
         sendMail({
@@ -443,7 +521,7 @@ export async function notify(
     user.phone &&
     !WHATSAPP_EXCLUDED_TYPES.has(payload.type)
   ) {
-    const message = buildEmail(user, payload);
+    const message = await buildEmailWithOverride(user, payload);
     if (message) {
       // Reuse the email's plain-text body as the single {{1}} of the
       // approved Gupshup notification template. It already greets by name

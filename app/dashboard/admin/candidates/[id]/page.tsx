@@ -6,6 +6,10 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import AccountStatusActions from "../../components/AccountStatusActions";
+import ReasonDialog from "../../components/ReasonDialog";
+import StartSupportButton from "../../components/StartSupportButton";
+import ViewAsUserButton from "../../components/ViewAsUserButton";
 import {
   DetailCard,
   DetailRow,
@@ -25,7 +29,8 @@ type CandidateDetail = {
   fullName: string;
   firstName: string | null;
   lastName: string | null;
-  status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+  status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "BANNED";
+  statusReason: string | null;
   accountStatus: string;
   profileScore: number;
   createdAt: string;
@@ -141,25 +146,27 @@ export default function AdminCandidateDetailPage() {
     }
   };
 
-  const setStatus = (status: "ACTIVE" | "INACTIVE" | "SUSPENDED") => {
-    if (
-      status === "SUSPENDED" &&
-      !window.confirm("Suspend this candidate? They will lose access to the platform immediately.")
-    ) {
-      return;
-    }
-    void patch({ status }, `Candidate marked ${status.toLowerCase()}.`);
-  };
+  // Assessment resets and candidate-database include/exclude are both
+  // auditable actions (PRD §11.1), so each needs an internal reason rather
+  // than a bare confirm. The API rejects them without one.
+  const [resetOpen, setResetOpen] = useState(false);
+  const [dbToggleOpen, setDbToggleOpen] = useState(false);
 
-  const resetAssessment = () => {
-    if (
-      !window.confirm(
-        "Reset this candidate's sales assessment? Their previous result is deleted and they can retake it immediately. The regular 3-month rule applies again after their next attempt.",
-      )
-    ) {
-      return;
+  /** Send a PATCH carrying a reason; returns an error string on failure. */
+  const patchWithReason = async (
+    body: Record<string, unknown>,
+    reason: string,
+  ): Promise<string | void> => {
+    const res = await fetch(`/api/admin/candidates/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...body, reason }),
+    });
+    if (!res.ok) {
+      const json = await res.json().catch(() => null);
+      return json?.error ?? "Update failed";
     }
-    void patch({ resetAssessment: true }, "Assessment reset.");
+    await load();
   };
 
   if (loading) {
@@ -182,37 +189,21 @@ export default function AdminCandidateDetailPage() {
         title={data.fullName}
         subtitle={`Candidate · registered ${formatDate(data.createdAt)} · profile ${data.profileScore}%`}
         actions={
-          <div className="flex items-center gap-2">
-            <StatusBadge value={data.accountStatus} />
-            {data.status !== "ACTIVE" ? (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => setStatus("ACTIVE")}
-                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
-              >
-                Activate
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => setStatus("INACTIVE")}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
-              >
-                Mark inactive
-              </button>
-            )}
-            {data.status !== "SUSPENDED" ? (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => setStatus("SUSPENDED")}
-                className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:opacity-60"
-              >
-                Suspend
-              </button>
-            ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <ViewAsUserButton
+              userId={data.id}
+              userLabel={data.fullName}
+              destination="/dashboard/candidate"
+            />
+            <StartSupportButton userId={data.id} recipientLabel={data.fullName} />
+            <AccountStatusActions
+              userId={data.id}
+              userLabel={data.fullName}
+              status={data.status}
+              accountStatus={data.accountStatus}
+              statusReason={data.statusReason}
+              onChanged={load}
+            />
           </div>
         }
       />
@@ -299,7 +290,7 @@ export default function AdminCandidateDetailPage() {
             <button
               type="button"
               disabled={saving || !profile || profile.assessmentStatus === "NOT_STARTED"}
-              onClick={resetAssessment}
+              onClick={() => setResetOpen(true)}
               className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
             >
               Reset assessment
@@ -321,14 +312,7 @@ export default function AdminCandidateDetailPage() {
                 <button
                   type="button"
                   disabled={saving}
-                  onClick={() =>
-                    void patch(
-                      { databaseOptIn: !profile.databaseOptIn },
-                      profile.databaseOptIn
-                        ? "Candidate excluded from the database."
-                        : "Candidate included in the database.",
-                    )
-                  }
+                  onClick={() => setDbToggleOpen(true)}
                   className={`rounded-lg px-3 py-1 text-xs font-semibold transition disabled:opacity-60 ${
                     profile.databaseOptIn
                       ? "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200 hover:bg-emerald-100"
@@ -471,6 +455,35 @@ export default function AdminCandidateDetailPage() {
           </Link>
         </p>
       </div>
+
+      <ReasonDialog
+        open={resetOpen}
+        title="Reset sales assessment"
+        description="The previous result is deleted and the candidate can retake immediately. The regular one-attempt-per-3-months rule applies again from their next attempt."
+        confirmLabel="Reset assessment"
+        danger
+        onClose={() => setResetOpen(false)}
+        onConfirm={(reason) => patchWithReason({ resetAssessment: true }, reason)}
+      />
+
+      <ReasonDialog
+        open={dbToggleOpen}
+        title={
+          profile?.databaseOptIn
+            ? "Exclude from candidate database"
+            : "Include in candidate database"
+        }
+        description={
+          profile?.databaseOptIn
+            ? "The candidate stops appearing in employer database searches."
+            : "The candidate becomes visible to employers with database access."
+        }
+        confirmLabel={profile?.databaseOptIn ? "Exclude" : "Include"}
+        onClose={() => setDbToggleOpen(false)}
+        onConfirm={(reason) =>
+          patchWithReason({ databaseOptIn: !profile?.databaseOptIn }, reason)
+        }
+      />
     </div>
   );
 }

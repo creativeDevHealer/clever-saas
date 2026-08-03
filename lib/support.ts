@@ -12,6 +12,8 @@ export type SerializedSupportMessage = {
   id: string;
   body: string;
   fromOperator: boolean;
+  /** Operator-only note (PRD §9.4). Always false in user-facing payloads. */
+  internalNote: boolean;
   createdAt: string;
   attachments: SupportAttachment[];
   sender: { id: string; fullName: string } | null;
@@ -24,6 +26,10 @@ export type SerializedSupportThread = {
   operatorLastReadAt: string | null;
   lastMessageAt: string | null;
   createdAt: string;
+  /** Triage label (PRD §9.3). Null in user-facing payloads. */
+  tag: string | null;
+  /** Set when an operator closed the conversation (PRD §9.2). */
+  closedAt: string | null;
   user: { id: string; fullName: string; email: string; role: string | null } | null;
   messages: SerializedSupportMessage[];
   unreadForUser: number;
@@ -50,6 +56,8 @@ type RawMessage = {
   id: string;
   body: string;
   fromOperator: boolean;
+  /** Optional so callers selecting the older shape still typecheck. */
+  internalNote?: boolean;
   createdAt: Date;
   attachments: unknown;
   sender: { id: string; fullName: string } | null;
@@ -64,6 +72,8 @@ type RawThread = {
   createdAt: Date;
   user: { id: string; fullName: string; email: string; role: string | null } | null;
   messages: RawMessage[];
+  tag?: string | null;
+  closedAt?: Date | null;
 };
 
 function parseAttachments(value: unknown): SupportAttachment[] {
@@ -90,6 +100,7 @@ export function serializeMessage(message: RawMessage): SerializedSupportMessage 
     id: message.id,
     body: message.body,
     fromOperator: message.fromOperator,
+    internalNote: message.internalNote ?? false,
     createdAt: message.createdAt.toISOString(),
     attachments: parseAttachments(message.attachments),
     sender: message.sender ? { id: message.sender.id, fullName: message.sender.fullName } : null,
@@ -101,11 +112,15 @@ export function serializeThread(thread: RawThread): SerializedSupportThread {
   const userLastReadAt = thread.userLastReadAt?.getTime() ?? 0;
   const operatorLastReadAt = thread.operatorLastReadAt?.getTime() ?? 0;
 
+  // Internal notes never count as unread for either side: they are not
+  // addressed to the user, and the operator wrote them.
   const unreadForUser = messages.filter(
-    (m) => m.fromOperator && new Date(m.createdAt).getTime() > userLastReadAt,
+    (m) =>
+      m.fromOperator && !m.internalNote && new Date(m.createdAt).getTime() > userLastReadAt,
   ).length;
   const unreadForOperator = messages.filter(
-    (m) => !m.fromOperator && new Date(m.createdAt).getTime() > operatorLastReadAt,
+    (m) =>
+      !m.fromOperator && !m.internalNote && new Date(m.createdAt).getTime() > operatorLastReadAt,
   ).length;
 
   return {
@@ -115,6 +130,8 @@ export function serializeThread(thread: RawThread): SerializedSupportThread {
     operatorLastReadAt: thread.operatorLastReadAt?.toISOString() ?? null,
     lastMessageAt: thread.lastMessageAt?.toISOString() ?? null,
     createdAt: thread.createdAt.toISOString(),
+    tag: thread.tag ?? null,
+    closedAt: thread.closedAt?.toISOString() ?? null,
     user: thread.user,
     messages,
     unreadForUser,
@@ -126,49 +143,50 @@ const MESSAGE_SELECT = {
   id: true,
   body: true,
   fromOperator: true,
+  internalNote: true,
   createdAt: true,
   attachments: true,
   sender: { select: { id: true, fullName: true } },
 } as const;
 
-const THREAD_SELECT = {
-  id: true,
-  userId: true,
-  userLastReadAt: true,
-  operatorLastReadAt: true,
-  lastMessageAt: true,
-  createdAt: true,
-  user: { select: { id: true, fullName: true, email: true, role: true } },
-  messages: {
-    select: MESSAGE_SELECT,
-    orderBy: { createdAt: "asc" as const },
-  },
-} as const;
-
-export async function loadFullThread(threadId: string): Promise<RawThread | null> {
-  return (prisma as unknown as {
-    supportThread: {
-      findUnique: (args: {
-        where: { id: string };
-        select: typeof THREAD_SELECT;
-      }) => Promise<RawThread | null>;
-    };
-  }).supportThread.findUnique({
-    where: { id: threadId },
-    select: THREAD_SELECT,
-  });
+/**
+ * Internal notes (PRD §9.4) are operator-only and must never reach the
+ * user's own thread. The exclusion is applied in the database query rather
+ * than filtered after loading, so a future caller that forgets to filter
+ * still can't leak them — `includeInternalNotes` has to be asked for
+ * explicitly, and only the admin console asks.
+ */
+function threadSelect(includeInternalNotes: boolean) {
+  return {
+    id: true,
+    userId: true,
+    userLastReadAt: true,
+    operatorLastReadAt: true,
+    lastMessageAt: true,
+    createdAt: true,
+    tag: true,
+    closedAt: true,
+    user: { select: { id: true, fullName: true, email: true, role: true } },
+    messages: {
+      ...(includeInternalNotes ? {} : { where: { internalNote: false } }),
+      select: MESSAGE_SELECT,
+      orderBy: { createdAt: "asc" as const },
+    },
+  } as const;
 }
 
+/** Admin-side load. Includes internal notes. */
+export async function loadFullThread(threadId: string): Promise<RawThread | null> {
+  return prisma.supportThread.findUnique({
+    where: { id: threadId },
+    select: threadSelect(true),
+  }) as unknown as Promise<RawThread | null>;
+}
+
+/** User-side load. Internal notes are excluded at the query level. */
 export async function loadFullThreadByUser(userId: string): Promise<RawThread | null> {
-  return (prisma as unknown as {
-    supportThread: {
-      findUnique: (args: {
-        where: { userId: string };
-        select: typeof THREAD_SELECT;
-      }) => Promise<RawThread | null>;
-    };
-  }).supportThread.findUnique({
+  return prisma.supportThread.findUnique({
     where: { userId },
-    select: THREAD_SELECT,
-  });
+    select: threadSelect(false),
+  }) as unknown as Promise<RawThread | null>;
 }

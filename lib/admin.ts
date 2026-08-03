@@ -2,11 +2,16 @@ import { UserStatus } from "@prisma/client";
 
 /**
  * Status shown in the admin panel for an employer/candidate account.
- * SUSPENDED and INACTIVE come straight from `User.status`; an ACTIVE
- * account whose profile hasn't finished onboarding is surfaced as
+ * SUSPENDED, BANNED and INACTIVE come straight from `User.status`; an
+ * ACTIVE account whose profile hasn't finished onboarding is surfaced as
  * ONBOARDING ("draft / incomplete onboarding" in the PRD).
  */
-export type AdminAccountStatus = "ACTIVE" | "INACTIVE" | "SUSPENDED" | "ONBOARDING";
+export type AdminAccountStatus =
+  | "ACTIVE"
+  | "INACTIVE"
+  | "SUSPENDED"
+  | "BANNED"
+  | "ONBOARDING";
 
 export function deriveAccountStatus(
   status: UserStatus,

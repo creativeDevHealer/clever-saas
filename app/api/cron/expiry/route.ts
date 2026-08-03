@@ -16,6 +16,7 @@ import { NextResponse } from "next/server";
 
 import { isAuthorizedCron } from "@/lib/cron-auth";
 import { notify } from "@/lib/notifications";
+import { getPlatformSettings } from "@/lib/platform-settings";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -95,11 +96,15 @@ export async function GET(request: Request) {
   }
 
   const now = new Date();
-  const [j3, j1, s3, s1] = await Promise.all([
-    fanOutJobsForWindow(now, 3),
-    fanOutJobsForWindow(now, 1),
-    fanOutSubscriptionsForWindow(now, 3),
-    fanOutSubscriptionsForWindow(now, 1),
-  ]);
-  return NextResponse.json({ ok: true, jobsT3: j3, jobsT1: j1, subsT3: s3, subsT1: s1 });
+  // The T-3 / T-1 schedule is admin-configurable (PRD §10.2). Defaults to
+  // [3, 1], which is the schedule this cron shipped with.
+  const { jobExpiryAlertDays } = await getPlatformSettings();
+
+  const results: Record<string, number> = {};
+  for (const days of jobExpiryAlertDays) {
+    results[`jobsT${days}`] = await fanOutJobsForWindow(now, days);
+    results[`subsT${days}`] = await fanOutSubscriptionsForWindow(now, days);
+  }
+
+  return NextResponse.json({ ok: true, days: jobExpiryAlertDays, ...results });
 }

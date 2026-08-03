@@ -27,6 +27,7 @@ import {
   computeSavingsPercent,
 } from "../components/PostPackageCards";
 import StripePaymentElementDialog from "../components/StripePaymentElementDialog";
+import CouponDialog from "./CouponDialog";
 import HelpHint from "@/app/components/HelpHint";
 
 type BillingState = {
@@ -169,29 +170,69 @@ export default function EmployerBillingPage() {
 
   const creditPerAdBaseline = useMemo(() => buildPerAdBaseline(CREDIT_PACKAGES), []);
 
+  /**
+   * Clicking Buy opens the coupon step (PRD §5.1) rather than going
+   * straight to Stripe. The discount has to be known before the
+   * PaymentIntent is created, because its amount is fixed at creation.
+   */
+  const [pendingPurchase, setPendingPurchase] = useState<{
+    orderType: "CREDITS" | "SUBSCRIPTION" | "AD_SUBSCRIPTION";
+    packageCode: string;
+    priceIls: number;
+  } | null>(null);
+
+  const findPackage = useCallback(
+    (orderType: "CREDITS" | "SUBSCRIPTION" | "AD_SUBSCRIPTION", packageCode: string) =>
+      orderType === "CREDITS"
+        ? CREDIT_PACKAGES.find((p) => p.code === packageCode)
+        : orderType === "AD_SUBSCRIPTION"
+        ? AD_SUBSCRIPTION_PACKAGES.find((p) => p.code === packageCode)
+        : SUBSCRIPTION_PACKAGES.find((p) => p.code === packageCode),
+    [],
+  );
+
   const buy = useCallback(
     async (orderType: "CREDITS" | "SUBSCRIPTION" | "AD_SUBSCRIPTION", packageCode: string) => {
+      const pkg = findPackage(orderType, packageCode);
+      setPendingPurchase({ orderType, packageCode, priceIls: pkg?.priceIls ?? 0 });
+    },
+    [findPackage],
+  );
+
+  const startCheckout = useCallback(
+    async (couponCode: string | null) => {
+      if (!pendingPurchase) return;
+      const { orderType, packageCode } = pendingPurchase;
+      setPendingPurchase(null);
       setBuyingCode(packageCode);
       try {
         const res = await fetch("/api/payments/stripe/checkout", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ orderType, packageCode }),
+          body: JSON.stringify({
+            orderType,
+            packageCode,
+            ...(couponCode ? { couponCode } : {}),
+          }),
         });
         const payload = (await res.json().catch(() => null)) as
-          | { error?: string; clientSecret?: string; mode?: "payment" | "subscription" }
+          | {
+              error?: string;
+              clientSecret?: string;
+              mode?: "payment" | "subscription";
+              amountAgorot?: number;
+            }
           | null;
         if (!res.ok || !payload?.clientSecret) {
           toast.error(payload?.error ?? t("toastCheckoutFailed"));
           return;
         }
-        const pkg =
-          orderType === "CREDITS"
-            ? CREDIT_PACKAGES.find((p) => p.code === packageCode)
-            : orderType === "AD_SUBSCRIPTION"
-            ? AD_SUBSCRIPTION_PACKAGES.find((p) => p.code === packageCode)
-            : SUBSCRIPTION_PACKAGES.find((p) => p.code === packageCode);
-        setCheckoutAmountLabel(pkg ? currencyFormatter.format(pkg.priceIls) : null);
+        const pkg = findPackage(orderType, packageCode);
+        // Prefer the server's amount — it is the discounted figure that
+        // will actually be charged, and the package price is not.
+        const amountIls =
+          payload.amountAgorot != null ? payload.amountAgorot / 100 : (pkg?.priceIls ?? null);
+        setCheckoutAmountLabel(amountIls != null ? currencyFormatter.format(amountIls) : null);
         setCheckoutMode(payload.mode ?? (orderType === "CREDITS" ? "payment" : "subscription"));
         setCheckoutClientSecret(payload.clientSecret);
       } catch {
@@ -200,7 +241,7 @@ export default function EmployerBillingPage() {
         setBuyingCode(null);
       }
     },
-    [t, currencyFormatter],
+    [pendingPurchase, t, currencyFormatter, findPackage],
   );
 
   return (
@@ -404,6 +445,18 @@ export default function EmployerBillingPage() {
           </section>
         </>
       )}
+
+      {pendingPurchase ? (
+        <CouponDialog
+          open
+          orderType={pendingPurchase.orderType}
+          packageCode={pendingPurchase.packageCode}
+          listPriceIls={pendingPurchase.priceIls}
+          formatCurrency={(value) => currencyFormatter.format(value)}
+          onCancel={() => setPendingPurchase(null)}
+          onContinue={(couponCode) => void startCheckout(couponCode)}
+        />
+      ) : null}
 
       <StripePaymentElementDialog
         open={checkoutClientSecret !== null}

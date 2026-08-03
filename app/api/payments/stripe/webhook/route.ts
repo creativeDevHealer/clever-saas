@@ -8,6 +8,7 @@ import {
   findCreditPackage,
   findSubscriptionPackage,
 } from "@/lib/billing-packages";
+import { consumeCoupon } from "@/lib/coupons";
 import { appUrl, buildOrderReceiptEmail, sendMail } from "@/lib/mail";
 import { notify } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
@@ -282,6 +283,38 @@ async function applyOrderCompletion(input: OrderCompletionInput): Promise<void> 
         completedAt: new Date(),
       },
     });
+
+    // PRD §5.2: the *first successful* redemption consumes the coupon —
+    // hence here, on payment success, rather than at checkout. Inside the
+    // same transaction as the COMPLETED flip, so a coupon can never be
+    // burnt by an order that later rolls back.
+    if (order.couponId && order.couponCode) {
+      const consumed = await consumeCoupon(
+        {
+          couponId: order.couponId,
+          couponCode: order.couponCode,
+          employerId: order.employerId,
+          paymentOrderId: order.id,
+          packageCode: order.packageCode,
+          originalAmountAgorot: order.originalAmountAgorot ?? order.amountAgorot,
+          discountPercent: order.discountPercent ?? 0,
+          finalAmountAgorot: order.amountAgorot,
+          isSubscription: order.orderType !== "CREDITS",
+        },
+        tx,
+      );
+
+      // Lost the race against another checkout using the same code. The
+      // charge has already gone through, so this is not reversible here —
+      // it is logged loudly for reconciliation instead. Should be
+      // vanishingly rare: codes are single-use and issued to one employer.
+      if (!consumed) {
+        console.error(
+          "[stripe-webhook] coupon was already consumed by another order",
+          { orderId: order.id, couponCode: order.couponCode },
+        );
+      }
+    }
   });
 
   // Post-commit side-effect: our own branded receipt email. Stripe

@@ -167,20 +167,39 @@ function deductLanguages(candidate: string | null | undefined, job: string | nul
   return missing.reduce((sum, m) => sum + (LANGUAGE_PENALTIES[m] ?? -100), 0);
 }
 
-function deductBaseSalary(candidateMin: number | null | undefined, employerOffer: number | null | undefined) {
+/**
+ * How far below a candidate's stated expectation an offer may sit and
+ * still match. Admin-configurable (PRD §10.1); 20% is the value the
+ * engine used before it became a setting.
+ */
+export const DEFAULT_SALARY_TOLERANCE_PERCENT = 20;
+
+function salaryFloorFactor(tolerancePercent: number): number {
+  const pct = Number.isFinite(tolerancePercent)
+    ? Math.min(100, Math.max(0, tolerancePercent))
+    : DEFAULT_SALARY_TOLERANCE_PERCENT;
+  return 1 - pct / 100;
+}
+
+function deductBaseSalary(
+  candidateMin: number | null | undefined,
+  employerOffer: number | null | undefined,
+  tolerancePercent: number,
+) {
   if (candidateMin == null || employerOffer == null) return 0;
   if (candidateMin <= 0) return 0;
-  if (employerOffer >= candidateMin * 0.8) return 0;
+  if (employerOffer >= candidateMin * salaryFloorFactor(tolerancePercent)) return 0;
   return -100;
 }
 
 function deductAverageSalary(
   candidateMin: number | null | undefined,
   employerAvg: number | null | undefined,
+  tolerancePercent: number,
 ) {
   if (candidateMin == null || employerAvg == null) return 0;
   if (candidateMin <= 0) return 0;
-  if (employerAvg >= candidateMin * 0.8) return 0;
+  if (employerAvg >= candidateMin * salaryFloorFactor(tolerancePercent)) return 0;
   return -100;
 }
 
@@ -222,8 +241,22 @@ function deductExperience(candidateBracket: string | null | undefined, jobRequir
   return -48;
 }
 
-export function calculateMatchPercent({ candidate, job }: MatchInput) {
+export type MatchOptions = {
+  /**
+   * Salary tolerance from system settings (PRD §10.1). Passed in by the
+   * async caller rather than read here, because this function runs inside
+   * candidate × job loops and must stay synchronous — a settings lookup
+   * per pair would be thousands of redundant queries.
+   */
+  salaryTolerancePercent?: number;
+};
+
+export function calculateMatchPercent(
+  { candidate, job }: MatchInput,
+  options: MatchOptions = {},
+) {
   const c = candidate as MatchInput["candidate"];
+  const tolerance = options.salaryTolerancePercent ?? DEFAULT_SALARY_TOLERANCE_PERCENT;
   let total = 100;
 
   total += deductLeadOrigin(c.leadTypes, job.leadOrigin);
@@ -233,8 +266,8 @@ export function calculateMatchPercent({ candidate, job }: MatchInput) {
   total += deductEmploymentScope(c.employmentScope, job.employmentScope);
   total += deductActivityChannels(c.agentType, job.salesInteractionFormat);
   total += deductLanguages(c.languages, job.languagesRequired);
-  total += deductBaseSalary(c.baseSalaryExpectation, job.baseSalary);
-  total += deductAverageSalary(c.totalSalaryExpectation, job.averageTotalCompensation);
+  total += deductBaseSalary(c.baseSalaryExpectation, job.baseSalary, tolerance);
+  total += deductAverageSalary(c.totalSalaryExpectation, job.averageTotalCompensation, tolerance);
   total += deductExperience(c.experienceBracket ?? null, job.requiredExperience);
 
   return clampMatchTotal(total);

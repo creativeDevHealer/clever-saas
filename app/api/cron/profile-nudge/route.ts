@@ -20,11 +20,17 @@ import { NextResponse } from "next/server";
 import { isAuthorizedCron } from "@/lib/cron-auth";
 import { isCandidateMandatoryCoreComplete } from "@/lib/job-posting";
 import { notify } from "@/lib/notifications";
+import { getPlatformSettings } from "@/lib/platform-settings";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
-const NUDGE_HOUR = 8;
+/**
+ * Local hour the nudge is sent at. Shares the daily-digest hour setting
+ * (PRD §10.2) rather than introducing a second "what time do we mail
+ * people" knob — two independent hour settings would be a trap.
+ */
+const DEFAULT_NUDGE_HOUR = 8;
 
 function localHour(now: Date, timezone: string): number {
   try {
@@ -48,8 +54,16 @@ export async function GET(request: Request) {
   }
 
   const now = new Date();
-  const dayAgoStart = new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000);
-  const dayAgoEnd = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  // How long after onboarding the reminder fires is admin-configurable
+  // (PRD §10.2, "candidate incomplete profile reminder timing"). Defaults
+  // to 24h, which is the delay this cron shipped with. The window is one
+  // day wide so a candidate is picked up exactly once regardless of when
+  // in the day the cron runs.
+  const { profileNudgeDelayHours, dailyDigestHour } = await getPlatformSettings();
+  const nudgeHour = Number.isInteger(dailyDigestHour) ? dailyDigestHour : DEFAULT_NUDGE_HOUR;
+  const delayMs = profileNudgeDelayHours * 60 * 60 * 1000;
+  const dayAgoStart = new Date(now.getTime() - delayMs - 24 * 60 * 60 * 1000);
+  const dayAgoEnd = new Date(now.getTime() - delayMs);
 
   const candidates = await prisma.user.findMany({
     where: {
@@ -79,7 +93,7 @@ export async function GET(request: Request) {
 
   let dispatched = 0;
   for (const user of candidates) {
-    if (localHour(now, user.timezone) !== NUDGE_HOUR) continue;
+    if (localHour(now, user.timezone) !== nudgeHour) continue;
     if (!user.candidate) continue;
     const complete = isCandidateMandatoryCoreComplete({
       jobRegion: user.candidate.jobRegion,

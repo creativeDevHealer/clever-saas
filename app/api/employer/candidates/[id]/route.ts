@@ -15,6 +15,7 @@ import {
 } from "@/lib/employer-candidate-privacy";
 import { getNationalAverages } from "@/lib/assessment-benchmark";
 import { prisma } from "@/lib/prisma";
+import { recordCandidateProfileView } from "@/lib/profile-views";
 
 type Params = {
   params: Promise<{ id: string }>;
@@ -248,6 +249,15 @@ export async function GET(request: Request, { params }: Params) {
 
     const hasConversation = employerMessage != null;
     const rejectedJobIds = rejectionRows.map((r: { jobId: string }) => r.jobId);
+
+    // Record the view for the admin marketplace-health lists (PRD §2.2,
+    // §2.3). Deliberately placed after the access gate so blocked 402
+    // requests don't count, and fire-and-forget so a counter failure can
+    // never keep the employer from seeing the profile.
+    void recordCandidateProfileView({
+      employerId: auth.user.employer.id,
+      candidateId: candidate.id,
+    });
 
     return NextResponse.json({
       candidate: {

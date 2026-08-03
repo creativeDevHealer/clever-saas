@@ -20,8 +20,10 @@ import {
 } from "@/lib/job-posting";
 import { recalculateJobMatches } from "@/lib/match-service";
 import { getMatchThreshold } from "@/lib/matching";
+import { getMatchNotificationThreshold } from "@/lib/platform-settings";
 import { notify, notifyCandidatesOfNewJobMatches } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { recordJobView } from "@/lib/profile-views";
 import { updateJobSchema } from "@/lib/validators";
 
 type Params = {
@@ -97,6 +99,17 @@ export async function GET(_request: Request, { params }: Params) {
         );
       }
     }
+
+    // Count the view for the admin marketplace-health lists (PRD §2.1,
+    // §2.3). Placed after the access gates so blocked requests don't
+    // count, and fire-and-forget so a counter failure never costs the
+    // visitor the page. The owning employer's own views are excluded
+    // inside recordJobView.
+    void recordJobView({
+      jobId: job.id,
+      ownerEmployerId: job.employerId,
+      viewerEmployerId: auth.user.employer?.id ?? null,
+    });
 
     const isAnonymous =
       auth.user.role === "CANDIDATE" &&
@@ -500,7 +513,12 @@ export async function PATCH(request: Request, { params }: Params) {
       const companyLabel = anonymous ? "" : employerSlice?.companyName ?? "";
 
       if (updated.status === "LIVE" && existing.status !== "LIVE") {
-        const threshold = getMatchThreshold();
+        // Admin-configurable notification threshold (PRD §10.2), floored
+        // by the engine's own match cutoff — see the publish route.
+        const threshold = Math.max(
+          getMatchThreshold(),
+          await getMatchNotificationThreshold(),
+        );
         const candidateMatches = await prisma.candidateJobMatch.findMany({
           where: {
             jobId: updated.id,

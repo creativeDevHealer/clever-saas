@@ -7,11 +7,11 @@
  *         SUSPENDED). Every mutation is written to AdminAuditLog.
  */
 
-import { UserRole, UserStatus } from "@prisma/client";
+import { UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { logAdminAction } from "@/lib/admin-audit";
+import { diffRecords, logAdminAction } from "@/lib/admin-audit";
 import { deriveAccountStatus } from "@/lib/admin";
 import { parseBody, serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
@@ -49,6 +49,7 @@ export async function GET(request: Request, { params }: Params) {
         fullName: true,
         role: true,
         status: true,
+        statusReason: true,
         createdAt: true,
         lastActiveAt: true,
         employer: {
@@ -114,9 +115,14 @@ export async function GET(request: Request, { params }: Params) {
   }
 }
 
+/**
+ * Account status is deliberately absent here. Suspend/ban/restore goes
+ * through POST /api/admin/users/[id]/moderation instead, because PRD §8.2
+ * requires a reason for every blocking action and one endpoint is the only
+ * way to guarantee no screen can skip it.
+ */
 const patchSchema = z
   .object({
-    status: z.enum([UserStatus.ACTIVE, UserStatus.INACTIVE, UserStatus.SUSPENDED]).optional(),
     fullName: z.string().trim().min(1).max(200).optional(),
     phone: z.string().trim().max(40).nullable().optional(),
     companyName: z.string().trim().max(200).nullable().optional(),
@@ -171,7 +177,6 @@ export async function PATCH(request: Request, { params }: Params) {
     await prisma.user.update({
       where: { id },
       data: {
-        ...(data.status !== undefined ? { status: data.status } : {}),
         ...(data.fullName !== undefined ? { fullName: data.fullName } : {}),
         ...(data.phone !== undefined ? { phone: data.phone } : {}),
         ...(hasEmployerFields
@@ -189,30 +194,29 @@ export async function PATCH(request: Request, { params }: Params) {
       },
     });
 
-    // Make status changes (especially SUSPENDED) bite without waiting out
-    // the 30s session cache.
+    // fullName/phone are part of the cached SessionUser, so the edit needs
+    // to bite without waiting out the 30s session cache.
     if (user.authUserId) invalidateSessionCache(user.authUserId);
 
     const label = user.employer?.companyName ?? user.fullName;
-    if (data.status !== undefined && data.status !== user.status) {
-      void logAdminAction({
-        adminId: auth.user.id,
-        action: "EMPLOYER_STATUS_CHANGE",
-        targetType: "USER",
-        targetId: user.id,
-        targetLabel: label,
-        metadata: { from: user.status, to: data.status },
-      });
-    }
-    const editedFields = Object.keys(data).filter((key) => key !== "status");
-    if (editedFields.length > 0) {
+    const changes = diffRecords(
+      {
+        fullName: user.fullName,
+        phone: user.phone,
+        companyName: user.employer?.companyName ?? null,
+      },
+      data,
+    );
+    if (changes) {
       void logAdminAction({
         adminId: auth.user.id,
         action: "EMPLOYER_EDIT",
-        targetType: "USER",
+        targetType: "EMPLOYER",
         targetId: user.id,
         targetLabel: label,
-        metadata: { fields: editedFields },
+        beforeValue: changes.before,
+        afterValue: changes.after,
+        metadata: { fields: Object.keys(data) },
       });
     }
 

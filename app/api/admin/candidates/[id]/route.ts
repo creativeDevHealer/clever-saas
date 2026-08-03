@@ -12,11 +12,11 @@
  * Every mutation is written to AdminAuditLog.
  */
 
-import { CandidateAssessmentStatus, UserRole, UserStatus } from "@prisma/client";
+import { CandidateAssessmentStatus, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { logAdminAction } from "@/lib/admin-audit";
+import { diffRecords, logAdminAction } from "@/lib/admin-audit";
 import { deriveAccountStatus } from "@/lib/admin";
 import { parseBody, serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
@@ -57,6 +57,7 @@ export async function GET(request: Request, { params }: Params) {
         lastName: true,
         role: true,
         status: true,
+        statusReason: true,
         createdAt: true,
         lastActiveAt: true,
         candidate: {
@@ -163,17 +164,32 @@ export async function GET(request: Request, { params }: Params) {
   }
 }
 
+/**
+ * Account status is deliberately absent here — suspend/ban/restore goes
+ * through POST /api/admin/users/[id]/moderation so the mandatory-reason
+ * rule (PRD §8.2) lives in exactly one place.
+ */
 const patchSchema = z
   .object({
-    status: z.enum([UserStatus.ACTIVE, UserStatus.INACTIVE, UserStatus.SUSPENDED]).optional(),
     firstName: z.string().trim().min(1).max(100).optional(),
     lastName: z.string().trim().min(1).max(100).optional(),
     phone: z.string().trim().max(40).nullable().optional(),
     residenceCity: z.string().trim().max(200).nullable().optional(),
     databaseOptIn: z.boolean().optional(),
     resetAssessment: z.literal(true).optional(),
+    /** Internal reason / notes — required for the sensitive actions below. */
+    reason: z.string().trim().max(1000).optional(),
   })
-  .refine((data) => Object.keys(data).length > 0, { message: "No changes provided" });
+  .refine((data) => Object.keys(data).length > 0, { message: "No changes provided" })
+  .refine(
+    // PRD §11.1 lists assessment resets and candidate-database include/
+    // exclude as auditable actions, and §14 requires internal notes on
+    // every sensitive action — so those two cannot be done silently.
+    (data) =>
+      !(data.resetAssessment || data.databaseOptIn !== undefined) ||
+      (data.reason?.trim().length ?? 0) > 0,
+    { message: "A reason is required to reset an assessment or change database inclusion." },
+  );
 
 export async function PATCH(request: Request, { params }: Params) {
   const context = createApiRequestContext(request, "/api/admin/candidates/[id]");
@@ -198,13 +214,26 @@ export async function PATCH(request: Request, { params }: Params) {
         fullName: true,
         firstName: true,
         lastName: true,
+        phone: true,
         authUserId: true,
-        candidate: { select: { id: true } },
+        candidate: {
+          select: {
+            id: true,
+            databaseOptIn: true,
+            residenceCity: true,
+            assessmentStatus: true,
+          },
+        },
       },
     });
     if (!user || user.role !== UserRole.CANDIDATE) {
       return NextResponse.json({ error: "Candidate not found" }, { status: 404 });
     }
+
+    // Snapshot the pre-change values for the audit trail's before/after.
+    const previousDatabaseOptIn = user.candidate?.databaseOptIn ?? null;
+    const previousResidenceCity = user.candidate?.residenceCity ?? null;
+    const previousAssessmentStatus = user.candidate?.assessmentStatus ?? null;
 
     const needsProfile =
       data.residenceCity !== undefined ||
@@ -225,7 +254,6 @@ export async function PATCH(request: Request, { params }: Params) {
       await tx.user.update({
         where: { id },
         data: {
-          ...(data.status !== undefined ? { status: data.status } : {}),
           ...(data.firstName !== undefined ? { firstName: data.firstName } : {}),
           ...(data.lastName !== undefined ? { lastName: data.lastName } : {}),
           ...(nameChanged
@@ -265,36 +293,60 @@ export async function PATCH(request: Request, { params }: Params) {
 
     if (user.authUserId) invalidateSessionCache(user.authUserId);
 
-    if (data.status !== undefined && data.status !== user.status) {
-      void logAdminAction({
-        adminId: auth.user.id,
-        action: "CANDIDATE_STATUS_CHANGE",
-        targetType: "USER",
-        targetId: user.id,
-        targetLabel: user.fullName,
-        metadata: { from: user.status, to: data.status },
-      });
-    }
+    const reason = data.reason?.trim() || null;
+
     if (data.resetAssessment) {
       void logAdminAction({
         adminId: auth.user.id,
         action: "CANDIDATE_ASSESSMENT_RESET",
-        targetType: "USER",
+        targetType: "CANDIDATE",
         targetId: user.id,
         targetLabel: user.fullName,
+        reason,
+        beforeValue: { assessmentStatus: previousAssessmentStatus },
+        afterValue: { assessmentStatus: CandidateAssessmentStatus.NOT_STARTED },
       });
     }
-    const editedFields = Object.keys(data).filter(
-      (key) => key !== "status" && key !== "resetAssessment",
+
+    // PRD §11.1 tracks candidate-database inclusion as its own action
+    // rather than folding it into a generic edit.
+    if (data.databaseOptIn !== undefined && data.databaseOptIn !== previousDatabaseOptIn) {
+      void logAdminAction({
+        adminId: auth.user.id,
+        action: data.databaseOptIn ? "CANDIDATE_DB_INCLUDED" : "CANDIDATE_DB_EXCLUDED",
+        targetType: "CANDIDATE",
+        targetId: user.id,
+        targetLabel: user.fullName,
+        reason,
+        beforeValue: { databaseOptIn: previousDatabaseOptIn },
+        afterValue: { databaseOptIn: data.databaseOptIn },
+      });
+    }
+
+    const changes = diffRecords(
+      {
+        firstName: user.firstName,
+        lastName: user.lastName,
+        phone: user.phone,
+        residenceCity: previousResidenceCity,
+      },
+      {
+        ...(data.firstName !== undefined ? { firstName: data.firstName } : {}),
+        ...(data.lastName !== undefined ? { lastName: data.lastName } : {}),
+        ...(data.phone !== undefined ? { phone: data.phone } : {}),
+        ...(data.residenceCity !== undefined ? { residenceCity: data.residenceCity } : {}),
+      },
     );
-    if (editedFields.length > 0) {
+    if (changes) {
       void logAdminAction({
         adminId: auth.user.id,
         action: "CANDIDATE_EDIT",
-        targetType: "USER",
+        targetType: "CANDIDATE",
         targetId: user.id,
         targetLabel: user.fullName,
-        metadata: { fields: editedFields },
+        reason,
+        beforeValue: changes.before,
+        afterValue: changes.after,
       });
     }
 

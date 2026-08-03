@@ -24,6 +24,7 @@ import { NextResponse } from "next/server";
 
 import { isAuthorizedCron } from "@/lib/cron-auth";
 import { appUrl, buildMatchDigestEmail, sendMail } from "@/lib/mail";
+import { getPlatformSettings } from "@/lib/platform-settings";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -45,17 +46,17 @@ function localHour(now: Date, timezone: string): number {
   }
 }
 
-// PRD §0: digest schedule is configurable; default 08:00 local time.
-// Override globally with NOTIFICATION_DIGEST_HOUR (0–23).
-function getDigestHour(): number {
+// Digest hour precedence: the admin setting (PRD §10.2) wins, then the
+// NOTIFICATION_DIGEST_HOUR env override that predates it, then 08:00
+// local. The env var is kept so existing deployments don't change
+// behaviour the moment they upgrade.
+function getEnvDigestHour(): number | null {
   const raw = process.env.NOTIFICATION_DIGEST_HOUR;
-  if (!raw) return 8;
+  if (!raw) return null;
   const parsed = Number(raw);
-  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 23) return 8;
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 23) return null;
   return parsed;
 }
-
-const DIGEST_HOUR = getDigestHour();
 
 export async function GET(request: Request) {
   if (!isAuthorizedCron(request)) {
@@ -63,6 +64,8 @@ export async function GET(request: Request) {
   }
 
   const now = new Date();
+  const settings = await getPlatformSettings();
+  const DIGEST_HOUR = getEnvDigestHour() ?? settings.dailyDigestHour;
 
   const prefs = await prisma.notificationPreference.findMany({
     where: { type: "MATCH_UPDATE", timing: "DAILY_DIGEST" },

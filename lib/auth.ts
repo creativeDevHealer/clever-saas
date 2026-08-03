@@ -5,6 +5,7 @@ import type { User } from "@supabase/supabase-js";
 import type { SubscriptionType, UserStatus } from "@prisma/client";
 
 import type { UserRole } from "./user-role";
+import { resolveImpersonation } from "./impersonation";
 import { prisma } from "./prisma";
 import { createSupabaseServerClient } from "./supabase/server";
 
@@ -117,6 +118,17 @@ export function fetchSessionUserByAuthId(authUserId: string): Promise<SessionUse
 }
 
 /**
+ * Load a user by primary key, for view-as-user (PRD §12). Deliberately
+ * uncached: impersonation is rare, short-lived and read-only, so the
+ * simplicity of always reading fresh beats another cache to invalidate.
+ */
+export function fetchSessionUserById(userId: string): Promise<SessionUser | null> {
+  return prisma.user
+    .findUnique({ where: { id: userId }, select: USER_SELECT })
+    .then((u) => u as SessionUser | null);
+}
+
+/**
  * Clear cached user lookup. Call this whenever the User row is mutated so the
  * next `requireSession()` sees the fresh state.
  */
@@ -198,17 +210,39 @@ export async function requireSession(allowedRoles?: UserRole[]) {
     return { error: "UNAUTHORIZED" as const };
   }
 
-  const user = await fetchSessionUserByAuthId(authUser.id);
-  if (!user) {
+  const realUser = await fetchSessionUserByAuthId(authUser.id);
+  if (!realUser) {
     return { error: "UNAUTHORIZED" as const };
   }
 
-  // Suspended accounts stay authenticated with Supabase but are refused
-  // everywhere. Callers already treat any non-UNAUTHORIZED error as
+  // View-as-user (PRD §12). Only an admin can hold a session, and only
+  // their own — see lib/impersonation.ts. Writes are refused for the whole
+  // session in proxy.ts, so callers get a normal-looking session here and
+  // don't each need to remember to check.
+  const impersonation = await resolveImpersonation(realUser.id, realUser.role);
+  if (impersonation) {
+    const target = await fetchSessionUserById(impersonation.targetUserId);
+    if (target) {
+      if (allowedRoles && (!target.role || !allowedRoles.includes(target.role))) {
+        return { error: "FORBIDDEN" as const };
+      }
+      return { user: target, impersonation };
+    }
+  }
+
+  const user = realUser;
+
+  // Suspended and banned accounts stay authenticated with Supabase but are
+  // refused everywhere. Callers already treat any non-UNAUTHORIZED error as
   // forbidden, so this needs no changes at call sites. Admin status
   // routes invalidate the session cache, so this takes effect promptly.
+  // The two are kept distinct here only so messaging can differ later —
+  // a ban is permanent (PRD §8.2), a suspension is expected to be lifted.
   if (user.status === "SUSPENDED") {
     return { error: "SUSPENDED" as const };
+  }
+  if (user.status === "BANNED") {
+    return { error: "BANNED" as const };
   }
 
   if (allowedRoles) {

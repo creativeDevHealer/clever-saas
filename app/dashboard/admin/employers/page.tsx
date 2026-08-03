@@ -2,11 +2,13 @@
 
 import { Loader2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 
 import LoadMoreButton from "../../components/LoadMoreButton";
 import {
   EmptyState,
+  ErrorBanner,
+  ExportButton,
   FilterInput,
   FilterSelect,
   PageHeader,
@@ -15,6 +17,7 @@ import {
   Th,
   formatDate,
 } from "../components/ui";
+import { useAdminList } from "../components/useAdminList";
 
 type EmployerRow = {
   id: string;
@@ -34,6 +37,7 @@ const STATUS_OPTIONS = [
   { value: "ONBOARDING", label: "Draft / onboarding" },
   { value: "INACTIVE", label: "Inactive" },
   { value: "SUSPENDED", label: "Suspended" },
+  { value: "BANNED", label: "Banned" },
 ];
 
 const ACTIVE_JOBS_OPTIONS = [
@@ -42,74 +46,66 @@ const ACTIVE_JOBS_OPTIONS = [
   { value: "no", label: "No active jobs" },
 ];
 
+/** Commercial-state filters (PRD §3.1) plus the high-value cuts from §4. */
+const COMMERCIAL_OPTIONS = [
+  { value: "", label: "All employers" },
+  { value: "PAYING_ACTIVE", label: "Paying — active" },
+  { value: "PAYING_INACTIVE", label: "Paying — lapsed" },
+  { value: "NOT_PAID", label: "Never paid" },
+  { value: "CHECKOUT_STARTED", label: "Checkout started" },
+  { value: "DRAFT_STUCK", label: "Draft stuck" },
+  { value: "PUBLISH_BLOCKED", label: "Publish blocked" },
+  { value: "HIGH_VALUE", label: "High value payer (8/12/15)" },
+  { value: "VIP", label: "Tagged VIP" },
+  { value: "PARTNER", label: "Tagged Partner" },
+  { value: "HAS_DISCOUNT", label: "Has permanent discount" },
+  { value: "HAS_CUSTOM_DEAL", label: "Has custom deal" },
+];
+
 function EmployersPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
   const [q, setQ] = useState("");
   const [status, setStatus] = useState(searchParams.get("status") ?? "");
+  // Deep-linked from the dashboard's employer KPI tiles.
+  const [commercial, setCommercial] = useState(searchParams.get("commercial") ?? "");
   const [hasActiveJobs, setHasActiveJobs] = useState("");
   const [createdFrom, setCreatedFrom] = useState("");
   const [createdTo, setCreatedTo] = useState("");
+  const [purchasedFrom, setPurchasedFrom] = useState("");
+  const [purchasedTo, setPurchasedTo] = useState("");
 
-  const [rows, setRows] = useState<EmployerRow[]>([]);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
-
-  const filterKey = useMemo(
-    () => JSON.stringify([q, status, hasActiveJobs, createdFrom, createdTo]),
-    [q, status, hasActiveJobs, createdFrom, createdTo],
+  const filters = useMemo(
+    () => ({
+      q,
+      status,
+      commercial,
+      hasActiveJobs,
+      createdFrom,
+      createdTo,
+      purchasedFrom,
+      purchasedTo,
+    }),
+    [q, status, commercial, hasActiveJobs, createdFrom, createdTo, purchasedFrom, purchasedTo],
   );
 
-  useEffect(() => {
-    setLoading(true);
-    // Small debounce so typing in the search box doesn't fire per keystroke.
-    const timer = setTimeout(() => {
-      const params = new URLSearchParams({ page: "1" });
-      if (q) params.set("q", q);
-      if (status) params.set("status", status);
-      if (hasActiveJobs) params.set("hasActiveJobs", hasActiveJobs);
-      if (createdFrom) params.set("createdFrom", createdFrom);
-      if (createdTo) params.set("createdTo", createdTo);
-      fetch(`/api/admin/employers?${params}`, { cache: "no-store" })
-        .then((res) => (res.ok ? res.json() : Promise.reject(new Error("failed"))))
-        .then((data) => {
-          setRows(data.employers);
-          setPage(1);
-          setHasMore(data.hasMore);
-        })
-        .catch(() => setRows([]))
-        .finally(() => setLoading(false));
-    }, 350);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterKey]);
-
-  const [loadingMore, setLoadingMore] = useState(false);
-  const loadMore = () => {
-    setLoadingMore(true);
-    const params = new URLSearchParams({ page: String(page + 1) });
-    if (q) params.set("q", q);
-    if (status) params.set("status", status);
-    if (hasActiveJobs) params.set("hasActiveJobs", hasActiveJobs);
-    if (createdFrom) params.set("createdFrom", createdFrom);
-    if (createdTo) params.set("createdTo", createdTo);
-    fetch(`/api/admin/employers?${params}`, { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("failed"))))
-      .then((data) => {
-        setRows((prev) => [...prev, ...data.employers]);
-        setPage((p) => p + 1);
-        setHasMore(data.hasMore);
-      })
-      .finally(() => setLoadingMore(false));
-  };
+  const { rows, loading, loadingMore, hasMore, loadMore, error, queryString } =
+    useAdminList<EmployerRow>({
+      endpoint: "/api/admin/employers",
+      itemsKey: "employers",
+      filters,
+    });
 
   return (
     <div>
-      <PageHeader title="Employers" subtitle="All employer accounts" />
+      <PageHeader
+        title="Employers"
+        subtitle="All employer accounts"
+        actions={<ExportButton href={`/api/admin/employers/export?${queryString}`} />}
+      />
       <div className="space-y-4 p-6">
-        <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-3 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-3 xl:grid-cols-7">
           <FilterInput
             label="Search"
             value={q}
@@ -118,6 +114,12 @@ function EmployersPageInner() {
           />
           <FilterSelect label="Status" value={status} onChange={setStatus} options={STATUS_OPTIONS} />
           <FilterSelect
+            label="Commercial"
+            value={commercial}
+            onChange={setCommercial}
+            options={COMMERCIAL_OPTIONS}
+          />
+          <FilterSelect
             label="Active jobs"
             value={hasActiveJobs}
             onChange={setHasActiveJobs}
@@ -125,7 +127,21 @@ function EmployersPageInner() {
           />
           <FilterInput label="Created from" type="date" value={createdFrom} onChange={setCreatedFrom} />
           <FilterInput label="Created to" type="date" value={createdTo} onChange={setCreatedTo} />
+          <FilterInput
+            label="Purchased from"
+            type="date"
+            value={purchasedFrom}
+            onChange={setPurchasedFrom}
+          />
+          <FilterInput
+            label="Purchased to"
+            type="date"
+            value={purchasedTo}
+            onChange={setPurchasedTo}
+          />
         </div>
+
+        <ErrorBanner message={error} />
 
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
           {loading ? (

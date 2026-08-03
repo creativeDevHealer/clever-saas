@@ -10,17 +10,25 @@ import {
   findAdSubscriptionPackage,
   findCreditPackage,
   findSubscriptionPackage,
-  ilsToAgorot,
   stripePriceFor,
 } from "@/lib/billing-packages";
+import { validateCoupon } from "@/lib/coupons";
+import {
+  buildPriceBreakdown,
+  getActiveEmployerDiscountPercent,
+  resolveDiscount,
+} from "@/lib/pricing";
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
+import { ensureStripePercentCoupon } from "@/lib/stripe-discounts";
 
 export const runtime = "nodejs";
 
 const bodySchema = z.object({
   orderType: z.enum(["CREDITS", "SUBSCRIPTION", "AD_SUBSCRIPTION"]),
   packageCode: z.string().min(1),
+  /** Optional coupon entered at checkout (PRD §5.1). */
+  couponCode: z.string().trim().max(64).optional(),
 });
 
 /**
@@ -57,7 +65,7 @@ export async function POST(request: Request) {
 
   const parsed = await parseBody(request, bodySchema);
   if (!parsed.ok) return parsed.response;
-  const { orderType, packageCode } = parsed.data;
+  const { orderType, packageCode, couponCode } = parsed.data;
 
   const pkg =
     orderType === "CREDITS"
@@ -135,15 +143,41 @@ export async function POST(request: Request) {
       });
     }
 
+    // Resolve the discount stack (PRD §3.4 + §5). The coupon is only
+    // validated here — it is consumed by the webhook once payment
+    // actually succeeds, so an abandoned checkout doesn't burn a
+    // single-use code (§5.2: "first *successful* redemption").
+    let validCoupon: Awaited<ReturnType<typeof validateCoupon>> | null = null;
+    if (couponCode) {
+      validCoupon = await validateCoupon({ code: couponCode, orderType });
+      if (!validCoupon.ok) {
+        return jsonError(context, 400, validCoupon.error);
+      }
+    }
+
+    const employerDiscountPercent = await getActiveEmployerDiscountPercent(employer.id);
+    const discount = resolveDiscount({
+      employerDiscountPercent,
+      couponPercent: validCoupon?.ok ? validCoupon.coupon.discountPercent : 0,
+    });
+    const price = buildPriceBreakdown(pkg.priceIls, discount);
+
     // Persist the PaymentOrder first so the webhook can look it up by
     // the orderId we put in PaymentIntent / Subscription metadata.
+    // `amountAgorot` is always what we actually charge; the original and
+    // the percentage are recorded alongside for the billing admin (§7.1).
     const order = await (prisma as any).paymentOrder.create({
       data: {
         employerId: employer.id,
         userId: auth.user.id,
         orderType,
         packageCode,
-        amountAgorot: ilsToAgorot(pkg.priceIls),
+        amountAgorot: price.finalAmountAgorot,
+        originalAmountAgorot: price.originalAmountAgorot,
+        discountPercent: price.discountPercent || null,
+        couponId: discount.source === "COUPON" && validCoupon?.ok ? validCoupon.coupon.id : null,
+        couponCode:
+          discount.source === "COUPON" && validCoupon?.ok ? validCoupon.coupon.code : null,
         currency: "ILS",
         status: "PENDING",
         provider: "STRIPE",
@@ -164,8 +198,10 @@ export async function POST(request: Request) {
     const isSubscription = orderType === "AD_SUBSCRIPTION" || orderType === "SUBSCRIPTION";
 
     if (!isSubscription) {
+      // One-time purchase: we own the amount, so the discount is simply a
+      // smaller charge. No Stripe Coupon object is involved.
       const intent = await stripe.paymentIntents.create({
-        amount: ilsToAgorot(pkg.priceIls),
+        amount: price.finalAmountAgorot,
         currency: "ils",
         customer: stripeCustomerId,
         description: `Clever — ${packageCode}`,
@@ -184,8 +220,29 @@ export async function POST(request: Request) {
         orderId: order.id,
         clientSecret: intent.client_secret,
         mode: "payment",
+        originalAmountAgorot: price.originalAmountAgorot,
+        amountAgorot: price.finalAmountAgorot,
+        discountPercent: price.discountPercent,
       });
     }
+
+    // Subscriptions bill against a fixed Stripe Price, which cannot be
+    // altered per customer — so a percentage has to become a real Stripe
+    // Coupon attached to the subscription. A code discounts the first
+    // invoice only ("once"); an employer's standing discount applies to
+    // every renewal ("forever", per PRD §3.4).
+    const stripeDiscounts =
+      discount.percent > 0
+        ? [
+            {
+              coupon: await ensureStripePercentCoupon(
+                stripe,
+                discount.percent,
+                discount.source === "COUPON" ? "once" : "forever",
+              ),
+            },
+          ]
+        : undefined;
 
     // Subscription: create with default_incomplete so the first cycle
     // requires our Payment Element confirmation. Expand the latest
@@ -194,6 +251,7 @@ export async function POST(request: Request) {
     const subscription = await stripe.subscriptions.create({
       customer: stripeCustomerId,
       items: [{ price: stripePriceId }],
+      ...(stripeDiscounts ? { discounts: stripeDiscounts } : {}),
       payment_behavior: "default_incomplete",
       payment_settings: {
         save_default_payment_method: "on_subscription",
@@ -215,6 +273,9 @@ export async function POST(request: Request) {
       clientSecret,
       mode: "subscription",
       subscriptionId: subscription.id,
+      originalAmountAgorot: price.originalAmountAgorot,
+      amountAgorot: price.finalAmountAgorot,
+      discountPercent: price.discountPercent,
     });
   } catch (error) {
     logApiError(context, error);

@@ -8,17 +8,13 @@
  * optIn (yes|no), createdFrom, createdTo, page, pageSize.
  */
 
-import {
-  CandidateAssessmentStatus,
-  Prisma,
-  UserRole,
-  UserStatus,
-} from "@prisma/client";
+import { UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
-import { deriveAccountStatus, parseBoolParam, parseDateParam } from "@/lib/admin";
+import { deriveAccountStatus } from "@/lib/admin";
+import { buildCandidateWhere } from "@/lib/admin-list-queries";
 import {
   forbiddenResponse,
   requireSession,
@@ -39,75 +35,13 @@ export async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const q = searchParams.get("q")?.trim() || undefined;
-  const status = searchParams.get("status") || undefined;
-  const profileComplete = parseBoolParam(searchParams.get("profileComplete"));
-  const assessment = parseBoolParam(searchParams.get("assessment"));
-  const video = parseBoolParam(searchParams.get("video"));
-  const optIn = parseBoolParam(searchParams.get("optIn"));
-  const createdFrom = parseDateParam(searchParams.get("createdFrom"));
-  const createdTo = parseDateParam(searchParams.get("createdTo"));
   const sort = searchParams.get("sort") === "asc" ? "asc" : "desc";
 
   try {
-    const andConditions: Prisma.UserWhereInput[] = [];
-
-    if (q) {
-      andConditions.push({
-        OR: [
-          { fullName: { contains: q, mode: "insensitive" } },
-          { firstName: { contains: q, mode: "insensitive" } },
-          { lastName: { contains: q, mode: "insensitive" } },
-          { email: { contains: q, mode: "insensitive" } },
-          { phone: { contains: q, mode: "insensitive" } },
-        ],
-      });
-    }
-
-    if (status === "SUSPENDED" || status === "INACTIVE") {
-      andConditions.push({ status: status as UserStatus });
-    } else if (status === "ACTIVE") {
-      andConditions.push({
-        status: UserStatus.ACTIVE,
-        candidate: { onboardingCompleted: true },
-      });
-    } else if (status === "ONBOARDING") {
-      andConditions.push({
-        status: UserStatus.ACTIVE,
-        NOT: { candidate: { onboardingCompleted: true } },
-      });
-    }
-
-    const positive = {
-      profileComplete: { candidate: { onboardingCompleted: true } },
-      assessment: {
-        candidate: { assessmentStatus: { not: CandidateAssessmentStatus.NOT_STARTED } },
-      },
-      video: { candidate: { introVideoUrl: { not: null } } },
-      optIn: { candidate: { databaseOptIn: true } },
-    } satisfies Record<string, Prisma.UserWhereInput>;
-
-    for (const [key, filter] of [
-      ["profileComplete", profileComplete],
-      ["assessment", assessment],
-      ["video", video],
-      ["optIn", optIn],
-    ] as const) {
-      if (filter === true) andConditions.push(positive[key]);
-      else if (filter === false) andConditions.push({ NOT: positive[key] });
-    }
-
-    if (createdFrom || createdTo) {
-      andConditions.push({ createdAt: { gte: createdFrom, lte: createdTo } });
-    }
-
     const pagination = parsePagination(searchParams, { defaultPageSize: 25, maxPageSize: 100 });
 
     const rows = await prisma.user.findMany({
-      where: {
-        role: UserRole.CANDIDATE,
-        AND: andConditions.length > 0 ? andConditions : undefined,
-      },
+      where: buildCandidateWhere(searchParams),
       select: {
         id: true,
         firstName: true,

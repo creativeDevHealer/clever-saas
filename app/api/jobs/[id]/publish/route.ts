@@ -11,6 +11,7 @@ import {
 import { validateMandatoryCriteria } from "@/lib/job-posting";
 import { recalculateJobMatches } from "@/lib/match-service";
 import { getMatchThreshold } from "@/lib/matching";
+import { getMatchNotificationThreshold } from "@/lib/platform-settings";
 import { notify } from "@/lib/notifications";
 import { decrementPostBucket } from "@/lib/post-credit-buckets";
 import { prisma } from "@/lib/prisma";
@@ -126,7 +127,12 @@ export async function POST(request: Request, { params }: Params) {
 
     await recalculateJobMatches(prisma, updatedJob.id);
 
-    const threshold = getMatchThreshold();
+    // Who gets told about a new match is the admin-configurable
+    // notification threshold (PRD §10.2), which is a different question
+    // from the matching engine's own cutoff for what counts as a match at
+    // all. The higher of the two wins, so this can never notify people
+    // about scores the engine wouldn't call a match.
+    const threshold = Math.max(getMatchThreshold(), await getMatchNotificationThreshold());
     const candidateMatches = await prisma.candidateJobMatch.findMany({
       where: {
         jobId: updatedJob.id,

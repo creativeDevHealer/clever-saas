@@ -15,14 +15,25 @@ enum UserRole {
   ADMIN
 }
 
-/// Account-level status set by admins. SUSPENDED blocks the user at the
-/// session guard (requireSession) — they can authenticate with Supabase
-/// but every page/API treats them as forbidden. INACTIVE is an
-/// operational label only; it does not restrict access.
+/// Account-level status set by admins. SUSPENDED and BANNED both block the
+/// user at the session guard (requireSession) — they can authenticate with
+/// Supabase but every page/API treats them as forbidden. The difference is
+/// intent, not mechanism: SUSPENDED is temporary and expected to be lifted,
+/// BANNED is permanent unless an admin manually reverses it (PRD §8.2).
+/// INACTIVE is an operational label only; it does not restrict access.
 enum UserStatus {
   ACTIVE
   INACTIVE
   SUSPENDED
+  BANNED
+}
+
+/// Trust & Safety triage state for a user-submitted report (PRD §8).
+enum ReportStatus {
+  NEW
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
 }
 
 enum JobStatus {
@@ -100,6 +111,50 @@ enum ReportTargetType {
   JOB
 }
 
+/// Which products a coupon may be applied to (PRD §5.2).
+enum CouponProductType {
+  ONE_TIME
+  SUBSCRIPTION
+  BOTH
+}
+
+/// Admin-defined commercial offer shape (PRD §6).
+enum CustomDealType {
+  ONE_TIME_PACKAGE
+  SUBSCRIPTION
+}
+
+enum CustomDealStatus {
+  /// Created by an admin and visible to the employer, not yet paid for.
+  OFFERED
+  /// Paid for (one-time) or currently billing (subscription).
+  ACTIVE
+  CANCELLED
+  EXPIRED
+}
+
+/// Relationship labels an admin can attach to an employer (PRD §4.3).
+enum EmployerTag {
+  VIP
+  PARTNER
+}
+
+/// Triage label on a support conversation (PRD §9.3).
+enum SupportTag {
+  BILLING
+  MATCHING
+  BUG
+  ONBOARDING
+  OTHER
+}
+
+/// Delivery channel a notification template belongs to (PRD §10.4).
+enum TemplateChannel {
+  EMAIL
+  WHATSAPP
+  IN_APP
+}
+
 enum CandidateAssessmentStatus {
   NOT_STARTED
   PASSED
@@ -123,6 +178,12 @@ model User {
   authUserId     String?          @unique @db.Uuid
   role           UserRole?
   status         UserStatus       @default(ACTIVE)
+  /// Why the account is in its current status. Required by the admin UI
+  /// for every suspension/ban (PRD §8.2) and snapshotted here so the
+  /// reason survives independently of the audit trail.
+  statusReason      String?
+  statusChangedAt   DateTime?
+  statusChangedById String?
   /// IANA timezone (e.g. "Asia/Jerusalem"). Used by the daily-digest and
   /// profile-nudge crons to fire at a sensible local hour for each user.
   /// We default to Asia/Jerusalem since this is the Israeli market — easy
@@ -150,13 +211,35 @@ model User {
   supportThread  SupportThread?
   supportMessages SupportMessage[] @relation("SupportMessageSender")
   adminAuditLogs AdminAuditLog[]  @relation("AdminAuditLogAdmin")
+  statusChangedBy   User?          @relation("UserStatusChangedBy", fields: [statusChangedById], references: [id], onDelete: SetNull)
+  statusChangesMade User[]         @relation("UserStatusChangedBy")
+  reportsHandled    Report[]       @relation("ReportHandledBy")
+  templatesUpdated     NotificationTemplate[] @relation("TemplateUpdatedBy")
+  impersonationsMade   ImpersonationSession[] @relation("ImpersonationAdmin")
+  impersonationsOf     ImpersonationSession[] @relation("ImpersonationTarget")
+  couponsCreated       Coupon[]           @relation("CouponCreatedBy")
+  discountsCreated     EmployerDiscount[] @relation("EmployerDiscountCreatedBy")
+  customDealsCreated   CustomDeal[]       @relation("CustomDealCreatedBy")
+  freeGrantsCreated    FreePostingGrant[] @relation("FreePostingGrantCreatedBy")
+
+  @@index([role, status])
 }
 
-/// Minimal Phase-1 audit trail for admin actions: who did what to which
-/// record, when. `targetId` is a plain string (no FK) so deleting the
-/// target record never erases its audit history; `targetLabel` snapshots
-/// a human-readable name for the same reason. Change details go in
-/// `metadata`.
+/// Audit trail for admin actions: who did what to which record, when
+/// (PRD §11). `targetId` is a plain string (no FK) so deleting the target
+/// record never erases its audit history; `targetLabel` snapshots a
+/// human-readable name for the same reason.
+///
+/// `targetType` is deliberately a plain String rather than an enum — new
+/// target kinds arrive with every phase and a String needs no migration.
+/// The allowed values are the `AdminAuditTargetType` union in
+/// `lib/admin-audit.ts`, which is what the UI filter offers.
+///
+/// Phase 2 adds the fields PRD §11.2 requires beyond the Phase-1 shape:
+/// an explicit `reason` (mandatory for every financial/sensitive action),
+/// structured `beforeValue`/`afterValue` snapshots, and a `related*`
+/// pointer so e.g. a coupon redemption can link back to its PaymentOrder.
+/// `metadata` stays for anything that doesn't fit those slots.
 model AdminAuditLog {
   id          String   @id @default(cuid())
   adminId     String
@@ -164,12 +247,19 @@ model AdminAuditLog {
   targetType  String
   targetId    String
   targetLabel String?
+  reason      String?
+  beforeValue Json?
+  afterValue  Json?
+  relatedType String?
+  relatedId   String?
   metadata    Json?
   createdAt   DateTime @default(now())
   admin       User     @relation("AdminAuditLogAdmin", fields: [adminId], references: [id], onDelete: Cascade)
 
   @@index([createdAt(sort: Desc)])
   @@index([targetType, targetId])
+  @@index([adminId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
 }
 
 model CandidateProfile {
@@ -233,6 +323,7 @@ model CandidateProfile {
   employerNotRelevantMarks      EmployerCandidateNotRelevant[]
   invitations                   Invitation[]
   reports                       Report[]
+  profileViews                  CandidateProfileView[]
   updatedAt                     DateTime           @updatedAt
   createdAt                     DateTime           @default(now())
 }
@@ -309,6 +400,17 @@ model EmployerProfile {
   employerCandidateNotRelevant EmployerCandidateNotRelevant[]
   invitations                 Invitation[]
   reports                     Report[]
+  candidateProfileViews       CandidateProfileView[]
+  /// Relationship labels for account management (PRD §4.3).
+  tags                        EmployerTag[]          @default([])
+  /// Free-text notes for relationship / account management (PRD §4.3).
+  /// Admin-only; never returned to employer-facing endpoints.
+  internalNotes               String?
+  discounts                   EmployerDiscount[]
+  customDeals                 CustomDeal[]
+  couponRedemptions           CouponRedemption[]
+  freePostingGrants           FreePostingGrant[]
+  couponsRedeemed             Coupon[]               @relation("CouponRedeemedBy")
   adSubscription              AdSubscription?
   /// Stripe Customer ID — created on first checkout, reused for all
   /// subsequent one-time purchases and subscriptions so Stripe shows
@@ -343,6 +445,32 @@ model AdSubscription {
   employer              EmployerProfile @relation(fields: [employerId], references: [id], onDelete: Cascade)
 
   @@index([active, nextRenewalAt])
+}
+
+/// Employer → candidate profile view counter (PRD §2.2, §2.3).
+///
+/// One row per (employer, candidate) pair rather than one row per hit:
+/// that keeps the table bounded while still yielding both metrics the
+/// smart lists need — total views (sum of `viewCount`) and unique viewers
+/// (row count). `EmployerCandidateFavorite` is the shape this mirrors.
+///
+/// Repeat views inside VIEW_DEDUPE_WINDOW_MS are not counted, because the
+/// employer profile modal refetches whenever the admin rejects, un-rejects
+/// or marks a candidate not-relevant — without the window those actions
+/// would inflate the very metric the smart lists rank on.
+model CandidateProfileView {
+  id            String           @id @default(cuid())
+  employerId    String
+  candidateId   String
+  viewCount     Int              @default(1)
+  firstViewedAt DateTime         @default(now())
+  lastViewedAt  DateTime         @default(now())
+  employer      EmployerProfile  @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  candidate     CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@unique([employerId, candidateId])
+  @@index([candidateId])
+  @@index([lastViewedAt(sort: Desc)])
 }
 
 model EmployerCandidateFavorite {
@@ -427,6 +555,10 @@ model JobPosting {
   editorMode                String?                // "REGULAR" | "ADVANCED" - which editor view was used
   publishedAt               DateTime?
   expiresAt                 DateTime?
+  /// Incremented by GET /api/jobs/[id] for viewers other than the owning
+  /// employer. Declared since the initial migration but never written to
+  /// until Phase 2 — the smart lists in PRD §2.1/§2.3 rank on it, so
+  /// historical jobs will read as zero until they accumulate new traffic.
   viewsCount                Int                    @default(0)
   createdAt                 DateTime               @default(now())
   updatedAt                 DateTime               @updatedAt
@@ -440,6 +572,8 @@ model JobPosting {
   employerCandidateNotRelevant EmployerCandidateNotRelevant[]
   candidateJobNotRelevant   CandidateJobNotRelevant[]
   invitations               Invitation[]
+
+  @@index([viewsCount(sort: Desc)])
 }
 
 model EmployerCandidateJobRejection {
@@ -679,16 +813,50 @@ model NotificationPreference {
 }
 
 /// Singleton table for platform-wide admin settings (id is always
-/// "singleton"). Holds the admin-scheduled free→paid candidate-DB switch
-/// date and a latch so the T-2 announcement (PRD §3.2) fires once.
-/// Setting a new date resets the latch so the announcement re-arms.
+/// "singleton"), extended in Phase 2 into the System Settings area
+/// (PRD §10) — values that should be changeable without a deployment.
+///
+/// Every column carries the default the code used before it was
+/// configurable, so an unmodified row reproduces the current behaviour
+/// exactly. Consumers read through lib/platform-settings.ts, which caches
+/// the row briefly rather than hitting the database on every match.
 model PlatformSetting {
   id                        String    @id @default("singleton")
+
+  // §10.3 candidate database free→paid switch. `dbPricingSwitchNotifiedAt`
+  // is a latch so the announcement fires once; setting a new date resets
+  // it so the announcement re-arms.
   dbPricingSwitchAt         DateTime?
   dbPricingSwitchNotifiedAt DateTime?
+  /// Whether the candidate database is currently charged for.
+  candidateDbPaid           Boolean   @default(false)
+  /// How many days before the switch the broadcast goes out.
+  dbSwitchBroadcastDaysBefore Int     @default(2)
+
+  // §10.1 matching
+  /// Minimum score for a match to be shown at all. Null = show everything.
+  matchDisplayThreshold     Int?
+  /// Score at or above which a match is worth alerting about.
+  highMatchAlertThreshold   Int       @default(70)
+  /// How far outside a stated salary range a match may still be made.
+  salaryTolerancePercent    Int       @default(20)
+
+  // §10.2 notifications
+  /// Local hour (0–23) the daily digest cron targets.
+  dailyDigestHour           Int       @default(8)
+  /// Days before expiry that job-expiry warnings fire.
+  jobExpiryAlertDays        Int[]     @default([3, 1])
+  /// Score at or above which a new match triggers a notification.
+  matchingNotificationThreshold Int   @default(70)
+  /// Hours after onboarding before an incomplete-profile reminder is sent.
+  profileNudgeDelayHours    Int       @default(24)
+
   updatedAt                 DateTime  @updatedAt
 }
 
+/// User-submitted abuse report (PRD §8). Phase 1 stored these but never
+/// surfaced them; Phase 2 adds the triage columns the Reports inbox needs.
+/// `internalNotes` is admin-only and never returned to the reporter.
 model Report {
   id               String           @id @default(cuid())
   reporterId       String
@@ -698,14 +866,22 @@ model Report {
   targetJobId       String?
   reason           String
   details          String?
+  status           ReportStatus     @default(NEW)
+  internalNotes    String?
+  handledById      String?
+  handledAt        DateTime?
   createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
   reporter         User             @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  handledBy        User?             @relation("ReportHandledBy", fields: [handledById], references: [id], onDelete: SetNull)
   targetCandidate  CandidateProfile? @relation(fields: [targetCandidateId], references: [id], onDelete: SetNull)
   targetEmployer   EmployerProfile?  @relation(fields: [targetEmployerId], references: [id], onDelete: SetNull)
   targetJob        JobPosting?       @relation(fields: [targetJobId], references: [id], onDelete: SetNull)
 
   @@index([reporterId])
   @@index([targetType])
+  @@index([status, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
 }
 
 model StripeCheckoutSession {
@@ -751,11 +927,25 @@ model PaymentOrder {
   createdAt      DateTime            @default(now())
   completedAt    DateTime?
 
+  /// Discount trail (PRD §7.1). `amountAgorot` above is always the amount
+  /// actually charged; these record what it would have been and why it
+  /// wasn't. Null on orders placed before Phase 2 and on undiscounted ones.
+  originalAmountAgorot Int?
+  discountPercent      Int?
+  couponId             String?
+  /// Snapshot so a deleted coupon doesn't erase the order's history.
+  couponCode           String?
+  customDealId         String?
+
   employer       EmployerProfile     @relation(fields: [employerId], references: [id], onDelete: Cascade)
   user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   invoice        Invoice?
+  customDeal     CustomDeal?         @relation(fields: [customDealId], references: [id], onDelete: SetNull)
+  couponRedemption CouponRedemption?
 
   @@index([employerId, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@index([orderType, createdAt(sort: Desc)])
 }
 
 /// Tax-invoice record issued by an external Israeli invoicing provider
@@ -778,18 +968,200 @@ model Invoice {
   @@index([paymentOrderId])
 }
 
+/// Single-use percentage discount code (PRD §5.2).
+///
+/// "Single-use globally" is enforced by `redeemedAt`: the first successful
+/// redemption stamps it, and the consuming update is written as a
+/// conditional `updateMany({ where: { id, redeemedAt: null } })` so two
+/// simultaneous checkouts cannot both win. See lib/coupons.ts.
+model Coupon {
+  id                  String            @id @default(cuid())
+  code                String            @unique
+  discountPercent     Int
+  productType         CouponProductType @default(BOTH)
+  /// Set false by an admin to retire a code before anyone redeems it.
+  active              Boolean           @default(true)
+  expiresAt           DateTime?
+  /// Internal reason / notes — mandatory at creation (PRD §14).
+  reason              String
+  createdById         String
+  redeemedAt          DateTime?
+  redeemedByEmployerId String?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  createdBy           User              @relation("CouponCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+  redeemedByEmployer  EmployerProfile?  @relation("CouponRedeemedBy", fields: [redeemedByEmployerId], references: [id], onDelete: SetNull)
+  redemptions         CouponRedemption[]
+
+  @@index([active, redeemedAt])
+  @@index([createdAt(sort: Desc)])
+}
+
+/// Immutable record of a coupon being applied to a purchase (PRD §5.3).
+///
+/// Prices are snapshotted rather than joined, because the catalogue in
+/// lib/billing-packages.ts changes over time and a redemption record must
+/// still describe what was actually charged.
+model CouponRedemption {
+  id                   String       @id @default(cuid())
+  couponId             String
+  /// Snapshot — survives the coupon being deleted.
+  couponCode           String
+  employerId           String
+  paymentOrderId       String?      @unique
+  packageCode          String
+  originalAmountAgorot Int
+  discountPercent      Int
+  finalAmountAgorot    Int
+  isSubscription       Boolean      @default(false)
+  createdAt            DateTime     @default(now())
+
+  coupon               Coupon          @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  employer             EmployerProfile @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  paymentOrder         PaymentOrder?   @relation(fields: [paymentOrderId], references: [id], onDelete: SetNull)
+
+  @@index([employerId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+}
+
+/// Standing percentage discount on everything an employer buys (PRD §3.4).
+///
+/// Rows are kept rather than overwritten so the registry in PRD §7.5 can
+/// show history. At most one row per employer should have `active = true`;
+/// setting a new discount deactivates the previous one in the same
+/// transaction.
+model EmployerDiscount {
+  id              String          @id @default(cuid())
+  employerId      String
+  discountPercent Int
+  startsAt        DateTime        @default(now())
+  endsAt          DateTime?
+  active          Boolean         @default(true)
+  reason          String
+  createdById     String
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  employer        EmployerProfile @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  createdBy       User            @relation("EmployerDiscountCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([employerId, active])
+  @@index([createdAt(sort: Desc)])
+}
+
+/// Admin-defined commercial offer for one employer (PRD §6).
+///
+/// Not shown on the public pricing page. Because the agreed price is
+/// arbitrary it cannot reuse the fixed Stripe Price IDs in
+/// lib/billing-packages.ts, so an ad-hoc Stripe Price is created per deal
+/// and stored on `stripePriceId`.
+model CustomDeal {
+  id                  String           @id @default(cuid())
+  employerId          String
+  type                CustomDealType
+  status              CustomDealStatus @default(OFFERED)
+
+  /// ONE_TIME_PACKAGE: how many postings the package grants.
+  /// SUBSCRIPTION: how many postings are granted per month.
+  postings            Int
+  /// Ad duration per posting, in weeks: 2 or 4.
+  durationWeeks       Int
+  /// Optional per-posting price, for the admin's own reference (PRD §6.1).
+  pricePerPostingIls  Int?
+  /// ONE_TIME_PACKAGE: total package price. SUBSCRIPTION: monthly price.
+  priceIls            Int
+
+  /// SUBSCRIPTION only (PRD §6.2).
+  autoRenew           Boolean          @default(true)
+  minCommitmentMonths Int?
+  cancellationRules   String?
+
+  expiresAt           DateTime?
+  reason              String
+  createdById         String
+
+  stripePriceId       String?
+  stripeSubscriptionId String?         @unique
+  activatedAt         DateTime?
+  cancelledAt         DateTime?
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  employer            EmployerProfile  @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  createdBy           User             @relation("CustomDealCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+  paymentOrders       PaymentOrder[]
+
+  @@index([employerId, status])
+  @@index([createdAt(sort: Desc)])
+}
+
+/// Ledger of admin-granted free job postings (PRD §3.2).
+///
+/// The credits themselves land in the employer's EmployerSubscription
+/// buckets so the existing publish flow consumes them unchanged; this row
+/// records who granted what and why.
+model FreePostingGrant {
+  id            String          @id @default(cuid())
+  employerId    String
+  quantity      Int
+  /// 2 = two-week ad, 4 = one-month ad.
+  durationWeeks Int
+  reason        String
+  createdById   String
+  createdAt     DateTime        @default(now())
+
+  employer      EmployerProfile @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  createdBy     User            @relation("FreePostingGrantCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([employerId, createdAt(sort: Desc)])
+}
+
+/// View-as-user session (PRD §12).
+///
+/// Every entry is logged with a mandatory reason, and `endedAt` closes it.
+/// The `token` is what the browser cookie carries; it is looked up here
+/// and cross-checked against the real signed-in admin, so possessing the
+/// cookie alone grants nothing.
+///
+/// Impersonation is read-only: writes are refused for the whole session
+/// (see proxy.ts), which is why no "allow writes" flag exists here yet.
+model ImpersonationSession {
+  id           String    @id @default(cuid())
+  adminId      String
+  targetUserId String
+  reason       String
+  token        String    @unique
+  startedAt    DateTime  @default(now())
+  endedAt      DateTime?
+
+  admin        User      @relation("ImpersonationAdmin", fields: [adminId], references: [id], onDelete: Cascade)
+  targetUser   User      @relation("ImpersonationTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminId, startedAt(sort: Desc)])
+  @@index([targetUserId, startedAt(sort: Desc)])
+  @@index([endedAt])
+}
+
 model SupportThread {
   id                 String            @id @default(cuid())
   userId             String            @unique
   userLastReadAt     DateTime?
   operatorLastReadAt DateTime?
   lastMessageAt      DateTime?
+  /// Triage label (PRD §9.3). Null until an operator classifies the thread.
+  tag                SupportTag?
+  /// Set when an operator closes the conversation (PRD §9.2). Cleared if
+  /// the user writes again, so a reply always reopens the thread.
+  closedAt           DateTime?
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
   user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   messages           SupportMessage[]
 
   @@index([lastMessageAt(sort: Desc)])
+  @@index([tag])
+  @@index([closedAt])
 }
 
 model SupportMessage {
@@ -797,6 +1169,9 @@ model SupportMessage {
   threadId     String
   senderId     String
   fromOperator Boolean       @default(false)
+  /// Operator-only note (PRD §9.4). Never returned to the user's own
+  /// thread endpoint — the filter lives in the API, not the UI.
+  internalNote Boolean       @default(false)
   body         String
   attachments  Json?
   createdAt    DateTime      @default(now())
@@ -804,4 +1179,31 @@ model SupportMessage {
   sender       User          @relation("SupportMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
 
   @@index([threadId, createdAt])
+}
+
+/// Admin-editable override for a system notification template (PRD §10.4).
+///
+/// This is an override *layer*, not a replacement: the ~20 `build*Email`
+/// functions in lib/mail.ts remain the fallback and keep sending exactly
+/// as before when no row exists here. `resolveTemplate` in
+/// lib/notification-templates.ts checks this table first and interpolates
+/// `{{variable}}` placeholders; a miss simply returns null.
+///
+/// WhatsApp rows are read-only in the UI — Gupshup templates must be
+/// approved by Meta, so their content cannot be changed at runtime.
+model NotificationTemplate {
+  id          String          @id @default(cuid())
+  /// Stable identifier, e.g. "candidate.invite". See TEMPLATE_REGISTRY.
+  key         String
+  channel     TemplateChannel
+  /// Email subject line. Unused for WhatsApp and in-app templates.
+  subject     String?
+  body        String
+  enabled     Boolean         @default(true)
+  updatedById String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  updatedBy   User?           @relation("TemplateUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([key, channel])
 }

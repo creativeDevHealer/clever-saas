@@ -75,7 +75,7 @@ export const fetchDashboardSession = cache(async (): Promise<DashboardSession | 
 
   // Suspended accounts get no session — layouts treat this exactly like
   // "not signed in" and redirect away. Mirrors the requireSession() guard.
-  if (!user || user.status === "SUSPENDED") return null;
+  if (!user || user.status === "SUSPENDED" || user.status === "BANNED") return null;
 
   const [candidateProfile, employerProfile] = await Promise.all([
     user.candidate
@@ -148,7 +148,7 @@ export const fetchOnboardingSession = cache(async (): Promise<DashboardSession |
 
   const user = await fetchSessionUserByAuthId(authUser.id);
   // Same suspension gate as fetchDashboardSession / requireSession.
-  if (!user || user.status === "SUSPENDED") return null;
+  if (!user || user.status === "SUSPENDED" || user.status === "BANNED") return null;
 
   return {
     authUserId: authUser.id,

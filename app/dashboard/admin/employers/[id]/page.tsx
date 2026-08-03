@@ -6,6 +6,10 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import AccountStatusActions from "../../components/AccountStatusActions";
+import EmployerCommercialPanel from "../../components/EmployerCommercialPanel";
+import StartSupportButton from "../../components/StartSupportButton";
+import ViewAsUserButton from "../../components/ViewAsUserButton";
 import {
   DetailCard,
   DetailRow,
@@ -23,7 +27,8 @@ type EmployerDetail = {
   email: string;
   phone: string | null;
   fullName: string;
-  status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+  status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "BANNED";
+  statusReason: string | null;
   accountStatus: string;
   createdAt: string;
   lastActiveAt: string | null;
@@ -120,16 +125,6 @@ export default function AdminEmployerDetailPage() {
     }
   };
 
-  const setStatus = (status: "ACTIVE" | "INACTIVE" | "SUSPENDED") => {
-    if (
-      status === "SUSPENDED" &&
-      !window.confirm("Suspend this employer? They will lose access to the platform immediately.")
-    ) {
-      return;
-    }
-    void patch({ status }, `Employer marked ${status.toLowerCase()}.`);
-  };
-
   const saveEdits = () => {
     void patch(
       {
@@ -168,37 +163,24 @@ export default function AdminEmployerDetailPage() {
         title={profile?.companyName ?? data.fullName}
         subtitle={`Employer · joined ${formatDate(data.createdAt)}`}
         actions={
-          <div className="flex items-center gap-2">
-            <StatusBadge value={data.accountStatus} />
-            {data.status !== "ACTIVE" ? (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => setStatus("ACTIVE")}
-                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
-              >
-                Activate
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => setStatus("INACTIVE")}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
-              >
-                Mark inactive
-              </button>
-            )}
-            {data.status !== "SUSPENDED" ? (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => setStatus("SUSPENDED")}
-                className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:opacity-60"
-              >
-                Suspend
-              </button>
-            ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <ViewAsUserButton
+              userId={data.id}
+              userLabel={profile?.companyName ?? data.fullName}
+              destination="/dashboard/employer"
+            />
+            <StartSupportButton
+              userId={data.id}
+              recipientLabel={profile?.companyName ?? data.fullName}
+            />
+            <AccountStatusActions
+              userId={data.id}
+              userLabel={profile?.companyName ?? data.fullName}
+              status={data.status}
+              accountStatus={data.accountStatus}
+              statusReason={data.statusReason}
+              onChanged={load}
+            />
           </div>
         }
       />
@@ -295,6 +277,12 @@ export default function AdminEmployerDetailPage() {
             </DetailRow>
           </dl>
         </DetailCard>
+
+        {profile ? (
+          <div className="space-y-4 xl:col-span-2">
+            <EmployerCommercialPanel employerUserId={data.id} />
+          </div>
+        ) : null}
 
         <div className="xl:col-span-2">
           <DetailCard title={`Jobs (${profile?.postings.length ?? 0})`}>

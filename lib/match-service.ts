@@ -7,6 +7,7 @@ import {
   isCandidateMatchingEligible,
 } from "./matching";
 import { notifyEmployersOfNewCandidateMatches } from "./notifications";
+import { getPlatformSettings } from "./platform-settings";
 
 async function candidateWithMatchFields(prisma: PrismaClient, candidateId: string) {
   const candidate = await prisma.candidateProfile.findUnique({
@@ -57,6 +58,9 @@ export async function recalculateCandidateMatches(
   if (!isCandidateMatchingEligible(candidate)) return [];
 
   const threshold = getMatchThreshold();
+  // Read once per recalculation and threaded through the loop below, so
+  // calculateMatchPercent can stay synchronous (PRD §10.1).
+  const { salaryTolerancePercent } = await getPlatformSettings();
 
   // Snapshot which jobs this candidate already qualified for, so we only
   // surface threshold crossings (new matches) to employers.
@@ -82,7 +86,7 @@ export async function recalculateCandidateMatches(
   const rows = eligibleJobs.map((job) => ({
     candidateId,
     jobId: job.id,
-    scorePercent: calculateMatchPercent({ candidate, job }),
+    scorePercent: calculateMatchPercent({ candidate, job }, { salaryTolerancePercent }),
   }));
 
   await prisma.$transaction([
@@ -140,6 +144,7 @@ export async function recalculateJobMatches(
   }
 
   const threshold = getMatchThreshold();
+  const { salaryTolerancePercent } = await getPlatformSettings();
 
   // Snapshot which candidates already qualified for this job, so we only
   // surface threshold crossings (new recommendations) to candidates.
@@ -179,7 +184,7 @@ export async function recalculateJobMatches(
     rows.push({
       candidateId: candidate.id,
       jobId: job.id,
-      scorePercent: calculateMatchPercent({ candidate, job }),
+      scorePercent: calculateMatchPercent({ candidate, job }, { salaryTolerancePercent }),
     });
   }
 

@@ -18,6 +18,7 @@ import {
   serializeMultiSelect,
 } from "@/lib/matching-criteria";
 
+import StartSupportButton from "../../components/StartSupportButton";
 import {
   DetailCard,
   DetailRow,
@@ -386,6 +387,12 @@ export default function AdminJobDetailPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge value={job.status} />
+            {/* PRD §9.5 — message the employer about this specific job. */}
+            <StartSupportButton
+              jobId={job.id}
+              recipientLabel={job.employer.companyName ?? "this employer"}
+              label="Message employer"
+            />
             {STATUS_ACTIONS.filter((a) => a.visibleFrom.includes(job.status)).map((a) => (
               <button
                 key={a.to}

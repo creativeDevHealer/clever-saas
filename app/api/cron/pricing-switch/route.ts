@@ -19,7 +19,7 @@ import { prisma } from "@/lib/prisma";
 export const runtime = "nodejs";
 
 const SINGLETON_ID = "singleton";
-const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export async function GET(request: Request) {
   if (!isAuthorizedCron(request)) {
@@ -38,10 +38,14 @@ export async function GET(request: Request) {
 
   const now = new Date();
   const switchAt = setting.dbPricingSwitchAt;
-  const fireFrom = new Date(switchAt.getTime() - TWO_DAYS_MS);
+  // How far ahead of the switch the broadcast goes out is admin-editable
+  // (PRD §10.3, "broadcast rules for announcing the switch"). Defaults to
+  // 2 days, the T-2 schedule this cron shipped with.
+  const daysBefore = setting.dbSwitchBroadcastDaysBefore ?? 2;
+  const fireFrom = new Date(switchAt.getTime() - daysBefore * DAY_MS);
 
   if (now < fireFrom) {
-    return NextResponse.json({ ok: true, reason: "before_t_minus_2" });
+    return NextResponse.json({ ok: true, reason: "before_broadcast_window", daysBefore });
   }
 
   // The switch date already passed without an announcement — latch quietly

@@ -198,6 +198,46 @@ function emailLayout(bodyInner: string): string {
 </html>`;
 }
 
+/**
+ * Render an admin-authored template override (PRD §10.4) inside the same
+ * branded shell as the built-in emails.
+ *
+ * The admin writes plain text, so it is escaped and its line breaks become
+ * paragraphs — an override can never inject markup into the mail, which
+ * matters because this content reaches real inboxes.
+ */
+export function buildOverrideEmail(input: {
+  subject: string;
+  body: string;
+  actionUrl?: string | null;
+  actionLabel?: string | null;
+}): { subject: string; html: string; text: string } {
+  const paragraphs = input.body
+    .split(/\n{2,}/)
+    .map((block) => block.trim())
+    .filter(Boolean)
+    .map(
+      (block) =>
+        `<p style="margin:0 0 14px;font-size:15px;line-height:1.7;">${escapeHtml(block).replaceAll(
+          "\n",
+          "<br />",
+        )}</p>`,
+    )
+    .join("");
+
+  const inner =
+    paragraphs +
+    (input.actionUrl && input.actionLabel
+      ? emailButton(input.actionUrl, input.actionLabel)
+      : "");
+
+  return {
+    subject: input.subject,
+    html: emailLayout(inner),
+    text: input.body,
+  };
+}
+
 function emailButton(href: string, label: string): string {
   return `<div style="margin:24px 0 16px;">
     <a href="${href}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#2146f5;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;">

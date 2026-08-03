@@ -7,12 +7,13 @@
  * hasActiveJobs (yes|no), createdFrom, createdTo, page, pageSize.
  */
 
-import { JobStatus, Prisma, UserRole, UserStatus } from "@prisma/client";
+import { JobStatus, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
-import { deriveAccountStatus, parseBoolParam, parseDateParam } from "@/lib/admin";
+import { deriveAccountStatus } from "@/lib/admin";
+import { buildEmployerWhere } from "@/lib/admin-list-queries";
 import {
   forbiddenResponse,
   requireSession,
@@ -32,58 +33,12 @@ export async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const q = searchParams.get("q")?.trim() || undefined;
-  const status = searchParams.get("status") || undefined;
-  const hasActiveJobs = parseBoolParam(searchParams.get("hasActiveJobs"));
-  const createdFrom = parseDateParam(searchParams.get("createdFrom"));
-  const createdTo = parseDateParam(searchParams.get("createdTo"));
 
   try {
-    const andConditions: Prisma.UserWhereInput[] = [];
-
-    if (q) {
-      andConditions.push({
-        OR: [
-          { fullName: { contains: q, mode: "insensitive" } },
-          { email: { contains: q, mode: "insensitive" } },
-          { phone: { contains: q, mode: "insensitive" } },
-          { employer: { companyName: { contains: q, mode: "insensitive" } } },
-          { employer: { contactName: { contains: q, mode: "insensitive" } } },
-        ],
-      });
-    }
-
-    if (status === "SUSPENDED" || status === "INACTIVE") {
-      andConditions.push({ status: status as UserStatus });
-    } else if (status === "ACTIVE") {
-      andConditions.push({
-        status: UserStatus.ACTIVE,
-        employer: { onboardingCompleted: true },
-      });
-    } else if (status === "ONBOARDING") {
-      andConditions.push({
-        status: UserStatus.ACTIVE,
-        NOT: { employer: { onboardingCompleted: true } },
-      });
-    }
-
-    if (hasActiveJobs === true) {
-      andConditions.push({ employer: { postings: { some: { status: JobStatus.LIVE } } } });
-    } else if (hasActiveJobs === false) {
-      andConditions.push({ NOT: { employer: { postings: { some: { status: JobStatus.LIVE } } } } });
-    }
-
-    if (createdFrom || createdTo) {
-      andConditions.push({ createdAt: { gte: createdFrom, lte: createdTo } });
-    }
-
     const pagination = parsePagination(searchParams, { defaultPageSize: 25, maxPageSize: 100 });
 
     const rows = await prisma.user.findMany({
-      where: {
-        role: UserRole.EMPLOYER,
-        AND: andConditions.length > 0 ? andConditions : undefined,
-      },
+      where: buildEmployerWhere(searchParams),
       select: {
         id: true,
         fullName: true,
