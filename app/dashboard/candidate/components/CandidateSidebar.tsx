@@ -17,6 +17,7 @@ import { LanguageToggle } from "../../components/LanguageToggle";
 import { useMobileNav } from "../../components/MobileNavContext";
 import { useSession } from "../../components/SessionProvider";
 import LoadMoreButton from "../../components/LoadMoreButton";
+import HelpTourButton from "../../components/tour/HelpTourButton";
 
 const NOTIFICATIONS_PAGE_SIZE = 20;
 
@@ -87,12 +88,14 @@ export default function CandidateSidebar() {
   const tCommon = useTranslations("common");
   const { open: mobileNavOpen, closeNav } = useMobileNav();
 
+  // `tour` values are the anchors the guided product tour spotlights — see
+  // app/dashboard/components/tour/tour-steps.ts.
   const navItems = useMemo(
     () => [
-      { id: "search", label: t("nav.search"), href: "/dashboard/candidate", Icon: SearchNormal },
-      { id: "jobs", label: t("nav.jobs"), href: "/dashboard/candidate/jobs", Icon: Briefcase },
-      { id: "profile", label: t("nav.profile"), href: "/dashboard/candidate/profile", Icon: User },
-      { id: "messages", label: t("nav.messages"), href: "/dashboard/candidate/messages", Icon: Message },
+      { id: "search", label: t("nav.search"), href: "/dashboard/candidate", Icon: SearchNormal, tour: "candidate-jobs" },
+      { id: "jobs", label: t("nav.jobs"), href: "/dashboard/candidate/jobs", Icon: Briefcase, tour: "candidate-applications" },
+      { id: "profile", label: t("nav.profile"), href: "/dashboard/candidate/profile", Icon: User, tour: "candidate-profile" },
+      { id: "messages", label: t("nav.messages"), href: "/dashboard/candidate/messages", Icon: Message, tour: "support-chat" },
     ],
     [t],
   );
@@ -451,6 +454,7 @@ export default function CandidateSidebar() {
               <p className="text-sm text-white/60">{t("portalTitle")}</p>
             </div>
             <div className="flex items-center gap-2">
+              <HelpTourButton className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer" />
               <button
                 className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer"
                 type="button"
@@ -474,12 +478,13 @@ export default function CandidateSidebar() {
           </div>
 
           <nav className="flex-1 min-h-0 space-y-1 overflow-y-auto px-3 py-4 text-right">
-            {navItems.map(({ id, label, href, Icon }) => {
+            {navItems.map(({ id, label, href, Icon, tour }) => {
               const active = pathname === href;
               return (
                 <Link
                   key={id}
                   href={href}
+                  data-tour={tour}
                   className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all ${active
                     ? "bg-white/10 text-white font-semibold"
                     : "text-white/70 hover:bg-white/5 hover:text-white"

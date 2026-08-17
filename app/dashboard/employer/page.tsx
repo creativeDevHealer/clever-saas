@@ -19,6 +19,7 @@ import DashboardToolbarSlot from "../components/DashboardToolbarSlot";
 import EmployerJobPostingViewModal from "./components/EmployerJobPostingViewModal";
 import BuyPostsDialog from "./components/BuyPostsDialog";
 import ConfirmDialog from "../components/ConfirmDialog";
+import { useProductTour } from "../components/tour/ProductTourProvider";
 import {
   type EmployerAdsSort,
   type EmployerAgentFilter,
@@ -237,6 +238,11 @@ function mapPostingFromApi(job: JobApiItem): EmployerPosting {
 export default function EmployerDashboard() {
   const tCand = useTranslations("employerCandidates");
   const tAds = useTranslations("employerAds");
+  // PRD §4: onboarding → guided tour → free 2-week posting message → create
+  // job modal. The gift popup therefore waits until the tour has finished,
+  // been skipped, or been established as already-seen.
+  const tour = useProductTour();
+  const tourSettled = tour ? tour.status === "done" : true;
   const [postings, setPostings] = useState<EmployerPosting[]>([]);
   const [dashboardStats, setDashboardStats] = useState<{
     activeCandidates: number;
@@ -1615,7 +1621,7 @@ export default function EmployerDashboard() {
         onCancel={() => setPendingContact(null)}
       />
 
-      {welcomeFreeAdsOpen ? (
+      {welcomeFreeAdsOpen && tourSettled ? (
         <div
           className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50 p-4"
           role="dialog"

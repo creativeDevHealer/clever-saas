@@ -1800,5 +1800,34 @@
       "errorSubmit": "Failed to submit assessment.",
       "errorNetworkSubmit": "Unexpected network error while submitting assessment."
     }
+  },
+  "productTour": {
+    "name": "A quick tour of Clever",
+    "next": "Next",
+    "finish": "Finish",
+    "skip": "Skip",
+    "stepCounter": "{current} of {total}",
+    "candidate": {
+      "jobsTitle": "Job Search",
+      "jobsBody": "This is where you'll find the jobs matched to you personally, based on your sales agent profile and match scores.",
+      "applicationsTitle": "My Applications",
+      "applicationsBody": "Here you can see every application you've submitted, plus invitations from employers asking you to apply.",
+      "profileTitle": "Profile",
+      "profileBody": "Here you can view your sales agent profile, edit details, and add experience, files and content that help you stand out to employers.",
+      "supportTitle": "Support Chat",
+      "supportBody": "Run into a problem or have a question? Reach out to us here and get help from the Clever team."
+    },
+    "employer": {
+      "jobsTitle": "My Job Postings",
+      "jobsBody": "Here you can view, edit and manage every job you've published on Clever — including job status, candidates and matches.",
+      "candidatesTitle": "My Candidates",
+      "candidatesBody": "Here you can see candidates who applied to your jobs, follow up on them and move forward with the relevant ones.",
+      "searchTitle": "Candidate Search",
+      "searchBody": "Here you can search sales agents in Clever's database and reach relevant candidates beyond the jobs you've published.",
+      "billingTitle": "Buy posts",
+      "billingBody": "Here you can buy more job posts, pick the package that fits and track the posts left in your account.",
+      "supportTitle": "Support Chat",
+      "supportBody": "Have a question, an issue, or need a hand? Reach out to us here and get support from the Clever team."
+    }
   }
 }
