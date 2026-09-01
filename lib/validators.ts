@@ -239,3 +239,66 @@ export const contactRequestSchema = z.object({
   source: z.enum(["candidate", "employer"]).optional(),
   message: z.string().min(10).max(3000),
 });
+
+/**
+ * Admin-panel record creation.
+ *
+ * `password` is set by the admin and shown to them once so they can hand it
+ * over — see /api/admin/{candidates,employers} POST. `markOnboarded` skips the
+ * onboarding wizard on first login, which is the whole point of creating an
+ * account here rather than registering one.
+ */
+const adminAccountFields = {
+  firstName: z.string().trim().min(1),
+  lastName: z.string().trim().min(1),
+  email: z.email(),
+  phone: z.string().trim().min(6).optional().nullable(),
+  password: z.string().min(8),
+  markOnboarded: z.boolean().optional(),
+};
+
+export const adminCreateCandidateSchema = z.object({ ...adminAccountFields });
+
+export const adminCreateEmployerSchema = z.object({
+  ...adminAccountFields,
+  companyName: z.string().trim().min(1),
+});
+
+/**
+ * Same body as an employer creating a job, plus the employer to create it for.
+ * `status` is omitted on purpose: an admin-created job always starts as a
+ * DRAFT and is taken live from the job detail page, which is what stamps the
+ * dates and runs the match/notification fan-out.
+ */
+export const adminCreateJobSchema = createJobSchema.omit({ status: true }).extend({
+  employerId: z.string().min(1),
+});
+
+/**
+ * Everything an admin may change on an existing candidate: the account fields
+ * they could already edit, plus the profile fields a candidate fills during
+ * onboarding — so support can complete a profile for someone who is stuck.
+ */
+export const adminCandidateProfileSchema = z.object({
+  jobRegion: z.string().optional().nullable(),
+  agentType: z.string().optional().nullable(),
+  availability: z.string().optional().nullable(),
+  employmentScope: z.string().optional().nullable(),
+  employmentType: z.string().optional().nullable(),
+  leadTypes: z.string().optional().nullable(),
+  languages: z.string().optional().nullable(),
+  candidateBenefitsPerks: z.string().optional().nullable(),
+  baseSalaryExpectation: z.number().int().nonnegative().optional().nullable(),
+  totalSalaryExpectation: z.number().int().nonnegative().optional().nullable(),
+  about: z.string().optional().nullable(),
+  achievements: z.string().optional().nullable(),
+  educationInstitution: z.string().optional().nullable(),
+  educationProgram: z.string().optional().nullable(),
+  educationStartYear: z.number().int().optional().nullable(),
+  educationEndYear: z.number().int().optional().nullable(),
+  certificationIssuer: z.string().optional().nullable(),
+  certificationName: z.string().optional().nullable(),
+  certificationStartYear: z.number().int().optional().nullable(),
+  certificationEndYear: z.number().int().optional().nullable(),
+  onboardingCompleted: z.boolean().optional(),
+});

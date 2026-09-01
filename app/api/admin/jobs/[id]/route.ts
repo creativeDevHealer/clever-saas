@@ -5,9 +5,11 @@
  *         applications and invited candidates.
  * PATCH → edit any job detail field, change status (per PRD: status changes
  *         instead of hard delete). Setting LIVE stamps publishedAt and a
- *         sane expiresAt if missing/past. Note: an admin edit / status flip
- *         is a plain lifecycle change — it intentionally skips the employer
- *         publish pipeline (payment, match recalculation, notifications).
+ *         sane expiresAt if missing/past, then runs the same match +
+ *         notification fan-out as an employer publish, so an admin-published
+ *         job actually reaches candidates. It still skips the *payment* half
+ *         of the employer pipeline: no post credit is consumed, because an
+ *         admin publish is a back-office action rather than a purchase.
  * Every mutation is written to AdminAuditLog.
  */
 
@@ -22,6 +24,7 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
+import { fanOutJobPublication } from "@/lib/job-publish-fanout";
 import { prisma } from "@/lib/prisma";
 import { updateJobSchema } from "@/lib/validators";
 
@@ -151,6 +154,19 @@ export async function PATCH(request: Request, { params }: Params) {
           : {}),
       },
     });
+
+    // A job that just went live has to enter the matching pipeline, or it
+    // would sit LIVE while being invisible to every candidate. Same helper the
+    // employer publish route uses, so both routes behave identically.
+    if (goingLive) {
+      try {
+        await fanOutJobPublication(existing.id);
+      } catch (err) {
+        // The status change is already committed and is the thing the admin
+        // asked for; a failed fan-out is logged, not surfaced as a failure.
+        logApiError(context, err, { phase: "admin-publish-fanout" });
+      }
+    }
 
     if (data.status !== undefined && data.status !== existing.status) {
       void logAdminAction({

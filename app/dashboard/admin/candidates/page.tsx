@@ -18,6 +18,7 @@ import {
   formatDate,
   formatDateTime,
 } from "../components/ui";
+import CreateAccountDialog from "../components/CreateAccountDialog";
 import { useAdminList } from "../components/useAdminList";
 
 type CandidateRow = {
@@ -98,7 +99,12 @@ function CandidatesPageInner() {
       <PageHeader
         title="Candidates"
         subtitle="All candidate / sales agent accounts"
-        actions={<ExportButton href={`/api/admin/candidates/export?${queryString}`} />}
+        actions={
+          <>
+            <CreateAccountDialog role="CANDIDATE" />
+            <ExportButton href={`/api/admin/candidates/export?${queryString}`} />
+          </>
+        }
       />
       <div className="space-y-4 p-6">
         <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-4 xl:grid-cols-8">

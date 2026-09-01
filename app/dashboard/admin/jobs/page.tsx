@@ -17,6 +17,7 @@ import {
   Th,
   formatDate,
 } from "../components/ui";
+import CreateJobDialog from "../components/CreateJobDialog";
 import { useAdminList } from "../components/useAdminList";
 
 type JobRow = {
@@ -89,7 +90,12 @@ function JobsPageInner() {
       <PageHeader
         title="Jobs / Ads"
         subtitle="All job postings in the marketplace"
-        actions={<ExportButton href={`/api/admin/jobs/export?${queryString}`} />}
+        actions={
+          <>
+            <CreateJobDialog />
+            <ExportButton href={`/api/admin/jobs/export?${queryString}`} />
+          </>
+        }
       />
       <div className="space-y-4 p-6">
         <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-3 xl:grid-cols-5">

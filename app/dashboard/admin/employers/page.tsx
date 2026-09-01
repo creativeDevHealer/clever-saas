@@ -17,6 +17,7 @@ import {
   Th,
   formatDate,
 } from "../components/ui";
+import CreateAccountDialog from "../components/CreateAccountDialog";
 import { useAdminList } from "../components/useAdminList";
 
 type EmployerRow = {
@@ -102,7 +103,12 @@ function EmployersPageInner() {
       <PageHeader
         title="Employers"
         subtitle="All employer accounts"
-        actions={<ExportButton href={`/api/admin/employers/export?${queryString}`} />}
+        actions={
+          <>
+            <CreateAccountDialog role="EMPLOYER" />
+            <ExportButton href={`/api/admin/employers/export?${queryString}`} />
+          </>
+        }
       />
       <div className="space-y-4 p-6">
         <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-3 xl:grid-cols-7">

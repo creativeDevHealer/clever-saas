@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import AccountStatusActions from "../../components/AccountStatusActions";
+import CandidateProfileEditor from "../../components/CandidateProfileEditor";
 import ReasonDialog from "../../components/ReasonDialog";
 import StartSupportButton from "../../components/StartSupportButton";
 import ViewAsUserButton from "../../components/ViewAsUserButton";
@@ -57,6 +58,15 @@ type CandidateDetail = {
     assessmentCompletedAt: string | null;
     assessmentRetakeAvailableAt: string | null;
     databaseOptIn: boolean;
+    achievements: string | null;
+    educationInstitution: string | null;
+    educationProgram: string | null;
+    educationStartYear: number | null;
+    educationEndYear: number | null;
+    certificationIssuer: string | null;
+    certificationName: string | null;
+    certificationStartYear: number | null;
+    certificationEndYear: number | null;
     employmentHistory: Array<{
       id: string;
       companyName: string;
@@ -328,23 +338,11 @@ export default function AdminCandidateDetailPage() {
           </dl>
         </DetailCard>
 
-        <DetailCard title="Matching criteria">
-          <dl className="divide-y divide-slate-50">
-            <DetailRow label="Job region">{profile?.jobRegion}</DetailRow>
-            <DetailRow label="Agent type">{profile?.agentType}</DetailRow>
-            <DetailRow label="Availability">{profile?.availability}</DetailRow>
-            <DetailRow label="Employment scope">{profile?.employmentScope}</DetailRow>
-            <DetailRow label="Employment type">{profile?.employmentType}</DetailRow>
-            <DetailRow label="Lead types">{profile?.leadTypes}</DetailRow>
-            <DetailRow label="Languages">{profile?.languages}</DetailRow>
-            <DetailRow label="Base salary expectation">
-              {profile?.baseSalaryExpectation?.toLocaleString()}
-            </DetailRow>
-            <DetailRow label="Total salary expectation">
-              {profile?.totalSalaryExpectation?.toLocaleString()}
-            </DetailRow>
-          </dl>
-        </DetailCard>
+        <CandidateProfileEditor
+          candidateUserId={data.id}
+          profile={profile}
+          onSaved={load}
+        />
 
         <DetailCard title="Files & media">
           <dl className="divide-y divide-slate-50">

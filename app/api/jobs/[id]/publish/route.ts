@@ -9,10 +9,7 @@ import {
   unauthorizedResponse,
 } from "@/lib/auth";
 import { validateMandatoryCriteria } from "@/lib/job-posting";
-import { recalculateJobMatches } from "@/lib/match-service";
-import { getMatchThreshold } from "@/lib/matching";
-import { getMatchNotificationThreshold } from "@/lib/platform-settings";
-import { notify } from "@/lib/notifications";
+import { fanOutJobPublication } from "@/lib/job-publish-fanout";
 import { decrementPostBucket } from "@/lib/post-credit-buckets";
 import { prisma } from "@/lib/prisma";
 import { publishJobSchema } from "@/lib/validators";
@@ -125,50 +122,9 @@ export async function POST(request: Request, { params }: Params) {
 
     const updatedJob = txOutcome.job;
 
-    await recalculateJobMatches(prisma, updatedJob.id);
-
-    // Who gets told about a new match is the admin-configurable
-    // notification threshold (PRD §10.2), which is a different question
-    // from the matching engine's own cutoff for what counts as a match at
-    // all. The higher of the two wins, so this can never notify people
-    // about scores the engine wouldn't call a match.
-    const threshold = Math.max(getMatchThreshold(), await getMatchNotificationThreshold());
-    const candidateMatches = await prisma.candidateJobMatch.findMany({
-      where: {
-        jobId: updatedJob.id,
-        scorePercent: { gte: threshold },
-      },
-      include: {
-        candidate: {
-          select: { userId: true },
-        },
-      },
-      take: 200,
-    });
-
-    const anonymous =
-      updatedJob.adVisibility === "Anonymous" || job.employer.companyAnonymous;
-    const companyLabel = anonymous ? "" : job.employer.companyName ?? "";
-
-    // Per PRD §1.1 each match ≥50% fires a MATCH_UPDATE. Channels
-    // (email/WhatsApp/digest) are resolved per-candidate inside notify().
-    // We don't await per-row to keep the response snappy — the in-app
-    // row is what the candidate UI listens for; email is bonus.
-    await Promise.allSettled(
-      candidateMatches.map((match) =>
-        notify(match.candidate.userId, {
-          type: "MATCH_UPDATE_CANDIDATE",
-          title: "יש לך התאמה חדשה",
-          body: `משרה חדשה פורסמה: "${updatedJob.title}"`,
-          jobId: updatedJob.id,
-          data: {
-            jobTitle: updatedJob.title,
-            companyLabel,
-            matchPercent: match.scorePercent,
-          },
-        }),
-      ),
-    );
+    // Match recalculation + candidate notifications live in a shared helper
+    // so the admin panel's "set LIVE" goes through the identical pipeline.
+    await fanOutJobPublication(updatedJob.id);
 
     return NextResponse.json({ job: updatedJob });
   } catch (error) {

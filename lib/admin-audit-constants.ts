@@ -47,6 +47,13 @@ export const ADMIN_AUDIT_TARGET_TYPES: AdminAuditTargetType[] = [
  * from it, so an action missing here is an action nobody can filter for.
  */
 export const ADMIN_AUDIT_ACTIONS = {
+  // Admin-side record creation (candidates, employers and jobs created
+  // from the panel instead of through public registration / the employer
+  // dashboard).
+  CANDIDATE_CREATED: "Candidate created by admin",
+  EMPLOYER_CREATED: "Employer created by admin",
+  JOB_CREATED: "Job created by admin",
+
   // Phase 1
   EMPLOYER_STATUS_CHANGE: "Employer status changed",
   EMPLOYER_EDIT: "Employer edited",
