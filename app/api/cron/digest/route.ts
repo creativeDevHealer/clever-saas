@@ -22,6 +22,7 @@
 
 import { NextResponse } from "next/server";
 
+import { visibleAccountWhere } from "@/lib/account-visibility";
 import { isAuthorizedCron } from "@/lib/cron-auth";
 import { appUrl, buildMatchDigestEmail, sendMail } from "@/lib/mail";
 import { getPlatformSettings } from "@/lib/platform-settings";
@@ -68,7 +69,8 @@ export async function GET(request: Request) {
   const DIGEST_HOUR = getEnvDigestHour() ?? settings.dailyDigestHour;
 
   const prefs = await prisma.notificationPreference.findMany({
-    where: { type: "MATCH_UPDATE", timing: "DAILY_DIGEST" },
+    // Suspended / banned / deleted accounts get no digest.
+    where: { type: "MATCH_UPDATE", timing: "DAILY_DIGEST", user: visibleAccountWhere },
     include: {
       user: {
         select: {

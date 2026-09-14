@@ -47,6 +47,7 @@ const BADGE_STYLES: Record<string, string> = {
   REJECTED: "bg-rose-50 text-rose-700 ring-rose-200",
   // Phase 2
   BANNED: "bg-rose-100 text-rose-800 ring-rose-300",
+  DELETED: "bg-slate-200 text-slate-700 ring-slate-300",
   NEW: "bg-sky-50 text-sky-700 ring-sky-200",
   IN_REVIEW: "bg-amber-50 text-amber-700 ring-amber-200",
   RESOLVED: "bg-emerald-50 text-emerald-700 ring-emerald-200",

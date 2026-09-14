@@ -24,8 +24,10 @@ import {
   TemplateChannel,
   UserRole,
   type PrismaClient,
+  type UserStatus,
 } from "@prisma/client";
 
+import { isVisibleAccountStatus } from "@/lib/account-visibility";
 import { resolveTemplate } from "@/lib/notification-templates";
 import { prisma as defaultPrisma } from "@/lib/prisma";
 import {
@@ -450,12 +452,15 @@ export async function notify(
       fullName: true,
       phone: true,
       role: true,
+      status: true,
       candidate: { select: { whatsappConsent: true } },
       employer: { select: { companyName: true } },
     },
-  })) as RecipientUser | null;
+  })) as (RecipientUser & { status: UserStatus }) | null;
 
-  if (!user) {
+  // Suspended, banned and deleted accounts get nothing — not even the
+  // in-app row, since they can't sign in to read it.
+  if (!user || !isVisibleAccountStatus(user.status)) {
     return { notificationId: "" };
   }
 

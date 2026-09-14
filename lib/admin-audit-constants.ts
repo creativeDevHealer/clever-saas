@@ -95,6 +95,7 @@ export const ADMIN_AUDIT_ACTIONS = {
   USER_SUSPENDED: "User suspended",
   USER_BANNED: "User banned",
   USER_RESTORED: "User restored",
+  USER_DELETED: "User deleted",
 
   // §10 Settings
   SETTINGS_UPDATED: "System settings updated",

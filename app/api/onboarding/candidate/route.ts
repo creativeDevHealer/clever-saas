@@ -1,4 +1,4 @@
-import { UserRole } from "@prisma/client";
+import { UserRole, UserStatus } from "@prisma/client";
 import { NextResponse, after } from "next/server";
 
 import { parseBody, serverErrorResponse } from "@/lib/api";
@@ -186,6 +186,19 @@ export async function PATCH(request: Request) {
     });
     const effectiveAnonymous =
       currentEmployerAnonymous === true && hasCurrentEmployment ? true : false;
+
+    // Same rule as registration (PRD §8.2): a banned account's phone can't
+    // be reused — otherwise a Google signup could simply add it here.
+    const normalizedPhone = phone ? normalizePhoneForStorage(phone) : null;
+    if (normalizedPhone) {
+      const banned = await prisma.user.findFirst({
+        where: { phone: normalizedPhone, status: UserStatus.BANNED, NOT: { id: auth.user.id } },
+        select: { id: true },
+      });
+      if (banned) {
+        return jsonError(context, 403, "This phone number can't be used. Please contact support.");
+      }
+    }
 
     const updatePromises: Array<Promise<unknown>> = [];
 

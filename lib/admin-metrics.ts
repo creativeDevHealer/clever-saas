@@ -131,8 +131,11 @@ async function employerKpis(): Promise<EmployerKpis> {
           + COALESCE(esub."postsFourWeekOneTime", 0) + COALESCE(esub."postsFourWeekMonthly", 0)
                                                                                   AS "credits"
       FROM "EmployerProfile" ep
+      JOIN "User"                      eu   ON eu.id = ep."userId"
       LEFT JOIN "AdSubscription"       asub ON asub."employerId" = ep.id
       LEFT JOIN "EmployerSubscription" esub ON esub."employerId" = ep.id
+      -- Deleted accounts are anonymised shells, not employers.
+      WHERE eu.status <> 'DELETED'
     ),
     f AS (
       SELECT *,
@@ -181,7 +184,7 @@ async function candidateKpis(): Promise<CandidateKpis> {
       COUNT(*) FILTER (WHERE c."databaseOptIn" IS NOT TRUE)             AS "databaseOptOut"
     FROM "User" u
     LEFT JOIN "CandidateProfile" c ON c."userId" = u.id
-    WHERE u.role = 'CANDIDATE'
+    WHERE u.role = 'CANDIDATE' AND u.status <> 'DELETED'
   `;
 
   return {

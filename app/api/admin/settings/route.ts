@@ -19,9 +19,9 @@ import { diffRecords, logAdminAction } from "@/lib/admin-audit";
 import { parseBody, serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import {
-  forbiddenResponse,
+  adminForbiddenResponse,
   requireSession,
-  unauthorizedResponse,
+  adminUnauthorizedResponse,
 } from "@/lib/auth";
 import {
   PLATFORM_SETTING_DEFAULTS,
@@ -36,8 +36,8 @@ export async function GET(request: Request) {
   const context = createApiRequestContext(request, "/api/admin/settings");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   try {
@@ -72,8 +72,8 @@ export async function PUT(request: Request) {
   const context = createApiRequestContext(request, "/api/admin/settings");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   const body = await parseBody(request, putSchema);

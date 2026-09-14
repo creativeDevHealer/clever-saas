@@ -12,7 +12,7 @@
  * Every mutation is written to AdminAuditLog.
  */
 
-import { CandidateAssessmentStatus, UserRole } from "@prisma/client";
+import { CandidateAssessmentStatus, UserRole, UserStatus } from "@prisma/client";
 import { NextResponse, after } from "next/server";
 import { z } from "zod";
 
@@ -21,10 +21,10 @@ import { deriveAccountStatus } from "@/lib/admin";
 import { parseBody, serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import {
-  forbiddenResponse,
+  adminForbiddenResponse,
   invalidateSessionCache,
   requireSession,
-  unauthorizedResponse,
+  adminUnauthorizedResponse,
 } from "@/lib/auth";
 import { recalculateCandidateMatchesAndNotify } from "@/lib/match-service";
 import { prisma } from "@/lib/prisma";
@@ -41,8 +41,8 @@ export async function GET(request: Request, { params }: Params) {
   const context = createApiRequestContext(request, "/api/admin/candidates/[id]");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   const { id } = await params;
@@ -259,8 +259,8 @@ export async function PATCH(request: Request, { params }: Params) {
   const context = createApiRequestContext(request, "/api/admin/candidates/[id]");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   const { id } = await params;
@@ -322,6 +322,9 @@ export async function PATCH(request: Request, { params }: Params) {
     });
     if (!user || user.role !== UserRole.CANDIDATE) {
       return NextResponse.json({ error: "Candidate not found" }, { status: 404 });
+    }
+    if (user.status === UserStatus.DELETED) {
+      return NextResponse.json({ error: "This account has been deleted." }, { status: 400 });
     }
 
     // Snapshot the pre-change values for the audit trail's before/after.

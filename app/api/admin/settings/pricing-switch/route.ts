@@ -15,9 +15,9 @@ import { z } from "zod";
 import { serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import {
-  forbiddenResponse,
+  adminForbiddenResponse,
   requireSession,
-  unauthorizedResponse,
+  adminUnauthorizedResponse,
 } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -29,8 +29,8 @@ export async function GET(request: Request) {
   const context = createApiRequestContext(request, "/api/admin/settings/pricing-switch");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
   try {
     const setting = await prisma.platformSetting.findUnique({
@@ -55,8 +55,8 @@ export async function PUT(request: Request) {
   const context = createApiRequestContext(request, "/api/admin/settings/pricing-switch");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   const json = await request.json().catch(() => null);

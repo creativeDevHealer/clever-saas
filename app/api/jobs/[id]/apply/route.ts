@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { isVisibleAccountStatus } from "@/lib/account-visibility";
 import { parseBody, serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import {
@@ -42,14 +43,20 @@ export async function POST(request: Request, { params }: Params) {
       where: { id },
       include: {
         employer: {
-          select: { id: true, userId: true, companyName: true },
+          select: {
+            id: true,
+            userId: true,
+            companyName: true,
+            user: { select: { status: true } },
+          },
         },
       },
     });
     if (!job) {
       return NextResponse.json({ error: "Job not found" }, { status: 404 });
     }
-    if (job.status !== "LIVE") {
+    // A blocked or deleted employer's job is hidden, so it can't be applied to.
+    if (job.status !== "LIVE" || !isVisibleAccountStatus(job.employer.user.status)) {
       return NextResponse.json({ error: "Job is not live" }, { status: 400 });
     }
 

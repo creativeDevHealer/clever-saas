@@ -10,6 +10,7 @@
  */
 
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { Button, ErrorBanner, Field, Modal, TextArea } from "./ui";
 
@@ -22,20 +23,21 @@ const COPY: Record<
   SUSPENDED: {
     title: "Suspend account",
     description:
-      "The user stays signed in but is refused everywhere until an admin restores them.",
+      "Temporary. Locks the user out, hides their jobs and profile from other users, and pauses subscription billing. Restoring brings everything back.",
     confirm: "Suspend account",
     danger: true,
   },
   BANNED: {
     title: "Ban account",
     description:
-      "Permanent block. The account can only be reopened by an admin reversing this manually.",
+      "Permanent. Locks the user out and hides their profile, closes their live jobs, cancels paid subscriptions and blocks signup with the same phone. A later restore reopens access only — closed jobs and cancelled subscriptions stay that way.",
     confirm: "Ban permanently",
     danger: true,
   },
   ACTIVE: {
     title: "Restore account",
-    description: "The user regains normal access immediately.",
+    description:
+      "The user regains normal access immediately. After a suspension their jobs, profile and billing resume; after a ban, closed jobs and cancelled subscriptions stay closed.",
     confirm: "Restore access",
     danger: false,
   },
@@ -81,11 +83,14 @@ export default function ModerationDialog({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: action, reason: reason.trim() }),
       });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
         setError(data.error ?? "Could not complete this action.");
         return;
       }
+      // Billing steps that didn't go through (e.g. a Stripe error). The
+      // status change itself succeeded, so these are follow-ups, not errors.
+      for (const warning of (data.warnings ?? []) as string[]) toast.warning(warning);
       setReason("");
       onDone();
       onClose();

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { UserRole } from "@prisma/client";
 
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
-import { forbiddenResponse, requireSession, unauthorizedResponse } from "@/lib/auth";
+import { adminForbiddenResponse, requireSession, adminUnauthorizedResponse } from "@/lib/auth";
 import { notify } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { serializeMessage } from "@/lib/support";
@@ -30,8 +30,8 @@ export async function POST(
   const context = createApiRequestContext(request, "/api/admin/support/threads/[id]/messages");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   try {

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { visibleEmployerJobWhere } from "@/lib/account-visibility";
 import { serverErrorResponse } from "@/lib/api";
 import {
   createApiRequestContext,
@@ -54,6 +55,8 @@ export async function GET(request: Request) {
         // Hide jobs past their ad window even if not yet flipped to
         // EXPIRED in the DB (reconcile runs employer-side only).
         OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+        // Suspended / banned / deleted employers' jobs stay hidden.
+        ...visibleEmployerJobWhere,
         AND: [
           q
             ? {

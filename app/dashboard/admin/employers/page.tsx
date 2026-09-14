@@ -39,6 +39,7 @@ const STATUS_OPTIONS = [
   { value: "INACTIVE", label: "Inactive" },
   { value: "SUSPENDED", label: "Suspended" },
   { value: "BANNED", label: "Banned" },
+  { value: "DELETED", label: "Deleted" },
 ];
 
 const ACTIVE_JOBS_OPTIONS = [

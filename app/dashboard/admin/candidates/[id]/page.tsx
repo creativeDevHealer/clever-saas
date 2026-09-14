@@ -30,7 +30,7 @@ type CandidateDetail = {
   fullName: string;
   firstName: string | null;
   lastName: string | null;
-  status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "BANNED";
+  status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "BANNED" | "DELETED";
   statusReason: string | null;
   accountStatus: string;
   profileScore: number;
@@ -200,12 +200,16 @@ export default function AdminCandidateDetailPage() {
         subtitle={`Candidate · registered ${formatDate(data.createdAt)} · profile ${data.profileScore}%`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <ViewAsUserButton
-              userId={data.id}
-              userLabel={data.fullName}
-              destination="/dashboard/candidate"
-            />
-            <StartSupportButton userId={data.id} recipientLabel={data.fullName} />
+            {data.status !== "DELETED" ? (
+              <>
+                <ViewAsUserButton
+                  userId={data.id}
+                  userLabel={data.fullName}
+                  destination="/dashboard/candidate"
+                />
+                <StartSupportButton userId={data.id} recipientLabel={data.fullName} />
+              </>
+            ) : null}
             <AccountStatusActions
               userId={data.id}
               userLabel={data.fullName}
@@ -213,6 +217,7 @@ export default function AdminCandidateDetailPage() {
               accountStatus={data.accountStatus}
               statusReason={data.statusReason}
               onChanged={load}
+              onDeleted={() => router.push("/dashboard/admin/candidates")}
             />
           </div>
         }

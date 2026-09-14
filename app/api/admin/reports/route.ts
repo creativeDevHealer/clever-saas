@@ -17,9 +17,9 @@ import {
   reportTargetLabel,
 } from "@/lib/admin-reports";
 import {
-  forbiddenResponse,
+  adminForbiddenResponse,
   requireSession,
-  unauthorizedResponse,
+  adminUnauthorizedResponse,
 } from "@/lib/auth";
 import { buildPageResult, parsePagination } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
@@ -30,8 +30,8 @@ export async function GET(request: Request) {
   const context = createApiRequestContext(request, "/api/admin/reports");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   const { searchParams } = new URL(request.url);

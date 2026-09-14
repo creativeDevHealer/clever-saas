@@ -1,5 +1,6 @@
 import { JobStatus, PrismaClient } from "@prisma/client";
 
+import { visibleCandidateWhere, visibleEmployerJobWhere } from "./account-visibility";
 import { computeCustomerTypes, computeExperienceBracket } from "./experience";
 import {
   calculateMatchPercent,
@@ -71,7 +72,7 @@ export async function recalculateCandidateMatches(
   const alreadyMatched = new Set(before.map((row) => row.jobId));
 
   const liveJobs = await prisma.jobPosting.findMany({
-    where: { status: JobStatus.LIVE },
+    where: { status: JobStatus.LIVE, ...visibleEmployerJobWhere },
   });
 
   // Only score against jobs with a salary signal — others are ineligible
@@ -155,7 +156,7 @@ export async function recalculateJobMatches(
   const alreadyMatched = new Set(before.map((row) => row.candidateId));
 
   const candidates = await prisma.candidateProfile.findMany({
-    where: { onboardingCompleted: true },
+    where: { onboardingCompleted: true, ...visibleCandidateWhere },
   });
 
   if (!candidates.length) {

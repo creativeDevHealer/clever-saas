@@ -16,7 +16,7 @@ import { NextResponse } from "next/server";
 import { Prisma, SupportTag, UserRole } from "@prisma/client";
 
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
-import { forbiddenResponse, requireSession, unauthorizedResponse } from "@/lib/auth";
+import { adminForbiddenResponse, requireSession, adminUnauthorizedResponse } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -25,8 +25,8 @@ export async function GET(request: Request) {
   const context = createApiRequestContext(request, "/api/admin/support/threads");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   const { searchParams } = new URL(request.url);

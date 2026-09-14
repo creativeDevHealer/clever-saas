@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { isVisibleAccountStatus } from "@/lib/account-visibility";
 import { parseBody, serverErrorResponse } from "@/lib/api";
 import {
   createApiRequestContext,
@@ -62,7 +63,7 @@ export async function GET(_request: Request, { params }: Params) {
             companyDescription: true,
             companyAnonymous: true,
             user: {
-              select: { fullName: true },
+              select: { fullName: true, status: true },
             },
           },
         },
@@ -70,6 +71,12 @@ export async function GET(_request: Request, { params }: Params) {
     });
 
     if (!job) {
+      return NextResponse.json({ error: "Job not found" }, { status: 404 });
+    }
+
+    // A suspended, banned or deleted employer's jobs are hidden from
+    // candidates — answer as if the job doesn't exist.
+    if (auth.user.role === "CANDIDATE" && !isVisibleAccountStatus(job.employer.user.status)) {
       return NextResponse.json({ error: "Job not found" }, { status: 404 });
     }
 
@@ -144,6 +151,8 @@ export async function GET(_request: Request, { params }: Params) {
       notRelevant: candidateNotRelevant,
       appliedByCurrentCandidate: candidateApplied,
     };
+    // The account status was selected only for the visibility check above.
+    jobResponse.employer = { ...job.employer, user: { fullName: job.employer.user.fullName } };
 
     // Strip salary fields from the candidate-facing payload when the
     // employer marked them hidden. The values stay in the DB and remain

@@ -21,11 +21,15 @@ enum UserRole {
 /// intent, not mechanism: SUSPENDED is temporary and expected to be lifted,
 /// BANNED is permanent unless an admin manually reverses it (PRD §8.2).
 /// INACTIVE is an operational label only; it does not restrict access.
+/// DELETED is terminal: an admin erased the account's personal data. The
+/// row itself is kept because payment orders, invoices and the audit trail
+/// hang off it — see lib/account-deletion.ts.
 enum UserStatus {
   ACTIVE
   INACTIVE
   SUSPENDED
   BANNED
+  DELETED
 }
 
 /// Trust & Safety triage state for a user-submitted report (PRD §8).

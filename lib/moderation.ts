@@ -1,5 +1,6 @@
-import { UserRole, UserStatus } from "@prisma/client";
+import { JobStatus, UserRole, UserStatus } from "@prisma/client";
 
+import { applyEmployerBillingAction } from "./account-billing";
 import type { AdminAuditTargetType } from "./admin-audit-constants";
 import { logAdminAction } from "./admin-audit";
 import { invalidateSessionCache } from "./auth";
@@ -8,12 +9,16 @@ import { prisma } from "./prisma";
 /**
  * Account moderation (PRD §8.2).
  *
- *   SUSPENDED — temporarily blocked from key actions, restorable by admin.
- *   BANNED    — permanently blocked unless an admin manually reverses it.
+ *   SUSPENDED — temporary. The user is refused everywhere, their jobs and
+ *               profile are hidden from other users (lib/account-visibility.ts)
+ *               and Stripe billing is paused. A restore brings all of it back.
+ *   BANNED    — permanent. Everything a suspension does, plus live jobs are
+ *               closed, recurring billing is cancelled and signup with the
+ *               same phone is refused. A restore re-opens access only; closed
+ *               jobs and cancelled subscriptions stay that way.
  *   ACTIVE / INACTIVE — restore paths.
  *
- * Both blocking states are enforced in `requireSession`, so they take
- * effect across every page and API at once.
+ * DELETED is not a moderation state — see lib/account-deletion.ts.
  *
  * Everything funnels through here rather than through the employer/
  * candidate PATCH routes, because PRD §8.2 requires a reason for every
@@ -38,7 +43,14 @@ export function isBlockingStatus(status: ModerationStatus): boolean {
 }
 
 type ModerationResult =
-  | { ok: true; status: ModerationStatus; previousStatus: UserStatus; label: string }
+  | {
+      ok: true;
+      status: ModerationStatus;
+      previousStatus: UserStatus;
+      label: string;
+      /** Billing steps that could not be completed, for the admin to follow up. */
+      warnings: string[];
+    }
   | { ok: false; code: 400 | 404; error: string };
 
 export async function applyModeration(input: {
@@ -61,7 +73,7 @@ export async function applyModeration(input: {
       fullName: true,
       email: true,
       authUserId: true,
-      employer: { select: { companyName: true } },
+      employer: { select: { id: true, companyName: true } },
     },
   });
 
@@ -72,6 +84,10 @@ export async function applyModeration(input: {
   // two-click action sitting next to the report queue.
   if (user.role === UserRole.ADMIN) {
     return { ok: false, code: 400, error: "Admin accounts cannot be moderated from the panel." };
+  }
+
+  if (user.status === UserStatus.DELETED) {
+    return { ok: false, code: 400, error: "This account has been deleted and can no longer be changed." };
   }
 
   if (user.status === input.status) {
@@ -90,6 +106,27 @@ export async function applyModeration(input: {
 
   // Make the block bite immediately rather than after the 30s session cache.
   if (user.authUserId) invalidateSessionCache(user.authUserId);
+
+  // Hiding jobs and profiles needs nothing here — the visibility filters
+  // read the status just written. Only employers carry jobs and billing.
+  const warnings: string[] = [];
+  let jobsClosed = 0;
+  const employerId = user.employer?.id;
+  if (employerId) {
+    if (input.status === UserStatus.BANNED) {
+      const closed = await prisma.jobPosting.updateMany({
+        where: { employerId, status: JobStatus.LIVE },
+        data: { status: JobStatus.CLOSED },
+      });
+      jobsClosed = closed.count;
+      warnings.push(...(await applyEmployerBillingAction(employerId, "cancel")).warnings);
+    } else if (input.status === UserStatus.SUSPENDED && user.status !== UserStatus.BANNED) {
+      warnings.push(...(await applyEmployerBillingAction(employerId, "pause")).warnings);
+    } else if (!isBlockingStatus(input.status) && user.status === UserStatus.SUSPENDED) {
+      // A restore from a ban has nothing to resume: it was cancelled.
+      warnings.push(...(await applyEmployerBillingAction(employerId, "resume")).warnings);
+    }
+  }
 
   const label = user.employer?.companyName ?? user.fullName ?? user.email;
   const targetType: AdminAuditTargetType =
@@ -114,8 +151,9 @@ export async function applyModeration(input: {
     targetLabel: label,
     reason: reason || null,
     beforeValue: { status: user.status },
-    afterValue: { status: input.status },
+    afterValue: { status: input.status, ...(jobsClosed ? { jobsClosed } : {}) },
+    ...(warnings.length ? { metadata: { warnings } } : {}),
   });
 
-  return { ok: true, status: input.status, previousStatus: user.status, label };
+  return { ok: true, status: input.status, previousStatus: user.status, label, warnings };
 }

@@ -1,6 +1,7 @@
 import { UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
+import { visibleEmployerJobWhere } from "@/lib/account-visibility";
 import { serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, jsonError, logApiError } from "@/lib/api-logger";
 import {
@@ -32,7 +33,8 @@ export async function GET(request: Request) {
   try {
     const [invites, applications, notRelevant, favorites] = await Promise.all([
       (prisma as any).invitation.findMany({
-        where: { candidateId },
+        // Invites from suspended / banned / deleted employers are hidden.
+        where: { candidateId, job: visibleEmployerJobWhere },
         include: {
           job: {
             select: {

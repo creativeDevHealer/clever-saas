@@ -20,9 +20,9 @@ import { logAdminAction } from "@/lib/admin-audit";
 import { parseBody, serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import {
-  forbiddenResponse,
+  adminForbiddenResponse,
   requireSession,
-  unauthorizedResponse,
+  adminUnauthorizedResponse,
 } from "@/lib/auth";
 import { fanOutJobPublication } from "@/lib/job-publish-fanout";
 import { prisma } from "@/lib/prisma";
@@ -38,8 +38,8 @@ export async function GET(request: Request, { params }: Params) {
   const context = createApiRequestContext(request, "/api/admin/jobs/[id]");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   const { id } = await params;
@@ -106,8 +106,8 @@ export async function PATCH(request: Request, { params }: Params) {
   const context = createApiRequestContext(request, "/api/admin/jobs/[id]");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   const { id } = await params;

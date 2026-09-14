@@ -27,7 +27,7 @@ type EmployerDetail = {
   email: string;
   phone: string | null;
   fullName: string;
-  status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "BANNED";
+  status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "BANNED" | "DELETED";
   statusReason: string | null;
   accountStatus: string;
   createdAt: string;
@@ -164,15 +164,19 @@ export default function AdminEmployerDetailPage() {
         subtitle={`Employer · joined ${formatDate(data.createdAt)}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <ViewAsUserButton
-              userId={data.id}
-              userLabel={profile?.companyName ?? data.fullName}
-              destination="/dashboard/employer"
-            />
-            <StartSupportButton
-              userId={data.id}
-              recipientLabel={profile?.companyName ?? data.fullName}
-            />
+            {data.status !== "DELETED" ? (
+              <>
+                <ViewAsUserButton
+                  userId={data.id}
+                  userLabel={profile?.companyName ?? data.fullName}
+                  destination="/dashboard/employer"
+                />
+                <StartSupportButton
+                  userId={data.id}
+                  recipientLabel={profile?.companyName ?? data.fullName}
+                />
+              </>
+            ) : null}
             <AccountStatusActions
               userId={data.id}
               userLabel={profile?.companyName ?? data.fullName}
@@ -180,6 +184,7 @@ export default function AdminEmployerDetailPage() {
               accountStatus={data.accountStatus}
               statusReason={data.statusReason}
               onChanged={load}
+              onDeleted={() => router.push("/dashboard/admin/employers")}
             />
           </div>
         }

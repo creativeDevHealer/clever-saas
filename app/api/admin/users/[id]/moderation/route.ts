@@ -14,9 +14,9 @@ import { z } from "zod";
 import { parseBody, serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import {
-  forbiddenResponse,
+  adminForbiddenResponse,
   requireSession,
-  unauthorizedResponse,
+  adminUnauthorizedResponse,
 } from "@/lib/auth";
 import { MODERATION_STATUSES, applyModeration } from "@/lib/moderation";
 import { prisma } from "@/lib/prisma";
@@ -36,8 +36,8 @@ export async function POST(request: Request, { params }: Params) {
   const context = createApiRequestContext(request, "/api/admin/users/[id]/moderation");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   const { id } = await params;
@@ -56,7 +56,7 @@ export async function POST(request: Request, { params }: Params) {
       return NextResponse.json({ error: result.error }, { status: result.code });
     }
 
-    return NextResponse.json({ ok: true, status: result.status });
+    return NextResponse.json({ ok: true, status: result.status, warnings: result.warnings });
   } catch (err) {
     logApiError(context, err);
     return serverErrorResponse();
@@ -68,8 +68,8 @@ export async function GET(request: Request, { params }: Params) {
   const context = createApiRequestContext(request, "/api/admin/users/[id]/moderation");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   const { id } = await params;

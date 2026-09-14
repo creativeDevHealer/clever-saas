@@ -4,15 +4,15 @@
  * assessments. Read-only aggregates — cheap enough to compute on demand.
  */
 
-import { CandidateAssessmentStatus, JobStatus, UserRole } from "@prisma/client";
+import { CandidateAssessmentStatus, JobStatus, UserRole, UserStatus } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import {
-  forbiddenResponse,
+  adminForbiddenResponse,
   requireSession,
-  unauthorizedResponse,
+  adminUnauthorizedResponse,
 } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -22,8 +22,8 @@ export async function GET(request: Request) {
   const context = createApiRequestContext(request, "/api/admin/metrics");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   try {
@@ -31,8 +31,13 @@ export async function GET(request: Request) {
     // needs five pool connections at once — observed to trip connection
     // timeouts on a degraded Supabase pooler link while sequential
     // queries sail through.
-    const totalEmployers = await prisma.user.count({ where: { role: UserRole.EMPLOYER } });
-    const totalCandidates = await prisma.user.count({ where: { role: UserRole.CANDIDATE } });
+    // Deleted accounts are anonymised shells and no longer count as users.
+    const totalEmployers = await prisma.user.count({
+      where: { role: UserRole.EMPLOYER, status: { not: UserStatus.DELETED } },
+    });
+    const totalCandidates = await prisma.user.count({
+      where: { role: UserRole.CANDIDATE, status: { not: UserStatus.DELETED } },
+    });
     const jobsByStatus = await prisma.jobPosting.groupBy({
       by: ["status"],
       _count: { _all: true },

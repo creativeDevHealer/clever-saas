@@ -1,6 +1,7 @@
 import { Prisma, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
 
+import { visibleCandidateWhere } from "@/lib/account-visibility";
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import {
   forbiddenResponse,
@@ -179,6 +180,8 @@ export async function GET(request: Request) {
         // Candidates who opted out of the paid database aren't exposed to
         // search at all. Default is opt-in for existing rows.
         databaseOptIn: true,
+        // Suspended / banned / deleted candidates are hidden.
+        ...visibleCandidateWhere,
         baseSalaryExpectation:
           minSalary || maxSalary
             ? {

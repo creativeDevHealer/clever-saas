@@ -16,9 +16,9 @@ import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import { getAdminKpis } from "@/lib/admin-metrics";
 import { getSmartLists } from "@/lib/admin-smart-lists";
 import {
-  forbiddenResponse,
+  adminForbiddenResponse,
   requireSession,
-  unauthorizedResponse,
+  adminUnauthorizedResponse,
 } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -27,8 +27,8 @@ export async function GET(request: Request) {
   const context = createApiRequestContext(request, "/api/admin/dashboard");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   const section = new URL(request.url).searchParams.get("section");

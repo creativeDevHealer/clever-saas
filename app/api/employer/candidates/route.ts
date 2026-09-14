@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { visibleAccountWhere } from "@/lib/account-visibility";
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import {
   forbiddenResponse,
@@ -158,6 +159,7 @@ export async function GET(request: Request) {
           jobId: job.id,
           scorePercent: { gte: 50 },
           candidate: {
+            user: visibleAccountWhere,
             agentType: agentType
               ? { contains: agentType, mode: "insensitive" as const }
               : undefined,
@@ -362,6 +364,7 @@ export async function GET(request: Request) {
           employerId: auth.user.employer.id,
           ...(jobId ? { jobId } : {}),
           candidate: {
+            user: visibleAccountWhere,
             agentType: agentType
               ? { contains: agentType, mode: "insensitive" as const }
               : undefined,
@@ -509,6 +512,8 @@ export async function GET(request: Request) {
         ...(jobId ? { jobId } : {}),
         stage: stage ?? undefined,
         candidate: {
+          // Suspended / banned / deleted candidates are hidden.
+          user: visibleAccountWhere,
           agentType: agentType
             ? { contains: agentType, mode: "insensitive" as const }
             : undefined,

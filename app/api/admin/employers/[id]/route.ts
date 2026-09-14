@@ -7,7 +7,7 @@
  *         SUSPENDED). Every mutation is written to AdminAuditLog.
  */
 
-import { UserRole } from "@prisma/client";
+import { UserRole, UserStatus } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -16,10 +16,10 @@ import { deriveAccountStatus } from "@/lib/admin";
 import { parseBody, serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import {
-  forbiddenResponse,
+  adminForbiddenResponse,
   invalidateSessionCache,
   requireSession,
-  unauthorizedResponse,
+  adminUnauthorizedResponse,
 } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -33,8 +33,8 @@ export async function GET(request: Request, { params }: Params) {
   const context = createApiRequestContext(request, "/api/admin/employers/[id]");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   const { id } = await params;
@@ -136,8 +136,8 @@ export async function PATCH(request: Request, { params }: Params) {
   const context = createApiRequestContext(request, "/api/admin/employers/[id]");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   const { id } = await params;
@@ -160,6 +160,9 @@ export async function PATCH(request: Request, { params }: Params) {
     });
     if (!user || user.role !== UserRole.EMPLOYER) {
       return NextResponse.json({ error: "Employer not found" }, { status: 404 });
+    }
+    if (user.status === UserStatus.DELETED) {
+      return NextResponse.json({ error: "This account has been deleted." }, { status: 400 });
     }
 
     const hasEmployerFields =

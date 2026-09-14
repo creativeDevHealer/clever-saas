@@ -1,3 +1,4 @@
+import { UserStatus } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { parseBody } from "@/lib/api";
@@ -39,6 +40,22 @@ export async function POST(request: Request) {
     });
     if (existing) {
       return jsonError(context, 409, "Email already in use");
+    }
+
+    // A ban (PRD §8.2) also covers coming back under a new email with the
+    // same phone. The message stays vague so it doesn't confirm a ban.
+    if (normalizedPhone) {
+      const banned = await prisma.user.findFirst({
+        where: { phone: normalizedPhone, status: UserStatus.BANNED },
+        select: { id: true },
+      });
+      if (banned) {
+        return jsonError(
+          context,
+          403,
+          "This phone number can't be used to open an account. Please contact support.",
+        );
+      }
     }
 
     // Create the Supabase auth user first so that we can link the DB row by

@@ -12,7 +12,7 @@
  * scattered across five endpoints.
  */
 
-import { JobStatus, EmployerTag, UserRole } from "@prisma/client";
+import { JobStatus, EmployerTag, UserRole, UserStatus } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -20,9 +20,9 @@ import { diffRecords, logAdminAction } from "@/lib/admin-audit";
 import { parseBody, serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import {
-  forbiddenResponse,
+  adminForbiddenResponse,
   requireSession,
-  unauthorizedResponse,
+  adminUnauthorizedResponse,
 } from "@/lib/auth";
 import {
   extendJobValidity,
@@ -40,8 +40,8 @@ export async function GET(request: Request, { params }: Params) {
   const context = createApiRequestContext(request, "/api/admin/employers/[id]/commercial");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   const { id } = await params;
@@ -225,8 +225,8 @@ export async function POST(request: Request, { params }: Params) {
   const context = createApiRequestContext(request, "/api/admin/employers/[id]/commercial");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   const { id } = await params;
@@ -235,6 +235,11 @@ export async function POST(request: Request, { params }: Params) {
   const data = body.data;
 
   try {
+    const target = await prisma.user.findUnique({ where: { id }, select: { status: true } });
+    if (target?.status === UserStatus.DELETED) {
+      return NextResponse.json({ error: "This account has been deleted." }, { status: 400 });
+    }
+
     switch (data.action) {
       case "grantPostings": {
         const result = await grantFreePostings({

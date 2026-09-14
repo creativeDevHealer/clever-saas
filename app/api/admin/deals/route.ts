@@ -24,9 +24,9 @@ import { logAdminAction } from "@/lib/admin-audit";
 import { parseBody, serverErrorResponse } from "@/lib/api";
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import {
-  forbiddenResponse,
+  adminForbiddenResponse,
   requireSession,
-  unauthorizedResponse,
+  adminUnauthorizedResponse,
 } from "@/lib/auth";
 import { ilsToAgorot } from "@/lib/billing-packages";
 import { buildPageResult, parsePagination } from "@/lib/pagination";
@@ -69,8 +69,8 @@ export async function GET(request: Request) {
   const context = createApiRequestContext(request, "/api/admin/deals");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   const { searchParams } = new URL(request.url);
@@ -168,8 +168,8 @@ export async function POST(request: Request) {
   const context = createApiRequestContext(request, "/api/admin/deals");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   const body = await parseBody(request, createSchema);

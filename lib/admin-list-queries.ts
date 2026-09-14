@@ -148,7 +148,12 @@ export function buildEmployerWhere(searchParams: URLSearchParams): Prisma.UserWh
   }
 
   const status = searchParams.get("status") || undefined;
-  if (status === "SUSPENDED" || status === "INACTIVE" || status === "BANNED") {
+  if (
+    status === "SUSPENDED" ||
+    status === "INACTIVE" ||
+    status === "BANNED" ||
+    status === "DELETED"
+  ) {
     and.push({ status: status as UserStatus });
   } else if (status === "ACTIVE") {
     and.push({ status: UserStatus.ACTIVE, employer: { onboardingCompleted: true } });
@@ -158,6 +163,8 @@ export function buildEmployerWhere(searchParams: URLSearchParams): Prisma.UserWh
       NOT: { employer: { onboardingCompleted: true } },
     });
   }
+  // Deleted accounts are anonymised shells; they appear only when asked for.
+  if (status !== "DELETED") and.push({ status: { not: UserStatus.DELETED } });
 
   const hasActiveJobs = parseBoolParam(searchParams.get("hasActiveJobs"));
   if (hasActiveJobs === true) {
@@ -210,7 +217,12 @@ export function buildCandidateWhere(searchParams: URLSearchParams): Prisma.UserW
   }
 
   const status = searchParams.get("status") || undefined;
-  if (status === "SUSPENDED" || status === "INACTIVE" || status === "BANNED") {
+  if (
+    status === "SUSPENDED" ||
+    status === "INACTIVE" ||
+    status === "BANNED" ||
+    status === "DELETED"
+  ) {
     and.push({ status: status as UserStatus });
   } else if (status === "ACTIVE") {
     and.push({ status: UserStatus.ACTIVE, candidate: { onboardingCompleted: true } });
@@ -220,6 +232,8 @@ export function buildCandidateWhere(searchParams: URLSearchParams): Prisma.UserW
       NOT: { candidate: { onboardingCompleted: true } },
     });
   }
+  // Deleted accounts are anonymised shells; they appear only when asked for.
+  if (status !== "DELETED") and.push({ status: { not: UserStatus.DELETED } });
 
   for (const key of ["profileComplete", "assessment", "video", "optIn"] as const) {
     const value = parseBoolParam(searchParams.get(key));

@@ -7,9 +7,9 @@ import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import { deriveAccountStatus } from "@/lib/admin";
 import { buildEmployerWhere } from "@/lib/admin-list-queries";
 import {
-  forbiddenResponse,
+  adminForbiddenResponse,
   requireSession,
-  unauthorizedResponse,
+  adminUnauthorizedResponse,
 } from "@/lib/auth";
 import { CSV_EXPORT_MAX_ROWS, csvResponse, toCsv, type CsvColumn } from "@/lib/csv";
 import { prisma } from "@/lib/prisma";
@@ -21,7 +21,7 @@ type Row = {
   fullName: string;
   email: string;
   phone: string | null;
-  status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "BANNED";
+  status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "BANNED" | "DELETED";
   statusReason: string | null;
   createdAt: Date;
   lastActiveAt: Date | null;
@@ -56,8 +56,8 @@ export async function GET(request: Request) {
   const context = createApiRequestContext(request, "/api/admin/employers/export");
   const auth = await requireSession([UserRole.ADMIN]);
   if ("error" in auth) {
-    if (auth.error === "UNAUTHORIZED") return unauthorizedResponse();
-    return forbiddenResponse();
+    if (auth.error === "UNAUTHORIZED") return adminUnauthorizedResponse();
+    return adminForbiddenResponse();
   }
 
   const { searchParams } = new URL(request.url);

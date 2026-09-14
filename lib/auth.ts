@@ -244,6 +244,11 @@ export async function requireSession(allowedRoles?: UserRole[]) {
   if (user.status === "BANNED") {
     return { error: "BANNED" as const };
   }
+  // Unreachable in practice — deletion clears authUserId — but a deleted
+  // row must never resolve to a session even if something relinks it.
+  if (user.status === "DELETED") {
+    return { error: "UNAUTHORIZED" as const };
+  }
 
   if (allowedRoles) {
     if (!user.role || !allowedRoles.includes(user.role)) {
@@ -260,4 +265,23 @@ export function unauthorizedResponse(message = "Unauthorized") {
 
 export function forbiddenResponse(message = "Forbidden") {
   return NextResponse.json({ error: message }, { status: 403 });
+}
+
+/**
+ * Admin-route variants with messages an admin can act on. The usual way an
+ * admin hits these mid-session is another account signing in from a
+ * different tab or window of the same browser — incognito windows all share
+ * one cookie jar — which silently replaces the admin session while the
+ * already-loaded panel page still looks signed in.
+ */
+export function adminUnauthorizedResponse(
+  message = "Your admin session has ended. Reload the page and sign in again.",
+) {
+  return unauthorizedResponse(message);
+}
+
+export function adminForbiddenResponse(
+  message = "This browser is no longer signed in as an admin — another account may have signed in from a different tab or window. Reload the page and sign in as an admin again.",
+) {
+  return forbiddenResponse(message);
 }

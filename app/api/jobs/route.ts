@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { visibleEmployerJobWhere } from "@/lib/account-visibility";
 import { parseBody, serverErrorResponse } from "@/lib/api";
 import {
   createApiRequestContext,
@@ -73,6 +74,8 @@ export async function GET(request: Request) {
             // (status reconcile only runs on the employer side). A null
             // expiresAt means "no expiry set" and stays visible.
             OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+            // Suspended / banned / deleted employers' jobs stay hidden.
+            ...visibleEmployerJobWhere,
             AND: [
               q
                 ? {
