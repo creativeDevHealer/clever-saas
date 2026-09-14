@@ -9,7 +9,10 @@
  *                        verified in the Resend dashboard). Falls back to
  *                        `noreply@clvr.co.il` (the production domain).
  *   RESEND_FROM_NAME   — sender display name. Falls back to "Clever".
- *   APP_URL            — used to build absolute URLs in email bodies.
+ *   APP_URL            — the app's public address, e.g.
+ *                        https://clever-saas.vercel.app. Every link in an
+ *                        email body, plus the logo and fonts, is built from
+ *                        it. Falls back to http://localhost:3000.
  *
  * Notes:
  *  - Resend expects `from` as a single string formatted "Name <email>".
@@ -112,11 +115,13 @@ function htmlToText(html: string) {
 }
 
 /**
- * Absolute URL builder for links placed in email bodies. Falls back to a
- * reasonable default so tests don't have to set APP_URL.
+ * Absolute URL builder for links, the logo and fonts in email bodies.
+ * Reads APP_URL and falls back to localhost so tests don't have to set it.
+ * A blank value counts as unset — an empty base would turn every link into
+ * a bare path that mail clients can't open.
  */
 export function appUrl(path = "/"): string {
-  const base = (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const base = (process.env.APP_URL?.trim() || "http://localhost:3000").replace(/\/$/, "");
   return `${base}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
@@ -127,14 +132,16 @@ export function appUrl(path = "/"): string {
 // in one place. Before editing, know that:
 //
 //  - Markup is table-based with inline styles. Gmail drops most <style>
-//    rules and Outlook desktop renders with Word, so the <style> block in
-//    the head is only a mobile enhancement — nothing depends on it.
+//    rules and Outlook desktop renders with Word, so the <style> blocks in
+//    the head are enhancements only — nothing depends on them.
 //  - `text` doubles as the WhatsApp message body (lib/notifications.ts),
 //    so it must open with the "שלום <name>," greeting and end with the link.
 //  - Copy voice: candidates are addressed with forms that are written the
 //    same for every gender (שלך, אותך, ביקשת), employers in the plural as a
 //    company, and calls to action are plural imperatives (לחצו, השלימו).
 //    Avoid gendered verbs about third parties ("הגיש/ה") — rephrase instead.
+//  - The look is deliberately plain: white page, logo, text, one button,
+//    hairline rules. Resist adding pills, cards and coloured bars.
 
 export type EmailContent = { subject: string; html: string; text: string };
 
@@ -144,21 +151,22 @@ const C = {
   ink: "#0A0C23",
   body: "#3D4257",
   muted: "#6B7085",
-  faint: "#9A9FB2",
-  border: "#E6E8F0",
-  panel: "#F6F7FB",
-  page: "#F1F3F8",
+  rule: "#E6E8F0",
+  quote: "#D3D7E3",
 } as const;
 
-const TONES = {
-  brand: { fg: "#1F4CEF", bg: "#EBF0FE" },
-  success: { fg: "#0B7A44", bg: "#E5F6ED" },
-  warning: { fg: "#9A5B00", bg: "#FFF3DD" },
-  danger: { fg: "#B42318", bg: "#FDECEC" },
-} as const;
-type Tone = keyof typeof TONES;
+// The app's own typeface (app/layout.tsx), served from public/fonts. Apple
+// Mail, iOS and most mobile clients load it; Gmail and Outlook ignore web
+// fonts and fall back to Arial, which covers Hebrew well.
+const FONT = "'Discovery Fs',Arial,'Segoe UI',Helvetica,sans-serif";
+const FONT_FILES = [
+  { weight: 400, file: "Discovery_Fs-Regular.ttf" },
+  { weight: 600, file: "Discovery_Fs-Demibold.ttf" },
+];
 
-const FONT = "Arial,'Segoe UI',Helvetica,sans-serif";
+// PNG render of public/images/logo-black.svg at 3x (381×90) on white —
+// Gmail and Outlook don't display SVG images.
+const LOGO = { path: "/images/logo-black-email.png", width: 106, height: 25 };
 
 function escapeHtml(value: string): string {
   return value
@@ -201,22 +209,15 @@ function notificationSettingsUrl(role: "CANDIDATE" | "EMPLOYER"): string {
 // Each takes plain text (escaped here) unless its parameter is named `html`.
 
 function strong(text: string): string {
-  return `<strong style="color:${C.ink};font-weight:700;">${escapeHtml(text)}</strong>`;
-}
-
-function eyebrow(label: string, tone: Tone = "brand"): string {
-  const t = TONES[tone];
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;">
-    <tr><td bgcolor="${t.bg}" style="padding:6px 12px;border-radius:999px;background:${t.bg};color:${t.fg};font-family:${FONT};font-size:12px;font-weight:700;line-height:16px;">${escapeHtml(label)}</td></tr>
-  </table>`;
+  return `<strong style="font-weight:600;color:${C.ink};">${escapeHtml(text)}</strong>`;
 }
 
 function heading(text: string): string {
-  return `<h1 class="h1" style="margin:0 0 20px;font-family:${FONT};font-size:26px;line-height:1.3;font-weight:700;color:${C.ink};">${escapeHtml(text)}</h1>`;
+  return `<h1 class="h1" style="margin:0 0 24px;font-family:${FONT};font-size:24px;line-height:1.35;font-weight:600;color:${C.ink};">${escapeHtml(text)}</h1>`;
 }
 
 function greeting(text: string): string {
-  return `<p style="margin:0 0 12px;font-family:${FONT};font-size:16px;line-height:1.7;color:${C.ink};font-weight:700;">${escapeHtml(text)}</p>`;
+  return `<p style="margin:0 0 16px;font-family:${FONT};font-size:16px;line-height:1.7;color:${C.ink};">${escapeHtml(text)}</p>`;
 }
 
 function paragraph(html: string): string {
@@ -224,11 +225,11 @@ function paragraph(html: string): string {
 }
 
 function smallNote(html: string): string {
-  return `<p style="margin:20px 0 0;font-family:${FONT};font-size:14px;line-height:1.6;color:${C.muted};">${html}</p>`;
+  return `<p style="margin:16px 0 0;font-family:${FONT};font-size:14px;line-height:1.65;color:${C.muted};">${html}</p>`;
 }
 
 function link(href: string, label: string): string {
-  return `<a href="${escapeHtml(href)}" target="_blank" style="color:${C.brand};font-weight:700;text-decoration:underline;">${escapeHtml(label)}</a>`;
+  return `<a href="${escapeHtml(href)}" target="_blank" style="color:${C.brand};text-decoration:underline;">${escapeHtml(label)}</a>`;
 }
 
 /**
@@ -236,40 +237,37 @@ function link(href: string, label: string): string {
  * Outlook, which ignores padding and background on a bare <a>.
  */
 function button(href: string, label: string): string {
-  return `<table role="presentation" class="btn" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 4px;">
-    <tr><td align="center" bgcolor="${C.brand}" style="border-radius:10px;background:${C.brand};">
-      <a href="${escapeHtml(href)}" target="_blank" style="display:inline-block;padding:15px 32px;font-family:${FONT};font-size:16px;font-weight:700;line-height:20px;color:#ffffff;text-decoration:none;border-radius:10px;">${escapeHtml(label)}</a>
+  return `<table role="presentation" class="btn" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 8px;">
+    <tr><td align="center" bgcolor="${C.brand}" style="border-radius:8px;background:${C.brand};">
+      <a href="${escapeHtml(href)}" target="_blank" style="display:inline-block;padding:13px 26px;font-family:${FONT};font-size:15px;font-weight:600;line-height:20px;color:#ffffff;text-decoration:none;border-radius:8px;">${escapeHtml(label)}</a>
     </td></tr>
   </table>`;
 }
 
-/** A job or candidate the email is about, with an optional score badge. */
-function highlightCard(input: {
+/**
+ * The job or candidate the email is about, set between two hairlines.
+ * `aside` is a short figure shown at the end of the row, e.g. "92% התאמה".
+ */
+function item(input: {
   title: string;
   subtitle?: string | null;
-  badge?: { value: string; caption: string; tone?: Tone } | null;
+  aside?: { value: string; label: string } | null;
 }): string {
   const subtitle = input.subtitle
-    ? `<div style="margin-top:4px;font-family:${FONT};font-size:14px;line-height:1.5;color:${C.muted};">${escapeHtml(input.subtitle)}</div>`
+    ? `<div style="margin-top:3px;font-family:${FONT};font-size:14px;line-height:1.5;color:${C.muted};">${escapeHtml(input.subtitle)}</div>`
     : "";
-  const t = TONES[input.badge?.tone ?? "brand"];
-  const badge = input.badge
-    ? `<td align="left" valign="middle" width="84" style="padding:16px 16px 16px 20px;">
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="left"><tr>
-          <td align="center" bgcolor="${t.bg}" style="padding:8px 12px;border-radius:10px;background:${t.bg};font-family:${FONT};text-align:center;">
-            <div dir="ltr" style="font-size:20px;line-height:24px;font-weight:700;color:${t.fg};">${escapeHtml(input.badge.value)}</div>
-            <div style="font-size:11px;line-height:14px;font-weight:700;color:${t.fg};">${escapeHtml(input.badge.caption)}</div>
-          </td>
-        </tr></table>
+  const aside = input.aside
+    ? `<td align="left" valign="middle" style="padding:16px 16px 16px 0;white-space:nowrap;font-family:${FONT};font-size:15px;line-height:1.4;color:${C.muted};text-align:left;">
+        <span dir="ltr" style="font-weight:600;color:${C.ink};">${escapeHtml(input.aside.value)}</span> ${escapeHtml(input.aside.label)}
       </td>`
     : "";
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0;border:1px solid ${C.border};border-radius:12px;background:${C.panel};">
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0;border-top:1px solid ${C.rule};border-bottom:1px solid ${C.rule};">
     <tr>
-      <td valign="middle" style="padding:18px 20px;">
-        <div style="font-family:${FONT};font-size:17px;line-height:1.4;font-weight:700;color:${C.ink};">${escapeHtml(input.title)}</div>
+      <td valign="middle" style="padding:16px 0;">
+        <div style="font-family:${FONT};font-size:17px;line-height:1.45;font-weight:600;color:${C.ink};">${escapeHtml(input.title)}</div>
         ${subtitle}
       </td>
-      ${badge}
+      ${aside}
     </tr>
   </table>`;
 }
@@ -278,23 +276,24 @@ function highlightCard(input: {
 function detailsTable(rows: Array<{ label: string; html: string }>): string {
   const body = rows
     .map((row, i) => {
-      const divider = i === 0 ? "" : `border-top:1px solid ${C.border};`;
+      const last = i === rows.length - 1 ? `border-bottom:1px solid ${C.rule};` : "";
+      const cell = `padding:12px 0;border-top:1px solid ${C.rule};${last}font-family:${FONT};line-height:1.5;`;
       return `<tr>
-        <td style="padding:14px 20px;${divider}font-family:${FONT};font-size:14px;line-height:1.5;color:${C.muted};">${escapeHtml(row.label)}</td>
-        <td align="left" style="padding:14px 20px;${divider}font-family:${FONT};font-size:15px;line-height:1.5;font-weight:700;color:${C.ink};text-align:left;">${row.html}</td>
+        <td style="${cell}font-size:14px;color:${C.muted};">${escapeHtml(row.label)}</td>
+        <td align="left" style="${cell}font-size:15px;font-weight:600;color:${C.ink};text-align:left;">${row.html}</td>
       </tr>`;
     })
     .join("");
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0;border:1px solid ${C.border};border-radius:12px;">${body}</table>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0;">${body}</table>`;
 }
 
-/** A message someone wrote (employer note, support reply). */
+/** A message someone wrote (employer note, support reply), reply-quote style. */
 function quote(text: string, label?: string): string {
   const caption = label
-    ? `<div style="margin:0 0 6px;font-family:${FONT};font-size:12px;line-height:1.5;font-weight:700;color:${C.muted};">${escapeHtml(label)}</div>`
+    ? `<div style="margin:0 0 4px;font-family:${FONT};font-size:13px;line-height:1.5;color:${C.muted};">${escapeHtml(label)}</div>`
     : "";
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:16px 0 8px;">
-    <tr><td bgcolor="${C.panel}" style="padding:16px 20px;background:${C.panel};border-right:3px solid ${C.brand};border-radius:10px;">
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 8px;">
+    <tr><td style="padding:2px 16px 2px 0;border-right:2px solid ${C.quote};">
       ${caption}
       <div style="font-family:${FONT};font-size:15px;line-height:1.7;color:${C.body};">${multiline(text)}</div>
     </td></tr>
@@ -305,27 +304,24 @@ function quote(text: string, label?: string): string {
 function steps(items: Array<{ title: string; detail: string }>): string {
   const rows = items
     .map(
-      (item, i) => `<tr>
-        <td width="32" valign="top" style="padding:0 0 16px;">
-          <div style="width:28px;height:28px;border-radius:999px;background:${TONES.brand.bg};color:${C.brand};font-family:${FONT};font-size:14px;font-weight:700;line-height:28px;text-align:center;">${i + 1}</div>
-        </td>
-        <td valign="top" style="padding:3px 12px 16px 0;font-family:${FONT};font-size:15px;line-height:1.6;color:${C.body};">
-          <strong style="color:${C.ink};">${escapeHtml(item.title)}</strong><br />${escapeHtml(item.detail)}
+      (step, i) => `<tr>
+        <td width="24" valign="top" style="padding:0 0 14px;font-family:${FONT};font-size:16px;line-height:1.6;font-weight:600;color:${C.brand};">${i + 1}.</td>
+        <td valign="top" style="padding:0 0 14px;font-family:${FONT};font-size:16px;line-height:1.6;color:${C.body};">
+          ${strong(step.title)} — ${escapeHtml(step.detail)}
         </td>
       </tr>`,
     )
     .join("");
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 0;">${rows}</table>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 0;">${rows}</table>`;
 }
 
 // ── Shared email layout ───────────────────────────────────────────────────
 
-// The "clever." wordmark is live text rather than an image: Gmail and
-// Outlook don't render SVG, there's no hosted PNG of the logo, and text
-// can't be blocked by "load images" settings. Swap for an <img> if a
-// hosted PNG logo is ever added.
-function wordmark(): string {
-  return `<a href="${escapeHtml(appUrl("/"))}" target="_blank" dir="ltr" style="font-family:${FONT};font-size:30px;line-height:36px;font-weight:700;letter-spacing:-1px;color:${C.ink};text-decoration:none;">clever<span style="color:${C.brand};">.</span></a>`;
+function fontFaces(): string {
+  return FONT_FILES.map(
+    (f) =>
+      `@font-face { font-family:'Discovery Fs'; font-style:normal; font-weight:${f.weight}; src:url('${appUrl(`/fonts/${f.file}`)}') format('truetype'); }`,
+  ).join("\n  ");
 }
 
 function emailLayout(input: {
@@ -337,11 +333,17 @@ function emailLayout(input: {
   settingsUrl?: string | null;
   /** Why the recipient got this email. */
   reason?: string;
+  /** "צוות Clever" under the body. Off for internal and admin-written mail. */
+  signoff?: boolean;
 }): string {
   const reason = input.reason ?? "קיבלת את המייל הזה כי יש לך חשבון ב־Clever.";
   const settings = input.settingsUrl
     ? ` <a href="${escapeHtml(input.settingsUrl)}" target="_blank" style="color:${C.muted};text-decoration:underline;">לניהול ההתראות</a>`
     : "";
+  const signoff =
+    input.signoff === false
+      ? ""
+      : `<p style="margin:32px 0 0;font-family:${FONT};font-size:16px;line-height:1.7;color:${C.body};">צוות Clever</p>`;
   // Zero-width padding stops clients from pulling body text into the
   // preview after the preheader runs out.
   const previewPad = "&#8204;&nbsp;".repeat(80);
@@ -357,36 +359,41 @@ function emailLayout(input: {
 <meta name="supported-color-schemes" content="light" />
 <title>${escapeHtml(input.subject)}</title>
 <!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
+<!--[if !mso]><!-->
+<style>
+  ${fontFaces()}
+</style>
+<!--<![endif]-->
+<!--[if mso]><style>body, table, td, p, a, h1, div, span { font-family: Arial, sans-serif !important; }</style><![endif]-->
 <style>
   body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
   a { color:${C.brand}; }
   @media (max-width:620px) {
-    .outer { padding:20px 12px !important; }
-    .card { padding:32px 22px 28px !important; }
-    .h1 { font-size:23px !important; }
+    .outer { padding:32px 20px !important; }
+    .h1 { font-size:22px !important; }
     .btn, .btn td, .btn a { display:block !important; width:100% !important; box-sizing:border-box; text-align:center !important; }
   }
 </style>
 </head>
-<body dir="rtl" style="margin:0;padding:0;background:${C.page};">
-  <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:${C.page};">${escapeHtml(input.preheader)}${previewPad}</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.page}" style="background:${C.page};">
-    <tr><td align="center" class="outer" style="padding:40px 16px;">
-      <!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
-      <table role="presentation" dir="rtl" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;">
-        <tr><td align="center" style="padding:0 0 24px;">${wordmark()}</td></tr>
-        <tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid ${C.border};border-radius:16px;overflow:hidden;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-            <tr><td height="4" bgcolor="${C.brand}" style="height:4px;line-height:4px;font-size:0;background:${C.brand};">&nbsp;</td></tr>
-            <tr><td class="card" dir="rtl" align="right" style="padding:40px 44px 36px;text-align:right;font-family:${FONT};color:${C.body};">
-              ${input.body}
-            </td></tr>
-          </table>
+<body dir="rtl" style="margin:0;padding:0;background:#ffffff;">
+  <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#ffffff;">${escapeHtml(input.preheader)}${previewPad}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="background:#ffffff;">
+    <tr><td align="center" class="outer" style="padding:48px 24px;">
+      <!--[if mso]><table role="presentation" width="560" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+      <table role="presentation" dir="rtl" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;width:100%;">
+        <tr><td align="right" style="padding:0 0 40px;">
+          <a href="${escapeHtml(appUrl("/"))}" target="_blank" style="display:inline-block;text-decoration:none;"><img src="${escapeHtml(appUrl(LOGO.path))}" width="${LOGO.width}" height="${LOGO.height}" alt="Clever" style="display:block;border:0;outline:none;width:${LOGO.width}px;height:${LOGO.height}px;font-family:${FONT};font-size:20px;font-weight:600;color:${C.ink};" /></a>
         </td></tr>
-        <tr><td align="center" style="padding:28px 24px 0;font-family:${FONT};font-size:12px;line-height:1.8;color:${C.faint};text-align:center;">
-          ${escapeHtml(reason)}${settings}<br />
-          זהו מייל אוטומטי, אין להשיב לכתובת זו.<br />
-          <span dir="ltr">© ${new Date().getFullYear()} Clever</span>
+        <tr><td dir="rtl" align="right" style="text-align:right;font-family:${FONT};color:${C.body};">
+          ${input.body}
+          ${signoff}
+        </td></tr>
+        <tr><td align="right" style="padding:44px 0 0;">
+          <div style="border-top:1px solid ${C.rule};padding-top:20px;font-family:${FONT};font-size:12px;line-height:1.8;color:${C.muted};text-align:right;">
+            ${escapeHtml(reason)}${settings}<br />
+            זהו מייל אוטומטי, אין להשיב לכתובת זו.<br />
+            <span dir="ltr">© ${new Date().getFullYear()} Clever</span>
+          </div>
         </td></tr>
       </table>
       <!--[if mso]></td></tr></table><![endif]-->
@@ -419,6 +426,8 @@ export function buildOverrideEmail(input: {
   const html = emailLayout({
     subject: input.subject,
     preheader: (blocks[1] ?? blocks[0] ?? "").replace(/\s+/g, " ").slice(0, 110),
+    // The admin writes the whole message, sign-off included.
+    signoff: false,
     body:
       blocks.map((block) => paragraph(multiline(block))).join("") +
       (hasAction ? button(input.actionUrl!, input.actionLabel!) : ""),
@@ -450,14 +459,13 @@ export function buildInviteEmail(input: {
     preheader: `${input.employerName} חושבים שהפרופיל שלך מתאים למשרה ${input.jobTitle}.`,
     settingsUrl: notificationSettingsUrl("CANDIDATE"),
     body: [
-      eyebrow("הזמנה אישית"),
       heading(`${input.employerName} מזמינים אותך להגיש מועמדות`),
       greeting(hello),
       paragraph(
-        `הפרופיל שלך תפס את העין של ${strong(input.employerName)}, והם חושבים שיש לך מה להציע למשרה הזו:`,
+        `${strong(input.employerName)} ראו את הפרופיל שלך ב־Clever, וחושבים שהוא מתאים למשרה הזו:`,
       ),
-      highlightCard({ title: input.jobTitle, subtitle: input.employerName }),
-      note ? quote(note, `הודעה מ־${input.employerName}`) : "",
+      item({ title: input.jobTitle, subtitle: input.employerName }),
+      note ? quote(note, `הודעה מ־${input.employerName}:`) : "",
       button(input.applyUrl, "לצפייה במשרה ולהגשת מועמדות"),
     ].join(""),
   });
@@ -549,7 +557,7 @@ export function buildPasswordResetEmail(input: {
       paragraph("קיבלנו בקשה לאפס את הסיסמה לחשבון שלך. כדי לבחור סיסמה חדשה, לחצו על הכפתור:"),
       button(input.resetUrl, "בחירת סיסמה חדשה"),
       smallNote(
-        `הקישור בתוקף ל־60 דקות. לא ביקשת לאפס את הסיסמה? אפשר להתעלם מהמייל — הסיסמה שלך לא תשתנה.`,
+        "הקישור בתוקף ל־60 דקות. לא ביקשת לאפס את הסיסמה? אפשר להתעלם מהמייל — הסיסמה שלך לא תשתנה.",
       ),
       smallNote(
         `הכפתור לא עובד? העתיקו את הקישור לדפדפן:<br /><a href="${escapeHtml(input.resetUrl)}" target="_blank" dir="ltr" style="color:${C.brand};word-break:break-all;">${escapeHtml(input.resetUrl)}</a>`,
@@ -586,7 +594,6 @@ export function buildOrderReceiptEmail(input: {
     preheader: `קיבלנו את התשלום על ${input.packageLabel} (${amount}). תודה!`,
     reason: "קיבלת את המייל הזה כאישור על רכישה בחשבון שלך ב־Clever.",
     body: [
-      eyebrow("התשלום התקבל", "success"),
       heading("תודה, הרכישה הושלמה"),
       greeting(hello),
       paragraph("התשלום עבר בהצלחה והחבילה כבר זמינה בחשבון שלכם. אלה פרטי הרכישה:"),
@@ -597,10 +604,10 @@ export function buildOrderReceiptEmail(input: {
           label: "מספר הזמנה",
           html: `<span dir="ltr" style="font-family:Consolas,Menlo,monospace;font-size:13px;font-weight:400;word-break:break-all;">${escapeHtml(input.orderId)}</span>`,
         },
-        { label: "סכום ששולם", html: `<span dir="ltr" style="font-size:18px;">${escapeHtml(amount)}</span>` },
+        { label: "סכום ששולם", html: `<span dir="ltr">${escapeHtml(amount)}</span>` },
       ]),
       button(input.billingUrl, "לעמוד החיוב"),
-      input.invoiceUrl ? smallNote(`החשבונית מחכה לכם כאן: ${link(input.invoiceUrl, "להורדת החשבונית")}`) : "",
+      input.invoiceUrl ? smallNote(`החשבונית זמינה להורדה: ${link(input.invoiceUrl, "להורדת החשבונית")}`) : "",
     ].join(""),
   });
 
@@ -645,7 +652,6 @@ export function buildSubscriptionExpiryEmail(input: {
     preheader: message,
     settingsUrl: notificationSettingsUrl("EMPLOYER"),
     body: [
-      eyebrow(expired ? "המנוי הסתיים" : "תזכורת חידוש", expired ? "danger" : "warning"),
       heading(expired ? "המנוי שלכם הסתיים" : `המנוי שלכם מסתיים ${when}`),
       greeting(hello),
       paragraph(escapeHtml(message)),
@@ -680,17 +686,13 @@ export function buildNewApplicationEmail(input: {
     preheader: `מועמדות חדשה מ־${input.candidateName} למשרה ${input.jobTitle}${matchText}.`,
     settingsUrl: notificationSettingsUrl("EMPLOYER"),
     body: [
-      eyebrow("מועמדות חדשה"),
       heading("התקבלה מועמדות חדשה"),
       greeting(hello),
       paragraph(`יש לכם מועמדות חדשה למשרה ${strong(input.jobTitle)}:`),
-      highlightCard({
+      item({
         title: input.candidateName,
         subtitle: `הגשה למשרה: ${input.jobTitle}`,
-        badge:
-          input.matchPercent != null
-            ? { value: `${input.matchPercent}%`, caption: "התאמה" }
-            : null,
+        aside: input.matchPercent != null ? { value: `${input.matchPercent}%`, label: "התאמה" } : null,
       }),
       button(input.candidatesUrl, "לצפייה במועמדות"),
     ].join(""),
@@ -720,13 +722,12 @@ export function buildApplicationFromInviteEmail(input: {
     preheader: `התקבלה מועמדות מ־${input.candidateName} בעקבות ההזמנה ששלחתם.`,
     settingsUrl: notificationSettingsUrl("EMPLOYER"),
     body: [
-      eyebrow("ההזמנה נענתה", "success"),
       heading("ההזמנה שלכם נענתה"),
       greeting(hello),
       paragraph(
         `התקבלה מועמדות מ־${strong(input.candidateName)} למשרה ${strong(input.jobTitle)}, בעקבות ההזמנה ששלחתם.`,
       ),
-      highlightCard({ title: input.candidateName, subtitle: `הגשה למשרה: ${input.jobTitle}` }),
+      item({ title: input.candidateName, subtitle: `הגשה למשרה: ${input.jobTitle}` }),
       button(input.candidatesUrl, "לצפייה במועמדות"),
     ].join(""),
   });
@@ -757,20 +758,10 @@ export function buildJobExpiringEmail(input: {
     preheader: `חדשו את הפרסום כדי להמשיך לקבל מועמדויות למשרה ${input.jobTitle}.`,
     settingsUrl: notificationSettingsUrl("EMPLOYER"),
     body: [
-      eyebrow("תזכורת", "warning"),
       heading(`פרסום המשרה מסתיים ${when}`),
       greeting(hello),
-      paragraph(
-        `פרסום המשרה ${strong(input.jobTitle)} מסתיים ${escapeHtml(when)}. כדי להמשיך לקבל מועמדויות, חדשו את הפרסום.`,
-      ),
-      highlightCard({
-        title: input.jobTitle,
-        subtitle: `הפרסום מסתיים ${when}`,
-        badge:
-          input.daysRemaining > 0
-            ? { value: String(input.daysRemaining), caption: input.daysRemaining === 1 ? "יום" : "ימים", tone: "warning" }
-            : null,
-      }),
+      paragraph("כדי להמשיך לקבל מועמדויות, חדשו את הפרסום לפני שהוא מסתיים:"),
+      item({ title: input.jobTitle, subtitle: `הפרסום מסתיים ${when}` }),
       button(input.renewUrl, "לחידוש המשרה"),
       smallNote(`נגמרו הקרדיטים? ${link(input.billingUrl, "לרכישת חבילה בעמוד החיוב")}`),
     ].join(""),
@@ -800,7 +791,6 @@ export function buildPaymentFailedEmail(input: {
     preheader: "עדכנו את אמצעי התשלום כדי שהשירות ימשיך לפעול ללא הפרעה.",
     settingsUrl: notificationSettingsUrl("EMPLOYER"),
     body: [
-      eyebrow("נדרשת פעולה", "danger"),
       heading("לא הצלחנו לחייב את אמצעי התשלום"),
       greeting(hello),
       paragraph(
@@ -841,7 +831,6 @@ export function buildSupportMessageEmail(input: {
     subject,
     preheader: input.excerpt.replace(/\s+/g, " ").trim().slice(0, 110),
     body: [
-      eyebrow("תמיכה"),
       heading("יש לך הודעה חדשה מצוות התמיכה"),
       greeting(hello),
       quote(input.excerpt, "צוות Clever כתב:"),
@@ -874,12 +863,12 @@ export function buildSupportInboundAdminEmail(input: {
     subject,
     preheader: input.excerpt.replace(/\s+/g, " ").trim().slice(0, 110),
     reason: "קיבלת את המייל הזה כחלק מצוות התמיכה של Clever.",
+    signoff: false,
     body: [
-      eyebrow("תמיכה"),
       heading("הודעת תמיכה חדשה"),
       greeting(hello),
       paragraph(`התקבלה הודעה חדשה מ־${strong(input.senderName)}:`),
-      quote(input.excerpt, input.senderName),
+      quote(input.excerpt),
       button(input.supportUrl, "למענה בפאנל התמיכה"),
     ].join(""),
   });
@@ -911,14 +900,13 @@ export function buildCandidateMatchEmail(input: {
     preheader: `${input.jobTitle}${at} מתאימה לפרופיל שלך ב־${input.matchPercent}%.`,
     settingsUrl: notificationSettingsUrl("CANDIDATE"),
     body: [
-      eyebrow("התאמה חדשה"),
       heading("מצאנו משרה שמתאימה לך"),
       greeting(hello),
       paragraph("פורסמה משרה חדשה שתואמת את הפרופיל שלך:"),
-      highlightCard({
+      item({
         title: input.jobTitle,
         subtitle: input.companyLabel || null,
-        badge: { value: `${input.matchPercent}%`, caption: "התאמה" },
+        aside: { value: `${input.matchPercent}%`, label: "התאמה" },
       }),
       button(input.jobUrl, "לצפייה במשרה"),
     ].join(""),
@@ -949,14 +937,13 @@ export function buildEmployerMatchEmail(input: {
     preheader: `${input.candidateLabel} תואם ב־${input.matchPercent}% את המשרה ${input.jobTitle}.`,
     settingsUrl: notificationSettingsUrl("EMPLOYER"),
     body: [
-      eyebrow("התאמה חדשה"),
       heading("מצאנו מועמד בהתאמה גבוהה"),
       greeting(hello),
       paragraph(`פרופיל חדש במאגר תואם את הדרישות של המשרה ${strong(input.jobTitle)}:`),
-      highlightCard({
+      item({
         title: input.candidateLabel,
         subtitle: `למשרה: ${input.jobTitle}`,
-        badge: { value: `${input.matchPercent}%`, caption: "התאמה" },
+        aside: { value: `${input.matchPercent}%`, label: "התאמה" },
       }),
       button(input.recommendationsUrl, "לצפייה בהמלצות"),
     ].join(""),
@@ -1001,18 +988,12 @@ export function buildMatchDigestEmail(input: {
   const hidden = count - shown.length;
 
   const rows = shown
-    .map((item, i) => {
-      const divider = i === 0 ? "" : `border-top:1px solid ${C.border};`;
-      const href = escapeHtml(item.href);
-      return `<tr>
-        <td style="padding:14px 20px;${divider}">
-          <a href="${href}" target="_blank" style="font-family:${FONT};font-size:15px;line-height:1.4;font-weight:700;color:${C.ink};text-decoration:none;">${escapeHtml(item.title)}</a>
-          <div style="margin-top:3px;font-family:${FONT};font-size:13px;line-height:1.5;color:${C.muted};">${escapeHtml(item.subtitle)}</div>
-        </td>
-        <td align="left" valign="middle" width="36" style="padding:14px 16px;${divider}">
-          <a href="${href}" target="_blank" style="font-family:${FONT};font-size:18px;font-weight:700;color:${C.brand};text-decoration:none;">&larr;</a>
-        </td>
-      </tr>`;
+    .map((entry, i) => {
+      const last = i === shown.length - 1 ? `border-bottom:1px solid ${C.rule};` : "";
+      return `<tr><td style="padding:14px 0;border-top:1px solid ${C.rule};${last}">
+        <a href="${escapeHtml(entry.href)}" target="_blank" style="font-family:${FONT};font-size:16px;line-height:1.45;font-weight:600;color:${C.brand};text-decoration:none;">${escapeHtml(entry.title)}</a>
+        <div style="margin-top:3px;font-family:${FONT};font-size:14px;line-height:1.5;color:${C.muted};">${escapeHtml(entry.subtitle)}</div>
+      </td></tr>`;
     })
     .join("");
 
@@ -1020,15 +1001,14 @@ export function buildMatchDigestEmail(input: {
     subject,
     preheader: shown
       .slice(0, 3)
-      .map((item) => item.title)
+      .map((entry) => entry.title)
       .join(" · "),
     settingsUrl: notificationSettingsUrl(input.role),
     body: [
-      eyebrow("סיכום התאמות"),
       heading(subject),
       greeting(hello),
       paragraph(escapeHtml(intro)),
-      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0;border:1px solid ${C.border};border-radius:12px;">${rows}</table>`,
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0;">${rows}</table>`,
       hidden > 0 ? smallNote(`ועוד ${hidden} התאמות נוספות מחכות לך במערכת.`) : "",
       button(input.homeUrl, ctaLabel),
     ].join(""),
@@ -1094,14 +1074,12 @@ export function buildDbPricingSwitchEmail(input: {
     preheader: message,
     settingsUrl: notificationSettingsUrl("EMPLOYER"),
     body: [
-      eyebrow("עדכון חשוב", "warning"),
       heading("מאגר המועמדים עובר למודל מנוי"),
       greeting(hello),
       paragraph(
         `החל מ־${strong(input.switchAtLabel)}, הגישה למאגר המועמדים תהיה זמינה למנויים בלבד. עד אז, הגישה נשארת כמו היום.`,
       ),
       paragraph("כדי להמשיך לחפש מועמדים במאגר בלי הפסקה, אפשר להפעיל מנוי כבר עכשיו."),
-      detailsTable([{ label: "תאריך המעבר", html: escapeHtml(input.switchAtLabel) }]),
       button(input.billingUrl, "לבחירת מנוי"),
     ].join(""),
   });
