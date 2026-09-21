@@ -155,7 +155,7 @@ export default function CandidateJobDetailsModal({
   }, [jobId, notRelevant, togglingNotRelevant, t, onNotRelevantChange]);
 
   const formatSalesInteractionFormat = useCallback(
-    (value: string | null | undefined) => translateCriterionList(tm, "salesFormat", value) || "—",
+    (value: string | null | undefined) => translateCriterionList(tm, "salesFormat", value) || "-",
     [tm],
   );
 

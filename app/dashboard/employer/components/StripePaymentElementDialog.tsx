@@ -35,7 +35,7 @@ function getStripePromise(): Promise<Stripe | null> | null {
     if (process.env.NODE_ENV !== "production") {
       // eslint-disable-next-line no-console
       console.warn(
-        "[stripe] NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY is not set — Payment Element cannot mount.",
+        "[stripe] NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY is not set - Payment Element cannot mount.",
       );
     }
     return null;

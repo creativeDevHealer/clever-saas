@@ -370,7 +370,7 @@ export default function EmployerCommercialPanel({ employerUserId }: { employerUs
                   <Td>
                     {o.discountPercent
                       ? `${o.discountPercent}%${o.couponCode ? ` (${o.couponCode})` : ""}`
-                      : "—"}
+                      : "-"}
                   </Td>
                   <Td className="font-medium text-slate-900">{formatIls(o.amountAgorot / 100)}</Td>
                 </tr>
@@ -426,7 +426,7 @@ export default function EmployerCommercialPanel({ employerUserId }: { employerUs
             onChange={setJobId}
             options={data.extendableJobs.map((j) => ({
               value: j.id,
-              label: `${j.title} — ${j.status}${
+              label: `${j.title} - ${j.status}${
                 j.expiresAt ? ` (expires ${formatDate(j.expiresAt)})` : ""
               }`,
             }))}
@@ -448,7 +448,7 @@ export default function EmployerCommercialPanel({ employerUserId }: { employerUs
       <ReasonDialog
         open={dialog === "discount"}
         title={activeDiscount ? "Change permanent discount" : "Set permanent discount"}
-        description="Applies to all future purchases by this employer — one-time, subscriptions and candidate database."
+        description="Applies to all future purchases by this employer - one-time, subscriptions and candidate database."
         confirmLabel="Save discount"
         onClose={() => setDialog(null)}
         onConfirm={(reason) =>

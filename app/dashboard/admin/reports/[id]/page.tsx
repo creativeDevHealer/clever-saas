@@ -143,9 +143,9 @@ export default function AdminReportDetailPage() {
             </DetailRow>
             <DetailRow label="Reported at">{formatDateTime(data.createdAt)}</DetailRow>
             <DetailRow label="Reason">{data.reason}</DetailRow>
-            <DetailRow label="Note">{data.details ?? "—"}</DetailRow>
+            <DetailRow label="Note">{data.details ?? "-"}</DetailRow>
             <DetailRow label="Handled">
-              {data.handledAt ? `${formatDateTime(data.handledAt)} · ${data.handledBy ?? ""}` : "—"}
+              {data.handledAt ? `${formatDateTime(data.handledAt)} · ${data.handledBy ?? ""}` : "-"}
             </DetailRow>
           </dl>
         </DetailCard>
@@ -161,7 +161,7 @@ export default function AdminReportDetailPage() {
                 data.reporterName
               )}
             </DetailRow>
-            <DetailRow label="Reporter type">{data.reporterType ?? "—"}</DetailRow>
+            <DetailRow label="Reporter type">{data.reporterType ?? "-"}</DetailRow>
             <DetailRow label="Reported">
               {data.targetHref ? (
                 <Link href={data.targetHref} className="underline-offset-2 hover:underline">
@@ -172,7 +172,7 @@ export default function AdminReportDetailPage() {
               )}
             </DetailRow>
             <DetailRow label="Account status">
-              {data.targetUserStatus ? <StatusBadge value={data.targetUserStatus} /> : "—"}
+              {data.targetUserStatus ? <StatusBadge value={data.targetUserStatus} /> : "-"}
             </DetailRow>
             {data.targetUserStatusReason ? (
               <DetailRow label="Block reason">{data.targetUserStatusReason}</DetailRow>

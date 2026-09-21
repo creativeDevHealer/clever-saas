@@ -98,7 +98,7 @@ export default function DeleteUserDialog({
       </div>
       {banned ? (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          This account is banned. Deleting it frees its email and phone for new signups — keep the
+          This account is banned. Deleting it frees its email and phone for new signups - keep the
           ban instead if this person should stay blocked.
         </p>
       ) : null}

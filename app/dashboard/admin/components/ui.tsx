@@ -17,15 +17,15 @@ const dateTimeFormatter = new Intl.DateTimeFormat("en-GB", {
 });
 
 export function formatDate(value: string | null | undefined): string {
-  if (!value) return "—";
+  if (!value) return "-";
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? "—" : dateFormatter.format(d);
+  return Number.isNaN(d.getTime()) ? "-" : dateFormatter.format(d);
 }
 
 export function formatDateTime(value: string | null | undefined): string {
-  if (!value) return "—";
+  if (!value) return "-";
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? "—" : dateTimeFormatter.format(d);
+  return Number.isNaN(d.getTime()) ? "-" : dateTimeFormatter.format(d);
 }
 
 const BADGE_STYLES: Record<string, string> = {
@@ -63,7 +63,7 @@ const BADGE_STYLES: Record<string, string> = {
 };
 
 export function StatusBadge({ value }: { value: string | null | undefined }) {
-  if (!value) return <span className="text-slate-400">—</span>;
+  if (!value) return <span className="text-slate-400">-</span>;
   const style = BADGE_STYLES[value] ?? "bg-slate-100 text-slate-600 ring-slate-200";
   return (
     <span
@@ -189,7 +189,7 @@ export function DetailRow({ label, children }: { label: string; children?: React
     <div className="flex items-start justify-between gap-4 py-1.5">
       <dt className="shrink-0 text-sm text-slate-500">{label}</dt>
       <dd className="min-w-0 text-right text-sm font-medium text-slate-800 [overflow-wrap:anywhere]">
-        {children ?? "—"}
+        {children ?? "-"}
       </dd>
     </div>
   );
@@ -445,9 +445,9 @@ export function SectionTitle({ children }: { children: ReactNode }) {
 
 /** Compact renderer for the audit trail's before/after JSON snapshots. */
 export function JsonPreview({ value }: { value: unknown }) {
-  if (value === null || value === undefined) return <span className="text-slate-400">—</span>;
+  if (value === null || value === undefined) return <span className="text-slate-400">-</span>;
   if (typeof value === "object" && Object.keys(value as object).length === 0) {
-    return <span className="text-slate-400">—</span>;
+    return <span className="text-slate-400">-</span>;
   }
   return (
     <pre className="max-w-xs overflow-x-auto whitespace-pre-wrap break-words rounded bg-slate-50 px-2 py-1 text-[11px] leading-relaxed text-slate-600">
@@ -487,7 +487,7 @@ export function Tabs<T extends string>({
 
 /** Money is stored in agorot and displayed in whole shekels. */
 export function formatIls(value: number | null | undefined): string {
-  if (value === null || value === undefined) return "—";
+  if (value === null || value === undefined) return "-";
   return `₪${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 }
 

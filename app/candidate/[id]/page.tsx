@@ -186,7 +186,7 @@ export default function CandidatePublicProfilePage() {
                 {candidate.professionalSalesBlueBadge ? (
                   <span
                     className="absolute -right-0.5 -top-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-[#2146f5] to-[#4f7cff] shadow-md"
-                    title="Professional Sales Assessment — Blue Badge"
+                    title="Professional Sales Assessment - Blue Badge"
                   >
                     <Award className="h-3.5 w-3.5 text-white" aria-hidden />
                   </span>
@@ -199,7 +199,7 @@ export default function CandidatePublicProfilePage() {
                 {candidate.professionalSalesBlueBadge && !candidate.profilePictureUrl ? (
                   <span
                     className="inline-flex items-center gap-1 rounded-full border border-[#2146f5]/30 bg-[#eef2ff] px-2.5 py-0.5 text-xs font-semibold text-[#2146f5]"
-                    title="Professional Sales Assessment — Blue Badge"
+                    title="Professional Sales Assessment - Blue Badge"
                   >
                     <Award className="h-3.5 w-3.5" aria-hidden />
                     Blue Badge

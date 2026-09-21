@@ -29,7 +29,7 @@ const ROWS: Row[] = [
   {
     type: "MATCH_UPDATE",
     title: "התאמות חדשות (50% ומעלה)",
-    body: "משרות/מועמדים בהתאמה גבוהה — ניתן לקבל מיד או בריכוז יומי בשעה 08:00.",
+    body: "משרות/מועמדים בהתאמה גבוהה - ניתן לקבל מיד או בריכוז יומי בשעה 08:00.",
     supportsDigest: true,
     roles: ["CANDIDATE", "EMPLOYER"],
   },
@@ -184,7 +184,7 @@ export default function NotificationPreferencesScreen({ role }: Props) {
 
       {!whatsappConsent ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
-          וואטסאפ כבוי בפרופיל שלך — ניתן להפעיל אותו בעמוד הפרופיל. עד אז כל
+          וואטסאפ כבוי בפרופיל שלך - ניתן להפעיל אותו בעמוד הפרופיל. עד אז כל
           המתגי הוואטסאפ כאן נטרלים.
         </div>
       ) : null}

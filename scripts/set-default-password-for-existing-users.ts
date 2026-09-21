@@ -77,9 +77,9 @@ async function main() {
   if (emails.length) console.log(`Filter: email in [${emails.join(", ")}]`);
 
   if (!confirm) {
-    console.log("\nDry run — pass --yes to set every matched user's password to '123456789'.\n");
+    console.log("\nDry run - pass --yes to set every matched user's password to '123456789'.\n");
     for (const u of users) {
-      console.log(`  • ${u.email}  ${u.authUserId ? "(migrated)" : "(not migrated — will create)"}`);
+      console.log(`  • ${u.email}  ${u.authUserId ? "(migrated)" : "(not migrated - will create)"}`);
     }
     return;
   }
@@ -117,7 +117,7 @@ async function main() {
             password: DEFAULT_PASSWORD,
           });
           if (updErr) {
-            console.error(`  ✗ ${email}: link ok but password update failed — ${updErr.message}`);
+            console.error(`  ✗ ${email}: link ok but password update failed - ${updErr.message}`);
             failed += 1;
             continue;
           }

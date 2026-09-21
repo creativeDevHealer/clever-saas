@@ -143,12 +143,12 @@ function JobsPageInner() {
                     className="cursor-pointer transition hover:bg-slate-50"
                   >
                     <Td className="font-medium text-slate-900">{r.title}</Td>
-                    <Td>{r.companyName ?? "—"}</Td>
+                    <Td>{r.companyName ?? "-"}</Td>
                     <Td>
                       <StatusBadge value={r.status} />
                     </Td>
-                    <Td>{r.adDuration ? `${r.adDuration} wk` : "—"}</Td>
-                    <Td>{r.region ?? "—"}</Td>
+                    <Td>{r.adDuration ? `${r.adDuration} wk` : "-"}</Td>
+                    <Td>{r.region ?? "-"}</Td>
                     <Td>{formatDate(r.createdAt)}</Td>
                     <Td>{formatDate(r.publishedAt)}</Td>
                     <Td>{formatDate(r.expiresAt)}</Td>

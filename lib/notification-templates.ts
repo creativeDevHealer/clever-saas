@@ -62,14 +62,14 @@ export const TEMPLATE_REGISTRY: TemplateDefinition[] = [
   {
     key: "candidate.new_matching_job",
     channel: TemplateChannel.EMAIL,
-    label: "Candidate — new matching job",
+    label: "Candidate - new matching job",
     context: "A newly published job matches a candidate above the alert threshold.",
     variables: [V.candidateName, V.jobTitle, V.matchPercent, V.appUrl],
   },
   {
     key: "employer.new_matching_candidate",
     channel: TemplateChannel.EMAIL,
-    label: "Employer — new matching candidate",
+    label: "Employer - new matching candidate",
     context: "A new candidate matches one of the employer's live jobs.",
     variables: [V.employerName, V.jobTitle, V.matchPercent, V.appUrl],
   },
@@ -104,7 +104,7 @@ export const TEMPLATE_REGISTRY: TemplateDefinition[] = [
   {
     key: "support.new_message",
     channel: TemplateChannel.EMAIL,
-    label: "Support chat — new message",
+    label: "Support chat - new message",
     context: "An operator replies in a support thread.",
     variables: [V.appUrl],
   },
@@ -128,7 +128,7 @@ export const TEMPLATE_REGISTRY: TemplateDefinition[] = [
   {
     key: "candidate.new_matching_job",
     channel: TemplateChannel.WHATSAPP,
-    label: "Candidate — new matching job (WhatsApp)",
+    label: "Candidate - new matching job (WhatsApp)",
     context: "Gupshup template. Content is approved by Meta and cannot be edited here.",
     variables: [V.candidateName, V.jobTitle],
     readOnly: true,

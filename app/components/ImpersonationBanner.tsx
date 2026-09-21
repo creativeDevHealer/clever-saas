@@ -42,7 +42,7 @@ export default function ImpersonationBanner({
     >
       <Eye className="h-4 w-4 shrink-0" aria-hidden />
       <span>
-        Viewing as <strong>{targetName}</strong> — read-only. Signed in as {adminName}.
+        Viewing as <strong>{targetName}</strong> - read-only. Signed in as {adminName}.
       </span>
       <button
         type="button"

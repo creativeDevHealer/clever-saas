@@ -382,7 +382,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
             <p className="text-sm font-semibold text-slate-900">
               {posting.averageTotalCompensation != null
                 ? formatSalary(posting.averageTotalCompensation, locale)
-                : "—"}
+                : "-"}
               {posting.averageTotalCompensation != null && posting.hideAverageTotalCompensation ? (
                 <span className="ms-1 text-xs font-normal text-slate-400">
                   ({t("salaryHidden")})
@@ -396,7 +396,7 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
           <div>
             <p className="text-xs text-slate-500">{t("baseSalary")}</p>
             <p className="text-sm font-semibold text-slate-900">
-              {posting.baseSalary != null ? formatSalary(posting.baseSalary, locale) : "—"}
+              {posting.baseSalary != null ? formatSalary(posting.baseSalary, locale) : "-"}
               {posting.baseSalary != null && posting.hideBaseSalary ? (
                 <span className="ms-1 text-xs font-normal text-slate-400">
                   ({t("salaryHidden")})

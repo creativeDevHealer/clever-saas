@@ -378,7 +378,7 @@ function TemplatesTab() {
                         <span className="ml-1 text-xs text-slate-400">{t.updatedByName}</span>
                       </>
                     ) : (
-                      "—"
+                      "-"
                     )}
                   </Td>
                   <Td>
@@ -513,7 +513,7 @@ function TemplateEditor({
               <code className="rounded bg-white px-1 font-mono text-slate-700">
                 {`{{${v.name}}}`}
               </code>{" "}
-              — {v.description}
+              - {v.description}
             </li>
           ))}
         </ul>

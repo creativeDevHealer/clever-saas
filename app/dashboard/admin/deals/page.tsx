@@ -137,7 +137,7 @@ function DealsPageInner() {
                         href={`/dashboard/admin/employers/${d.employerUserId}`}
                         className="underline-offset-2 hover:underline"
                       >
-                        {d.employerName ?? "—"}
+                        {d.employerName ?? "-"}
                       </Link>
                     </Td>
                     <Td>

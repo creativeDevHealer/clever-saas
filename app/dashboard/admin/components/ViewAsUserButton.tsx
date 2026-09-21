@@ -38,7 +38,7 @@ export default function ViewAsUserButton({
       <ReasonDialog
         open={open}
         title={`View as ${userLabel}`}
-        description="You'll see the platform exactly as they do. The session is read-only — nothing can be changed while it's active, and it ends automatically after an hour."
+        description="You'll see the platform exactly as they do. The session is read-only - nothing can be changed while it's active, and it ends automatically after an hour."
         confirmLabel="Start view-as session"
         reasonHint="Required. Recorded in the audit trail with the session's start and end."
         onClose={() => setOpen(false)}

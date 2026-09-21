@@ -177,7 +177,7 @@ function SelectRow({
         onChange={(e) => onChange(e.target.value)}
         className="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm font-normal text-slate-800 outline-none focus:border-slate-500"
       >
-        <option value="">— Not set —</option>
+        <option value="">- Not set -</option>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}

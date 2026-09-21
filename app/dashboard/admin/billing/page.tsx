@@ -172,7 +172,7 @@ function TransactionsTab() {
                       href={`/dashboard/admin/employers/${t.employerUserId}`}
                       className="underline-offset-2 hover:underline"
                     >
-                      {t.employerName ?? "—"}
+                      {t.employerName ?? "-"}
                     </Link>
                   </Td>
                   <Td>{t.packageCode}</Td>
@@ -194,7 +194,7 @@ function TransactionsTab() {
                         ) : null}
                       </>
                     ) : (
-                      "—"
+                      "-"
                     )}
                   </Td>
                   <Td className="font-medium text-slate-900">{formatIls(t.finalPriceIls)}</Td>
@@ -209,7 +209,7 @@ function TransactionsTab() {
                         {t.invoiceNumber ?? "Download"}
                       </a>
                     ) : (
-                      (t.invoiceNumber ?? "—")
+                      (t.invoiceNumber ?? "-")
                     )}
                   </Td>
                 </tr>
@@ -269,7 +269,7 @@ function BalancesTab() {
       <ErrorBanner message={error} />
 
       <p className="text-xs text-slate-400">
-        Consumed counts are derived from published jobs of each duration — credit spend is not
+        Consumed counts are derived from published jobs of each duration - credit spend is not
         recorded as its own event.
       </p>
 
@@ -303,7 +303,7 @@ function BalancesTab() {
                       href={`/dashboard/admin/employers/${b.employerUserId}`}
                       className="underline-offset-2 hover:underline"
                     >
-                      {b.companyName ?? "—"}
+                      {b.companyName ?? "-"}
                     </Link>
                   </Td>
                   <Td>{b.twoWeekOneTime}</Td>
@@ -327,7 +327,7 @@ function BalancesTab() {
                         </span>
                       </>
                     ) : (
-                      "—"
+                      "-"
                     )}
                   </Td>
                 </tr>
@@ -457,19 +457,19 @@ function SubscriptionsTab() {
                       href={`/dashboard/admin/employers/${s.employerUserId}`}
                       className="underline-offset-2 hover:underline"
                     >
-                      {s.employerName ?? "—"}
+                      {s.employerName ?? "-"}
                     </Link>
                   </Td>
                   <Td>{s.product === "AD_CREDITS" ? "Ad credits" : "Candidate database"}</Td>
                   <Td>{s.planLabel}</Td>
-                  <Td>{s.monthlyPriceIls != null ? formatIls(s.monthlyPriceIls) : "—"}</Td>
+                  <Td>{s.monthlyPriceIls != null ? formatIls(s.monthlyPriceIls) : "-"}</Td>
                   <Td>
                     <StatusBadge value={s.status} />
                   </Td>
                   <Td>{formatDate(s.startedAt)}</Td>
                   <Td>{formatDate(s.renewsAt)}</Td>
                   <Td>{formatDate(s.endsAt)}</Td>
-                  <Td>{s.discountPercent != null ? `${s.discountPercent}%` : "—"}</Td>
+                  <Td>{s.discountPercent != null ? `${s.discountPercent}%` : "-"}</Td>
                 </tr>
               ))}
             </tbody>
@@ -558,7 +558,7 @@ function DiscountsTab() {
                       href={`/dashboard/admin/employers/${d.employerUserId}`}
                       className="underline-offset-2 hover:underline"
                     >
-                      {d.employerName ?? "—"}
+                      {d.employerName ?? "-"}
                     </Link>
                   </Td>
                   <Td>{d.discountPercent}%</Td>

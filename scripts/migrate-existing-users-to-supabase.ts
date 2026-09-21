@@ -88,7 +88,7 @@ async function main() {
     // Send password-reset email so the user can set a password.
     const { error: resetError } = await admin.auth.resetPasswordForEmail(email, { redirectTo });
     if (resetError) {
-      console.error(`  ! ${email}: reset email failed — ${resetError.message}`);
+      console.error(`  ! ${email}: reset email failed - ${resetError.message}`);
     } else {
       emailed += 1;
     }

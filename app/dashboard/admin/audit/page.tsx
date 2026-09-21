@@ -190,7 +190,7 @@ function AuditPageInner() {
                         <JsonPreview value={r.afterValue} />
                       </Td>
                       <Td className="max-w-xs whitespace-normal text-slate-600">
-                        {r.reason ?? "—"}
+                        {r.reason ?? "-"}
                       </Td>
                     </tr>
                   );

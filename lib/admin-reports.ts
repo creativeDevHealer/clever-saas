@@ -99,7 +99,7 @@ export function reportTargetLabel(row: ReportListRow): string {
     case ReportTargetType.JOB:
       return row.targetJob?.title ?? "(deleted job)";
     default:
-      return "—";
+      return "-";
   }
 }
 

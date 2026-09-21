@@ -143,7 +143,7 @@ export default function CreateJobDialog() {
     { value: "", label: employers.length ? "Select an employer…" : "No employers found" },
     ...employers.map((e) => ({
       value: e.employerProfileId as string,
-      label: (e.companyName || "(no company name)") + " — " + e.email,
+      label: (e.companyName || "(no company name)") + " - " + e.email,
     })),
   ];
 

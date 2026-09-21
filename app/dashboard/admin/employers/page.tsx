@@ -51,8 +51,8 @@ const ACTIVE_JOBS_OPTIONS = [
 /** Commercial-state filters (PRD §3.1) plus the high-value cuts from §4. */
 const COMMERCIAL_OPTIONS = [
   { value: "", label: "All employers" },
-  { value: "PAYING_ACTIVE", label: "Paying — active" },
-  { value: "PAYING_INACTIVE", label: "Paying — lapsed" },
+  { value: "PAYING_ACTIVE", label: "Paying - active" },
+  { value: "PAYING_INACTIVE", label: "Paying - lapsed" },
   { value: "NOT_PAID", label: "Never paid" },
   { value: "CHECKOUT_STARTED", label: "Checkout started" },
   { value: "DRAFT_STUCK", label: "Draft stuck" },
@@ -178,10 +178,10 @@ function EmployersPageInner() {
                     onClick={() => router.push(`/dashboard/admin/employers/${r.id}`)}
                     className="cursor-pointer transition hover:bg-slate-50"
                   >
-                    <Td className="font-medium text-slate-900">{r.companyName ?? "—"}</Td>
-                    <Td>{r.contactName ?? "—"}</Td>
+                    <Td className="font-medium text-slate-900">{r.companyName ?? "-"}</Td>
+                    <Td>{r.contactName ?? "-"}</Td>
                     <Td>{r.email}</Td>
-                    <Td>{r.phone ?? "—"}</Td>
+                    <Td>{r.phone ?? "-"}</Td>
                     <Td>{formatDate(r.createdAt)}</Td>
                     <Td>{r.jobsCount}</Td>
                     <Td>{r.activeJobsCount}</Td>

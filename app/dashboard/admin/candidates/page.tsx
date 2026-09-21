@@ -173,7 +173,7 @@ function CandidatesPageInner() {
                           {[r.firstName, r.lastName].filter(Boolean).join(" ") || r.fullName}
                         </Td>
                         <Td>{r.email}</Td>
-                        <Td>{r.phone ?? "—"}</Td>
+                        <Td>{r.phone ?? "-"}</Td>
                         <Td>{formatDate(r.createdAt)}</Td>
                         <Td>
                           <span className={r.profileComplete ? "text-emerald-700" : "text-amber-700"}>

@@ -158,10 +158,10 @@ function CouponsTab() {
                         href={`/dashboard/admin/employers/${c.redeemedByUserId}`}
                         className="underline-offset-2 hover:underline"
                       >
-                        {c.redeemedByCompany ?? "—"}
+                        {c.redeemedByCompany ?? "-"}
                       </Link>
                     ) : (
-                      "—"
+                      "-"
                     )}
                   </Td>
                   <Td>{formatDate(c.expiresAt)}</Td>
@@ -400,7 +400,7 @@ function RedemptionsTab() {
                       href={`/dashboard/admin/employers/${r.employerUserId}`}
                       className="underline-offset-2 hover:underline"
                     >
-                      {r.employerName ?? "—"}
+                      {r.employerName ?? "-"}
                     </Link>
                   </Td>
                   <Td>{r.packageCode}</Td>

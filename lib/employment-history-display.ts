@@ -21,7 +21,7 @@ function mmYy(month: number | null | undefined, year: number | null | undefined)
 
 export function formatEmploymentPeriodMmYy(entry: EmploymentHistoryDisplayEntry): string {
   const start = mmYy(entry.startMonth, entry.startYear);
-  if (!start) return "—";
+  if (!start) return "-";
   const end = entry.isCurrent
     ? "Present"
     : mmYy(entry.endMonth, entry.endYear) || "Present";

@@ -50,7 +50,7 @@ export async function sendMail(params: SendMailParams): Promise<SendMailResult> 
   if (!apiKey) {
     // Not configured yet — treat as a soft-fail so caller flows succeed.
     console.warn(
-      "[mail] RESEND_API_KEY is not set — skipping email send.",
+      "[mail] RESEND_API_KEY is not set - skipping email send.",
       { to: params.to.email, subject: params.subject },
     );
     return { sent: false, reason: "no_api_key" };
@@ -153,6 +153,8 @@ const C = {
   muted: "#6B7085",
   rule: "#E6E8F0",
   quote: "#D3D7E3",
+  /** Positive figures — the match score in a job/candidate row. */
+  success: "#15803D",
 } as const;
 
 // The app's own typeface (app/layout.tsx), served from public/fonts. Apple
@@ -246,7 +248,8 @@ function button(href: string, label: string): string {
 
 /**
  * The job or candidate the email is about, set between two hairlines.
- * `aside` is a short figure shown at the end of the row, e.g. "92% התאמה".
+ * `aside` is a short positive figure shown at the end of the row, e.g.
+ * "92% התאמה" — the value is set large and green so it reads at a glance.
  */
 function item(input: {
   title: string;
@@ -258,7 +261,7 @@ function item(input: {
     : "";
   const aside = input.aside
     ? `<td align="left" valign="middle" style="padding:16px 16px 16px 0;white-space:nowrap;font-family:${FONT};font-size:15px;line-height:1.4;color:${C.muted};text-align:left;">
-        <span dir="ltr" style="font-weight:600;color:${C.ink};">${escapeHtml(input.aside.value)}</span> ${escapeHtml(input.aside.label)}
+        <span dir="ltr" style="font-size:18px;font-weight:600;color:${C.success};">${escapeHtml(input.aside.value)}</span> ${escapeHtml(input.aside.label)}
       </td>`
     : "";
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0;border-top:1px solid ${C.rule};border-bottom:1px solid ${C.rule};">
@@ -305,9 +308,9 @@ function steps(items: Array<{ title: string; detail: string }>): string {
   const rows = items
     .map(
       (step, i) => `<tr>
-        <td width="24" valign="top" style="padding:0 0 14px;font-family:${FONT};font-size:16px;line-height:1.6;font-weight:600;color:${C.brand};">${i + 1}.</td>
-        <td valign="top" style="padding:0 0 14px;font-family:${FONT};font-size:16px;line-height:1.6;color:${C.body};">
-          ${strong(step.title)} — ${escapeHtml(step.detail)}
+        <td width="24" valign="top" style="padding:0 0 16px;font-family:${FONT};font-size:16px;line-height:1.6;font-weight:600;color:${C.brand};">${i + 1}.</td>
+        <td valign="top" style="padding:0 0 16px;font-family:${FONT};font-size:16px;line-height:1.6;color:${C.body};">
+          ${strong(step.title)}<br />${escapeHtml(step.detail)}
         </td>
       </tr>`,
     )
@@ -335,6 +338,8 @@ function emailLayout(input: {
   reason?: string;
   /** "צוות Clever" under the body. Off for internal and admin-written mail. */
   signoff?: boolean;
+  /** A warm line set directly above "צוות Clever", letter-signature style. */
+  closing?: string;
 }): string {
   const reason = input.reason ?? "קיבלת את המייל הזה כי יש לך חשבון ב־Clever.";
   const settings = input.settingsUrl
@@ -343,7 +348,9 @@ function emailLayout(input: {
   const signoff =
     input.signoff === false
       ? ""
-      : `<p style="margin:32px 0 0;font-family:${FONT};font-size:16px;line-height:1.7;color:${C.body};">צוות Clever</p>`;
+      : `<p style="margin:32px 0 0;font-family:${FONT};font-size:16px;line-height:1.7;color:${C.body};">${
+          input.closing ? `${escapeHtml(input.closing)}<br />` : ""
+        }צוות Clever</p>`;
   // Zero-width padding stops clients from pulling body text into the
   // preview after the preheader runs out.
   const previewPad = "&#8204;&nbsp;".repeat(80);
@@ -452,7 +459,7 @@ export function buildInviteEmail(input: {
 }): EmailContent {
   const hello = greetingLine(input.candidateName);
   const note = input.note?.trim() || null;
-  const subject = `${input.employerName} מזמינים אותך להגיש מועמדות — ${input.jobTitle}`;
+  const subject = `${input.employerName} מזמינים אותך להגיש מועמדות - ${input.jobTitle}`;
 
   const html = emailLayout({
     subject,
@@ -492,12 +499,22 @@ export function buildWelcomeEmail(input: {
   const hello = greetingLine(input.fullName);
   const isEmployer = input.role === "EMPLOYER";
   const subject = isEmployer
-    ? "ברוכים הבאים ל־Clever — הגיוס הבא שלכם מתחיל כאן"
-    : "ברוכים הבאים ל־Clever — משרת המכירות הבאה שלך מתחילה כאן";
+    ? "ברוכים הבאים ל־Clever - הגיוס הבא שלכם מתחיל כאן"
+    : "ברוכים הבאים ל־Clever - משרת המכירות הבאה שלך מתחילה כאן";
 
+  const title = isEmployer ? "ברוכים הבאים ל־Clever" : "ברוכים הבאים ל־Clever 💙";
+
+  // Opening lines before the numbered steps. The candidate version is
+  // deliberately warmer and spells out what Clever saves them from.
   const intro = isEmployer
-    ? "שמחים שהצטרפתם. Clever מחברת בין חברות לאנשי המכירות שמתאימים להן. כדי להתחיל לקבל מועמדים, נשארו רק כמה צעדים:"
-    : "שמחים שהצטרפת. Clever מחברת בין אנשי מכירות למשרות שמתאימות להם. כדי להתחיל לקבל התאמות, נשארו רק כמה צעדים:";
+    ? [
+        "שמחים שהצטרפתם. Clever מחברת בין חברות לאנשי המכירות שמתאימים להן. כדי להתחיל לקבל מועמדים, נשארו רק כמה צעדים:",
+      ]
+    : [
+        "כיף שהצטרפת אלינו!",
+        "Clever נבנתה כדי לעזור לך למצוא משרות מכירה שבאמת מתאימות לך - בלי לשלוח קו״ח לכל מקום ובלי לבזבז זמן על משרות שלא רלוונטיות עבורך.",
+        "כדי להתחיל, נשארו רק כמה צעדים קצרים:",
+      ];
 
   const nextSteps = isEmployer
     ? [
@@ -506,10 +523,12 @@ export function buildWelcomeEmail(input: {
         { title: "קבלו מועמדים מותאמים", detail: "מועמדויות והמלצות יגיעו ישירות אליכם." },
       ]
     : [
-        { title: "השלימו את הפרופיל", detail: "פרופיל מלא מקבל התאמות מדויקות יותר." },
-        { title: "מלאו את הקריטריונים למשרה", detail: "כך נציג לך רק משרות רלוונטיות." },
-        { title: "קבלו התאמות והזמנות", detail: "משרות מתאימות והזמנות ממעסיקים יגיעו אליך ישירות." },
+        { title: "השלימו את הפרופיל", detail: "ככל שהפרופיל מלא יותר, כך ההתאמות שתקבלו יהיו מדויקות יותר." },
+        { title: "הגדירו מה אתם מחפשים", detail: "ספרו לנו איזה תפקיד, אזור ותנאים מתאימים לכם - ואנחנו נעשה את החיבור." },
+        { title: "התחילו לקבל התאמות והזמנות", detail: "תוכלו לראות משרות שמתאימות לכם ולקבל גם הזמנות ישירות ממעסיקים." },
       ];
+
+  const closing = isEmployer ? undefined : "מחכים לראות לאן זה יוביל אתכם 🙂";
 
   const html = emailLayout({
     subject,
@@ -517,10 +536,11 @@ export function buildWelcomeEmail(input: {
       ? "שלושה צעדים קצרים, ואתם מתחילים לקבל מועמדים מותאמים."
       : "שלושה צעדים קצרים, ואפשר להתחיל לקבל התאמות.",
     settingsUrl: notificationSettingsUrl(input.role),
+    closing,
     body: [
-      heading("ברוכים הבאים ל־Clever"),
+      heading(title),
       greeting(hello),
-      paragraph(escapeHtml(intro)),
+      ...intro.map((line) => paragraph(escapeHtml(line))),
       steps(nextSteps),
       button(input.loginUrl, "כניסה לחשבון"),
     ].join(""),
@@ -528,10 +548,11 @@ export function buildWelcomeEmail(input: {
 
   const text = [
     hello,
-    "ברוכים הבאים ל־Clever!",
-    intro,
-    nextSteps.map((step, i) => `${i + 1}. ${step.title} — ${step.detail}`).join("\n"),
+    title,
+    ...intro,
+    nextSteps.map((step, i) => `${i + 1}. ${step.title}\n   ${step.detail}`).join("\n"),
     `כניסה לחשבון: ${input.loginUrl}`,
+    [closing, "צוות Clever"].filter(Boolean).join("\n"),
   ].join("\n\n");
 
   return { subject, html, text };
@@ -557,7 +578,7 @@ export function buildPasswordResetEmail(input: {
       paragraph("קיבלנו בקשה לאפס את הסיסמה לחשבון שלך. כדי לבחור סיסמה חדשה, לחצו על הכפתור:"),
       button(input.resetUrl, "בחירת סיסמה חדשה"),
       smallNote(
-        "הקישור בתוקף ל־60 דקות. לא ביקשת לאפס את הסיסמה? אפשר להתעלם מהמייל — הסיסמה שלך לא תשתנה.",
+        "הקישור בתוקף ל־60 דקות. לא ביקשת לאפס את הסיסמה? אפשר להתעלם מהמייל - הסיסמה שלך לא תשתנה.",
       ),
       smallNote(
         `הכפתור לא עובד? העתיקו את הקישור לדפדפן:<br /><a href="${escapeHtml(input.resetUrl)}" target="_blank" dir="ltr" style="color:${C.brand};word-break:break-all;">${escapeHtml(input.resetUrl)}</a>`,
@@ -568,7 +589,7 @@ export function buildPasswordResetEmail(input: {
     "שלום,",
     "קיבלנו בקשה לאפס את הסיסמה לחשבון שלך ב־Clever.",
     `לבחירת סיסמה חדשה (הקישור בתוקף ל־60 דקות): ${input.resetUrl}`,
-    "לא ביקשת לאפס את הסיסמה? אפשר להתעלם מהמייל — הסיסמה שלך לא תשתנה.",
+    "לא ביקשת לאפס את הסיסמה? אפשר להתעלם מהמייל - הסיסמה שלך לא תשתנה.",
   ].join("\n\n");
   return { subject, html, text };
 }
@@ -586,7 +607,7 @@ export function buildOrderReceiptEmail(input: {
 }): EmailContent {
   const hello = greetingLine(input.fullName);
   const typeLabel = input.orderType === "CREDITS" ? "קרדיטים למשרות" : "מנוי למאגר המועמדים";
-  const subject = `התשלום התקבל — ${typeLabel}`;
+  const subject = `התשלום התקבל - ${typeLabel}`;
   const amount = formatIls(input.amountIls);
 
   const html = emailLayout({
@@ -678,7 +699,7 @@ export function buildNewApplicationEmail(input: {
   candidatesUrl: string;
 }): EmailContent {
   const hello = greetingLine(input.employerName);
-  const subject = `מועמדות חדשה מ־${input.candidateName} — ${input.jobTitle}`;
+  const subject = `מועמדות חדשה מ־${input.candidateName} - ${input.jobTitle}`;
   const matchText = input.matchPercent != null ? ` (${input.matchPercent}% התאמה)` : "";
 
   const html = emailLayout({
@@ -686,7 +707,7 @@ export function buildNewApplicationEmail(input: {
     preheader: `מועמדות חדשה מ־${input.candidateName} למשרה ${input.jobTitle}${matchText}.`,
     settingsUrl: notificationSettingsUrl("EMPLOYER"),
     body: [
-      heading("התקבלה מועמדות חדשה"),
+      heading("⭐ התקבלה מועמדות חדשה"),
       greeting(hello),
       paragraph(`יש לכם מועמדות חדשה למשרה ${strong(input.jobTitle)}:`),
       item({
@@ -715,7 +736,7 @@ export function buildApplicationFromInviteEmail(input: {
   candidatesUrl: string;
 }): EmailContent {
   const hello = greetingLine(input.employerName);
-  const subject = `ההזמנה שלכם נענתה: ${input.candidateName} — ${input.jobTitle}`;
+  const subject = `ההזמנה שלכם נענתה: ${input.candidateName} - ${input.jobTitle}`;
 
   const html = emailLayout({
     subject,
@@ -784,7 +805,7 @@ export function buildPaymentFailedEmail(input: {
   billingUrl: string;
 }): EmailContent {
   const hello = greetingLine(input.employerName);
-  const subject = "התשלום לא עבר — נדרש עדכון אמצעי תשלום";
+  const subject = "התשלום לא עבר - נדרש עדכון אמצעי תשלום";
 
   const html = emailLayout({
     subject,
@@ -835,7 +856,7 @@ export function buildSupportMessageEmail(input: {
       greeting(hello),
       quote(input.excerpt, "צוות Clever כתב:"),
       button(input.supportUrl, "לצפייה ולמענה"),
-      smallNote("את התשובה שלך אפשר לכתוב בצ'אט התמיכה במערכת — תשובות למייל הזה לא מגיעות אלינו."),
+      smallNote("את התשובה שלך אפשר לכתוב בצ'אט התמיכה במערכת - תשובות למייל הזה לא מגיעות אלינו."),
     ].join(""),
   });
 
@@ -893,29 +914,36 @@ export function buildCandidateMatchEmail(input: {
 }): EmailContent {
   const hello = greetingLine(input.fullName);
   const at = input.companyLabel ? ` ב־${input.companyLabel}` : "";
-  const subject = `משרה חדשה בהתאמה של ${input.matchPercent}% — ${input.jobTitle}`;
+  const subject = `משרה חדשה בהתאמה של ${input.matchPercent}% - ${input.jobTitle}`;
+
+  const headline = `⭐ מצאנו לך התאמה חדשה של ${input.matchPercent}%`;
+  const intro =
+    "עלתה ל־Clever משרה חדשה שמתאימה לפרופיל שלך בצורה גבוהה.\nשווה להציץ ולראות אם זו ההזדמנות הבאה שלך.";
+  const closing = "בהצלחה 💙";
 
   const html = emailLayout({
     subject,
     preheader: `${input.jobTitle}${at} מתאימה לפרופיל שלך ב־${input.matchPercent}%.`,
     settingsUrl: notificationSettingsUrl("CANDIDATE"),
+    closing,
     body: [
-      heading("מצאנו משרה שמתאימה לך"),
+      // Greeting before the headline here, on purpose: the score sits in the
+      // headline, so it reads as the opening line of a personal note.
       greeting(hello),
-      paragraph("פורסמה משרה חדשה שתואמת את הפרופיל שלך:"),
-      item({
-        title: input.jobTitle,
-        subtitle: input.companyLabel || null,
-        aside: { value: `${input.matchPercent}%`, label: "התאמה" },
-      }),
+      heading(headline),
+      paragraph(multiline(intro)),
+      item({ title: input.jobTitle, subtitle: input.companyLabel || null }),
       button(input.jobUrl, "לצפייה במשרה"),
     ].join(""),
   });
 
   const text = [
     hello,
-    `מצאנו משרה חדשה שמתאימה לך ב־${input.matchPercent}%: ${input.jobTitle}${at}.`,
+    headline,
+    intro,
+    `${input.jobTitle}${at}`,
     `לצפייה במשרה: ${input.jobUrl}`,
+    `${closing}\nצוות Clever`,
   ].join("\n\n");
   return { subject, html, text };
 }
@@ -930,7 +958,7 @@ export function buildEmployerMatchEmail(input: {
   recommendationsUrl: string;
 }): EmailContent {
   const hello = greetingLine(input.employerName);
-  const subject = `מועמד חדש בהתאמה של ${input.matchPercent}% — ${input.jobTitle}`;
+  const subject = `מועמד חדש בהתאמה של ${input.matchPercent}% - ${input.jobTitle}`;
 
   const html = emailLayout({
     subject,
@@ -1017,7 +1045,7 @@ export function buildMatchDigestEmail(input: {
   const text = [
     hello,
     `${subject}. ${intro}`,
-    shown.map((it) => `• ${it.title} — ${it.subtitle}\n${it.href}`).join("\n"),
+    shown.map((it) => `• ${it.title} - ${it.subtitle}\n${it.href}`).join("\n"),
     hidden > 0 ? `ועוד ${hidden} התאמות נוספות במערכת.` : "",
     `${ctaLabel}: ${input.homeUrl}`,
   ]

@@ -220,15 +220,25 @@ export default function ProductTourOverlay({
       {rect ? (
         // A single element does both jobs: the huge spread shadow dims the
         // whole screen while the element's own box stays clear, cutting a
-        // hole around the highlighted item.
+        // hole around the highlighted item. The ring lives in the same
+        // box-shadow list on purpose — Tailwind's `ring-*` is box-shadow
+        // too, so an inline shadow would silently override it. The faint
+        // fill is what makes the hole visible on the sidebar: its background
+        // is the same near-black as the dim, so darkening around it alone
+        // changes nothing there.
         <div
-          className="pointer-events-none absolute rounded-xl ring-2 ring-[#2146f5] transition-all duration-200 ease-out"
+          className="pointer-events-none absolute rounded-xl transition-all duration-200 ease-out"
           style={{
             top: rect.top - SPOTLIGHT_PADDING,
             left: rect.left - SPOTLIGHT_PADDING,
             width: rect.width + SPOTLIGHT_PADDING * 2,
             height: rect.height + SPOTLIGHT_PADDING * 2,
-            boxShadow: "0 0 0 9999px rgba(2, 6, 23, 0.7)",
+            backgroundColor: "rgba(255, 255, 255, 0.08)",
+            boxShadow: [
+              "0 0 0 2px #2146f5",
+              "0 0 0 6px rgba(33, 70, 245, 0.35)",
+              "0 0 0 9999px rgba(2, 6, 23, 0.7)",
+            ].join(", "),
           }}
           aria-hidden
         />

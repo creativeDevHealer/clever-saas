@@ -105,7 +105,7 @@ export async function POST(request: Request) {
 Rules:
 - Use only the allowed enum values listed below. For numeric fields (baseSalary, averageTotalCompensation, averageDealSize, maximumTotalCompensation) use string numbers without commas (e.g. "80000").
 - Prefer realistic, professional text for title, description, minimumRequirements, keyResponsibilities, and other free-text fields.
-- Write ALL free-text fields (title, description, minimumRequirements, keyResponsibilities, productsServicesSold, workLocation, salesRepBenefitsPerks, and any other freeform text) in ${languageName}. Enum values, numeric values, and field keys must remain in their canonical form (English snake_case as listed below) — do not translate them.
+- Write ALL free-text fields (title, description, minimumRequirements, keyResponsibilities, productsServicesSold, workLocation, salesRepBenefitsPerks, and any other freeform text) in ${languageName}. Enum values, numeric values, and field keys must remain in their canonical form (English snake_case as listed below) - do not translate them.
 - Keep arrays non-empty where the form requires at least one (e.g. languagesRequired, customerTypes, leadOrigin).
 ${VALID_VALUES}
 

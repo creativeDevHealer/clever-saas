@@ -204,7 +204,7 @@ export async function POST(request: Request) {
         amount: price.finalAmountAgorot,
         currency: "ils",
         customer: stripeCustomerId,
-        description: `Clever — ${packageCode}`,
+        description: `Clever - ${packageCode}`,
         receipt_email: employer.billingEmail ?? auth.user.email,
         // Let Stripe surface whatever payment methods are enabled in the
         // Dashboard (card + Apple/Google Pay etc). The wallets show up

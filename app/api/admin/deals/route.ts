@@ -218,8 +218,8 @@ export async function POST(request: Request) {
         amountAgorot: ilsToAgorot(data.priceIls),
         recurring: isSubscription,
         productName: isSubscription
-          ? `Clever custom plan — ${data.postings} postings/month (${data.durationWeeks}w)`
-          : `Clever custom package — ${data.postings} postings (${data.durationWeeks}w)`,
+          ? `Clever custom plan - ${data.postings} postings/month (${data.durationWeeks}w)`
+          : `Clever custom package - ${data.postings} postings (${data.durationWeeks}w)`,
       });
       await prisma.customDeal.update({
         where: { id: deal.id },

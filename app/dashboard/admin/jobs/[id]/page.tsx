@@ -201,7 +201,7 @@ function EditSelect({ label, value, onChange, options }: {
         onChange={(e) => onChange(e.target.value)}
         className="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm font-normal text-slate-800 outline-none focus:border-slate-500"
       >
-        <option value="">— Not set —</option>
+        <option value="">- Not set -</option>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -383,7 +383,7 @@ export default function AdminJobDetailPage() {
     <div>
       <PageHeader
         title={job.title}
-        subtitle={`${job.employer.companyName ?? "—"} · created ${formatDate(job.createdAt)}`}
+        subtitle={`${job.employer.companyName ?? "-"} · created ${formatDate(job.createdAt)}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge value={job.status} />
@@ -605,7 +605,7 @@ export default function AdminJobDetailPage() {
               <DetailRow label="Lead origin">{job.leadOrigin}</DetailRow>
               <DetailRow label="Customer types">{job.customerTypes}</DetailRow>
               <DetailRow label="Posting duration">
-                {job.adDuration ? `${job.adDuration} weeks` : "—"}
+                {job.adDuration ? `${job.adDuration} weeks` : "-"}
               </DetailRow>
               <DetailRow label="Published">{formatDate(job.publishedAt)}</DetailRow>
               <DetailRow label="Expires">{formatDate(job.expiresAt)}</DetailRow>
@@ -618,11 +618,11 @@ export default function AdminJobDetailPage() {
             <DetailCard title="Salary">
               <dl className="divide-y divide-slate-50">
                 <DetailRow label="Base salary">
-                  {job.baseSalary?.toLocaleString() ?? "—"}
+                  {job.baseSalary?.toLocaleString() ?? "-"}
                   {job.hideBaseSalary ? " (hidden from candidates)" : ""}
                 </DetailRow>
                 <DetailRow label="Avg. total compensation">
-                  {job.averageTotalCompensation?.toLocaleString() ?? "—"}
+                  {job.averageTotalCompensation?.toLocaleString() ?? "-"}
                   {job.hideAverageTotalCompensation ? " (hidden from candidates)" : ""}
                 </DetailRow>
                 <DetailRow label="Max. total compensation">

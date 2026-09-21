@@ -126,7 +126,7 @@ export default function CandidateDashboardPage() {
   }, [freeJobs, favoritesOnly, sortValue]);
 
   const formatSalesInteractionFormat = useCallback(
-    (value: string | null | undefined) => translateCriterionList(tm, "salesFormat", value) || "—",
+    (value: string | null | undefined) => translateCriterionList(tm, "salesFormat", value) || "-",
     [tm],
   );
 
@@ -135,7 +135,7 @@ export default function CandidateDashboardPage() {
       const parts: string[] = [];
       if (employmentType) parts.push(translateCriterionValue(tm, "employmentType", employmentType));
       if (employmentScope) parts.push(translateCriterionValue(tm, "employmentScope", employmentScope));
-      return parts.length > 0 ? parts.join(" / ") : "—";
+      return parts.length > 0 ? parts.join(" / ") : "-";
     },
     [tm],
   );

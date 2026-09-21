@@ -334,10 +334,10 @@ export default function AdminCandidateDetailPage() {
                       : "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-200"
                   }`}
                 >
-                  {profile.databaseOptIn ? "Included — click to exclude" : "Excluded — click to include"}
+                  {profile.databaseOptIn ? "Included - click to exclude" : "Excluded - click to include"}
                 </button>
               ) : (
-                "—"
+                "-"
               )}
             </DetailRow>
           </dl>
@@ -365,7 +365,7 @@ export default function AdminCandidateDetailPage() {
                       Open
                     </a>
                   ) : (
-                    "—"
+                    "-"
                   )}
                 </DetailRow>
               );
@@ -384,8 +384,8 @@ export default function AdminCandidateDetailPage() {
                     {h.roleTitle} · {h.companyName}
                   </p>
                   <p className="text-xs text-slate-500">
-                    {h.startMonth}/{h.startYear} —{" "}
-                    {h.isCurrent ? "present" : h.endMonth && h.endYear ? `${h.endMonth}/${h.endYear}` : "—"}
+                    {h.startMonth}/{h.startYear} -{" "}
+                    {h.isCurrent ? "present" : h.endMonth && h.endYear ? `${h.endMonth}/${h.endYear}` : "-"}
                   </p>
                 </li>
               ))}
@@ -402,7 +402,7 @@ export default function AdminCandidateDetailPage() {
                 <li key={inv.id} className="flex items-center justify-between gap-3 py-2">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-slate-800">{inv.job.title}</p>
-                    <p className="text-xs text-slate-500">{inv.job.employer.companyName ?? "—"}</p>
+                    <p className="text-xs text-slate-500">{inv.job.employer.companyName ?? "-"}</p>
                   </div>
                   <p className="shrink-0 text-xs text-slate-400">{formatDate(inv.createdAt)}</p>
                 </li>
@@ -435,7 +435,7 @@ export default function AdminCandidateDetailPage() {
                         className="cursor-pointer transition hover:bg-slate-50"
                       >
                         <Td className="font-medium text-slate-900">{a.job.title}</Td>
-                        <Td>{a.job.employer.companyName ?? "—"}</Td>
+                        <Td>{a.job.employer.companyName ?? "-"}</Td>
                         <Td>
                           <StatusBadge value={a.job.status} />
                         </Td>

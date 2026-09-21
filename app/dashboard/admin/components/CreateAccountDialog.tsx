@@ -116,7 +116,7 @@ export default function CreateAccountDialog({ role }: { role: Role }) {
       await navigator.clipboard.writeText(created.email + " / " + created.password);
       setCopied(true);
     } catch {
-      setError("Could not reach the clipboard — select the text instead.");
+      setError("Could not reach the clipboard - select the text instead.");
     }
   };
 
@@ -139,7 +139,7 @@ export default function CreateAccountDialog({ role }: { role: Role }) {
         title={created ? "Account created" : "New " + noun}
         description={
           created
-            ? "Save these sign-in details now — the password cannot be read back later."
+            ? "Save these sign-in details now - the password cannot be read back later."
             : "Creates a working account with a password you set. No registration or verification email is involved."
         }
         onClose={close}
@@ -243,7 +243,7 @@ export default function CreateAccountDialog({ role }: { role: Role }) {
                 <span className="font-medium text-slate-800">Skip onboarding on first login</span>
                 <br />
                 They land straight on the dashboard instead of the onboarding wizard. The profile
-                still starts empty — fill it in here, or leave this off to have them complete it
+                still starts empty - fill it in here, or leave this off to have them complete it
                 themselves.
               </span>
             </label>

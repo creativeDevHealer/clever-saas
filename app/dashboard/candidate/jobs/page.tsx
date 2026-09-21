@@ -822,7 +822,7 @@ function InviteJobCard({
   const isAnonymous = Boolean(invite.job.employer?.companyAnonymous);
   const companyName = isAnonymous
     ? t("anonymousEmployer")
-    : invite.job.employer?.companyName ?? "—";
+    : invite.job.employer?.companyName ?? "-";
   const logoUrl = isAnonymous ? null : invite.job.employer?.logoUrl ?? null;
   const description = invite.job.description ?? null;
   const descriptionPreview = description

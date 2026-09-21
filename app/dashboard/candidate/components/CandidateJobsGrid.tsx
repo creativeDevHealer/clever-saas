@@ -291,7 +291,7 @@ function JobCard({
       </div>
 
       <p className="mb-2 text-xs text-slate-500">
-        {hideEmployer ? t("anonymous") : job.company || "—"}
+        {hideEmployer ? t("anonymous") : job.company || "-"}
       </p>
 
       <h3

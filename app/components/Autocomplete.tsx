@@ -239,7 +239,7 @@ export function Autocomplete({
           type="button"
           tabIndex={-1}
           disabled={disabled}
-          aria-label={ariaLabel ? `${ariaLabel} — open list` : "Open list"}
+          aria-label={ariaLabel ? `${ariaLabel} - open list` : "Open list"}
           className="flex shrink-0 items-center justify-center px-2 text-slate-400 hover:text-slate-600 disabled:opacity-50"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {

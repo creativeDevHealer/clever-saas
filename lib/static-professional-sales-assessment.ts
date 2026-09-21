@@ -68,7 +68,7 @@ function opt(id: number, text: string, w: Weights): StaticOption {
 export const STATIC_PROFESSIONAL_SALES_QUESTIONS: StaticQuestion[] = [
   {
     questionId: 1,
-    text: "You're functioning as a sales agent for a business that offers business consulting. You have scheduled a meeting with a potential customer who has expressed interest.\n\nFrom the first moment, the customer seems alienated and expresses a blatant lack of trust—in you, your company and your solution.\n\nHow will you manage the sale?",
+    text: "You're functioning as a sales agent for a business that offers business consulting. You have scheduled a meeting with a potential customer who has expressed interest.\n\nFrom the first moment, the customer seems alienated and expresses a blatant lack of trust - in you, your company and your solution.\n\nHow will you manage the sale?",
     options: [
       opt(
         1,
@@ -132,7 +132,7 @@ export const STATIC_PROFESSIONAL_SALES_QUESTIONS: StaticQuestion[] = [
       ),
       opt(
         3,
-        "I will ask him why he wants an outdoor kitchen in the first place, and why he chose the products and appliances he chose. I will tell him that he can choose cheaper alternatives, but emphasize that this usually comes with a price—either worse results, or accelerated wear and tear that will lead to frequent repairs or replacements.",
+        "I will ask him why he wants an outdoor kitchen in the first place, and why he chose the products and appliances he chose. I will tell him that he can choose cheaper alternatives, but emphasize that this usually comes with a price - either worse results, or accelerated wear and tear that will lead to frequent repairs or replacements.",
         {
           objectionHandlingScore: 3,
           empathyScore: 4,
@@ -141,7 +141,7 @@ export const STATIC_PROFESSIONAL_SALES_QUESTIONS: StaticQuestion[] = [
       ),
       opt(
         4,
-        "I will ask him whether our offer is too high, or whether he does not have the budget. This way I will understand whether he really does not have the budget—then my focus is on the offer price and/or payment terms—or whether he does have the budget and is simply not willing to pay that much for what we are offering—then my focus will be on the perceived value of the offer content in his perspective.",
+        "I will ask him whether our offer is too high, or whether he does not have the budget. This way I will understand whether he really does not have the budget - then my focus is on the offer price and/or payment terms - or whether he does have the budget and is simply not willing to pay that much for what we are offering - then my focus will be on the perceived value of the offer content in his perspective.",
         {
           objectionHandlingScore: 4,
           empathyScore: 3,
@@ -194,7 +194,7 @@ export const STATIC_PROFESSIONAL_SALES_QUESTIONS: StaticQuestion[] = [
   },
   {
     questionId: 4,
-    text: "You are working as sales agents for a company that offers associate degree courses in musical professions—sound engineers, producers, recording artists, remixers, etc.\n\nYour sales process involves making initial phone contact with a prospect, qualification, and then inviting them to a meeting and a tour on the school campus.\n\nYou made initial contact with a prospect who insists on receiving your price over the phone instead of coming to the campus for a meeting.\n\nHow would you react?",
+    text: "You are working as sales agents for a company that offers associate degree courses in musical professions - sound engineers, producers, recording artists, remixers, etc.\n\nYour sales process involves making initial phone contact with a prospect, qualification, and then inviting them to a meeting and a tour on the school campus.\n\nYou made initial contact with a prospect who insists on receiving your price over the phone instead of coming to the campus for a meeting.\n\nHow would you react?",
     options: [
       opt(
         1,
@@ -291,7 +291,7 @@ export const STATIC_PROFESSIONAL_SALES_QUESTIONS: StaticQuestion[] = [
       ),
       opt(
         2,
-        "I will tell the customer that with all due respect, whether it is one vehicle, 50 or 500, we will be happy to host him in our offices and introduce him to anyone he wants here, but we have no intention of sending out a high-level delegation—especially outside of operating hours—based on a phone conversation.",
+        "I will tell the customer that with all due respect, whether it is one vehicle, 50 or 500, we will be happy to host him in our offices and introduce him to anyone he wants here, but we have no intention of sending out a high-level delegation - especially outside of operating hours - based on a phone conversation.",
         {
           confidenceScore: 4,
           objectionHandlingScore: 2,
@@ -320,7 +320,7 @@ export const STATIC_PROFESSIONAL_SALES_QUESTIONS: StaticQuestion[] = [
   },
   {
     questionId: 7,
-    text: "You are acting as a sales agent in a company that sells office furniture.\n\nA customer is conducting a thorough sales process with you, during which he requested a proposal whose contents amount to 147,800 NIS.\n\nThroughout the process he has been cooperative, hasn’t argued about prices, and is even willing to pay a down payment.\n\nThe issue is—every week he asks to update the proposal: to remove a little, to add a little.\n\nThis is already the 6th proposal you’ve been asked to revise and send him.\n\nHow would you respond?",
+    text: "You are acting as a sales agent in a company that sells office furniture.\n\nA customer is conducting a thorough sales process with you, during which he requested a proposal whose contents amount to 147,800 NIS.\n\nThroughout the process he has been cooperative, hasn’t argued about prices, and is even willing to pay a down payment.\n\nThe issue is - every week he asks to update the proposal: to remove a little, to add a little.\n\nThis is already the 6th proposal you’ve been asked to revise and send him.\n\nHow would you respond?",
     options: [
       opt(
         1,
@@ -404,7 +404,7 @@ export const STATIC_PROFESSIONAL_SALES_QUESTIONS: StaticQuestion[] = [
   },
   {
     questionId: 9,
-    text: "You are sales agents in a financial consulting company.\n\nYou had an initial conversation with a perfect customer—he owns a successful business, earns very well, and doesn’t really know how to manage his money properly. On top of that, he lives close to your offices.\n\nYou scheduled a meeting with him, and he didn’t show up. You called him, he apologized, saying it slipped his mind, and asked to reschedule.\n\nYou scheduled another meeting, and again he didn’t show up. You called him, he apologized, said he had an unexpected emergency, and asked to reschedule.\n\nHe also didn’t show up for the third meeting.\n\nHow would you proceed?",
+    text: "You are sales agents in a financial consulting company.\n\nYou had an initial conversation with a perfect customer - he owns a successful business, earns very well, and doesn’t really know how to manage his money properly. On top of that, he lives close to your offices.\n\nYou scheduled a meeting with him, and he didn’t show up. You called him, he apologized, saying it slipped his mind, and asked to reschedule.\n\nYou scheduled another meeting, and again he didn’t show up. You called him, he apologized, said he had an unexpected emergency, and asked to reschedule.\n\nHe also didn’t show up for the third meeting.\n\nHow would you proceed?",
     options: [
       opt(
         1,
@@ -446,7 +446,7 @@ export const STATIC_PROFESSIONAL_SALES_QUESTIONS: StaticQuestion[] = [
   },
   {
     questionId: 10,
-    text: "You are sales agents for a company that offers weight-loss coaching.\n\nYour manager has been telling you for several days that he’s listening to your calls and it seems that you’re deviating from the script. He says there are too many calls where you end the conversation because the prospect tells you he wants to think it over, consult, or compare—instead of pressing him on the reasons why he wants to lose weight and closing the sale on the spot.\n\nHow would you respond?",
+    text: "You are sales agents for a company that offers weight-loss coaching.\n\nYour manager has been telling you for several days that he’s listening to your calls and it seems that you’re deviating from the script. He says there are too many calls where you end the conversation because the prospect tells you he wants to think it over, consult, or compare - instead of pressing him on the reasons why he wants to lose weight and closing the sale on the spot.\n\nHow would you respond?",
     options: [
       opt(
         1,
@@ -488,7 +488,7 @@ export const STATIC_PROFESSIONAL_SALES_QUESTIONS: StaticQuestion[] = [
   },
   {
     questionId: 11,
-    text: "You are sales agents in a company that provides IT solutions for businesses—both sales and service.\n\nYou made initial contact with someone who left their details, and it turns out he is the COO of a well-known public company who is interested in switching from their current provider.\n\nThis is a deal worth tens of thousands of NIS per month, even before the initial renewal of equipment and systems worth several hundred thousand (which the potential customer is already paying the competitor for).\n\nThe chemistry between you and the prospect is electric, he hears from you everything he hopes to hear, and things are moving toward closing.\n\nYour manager heard about this and requested to join these calls due to the deal’s strategic importance for the company.\n\nHowever, the chemistry with him doesn’t click.\n\nYou feel that your manager’s involvement is pushing the customer away, and you suspect it may affect the likelihood of closing, and at the very least, the deal size.\n\nHow would you handle this?",
+    text: "You are sales agents in a company that provides IT solutions for businesses - both sales and service.\n\nYou made initial contact with someone who left their details, and it turns out he is the COO of a well-known public company who is interested in switching from their current provider.\n\nThis is a deal worth tens of thousands of NIS per month, even before the initial renewal of equipment and systems worth several hundred thousand (which the potential customer is already paying the competitor for).\n\nThe chemistry between you and the prospect is electric, he hears from you everything he hopes to hear, and things are moving toward closing.\n\nYour manager heard about this and requested to join these calls due to the deal’s strategic importance for the company.\n\nHowever, the chemistry with him doesn’t click.\n\nYou feel that your manager’s involvement is pushing the customer away, and you suspect it may affect the likelihood of closing, and at the very least, the deal size.\n\nHow would you handle this?",
     options: [
       opt(
         1,
@@ -534,7 +534,7 @@ export const STATIC_PROFESSIONAL_SALES_QUESTIONS: StaticQuestion[] = [
     options: [
       opt(
         1,
-        "So one month out of eight I’m barely reaching goals. So what? That’s how sales are—there are also slower months, and there’s no need to get worked up about it. And that’s one of the beauties of sales: whether I hit the targets or not, next month I start fresh.",
+        "So one month out of eight I’m barely reaching goals. So what? That’s how sales are - there are also slower months, and there’s no need to get worked up about it. And that’s one of the beauties of sales: whether I hit the targets or not, next month I start fresh.",
         {
           assertivenessScore: 4,
           processDisciplineScore: 1,
@@ -543,7 +543,7 @@ export const STATIC_PROFESSIONAL_SALES_QUESTIONS: StaticQuestion[] = [
       ),
       opt(
         2,
-        "I’m experiencing burnout, and that’s natural. I’ll approach my manager, explain that I suspect I’m experiencing burnout, and ask for help—to take a short break to clear my head, reduce my workload, disconnect me for a moment from the competition—and I’ll come back refreshed.",
+        "I’m experiencing burnout, and that’s natural. I’ll approach my manager, explain that I suspect I’m experiencing burnout, and ask for help - to take a short break to clear my head, reduce my workload, disconnect me for a moment from the competition - and I’ll come back refreshed.",
         {
           assertivenessScore: 2,
           processDisciplineScore: 3,
@@ -552,7 +552,7 @@ export const STATIC_PROFESSIONAL_SALES_QUESTIONS: StaticQuestion[] = [
       ),
       opt(
         3,
-        "A drop in performance doesn’t happen in a vacuum, and a sales agent who usually meets targets doesn’t just see a decline for no reason. If it happened to me, it’s likely to happen to others as well. I’ll look for where the failure is—the leads aren’t good enough, the targets aren’t realistic, the competition evolved—something definitely happened, and it needs to change.",
+        "A drop in performance doesn’t happen in a vacuum, and a sales agent who usually meets targets doesn’t just see a decline for no reason. If it happened to me, it’s likely to happen to others as well. I’ll look for where the failure is - the leads aren’t good enough, the targets aren’t realistic, the competition evolved - something definitely happened, and it needs to change.",
         {
           assertivenessScore: 2,
           processDisciplineScore: 4,
@@ -561,7 +561,7 @@ export const STATIC_PROFESSIONAL_SALES_QUESTIONS: StaticQuestion[] = [
       ),
       opt(
         4,
-        "A drop in performance is a common phenomenon, and in any case one of the main responsibilities of a sales manager is to assist in such cases. I’ll approach my manager and ask for help—call analysis, practice sessions, simulations. He has no less interest than I do in getting me back on track.",
+        "A drop in performance is a common phenomenon, and in any case one of the main responsibilities of a sales manager is to assist in such cases. I’ll approach my manager and ask for help - call analysis, practice sessions, simulations. He has no less interest than I do in getting me back on track.",
         {
           assertivenessScore: 3,
           processDisciplineScore: 2,
@@ -614,7 +614,7 @@ export const STATIC_PROFESSIONAL_SALES_QUESTIONS: StaticQuestion[] = [
   },
   {
     questionId: 14,
-    text: "You work as sales agents in an organization that offers high-tech courses.\n\nIn the past three weeks, you’ve been getting terrible leads. Some don’t even remember signing up, some “just wanted more information,” some don’t really understand the solution—and that’s before the crazy ones who left their details hoping you’d help them find an investor for their “revolutionary” idea (“the next Facebook”).\n\nYou approached your manager, who told you that he feels it too, but he’s struggling to prove to the marketing department that the problem lies with the leads and not with sales, and asked for your help.\n\nHow would you react?",
+    text: "You work as sales agents in an organization that offers high-tech courses.\n\nIn the past three weeks, you’ve been getting terrible leads. Some don’t even remember signing up, some “just wanted more information,” some don’t really understand the solution - and that’s before the crazy ones who left their details hoping you’d help them find an investor for their “revolutionary” idea (“the next Facebook”).\n\nYou approached your manager, who told you that he feels it too, but he’s struggling to prove to the marketing department that the problem lies with the leads and not with sales, and asked for your help.\n\nHow would you react?",
     options: [
       opt(
         1,
@@ -645,7 +645,7 @@ export const STATIC_PROFESSIONAL_SALES_QUESTIONS: StaticQuestion[] = [
       ),
       opt(
         4,
-        "On one hand, quality of leads is not my problem. On the other hand, the consequences of this problem are—and my manager and I are in the same boat. I will tell him that I am at his disposal and will assist in whatever he sees fit.",
+        "On one hand, quality of leads is not my problem. On the other hand, the consequences of this problem are - and my manager and I are in the same boat. I will tell him that I am at his disposal and will assist in whatever he sees fit.",
         {
           learningAgilityScore: 3,
           processDisciplineScore: 2,
@@ -656,7 +656,7 @@ export const STATIC_PROFESSIONAL_SALES_QUESTIONS: StaticQuestion[] = [
   },
   {
     questionId: 15,
-    text: "You are sales agents in a leading organization that offers a well-known CRM system.\n\nIn the last team meeting, the sales manager informs you that the development department has completed a 4-year project, through which the system now includes an advanced BI module involving GAI technology, and full client-side customization with GitHub integration.\n\nThe sales manager sends you a link to an internal training document created by the development and marketing departments that contains all the information.\n\nYou open the link, and let’s just say—you didn’t exactly come out smarter.\n\nHow would you handle this?",
+    text: "You are sales agents in a leading organization that offers a well-known CRM system.\n\nIn the last team meeting, the sales manager informs you that the development department has completed a 4-year project, through which the system now includes an advanced BI module involving GAI technology, and full client-side customization with GitHub integration.\n\nThe sales manager sends you a link to an internal training document created by the development and marketing departments that contains all the information.\n\nYou open the link, and let’s just say - you didn’t exactly come out smarter.\n\nHow would you handle this?",
     options: [
       opt(
         1,
@@ -669,7 +669,7 @@ export const STATIC_PROFESSIONAL_SALES_QUESTIONS: StaticQuestion[] = [
       ),
       opt(
         2,
-        "I’m the kind of person that if I encounter something I don’t understand, I can’t sleep at night until I become an expert. First, I’ll research the terminology and how it’s used in the business routine of the market. Then, I’ll request to speak with the development department so they can explain the uniqueness of their product compared to current alternatives—and then I’ll understand who it’s suitable for and how to communicate it. This may come at the expense of my sales, but it’s personally important to me.",
+        "I’m the kind of person that if I encounter something I don’t understand, I can’t sleep at night until I become an expert. First, I’ll research the terminology and how it’s used in the business routine of the market. Then, I’ll request to speak with the development department so they can explain the uniqueness of their product compared to current alternatives - and then I’ll understand who it’s suitable for and how to communicate it. This may come at the expense of my sales, but it’s personally important to me.",
         {
           learningAgilityScore: 3,
           processDisciplineScore: 4,
@@ -799,7 +799,7 @@ const STATIC_PROFESSIONAL_SALES_HEBREW_TEXT: Record<
     },
   },
   7: {
-    text: "אתם סוכני מכירות בחברה לריהוט משרדי.\n\nלקוח עבר תהליך יסודי, משתף פעולה ומוכן להעביר מקדמה להצעה בסך 147,800 ₪—אבל בכל שבוע מבקש לעדכן את ההצעה ולהוסיף שינויים קטנים.\n\nזו כבר ההצעה השישית שהוא מבקש שתעדכנו.\n\nאיך תגיבו?",
+    text: "אתם סוכני מכירות בחברה לריהוט משרדי.\n\nלקוח עבר תהליך יסודי, משתף פעולה ומוכן להעביר מקדמה להצעה בסך 147,800 ₪-אבל בכל שבוע מבקש לעדכן את ההצעה ולהוסיף שינויים קטנים.\n\nזו כבר ההצעה השישית שהוא מבקש שתעדכנו.\n\nאיך תגיבו?",
     options: {
       1: "וואלה, בעסקה בשווי 147,800 ₪ - הוא יקבל כמה הצעות שהוא רוצה. אין לי כוונה לתת לו סיבה לשקול מחדש את העסקה איתנו.",
       2: "אתן ללקוח את משוואת התמחור לכל פריט, כדי שיוכל להבין את היקף ההזמנה שלו לבד, ואסכם איתו שכשיתגבש סופית – יפנה אליי ואפיק הצעה לטובת השלמת ההזמנה.",
@@ -817,7 +817,7 @@ const STATIC_PROFESSIONAL_SALES_HEBREW_TEXT: Record<
     },
   },
   9: {
-    text: "אתם סוכני מכירות בחברה לייעוץ פיננסי.\n\nלקוח פוטנציאלי \"מושלם\" שגר דיי קרוב למשרדים שלכם קבע איתכם פגישה והבריז, התנצל, ביקש לקבוע שוב—ושוב הבריז.\n\nזה קרה כבר שלוש פעמים, עם תירוצים שונים.\n\nאיך תגיבו?",
+    text: "אתם סוכני מכירות בחברה לייעוץ פיננסי.\n\nלקוח פוטנציאלי \"מושלם\" שגר דיי קרוב למשרדים שלכם קבע איתכם פגישה והבריז, התנצל, ביקש לקבוע שוב - ושוב הבריז.\n\nזה קרה כבר שלוש פעמים, עם תירוצים שונים.\n\nאיך תגיבו?",
     options: {
       1: "הוא מביע עניין, עונה לטלפונים, והוא מבין שהוא לא בסדר כי הוא מתנצל. כל עוד יש נכונות בצד שלו – גם בצד שלי. אמשיך לנסות עד שיגיע.",
       2: "הוא מבריז כי הוא לא מחוייב. אגיד לו שלא אוכל לקבוע איתו שוב ללא איזושהי מקדמה מצדו.",
@@ -862,7 +862,7 @@ const STATIC_PROFESSIONAL_SALES_HEBREW_TEXT: Record<
     },
   },
   14: {
-    text: "אתם סוכני מכירות בארגון לקורסים בהיי-טק.\n\nבשלושת השבועות האחרונים הלידים באיכות נמוכה מאוד: חלק לא זוכרים שנרשמו, חלק רק ביקשו מידע, חלק לא מבינים את הפתרון, ויש גם פניות לא רלוונטיות.\n\nהמנהל שלכם מסכים שיש בעיה, אבל מתקשה להוכיח לשיווק שהתקלה בלידים ולא במכירות—ומבקש את עזרתכם.\n\nאיך תגיבו?",
+    text: "אתם סוכני מכירות בארגון לקורסים בהיי-טק.\n\nבשלושת השבועות האחרונים הלידים באיכות נמוכה מאוד: חלק לא זוכרים שנרשמו, חלק רק ביקשו מידע, חלק לא מבינים את הפתרון, ויש גם פניות לא רלוונטיות.\n\nהמנהל שלכם מסכים שיש בעיה, אבל מתקשה להוכיח לשיווק שהתקלה בלידים ולא במכירות - ומבקש את עזרתכם.\n\nאיך תגיבו?",
     options: {
       1: "למחלקה יש מנהל. על אחת כמה וכמה אם גם הוא מרגיש את האתגר. לי משלמים כדי לנהל מכירות, לא כדי לערוך ניטור וניתוחים סטטיסטיים, שיבואו על חשבון המכירות (והמשכורת) שלי. אגיד לו שאשמח לדעת מה היה מקור הבעיה לכשיגלה אותה.",
       2: "הדרך היחידה להגיע לתובנות היא מחקר. אבנה שאלון קצר לכל ליד שאני מדבר איתו, עם שאלות כמו: למה פנית אלינו? מה הוביל אותך להתעניין? מה אתה כבר יודע עלינו ועל הקורסים? במקביל לעדכון ב-CRM אפתח קובץ אקסל לתיעוד הלידים והתשובות שלהם. את הטבלה אציג למנהל שלי כדי שתשמש אותו מול מחלקת השיווק.",

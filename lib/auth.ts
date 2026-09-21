@@ -281,7 +281,7 @@ export function adminUnauthorizedResponse(
 }
 
 export function adminForbiddenResponse(
-  message = "This browser is no longer signed in as an admin — another account may have signed in from a different tab or window. Reload the page and sign in as an admin again.",
+  message = "This browser is no longer signed in as an admin - another account may have signed in from a different tab or window. Reload the page and sign in as an admin again.",
 ) {
   return forbiddenResponse(message);
 }

@@ -84,10 +84,10 @@ export function EmploymentHistoryTableRow({
     : [t("noneUnknown")];
   const formatText = formats.length
     ? formats.map((value) => tm(`salesFormat.${value.trim().toLowerCase()}` as never)).join(", ")
-    : "—";
+    : "-";
   const leadText = leads.length
     ? leads.map((value) => tm(`leadOrigin.${value.trim().toLowerCase()}` as never)).join(", ")
-    : "—";
+    : "-";
   const customerText = customerLabels.join(", ");
   const periodText = formatEmploymentPeriodMmYy(entry);
   const dealNumeric = parseAverageDealSizeNumber(entry.averageDealSize ?? "");
@@ -114,19 +114,19 @@ export function EmploymentHistoryTableRow({
   return (
     <tr className="hover:bg-slate-50/60" dir="rtl">
       {cell(<span className={`tabular-nums ${nowrapCellInner}`}>{periodText}</span>)}
-      {cell(<span className={nowrapCellInner}>{entry.companyName || "—"}</span>)}
-      {cell(<span className={nowrapCellInner}>{entry.companySells || "—"}</span>)}
+      {cell(<span className={nowrapCellInner}>{entry.companyName || "-"}</span>)}
+      {cell(<span className={nowrapCellInner}>{entry.companySells || "-"}</span>)}
       {cell(
         dealNumeric != null
           ? ilsCell(dealNumeric.toLocaleString(numberLocale))
           : dealFreeform
             ? ilsCell(dealFreeform)
-            : "—",
+            : "-",
       )}
       {cell(<span className={nowrapCellInner}>{leadText}</span>)}
       {cell(<span className={nowrapCellInner}>{customerText}</span>)}
       {cell(<span className={nowrapCellInner}>{formatText}</span>)}
-      {cell(<span className={nowrapCellInner}>{entry.roleTitle || "—"}</span>)}
+      {cell(<span className={nowrapCellInner}>{entry.roleTitle || "-"}</span>)}
       {actions != null ? (
         <td
           className={`border-b border-slate-100 px-2 py-3 text-center align-middle ${cellBorder}`}

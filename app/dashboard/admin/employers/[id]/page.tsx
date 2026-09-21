@@ -267,7 +267,7 @@ export default function AdminEmployerDetailPage() {
             <DetailRow label="Business ID">
               {profile?.businessIdValue
                 ? `${profile.businessIdType ?? ""} ${profile.businessIdValue}`.trim()
-                : "—"}
+                : "-"}
             </DetailRow>
             <DetailRow label="Registration status">
               <StatusBadge value={profile?.companyRegistrationStatus} />
@@ -319,7 +319,7 @@ export default function AdminEmployerDetailPage() {
                         <Td>
                           <StatusBadge value={job.status} />
                         </Td>
-                        <Td>{job.jobRegion ?? "—"}</Td>
+                        <Td>{job.jobRegion ?? "-"}</Td>
                         <Td>{formatDate(job.createdAt)}</Td>
                         <Td>{formatDate(job.publishedAt)}</Td>
                         <Td>{formatDate(job.expiresAt)}</Td>

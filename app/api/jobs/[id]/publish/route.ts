@@ -69,7 +69,7 @@ export async function POST(request: Request, { params }: Params) {
     const durationWeeks = job.adDuration ?? parsed.data.durationWeeks ?? 2;
     if (durationWeeks !== 2 && durationWeeks !== 4) {
       return NextResponse.json(
-        { error: "Unsupported ad duration — must be 2 or 4 weeks." },
+        { error: "Unsupported ad duration - must be 2 or 4 weeks." },
         { status: 400 },
       );
     }

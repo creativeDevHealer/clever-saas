@@ -30,7 +30,7 @@ export async function POST(request: Request) {
       select: { stripeCustomerId: true } as any,
     })) as { stripeCustomerId: string | null } | null;
     if (!employer?.stripeCustomerId) {
-      return jsonError(context, 402, "No Stripe customer yet — make a purchase first.");
+      return jsonError(context, 402, "No Stripe customer yet - make a purchase first.");
     }
 
     const stripe = getStripe();

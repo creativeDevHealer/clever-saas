@@ -130,7 +130,7 @@ export async function sendWhatsAppInvite(
   if (provider === "gupshup") return sendInviteViaGupshup(digits, params);
 
   console.warn(
-    "[whatsapp] WHATSAPP_PROVIDER is not configured — skipping invite WhatsApp.",
+    "[whatsapp] WHATSAPP_PROVIDER is not configured - skipping invite WhatsApp.",
     { to: digits, jobTitle: params.jobTitle },
   );
   return { sent: false, reason: "no_provider" };
@@ -146,7 +146,7 @@ async function sendInviteViaGupshup(
     // (OTP) template is live. Soft-fail so invites keep working via the
     // in-app + email channels until an invite template is approved.
     console.warn(
-      "[whatsapp] Gupshup chosen but GUPSHUP_TEMPLATE_INVITE is unset — skipping invite WhatsApp.",
+      "[whatsapp] Gupshup chosen but GUPSHUP_TEMPLATE_INVITE is unset - skipping invite WhatsApp.",
     );
     return { sent: false, reason: "no_provider" };
   }
@@ -172,7 +172,7 @@ async function sendViaMeta(
   const templateName = process.env.WHATSAPP_META_TEMPLATE_INVITE;
   const lang = process.env.WHATSAPP_META_TEMPLATE_LANG ?? "he";
   if (!phoneNumberId || !token || !templateName) {
-    console.warn("[whatsapp] Meta provider chosen but env incomplete — skipping.");
+    console.warn("[whatsapp] Meta provider chosen but env incomplete - skipping.");
     return { sent: false, reason: "no_provider" };
   }
 
@@ -236,7 +236,7 @@ async function sendViaTwilio(
   const authToken = process.env.TWILIO_AUTH_TOKEN;
   const from = process.env.TWILIO_WHATSAPP_FROM;
   if (!accountSid || !authToken || !from) {
-    console.warn("[whatsapp] Twilio provider chosen but env incomplete — skipping.");
+    console.warn("[whatsapp] Twilio provider chosen but env incomplete - skipping.");
     return { sent: false, reason: "no_provider" };
   }
 
@@ -312,7 +312,7 @@ export async function sendWhatsAppText(input: {
     const templateId = process.env.GUPSHUP_TEMPLATE_NOTIFICATION;
     if (!templateId) {
       console.warn(
-        "[whatsapp] Gupshup chosen but GUPSHUP_TEMPLATE_NOTIFICATION is unset — skipping notification WhatsApp.",
+        "[whatsapp] Gupshup chosen but GUPSHUP_TEMPLATE_NOTIFICATION is unset - skipping notification WhatsApp.",
       );
       return { sent: false, reason: "no_provider" };
     }
@@ -418,7 +418,7 @@ export async function sendGupshupTemplate(input: {
   const source = process.env.GUPSHUP_SOURCE_NUMBER;
   if (!apiKey || !appName || !source) {
     console.warn(
-      "[whatsapp] Gupshup env incomplete (need GUPSHUP_API_KEY, GUPSHUP_APP_NAME, GUPSHUP_SOURCE_NUMBER) — skipping.",
+      "[whatsapp] Gupshup env incomplete (need GUPSHUP_API_KEY, GUPSHUP_APP_NAME, GUPSHUP_SOURCE_NUMBER) - skipping.",
     );
     return { sent: false, reason: "no_provider" };
   }
@@ -484,7 +484,7 @@ export async function sendWhatsAppOtp(input: {
 
   const templateId = process.env.GUPSHUP_TEMPLATE_OTP;
   if (!templateId) {
-    console.warn("[whatsapp] GUPSHUP_TEMPLATE_OTP is unset — cannot send OTP.");
+    console.warn("[whatsapp] GUPSHUP_TEMPLATE_OTP is unset - cannot send OTP.");
     return { sent: false, reason: "no_provider" };
   }
 

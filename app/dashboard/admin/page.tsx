@@ -108,12 +108,16 @@ function JobList({ title, purpose, rows }: {
           <tbody className="divide-y divide-slate-100">
             {rows.map((r) => (
               <tr key={r.id} className="transition hover:bg-slate-50">
-                <Td className="font-medium text-slate-900">
-                  <Link href={`/dashboard/admin/jobs/${r.id}`} className="underline-offset-2 hover:underline">
+                <Td className="w-full max-w-0 truncate font-medium text-slate-900">
+                  <Link
+                    href={`/dashboard/admin/jobs/${r.id}`}
+                    title={r.title}
+                    className="underline-offset-2 hover:underline"
+                  >
                     {r.title}
                   </Link>
                 </Td>
-                <Td>{r.companyName ?? "—"}</Td>
+                <Td>{r.companyName ?? "-"}</Td>
                 <Td className="text-slate-500">{r.signal}</Td>
               </tr>
             ))}
@@ -148,9 +152,10 @@ function CandidateList({ title, purpose, rows }: {
           <tbody className="divide-y divide-slate-100">
             {rows.map((r) => (
               <tr key={r.id} className="transition hover:bg-slate-50">
-                <Td className="font-medium text-slate-900">
+                <Td className="w-full max-w-0 truncate font-medium text-slate-900">
                   <Link
                     href={`/dashboard/admin/candidates/${r.userId}`}
+                    title={r.fullName}
                     className="underline-offset-2 hover:underline"
                   >
                     {r.fullName}
@@ -263,13 +268,13 @@ export default function AdminDashboardPage() {
               href="/dashboard/admin/employers"
             />
             <StatTile
-              label="Paying — active"
+              label="Paying - active"
               value={kpis.employers.payingActive}
               hint="Live subscription, credits or job"
               href="/dashboard/admin/employers?commercial=PAYING_ACTIVE"
             />
             <StatTile
-              label="Paying — lapsed"
+              label="Paying - lapsed"
               value={kpis.employers.payingInactive}
               hint="Paid before, nothing active now"
               href="/dashboard/admin/employers?commercial=PAYING_INACTIVE"
@@ -281,7 +286,7 @@ export default function AdminDashboardPage() {
             />
           </div>
           <p className="pt-1 text-xs text-slate-400">
-            Stuck before payment — these stages overlap; one employer can appear in several.
+            Stuck before payment - these stages overlap; one employer can appear in several.
           </p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <StatTile

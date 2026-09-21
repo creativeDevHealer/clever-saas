@@ -715,7 +715,7 @@ function resolvePackageLabel(
   }
   if (orderType === "AD_SUBSCRIPTION") {
     const pkg = findAdSubscriptionPackage(code);
-    return pkg ? `${pkg.ads} posts × ${pkg.weeks} weeks — monthly plan` : code;
+    return pkg ? `${pkg.ads} posts × ${pkg.weeks} weeks - monthly plan` : code;
   }
   const pkg = findSubscriptionPackage(code);
   return pkg ? `${pkg.weeks} weeks candidate-database subscription` : code;

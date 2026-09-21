@@ -30,7 +30,7 @@ const COPY: Record<
   BANNED: {
     title: "Ban account",
     description:
-      "Permanent. Locks the user out and hides their profile, closes their live jobs, cancels paid subscriptions and blocks signup with the same phone. A later restore reopens access only — closed jobs and cancelled subscriptions stay that way.",
+      "Permanent. Locks the user out and hides their profile, closes their live jobs, cancels paid subscriptions and blocks signup with the same phone. A later restore reopens access only - closed jobs and cancelled subscriptions stay that way.",
     confirm: "Ban permanently",
     danger: true,
   },
@@ -105,7 +105,7 @@ export default function ModerationDialog({
     <Modal
       open={open}
       title={copy.title}
-      description={`${copy.description} — ${userLabel}`}
+      description={`${copy.description} - ${userLabel}`}
       onClose={close}
       footer={
         <>

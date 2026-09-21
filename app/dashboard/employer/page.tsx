@@ -421,7 +421,7 @@ export default function EmployerDashboard() {
   };
 
   const formatCurrency = (amount: number | null | undefined) => {
-    if (amount == null || !Number.isFinite(amount) || amount <= 0) return "—";
+    if (amount == null || !Number.isFinite(amount) || amount <= 0) return "-";
     return new Intl.NumberFormat("en-GB", {
       style: "currency",
       currency: "ILS",

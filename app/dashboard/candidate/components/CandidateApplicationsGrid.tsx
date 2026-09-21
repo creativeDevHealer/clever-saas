@@ -279,7 +279,7 @@ function ApplicationCard({
       </div>
 
       <p className="mb-2 text-xs text-slate-500">
-        {hideEmployer ? t("anonymousEmployer") : application.company || "—"}
+        {hideEmployer ? t("anonymousEmployer") : application.company || "-"}
       </p>
 
       <h3
