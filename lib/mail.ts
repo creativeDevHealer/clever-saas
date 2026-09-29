@@ -772,7 +772,12 @@ export function buildJobExpiringEmail(input: {
 }): EmailContent {
   const hello = greetingLine(input.employerName);
   const when = inDays(input.daysRemaining);
-  const subject = `פרסום המשרה "${input.jobTitle}" מסתיים ${when}`;
+  const subject =
+    input.daysRemaining === 3
+      ? `שלושה ימים לסיום פרסום המודעה "${input.jobTitle}"`
+      : input.daysRemaining === 1
+        ? `מחר מסתיים פרסום המודעה "${input.jobTitle}"`
+        : `פרסום המודעה "${input.jobTitle}" מסתיים ${when}`;
 
   const html = emailLayout({
     subject,
@@ -781,8 +786,8 @@ export function buildJobExpiringEmail(input: {
     body: [
       heading(`פרסום המשרה מסתיים ${when}`),
       greeting(hello),
-      paragraph("כדי להמשיך לקבל מועמדויות, חדשו את הפרסום לפני שהוא מסתיים:"),
-      item({ title: input.jobTitle, subtitle: `הפרסום מסתיים ${when}` }),
+      paragraph("כדי להמשיך לקבל מועמדויות יש לחדש את פרסום המשרה לפני שהוא מסתיים:"),
+      item({ title: input.jobTitle }),
       button(input.renewUrl, "לחידוש המשרה"),
       smallNote(`נגמרו הקרדיטים? ${link(input.billingUrl, "לרכישת חבילה בעמוד החיוב")}`),
     ].join(""),
@@ -790,7 +795,7 @@ export function buildJobExpiringEmail(input: {
 
   const text = [
     hello,
-    `פרסום המשרה "${input.jobTitle}" מסתיים ${when}. כדי להמשיך לקבל מועמדויות, חדשו את הפרסום.`,
+    `פרסום המשרה "${input.jobTitle}" מסתיים ${when}. כדי להמשיך לקבל מועמדויות יש לחדש את פרסום המשרה לפני שהוא מסתיים.`,
     `לרכישת חבילה: ${input.billingUrl}`,
     `לחידוש המשרה: ${input.renewUrl}`,
   ].join("\n\n");

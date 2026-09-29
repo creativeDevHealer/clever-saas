@@ -465,7 +465,7 @@ export default function LandingPage({
 
       {/* Hero section */}
       <section
-        className="relative overflow-hidden bg-[linear-gradient(110deg,#0B103D_0%,#080D38_52%,#050B33_100%)] pt-28 pb-28 sm:pt-28 sm:pb-36 lg:pb-44 xl:pt-32 xl:pb-56"
+        className="relative overflow-hidden bg-[linear-gradient(110deg,#0B103D_0%,#080D38_52%,#050B33_100%)] pt-28 pb-[212px] sm:pt-28 sm:pb-[264px] xl:pt-32 xl:pb-[340px]"
         dir="rtl"
       >
         <div
@@ -890,7 +890,21 @@ export default function LandingPage({
             </div>
           </div>
         </div>
-        <div className="relative z-40 mx-auto mt-6 w-full max-w-[1440px] overflow-hidden px-4 sm:mt-8 sm:px-6 lg:px-8 xl:mt-12 xl:px-10 scroll-animate" data-animation="reveal-blur-up" style={{ animationDelay: "260ms" }}>
+        <div className="pointer-events-none absolute -bottom-[150px] left-1/2 z-20 h-[280px] w-[240%] min-w-[960px] -translate-x-1/2 rounded-t-[100%] bg-[#ECEEF3] sm:-bottom-[180px] sm:h-[340px] sm:w-[210%] sm:min-w-[1200px] xl:-bottom-[200px] xl:h-[400px] xl:w-[180%] xl:min-w-[1500px]" />
+        <div className="pointer-events-none absolute left-1/2 z-30 -translate-x-1/2 bottom-[92px] sm:bottom-[112px] xl:bottom-[132px]">
+          <Image
+            src="/images/arrow-down.svg"
+            alt=""
+            width={96}
+            height={96}
+            className="h-[96px] w-[96px] sm:h-[120px] sm:w-[120px] xl:h-[160px] xl:w-[160px]"
+          />
+        </div>
+      </section>
+
+      {/* Features Section */}
+      <section className="relative bg-[#ECEEF3] pb-12 sm:pb-16" dir="rtl">
+        <div className="relative mx-auto mb-10 w-full max-w-[1440px] overflow-hidden px-4 sm:mb-12 sm:px-6 lg:px-8 xl:mb-16 xl:px-10 scroll-animate" data-animation="reveal-blur-up" style={{ animationDelay: "260ms" }}>
           <div className="bg-[#0A0C23] border border-[#5D668A] rounded-2xl p-6 sm:p-8 overflow-hidden" dir="ltr">
             <div className="relative overflow-hidden w-full">
               <div className="flex animate-ticker whitespace-nowrap will-change-transform" style={{ width: '200%' }}>
@@ -922,26 +936,12 @@ export default function LandingPage({
             </div>
           </div>
         </div>
-        <div className="pointer-events-none absolute -bottom-[150px] left-1/2 z-20 h-[280px] w-[240%] min-w-[960px] -translate-x-1/2 rounded-t-[100%] bg-[#ECEEF3] sm:-bottom-[180px] sm:h-[340px] sm:w-[210%] sm:min-w-[1200px] xl:-bottom-[200px] xl:h-[400px] xl:w-[180%] xl:min-w-[1500px]" />
-        <div className="pointer-events-none absolute left-1/2 z-30 -translate-x-1/2 bottom-[92px] sm:bottom-[112px] xl:bottom-[132px]">
-          <Image
-            src="/images/arrow-down.svg"
-            alt=""
-            width={96}
-            height={96}
-            className="h-[96px] w-[96px] sm:h-[120px] sm:w-[120px] xl:h-[160px] xl:w-[160px]"
-          />
-        </div>
-      </section>
-
-      {/* Features Section */}
-      <section className="relative bg-[#ECEEF3] pb-12 sm:pb-16" dir="rtl">
         <div className="relative mx-auto w-full max-w-[1440px] px-4 sm:px-6">
           <div className="text-center">
-            <p className="text-[30px] min-[510px]:text-[44px] min-[670px]:text-[48px] lg:text-[56px] leading-[62px] text-[#272B44] scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
+            <p className="text-[34px] min-[510px]:text-[48px] min-[670px]:text-[52px] lg:text-[60px] leading-[1.2] font-bold text-[#272B44] scroll-animate" data-animation="fade-up" style={{ animationDelay: "100ms" }}>
               הכירו את Clever!
             </p>
-            <h2 className="text-[30px] min-[510px]:text-[40px] min-[670px]:text-[52px] lg:text-[62px] leading-[68px] text-[#12162F] font-semibold scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
+            <h2 className="mt-1 text-[30px] min-[510px]:text-[40px] min-[670px]:text-[52px] lg:text-[62px] leading-[1.2] text-[#12162F] font-semibold scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
               {selectedRole === "business"
                 ? "פתרונות גיוס חכמים ומדויקים"
                 : "הדרך החכמה למצוא עבודה במכירות"}
@@ -982,11 +982,11 @@ export default function LandingPage({
                   </div>
                 </div>
 
-                <h3 className="mb-4 scroll-animate text-right text-lg font-semibold leading-[22px] text-[#12162F]" data-animation="fade-up" style={{ animationDelay: `${index * 150 + 200}ms` }}>
+                <h3 className="mb-4 scroll-animate text-center text-lg font-semibold leading-[22px] text-[#12162F]" data-animation="fade-up" style={{ animationDelay: `${index * 150 + 200}ms` }}>
                   {card.title}
                 </h3>
 
-                <p className="w-full flex-1 scroll-animate text-right text-sm leading-[20px] text-[#535768]" dir="rtl" data-animation="fade-up" style={{ animationDelay: `${index * 150 + 400}ms` }}>
+                <p className="w-full flex-1 scroll-animate text-center text-sm leading-[20px] text-[#535768]" dir="rtl" data-animation="fade-up" style={{ animationDelay: `${index * 150 + 400}ms` }}>
                   {card.description}
                 </p>
               </div>
@@ -1231,15 +1231,16 @@ export default function LandingPage({
 
           <div className="relative mt-10 scroll-animate" data-animation="reveal-blur-up" style={{ animationDelay: "300ms" }}>
             <div className="why-table-scroll overflow-x-auto overflow-y-hidden pb-2 pt-20" dir="rtl">
-              <div className="relative min-w-[980px] pb-[148px] lg:pb-[140px]" dir="ltr">
-                <div className="grid h-[60px] sm:h-[68px] lg:h-[78px] grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_320px_110px] items-center gap-x-4 pb-5">
+              {/* On mobile the label column + highlight card shrink to fit the viewport, since the table opens scrolled to its right edge. */}
+              <div className="relative min-w-[980px] pb-[148px] lg:pb-[140px] [--label-w:80px] [--card-w:min(340px,calc(100vw_-_2rem_-_80px))] sm:[--label-w:110px] sm:[--card-w:340px]" dir="ltr">
+                <div className="grid h-[60px] sm:h-[68px] lg:h-[78px] grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_calc(var(--card-w)_-_20px)_var(--label-w)] items-center gap-x-4 pb-5">
                   {compareHeaders.map((header) => (
                     <p key={header} className="faq-title-semibold text-center text-[18px] leading-[40px] text-white sm:text-[20px] sm:leading-[48px] lg:text-[22px] lg:leading-[58px]">
                       {header}
                     </p>
                   ))}
                   <div />
-                  <p className="faq-title-semibold text-right text-[18px] leading-[40px] text-white sm:text-[20px] sm:leading-[48px] lg:text-[20px] lg:leading-[58px]" aria-hidden="true">
+                  <p className="faq-title-semibold text-right text-[20px] leading-[40px] text-white sm:text-[22px] sm:leading-[48px] lg:leading-[58px]" aria-hidden="true">
                     &nbsp;
                   </p>
                 </div>
@@ -1248,7 +1249,7 @@ export default function LandingPage({
                   {compareRows.map((row, rowIndex) => (
                     <div
                       key={`compare-row-${rowIndex}`}
-                      className="grid h-[92px] grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_320px_110px] items-center gap-x-4 border-t border-white/40"
+                      className="grid h-[108px] sm:h-[92px] grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_calc(var(--card-w)_-_20px)_var(--label-w)] items-center gap-x-4 border-t border-white/40"
                     >
                       {row.cells.map((cell, cellIndex) => (
                         <p
@@ -1259,7 +1260,7 @@ export default function LandingPage({
                         </p>
                       ))}
                       <div />
-                      <p className="faq-title-semibold whitespace-nowrap text-right text-[18px] leading-[40px] text-white sm:text-[20px] sm:leading-[48px] lg:text-[20px] lg:leading-[58px]">
+                      <p className="faq-title-semibold whitespace-nowrap text-right text-[20px] leading-[40px] text-white sm:text-[22px] sm:leading-[48px] lg:leading-[58px]">
                         {row.label}
                       </p>
                     </div>
@@ -1267,17 +1268,18 @@ export default function LandingPage({
                 </div>
 
                 <div
-                  className="absolute top-[-64px] right-[110px] z-20 flex h-[620px] w-[340px] flex-col rounded-[20px] border border-white/10 p-8 shadow-[0_25px_80px_rgba(2,6,40,0.6)] modern-surface-glass lg:top-[-52px]"
+                  className="absolute top-[-64px] right-[var(--label-w)] z-20 flex h-[684px] w-[var(--card-w)] flex-col rounded-[20px] border border-white/10 px-5 py-8 shadow-[0_25px_80px_rgba(2,6,40,0.6)] modern-surface-glass sm:h-[620px] sm:p-8 lg:top-[-52px]"
                   style={{
                     background:
                       "radial-gradient(145% 22% at 50% 20%, rgba(112,124,184,0.22) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 36%, rgba(112,124,184,0.18) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 52%, rgba(112,124,184,0.18) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 68%, rgba(112,124,184,0.16) 0%, rgba(112,124,184,0) 72%), radial-gradient(145% 22% at 50% 84%, rgba(112,124,184,0.15) 0%, rgba(112,124,184,0) 72%), linear-gradient(125deg, #30385E 0%, #262C4C 55%, #1D2342 100%)",
                   }}
                 >
-                  <Image src="/images/logo-white.svg" alt="logo-white" width={127} height={30} className="mr-0 h-8 w-auto" />
-                  <div className="mt-[60px] sm:mt-[68px] lg:mt-[66px]">
+                  <Image src="/images/logo-white.svg" alt="logo-white" width={127} height={30} className="mr-0 mt-6 h-10 w-auto" />
+                  {/* Top margin keeps the rows aligned with the table rows: header height minus (card offset + padding + logo). */}
+                  <div className="mt-[28px] sm:mt-[36px] lg:mt-[34px]">
                     {compareRows.map((row, idx) => (
-                      <div key={`highlight-row-${idx}`} className="flex h-[92px] items-center justify-between gap-3">
-                        <span className="footer-title-regular whitespace-normal text-right text-[17px] leading-[22px] text-white sm:text-[20px] sm:leading-[26px]">
+                      <div key={`highlight-row-${idx}`} className="flex h-[108px] items-center justify-between gap-3 sm:h-[92px]">
+                        <span dir="rtl" className="footer-title-regular flex-1 whitespace-normal text-right text-[19px] leading-[23px] text-white sm:text-[21px] sm:leading-[26px]">
                           {row.clever}
                         </span>
                         <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#75DBE1] bg-[#10A397] text-white">
@@ -1443,7 +1445,7 @@ export default function LandingPage({
       {/* Salesperson Section */}
       <section className="bg-[#040a35] pb-12 pt-3 text-white sm:pb-14 sm:pt-5 lg:pb-16" dir="rtl">
         <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-6">
-          <div className="relative aspect-[1200/467] overflow-hidden rounded-[20px] border border-white/10 scroll-animate modern-surface-glass" data-animation="reveal-pop" style={{ animationDelay: "100ms" }}>
+          <div className="relative overflow-hidden rounded-[20px] border border-white/10 md:aspect-[1200/467] scroll-animate modern-surface-glass" data-animation="reveal-pop" style={{ animationDelay: "100ms" }}>
             <Image
               src="/images/card-back.svg"
               alt=""
@@ -1453,9 +1455,9 @@ export default function LandingPage({
               aria-hidden="true"
             />
 
-            <div className="absolute inset-0 z-10 flex items-center justify-center px-3 py-4 sm:px-6 sm:py-5 md:px-8">
+            <div className="relative z-10 flex items-center justify-center px-5 py-10 sm:px-8 sm:py-12 md:absolute md:inset-0 md:px-8 md:py-5">
               <div className="mx-auto w-full max-w-[760px] text-center">
-                <h3 className="faq-title-semibold text-[18px] leading-[23px] text-white max-[420px]:text-[16px] max-[420px]:leading-[20px] sm:text-[28px] sm:leading-[36px] md:text-[42px] md:leading-[52px] lg:text-[58px] lg:leading-[66px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
+                <h3 className="faq-title-semibold text-[28px] leading-[36px] text-white sm:text-[34px] sm:leading-[42px] md:text-[42px] md:leading-[52px] lg:text-[58px] lg:leading-[66px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "200ms" }}>
                   {selectedRole === "business" ? (
                     <>
                       איש המכירות הבא שלך
@@ -1470,16 +1472,16 @@ export default function LandingPage({
                     </>
                   )}
                 </h3>
-                <p className="footer-link-light mx-auto mt-1.5 max-w-[580px] text-[11px] leading-[15px] text-[#E9EDFF] max-[420px]:text-[10px] max-[420px]:leading-[13px] sm:mt-3 sm:text-[14px] sm:leading-[20px] md:text-[16px] md:leading-[24px] lg:mt-4 lg:text-[18px] lg:leading-[28px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "300ms" }}>
+                <p className="footer-link-light mx-auto mt-4 max-w-[580px] text-[16px] leading-[25px] text-[#E9EDFF] sm:text-[18px] sm:leading-[28px] md:mt-3 md:text-[16px] md:leading-[24px] lg:mt-4 lg:text-[18px] lg:leading-[28px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "300ms" }}>
                   {selectedRole === "business" ? (
                     <>
-                      לא עוד מעבר בין אינספור קורות חיים, קבלו רק מועמדים
+                      לא עוד מעבר בין אינספור קורות חיים, קבלו רק מועמדים{" "}
                       <br className="hidden sm:block" />
                       מסוננים עם התאמה גבוהה בדיוק לצרכים של העסק שלך.
                     </>
                   ) : (
                     <>
-                      לא עוד מעבר בין אינספור משרות, ראה רק משרות
+                      לא עוד מעבר בין אינספור משרות, ראה רק משרות{" "}
                       <br className="hidden sm:block" />
                       שמתאימות לך - וגלה את אחוז ההתאמה שלך לכל אחת מהן.
                     </>
@@ -1488,7 +1490,7 @@ export default function LandingPage({
                 <button
                   type="button"
                   onClick={onSignUp}
-                  className="mx-auto mt-3 inline-flex h-12 w-full max-w-[355px] items-center justify-center rounded-2xl bg-[#1F4CEF] px-4 footer-title-regular text-[18px] leading-[20px] text-white sm:mt-5 sm:text-[22px] sm:leading-[24px] lg:mt-7 lg:text-[26px] lg:leading-[26px] scroll-animate modern-cta cursor-pointer"
+                  className="mx-auto mt-7 inline-flex h-12 w-full max-w-[355px] items-center justify-center rounded-2xl bg-[#1F4CEF] px-4 footer-title-regular text-[18px] leading-[20px] text-white sm:text-[22px] sm:leading-[24px] md:mt-5 lg:mt-7 lg:text-[26px] lg:leading-[26px] scroll-animate modern-cta cursor-pointer"
                   data-animation="fade-up"
                   style={{ animationDelay: "400ms" }}
                 >
