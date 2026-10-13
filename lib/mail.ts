@@ -1091,6 +1091,73 @@ export function buildProfileNudgeEmail(input: {
   return { subject, html, text };
 }
 
+// ── Apply reminder (employer-triggered → matching candidates) ─────────────
+// PROVISIONAL COPY — the client will finalise the wording. The plain-text
+// body is also what WhatsApp sends (via the generic Gupshup notification
+// template in lib/notifications.ts), so it doubles as the provisional
+// WhatsApp copy.
+
+export function buildApplyReminderEmail(input: {
+  fullName: string | null;
+  jobTitle: string;
+  companyLabel: string;
+  jobUrl: string;
+}): EmailContent {
+  const firstName = input.fullName?.trim().split(/\s+/)[0] ?? "";
+  const hello = firstName ? `היי ${firstName},` : "היי,";
+  const at = input.companyLabel ? ` ב־${input.companyLabel}` : "";
+  const subject = `תזכורת: עוד לא הגשת מועמדות למשרה ${input.jobTitle}`;
+  const message = `מזכירים לך להגיש מועמדות למשרה ${input.jobTitle}${at}, שעלתה בהתאמה גבוהה לפרופיל שלך.`;
+
+  const html = emailLayout({
+    subject,
+    preheader: message,
+    settingsUrl: notificationSettingsUrl("CANDIDATE"),
+    body: [
+      greeting(hello),
+      heading("מזכירים לך להגיש מועמדות"),
+      paragraph(escapeHtml(message)),
+      item({ title: input.jobTitle, subtitle: input.companyLabel || null }),
+      button(input.jobUrl, "להגשת מועמדות"),
+    ].join(""),
+  });
+
+  const text = [hello, message, `להגשת מועמדות: ${input.jobUrl}`].join("\n\n");
+  return { subject, html, text };
+}
+
+// ── Apply-reminder nudge (employer, 48h after publish) ────────────────────
+// PROVISIONAL COPY — placeholder wording until the client provides final
+// text. Plain-text body doubles as the WhatsApp message.
+
+export function buildApplyReminderNudgeEmail(input: {
+  employerName: string | null;
+  jobTitle: string;
+  jobUrl: string;
+}): EmailContent {
+  const hello = greetingLine(input.employerName);
+  const subject = `המודעה "${input.jobTitle}" באוויר כבר יומיים`;
+  const message = `המודעה שלך '${input.jobTitle}' באוויר כבר יומיים — שגרו תזכורת להגשת מועמדות למועמדים המתאימים.`;
+  const detail =
+    "בלחיצה על \"שגרו תזכורת להגשת מועמדות\" בכרטיס המשרה, נשלח התראה לכל המועמדים שעלו בהתאמה למשרה ועדיין לא הגישו מועמדות.";
+
+  const html = emailLayout({
+    subject,
+    preheader: message,
+    settingsUrl: notificationSettingsUrl("EMPLOYER"),
+    body: [
+      heading("זה הזמן לשגר תזכורת למועמדים"),
+      greeting(hello),
+      paragraph(escapeHtml(message)),
+      paragraph(escapeHtml(detail)),
+      button(input.jobUrl, "למודעות שלי"),
+    ].join(""),
+  });
+
+  const text = [hello, message, `למודעות שלי: ${input.jobUrl}`].join("\n\n");
+  return { subject, html, text };
+}
+
 // ── Platform-wide free → paid switch announcement ─────────────────────────
 
 export function buildDbPricingSwitchEmail(input: {

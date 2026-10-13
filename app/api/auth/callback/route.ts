@@ -4,9 +4,19 @@ import { NextResponse } from "next/server";
 
 import { createApiRequestContext, logApiError } from "@/lib/api-logger";
 import { prisma } from "@/lib/prisma";
+import { parseSignupRoleOrigin, SIGNUP_ROLE_ORIGIN_COOKIE } from "@/lib/signup-role-origin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
+
+function readCookie(header: string | null, name: string): string | null {
+  if (!header) return null;
+  for (const part of header.split(";")) {
+    const [key, ...rest] = part.trim().split("=");
+    if (key === name) return rest.join("=");
+  }
+  return null;
+}
 
 function resolvePostAuthRoute(user: {
   role: UserRole | null;
@@ -169,11 +179,20 @@ export async function GET(request: Request) {
       });
     }
 
-    const nextRoute = nextParam ?? resolvePostAuthRoute({
+    let nextRoute = nextParam ?? resolvePostAuthRoute({
       role: user.role,
       candidate: user.candidate,
       employer: user.employer,
     });
+
+    // Role not picked yet → carry the landing page the user signed up from
+    // (cookie set by LandingShell) so the role picker preselects it.
+    if (nextRoute === "/onboarding") {
+      const originRole = parseSignupRoleOrigin(
+        readCookie(request.headers.get("cookie"), SIGNUP_ROLE_ORIGIN_COOKIE),
+      );
+      if (originRole) nextRoute = `/onboarding?role=${originRole}`;
+    }
 
     return NextResponse.redirect(new URL(nextRoute, origin));
   } catch (error) {

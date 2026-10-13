@@ -1,9 +1,9 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, ExportCircle, Minus, Status, TaskSquare, TickCircle } from "@/lib/iconsax";
+import { ArrowLeft2, Camera, ExportCircle, Minus, Status, TaskSquare, TickCircle } from "@/lib/iconsax";
 import { Loader2, UploadCloud, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -15,6 +15,9 @@ import RequiredAsterisk from "@/app/components/RequiredAsterisk";
 import RequiredFieldsHint from "@/app/components/RequiredFieldsHint";
 import { INDUSTRY_OPTIONS } from "@/lib/industries";
 import ProfileScoreRing from "../../components/ProfileScoreRing";
+import { scrollToProfileTarget } from "../../components/profile-nav";
+import { useSession } from "../../components/SessionProvider";
+import { peekCachedJson, primeCachedJson, useCachedJson } from "../../components/use-cached-json";
 
 const COMPANY_SIZE_META = [
   { value: "1-10", key: "1to10" },
@@ -25,13 +28,52 @@ const COMPANY_SIZE_META = [
   { value: "1001+", key: "1001plus" },
 ] as const;
 
+const PROFILE_URL = "/api/onboarding/employer";
+// Cheap "does this employer have any job posting" probe (any status).
+const JOB_COUNT_URL = "/api/jobs?countOnly=1";
+
+type EmployerProfilePayload = {
+  error?: string;
+  employer?: {
+    onboardingCompleted?: boolean | null;
+    companyName?: string | null;
+    website?: string | null;
+    industry?: string | null;
+    companySize?: string | null;
+    hideCompanySize?: boolean | null;
+    companyDescription?: string | null;
+    logoUrl?: string | null;
+    businessIdType?: string | null;
+    businessIdValue?: string | null;
+    billingEmail?: string | null;
+    billingAddress?: string | null;
+    contactName?: string | null;
+    companyRegistrationDocumentUrl?: string | null;
+    companyRegistrationStatus?: "NOT_SUBMITTED" | "PENDING" | "VERIFIED" | "REJECTED" | null;
+    companyRegistrationSubmittedAt?: string | null;
+    companyRegistrationReviewedAt?: string | null;
+    companyRegistrationRejectedReason?: string | null;
+  };
+  subscription?: {
+    active?: boolean | null;
+  };
+};
+
+/** Session payloads cross the RSC boundary with real Date objects; the API
+ *  returns ISO strings. Normalise so both seed the form identically. */
+function toIsoOrValue(value: unknown): unknown {
+  return value instanceof Date ? value.toISOString() : value;
+}
 
 export default function EmployerProfilePage() {
   const t = useTranslations("employerProfile");
   const tOnb = useTranslations("onboarding.common");
   const locale = useLocale();
   const router = useRouter();
-  const [hasPostings, setHasPostings] = useState(false);
+  const session = useSession();
+  const cacheUserId = session?.user.id ?? null;
+  const { data: jobCount } = useCachedJson<{ total: number }>(JOB_COUNT_URL);
+  const hasPostings = (jobCount?.total ?? 0) > 0;
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -89,16 +131,16 @@ export default function EmployerProfilePage() {
 
   // Checklist always defaults to expanded — no localStorage persistence.
 
-  // Scroll to the requested checklist section when a hash is present. Runs
-  // after content mounts (when `loading` flips false) so the target section
-  // exists in the DOM.
+  // Scroll to the requested checklist section when a hash is present (e.g.
+  // a step clicked in the floating profile-progress widget). Runs after
+  // content mounts (when `loading` flips false) so the target exists in the
+  // DOM; flashes the target and focuses its main control.
   useEffect(() => {
     if (loading) return;
     const scrollToHash = () => {
       const hash = window.location.hash.replace("#", "");
       if (!hash) return;
-      const el = document.getElementById(hash);
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      scrollToProfileTarget(hash, { focus: true });
     };
     const timer = window.setTimeout(scrollToHash, 50);
     window.addEventListener("hashchange", scrollToHash);
@@ -108,62 +150,85 @@ export default function EmployerProfilePage() {
     };
   }, [loading]);
 
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const response = await fetch("/api/jobs", { cache: "no-store" });
-        if (!response.ok) return;
-        const payload = (await response.json()) as {
-          jobs?: Array<{ id: string }>;
-        };
-        if (active) setHasPostings((payload.jobs ?? []).length > 0);
-      } catch {
-        /* ignore */
-      }
-    })();
-    return () => {
-      active = false;
+  // Fills the form (and the dirty-check baseline) from a
+  // GET /api/onboarding/employer payload. Only touches setters/refs.
+  const applyProfilePayload = useCallback((payload: EmployerProfilePayload) => {
+    const employer = payload.employer;
+    if (!employer) return;
+    setCompanyName(employer.companyName ?? "");
+    setWebsite(employer.website ?? "");
+    setIndustry(employer.industry ?? "");
+    setCompanySize(employer.companySize ?? "");
+    setHideCompanySize(Boolean(employer.hideCompanySize));
+    setCompanyDescription(employer.companyDescription ?? "");
+    setLogoUrl(employer.logoUrl ?? "");
+    setBusinessIdType(employer.businessIdType ?? "");
+    setBusinessIdValue(employer.businessIdValue ?? "");
+    setBillingEmail(employer.billingEmail ?? "");
+    setBillingAddress(employer.billingAddress ?? "");
+    setContactName(employer.contactName ?? "");
+    setCompanyRegistrationDocumentUrl(employer.companyRegistrationDocumentUrl ?? "");
+    setCompanyRegistrationStatus(employer.companyRegistrationStatus ?? "NOT_SUBMITTED");
+    setCompanyRegistrationSubmittedAt(employer.companyRegistrationSubmittedAt ?? "");
+    setCompanyRegistrationReviewedAt(employer.companyRegistrationReviewedAt ?? "");
+    setCompanyRegistrationRejectedReason(employer.companyRegistrationRejectedReason ?? "");
+    setEmployerOnboardingCompleted(Boolean(employer.onboardingCompleted));
+    setSubscriptionActive(Boolean(payload.subscription?.active));
+    initialSnapshotRef.current = {
+      companyName: employer.companyName ?? "",
+      website: employer.website ?? "",
+      industry: employer.industry ?? "",
+      companySize: employer.companySize ?? "",
+      hideCompanySize: Boolean(employer.hideCompanySize),
+      companyDescription: employer.companyDescription ?? "",
+      logoUrl: employer.logoUrl ?? "",
+      businessIdType: employer.businessIdType ?? "",
+      businessIdValue: employer.businessIdValue ?? "",
+      billingEmail: employer.billingEmail ?? "",
+      billingAddress: employer.billingAddress ?? "",
+      contactName: employer.contactName ?? "",
     };
+  }, []);
+
+  // JSON of the payload the form was seeded from before the live response
+  // arrived (client cache from an earlier visit, else the layout session),
+  // or null when the form was filled from a live response.
+  const seedRef = useRef<string | null>(null);
+  const isDirtyRef = useRef(false);
+
+  // Revisit / first visit: fill the form before the first paint instead of
+  // showing the skeleton. The loader below still fetches and refreshes.
+  useLayoutEffect(() => {
+    let seed = peekCachedJson<EmployerProfilePayload>(cacheUserId, PROFILE_URL);
+    if (!seed?.employer && session?.employer) {
+      const sessionEmployer = Object.fromEntries(
+        Object.entries(session.employer).map(([key, value]) => [key, toIsoOrValue(value)]),
+      ) as EmployerProfilePayload["employer"] & { subscription?: { active?: boolean | null } | null };
+      seed = {
+        employer: sessionEmployer,
+        subscription: sessionEmployer?.subscription ?? undefined,
+      };
+    }
+    if (!seed?.employer) return;
+    seedRef.current = JSON.stringify(seed);
+    applyProfilePayload(seed);
+    setLoading(false);
+    // Mount-only: later cache/session changes must not touch the form.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     let active = true;
 
     const loadProfile = async () => {
-      setLoading(true);
+      if (seedRef.current === null) setLoading(true);
       setError("");
 
       try {
         const response = await fetch("/api/onboarding/employer", {
           cache: "no-store",
         });
-        const payload = (await response.json()) as {
-          error?: string;
-          employer?: {
-            onboardingCompleted?: boolean | null;
-            companyName?: string | null;
-            website?: string | null;
-            industry?: string | null;
-            companySize?: string | null;
-            hideCompanySize?: boolean | null;
-            companyDescription?: string | null;
-            logoUrl?: string | null;
-            businessIdType?: string | null;
-            businessIdValue?: string | null;
-            billingEmail?: string | null;
-            billingAddress?: string | null;
-            contactName?: string | null;
-            companyRegistrationDocumentUrl?: string | null;
-            companyRegistrationStatus?: "NOT_SUBMITTED" | "PENDING" | "VERIFIED" | "REJECTED" | null;
-            companyRegistrationSubmittedAt?: string | null;
-            companyRegistrationReviewedAt?: string | null;
-            companyRegistrationRejectedReason?: string | null;
-          };
-          subscription?: {
-            active?: boolean | null;
-          };
-        };
+        const payload = (await response.json()) as EmployerProfilePayload;
 
         if (!active) return;
 
@@ -177,40 +242,16 @@ export default function EmployerProfilePage() {
           return;
         }
 
-        const employer = payload.employer;
-        setCompanyName(employer.companyName ?? "");
-        setWebsite(employer.website ?? "");
-        setIndustry(employer.industry ?? "");
-        setCompanySize(employer.companySize ?? "");
-        setHideCompanySize(Boolean(employer.hideCompanySize));
-        setCompanyDescription(employer.companyDescription ?? "");
-        setLogoUrl(employer.logoUrl ?? "");
-        setBusinessIdType(employer.businessIdType ?? "");
-        setBusinessIdValue(employer.businessIdValue ?? "");
-        setBillingEmail(employer.billingEmail ?? "");
-        setBillingAddress(employer.billingAddress ?? "");
-        setContactName(employer.contactName ?? "");
-        setCompanyRegistrationDocumentUrl(employer.companyRegistrationDocumentUrl ?? "");
-        setCompanyRegistrationStatus(employer.companyRegistrationStatus ?? "NOT_SUBMITTED");
-        setCompanyRegistrationSubmittedAt(employer.companyRegistrationSubmittedAt ?? "");
-        setCompanyRegistrationReviewedAt(employer.companyRegistrationReviewedAt ?? "");
-        setCompanyRegistrationRejectedReason(employer.companyRegistrationRejectedReason ?? "");
-        setEmployerOnboardingCompleted(Boolean(employer.onboardingCompleted));
-        setSubscriptionActive(Boolean(payload.subscription?.active));
-        initialSnapshotRef.current = {
-          companyName: employer.companyName ?? "",
-          website: employer.website ?? "",
-          industry: employer.industry ?? "",
-          companySize: employer.companySize ?? "",
-          hideCompanySize: Boolean(employer.hideCompanySize),
-          companyDescription: employer.companyDescription ?? "",
-          logoUrl: employer.logoUrl ?? "",
-          businessIdType: employer.businessIdType ?? "",
-          businessIdValue: employer.businessIdValue ?? "",
-          billingEmail: employer.billingEmail ?? "",
-          billingAddress: employer.billingAddress ?? "",
-          contactName: employer.contactName ?? "",
-        };
+        primeCachedJson(cacheUserId, PROFILE_URL, payload);
+        const seeded = seedRef.current;
+        if (seeded === null) {
+          applyProfilePayload(payload);
+        } else if (seeded !== JSON.stringify(payload) && !isDirtyRef.current) {
+          // Background refresh after an instant (seeded) render: only
+          // replace the values while the user hasn't started editing.
+          seedRef.current = null;
+          applyProfilePayload(payload);
+        }
       } catch {
         if (active) setError(t("errorNetworkLoad"));
       } finally {
@@ -220,7 +261,7 @@ export default function EmployerProfilePage() {
 
     void loadProfile();
     return () => { active = false; };
-  }, [t]);
+  }, [t, cacheUserId, applyProfilePayload]);
 
   const closeLogoCropModal = () => {
     if (cropImageSrc) {
@@ -346,9 +387,26 @@ export default function EmployerProfilePage() {
         throw new Error(data.error ?? t("toastUploadFailed"));
       }
 
+      const submittedAt = new Date().toISOString();
       setCompanyRegistrationDocumentUrl(data.companyRegistrationDocumentUrl ?? companyRegistrationDocumentUrl);
       setCompanyRegistrationStatus(data.status ?? "PENDING");
-      setCompanyRegistrationSubmittedAt(new Date().toISOString());
+      setCompanyRegistrationSubmittedAt(submittedAt);
+      // Mirror the new registration state into the revisit cache.
+      const cachedProfile = peekCachedJson<EmployerProfilePayload>(cacheUserId, PROFILE_URL);
+      if (cachedProfile?.employer) {
+        primeCachedJson(cacheUserId, PROFILE_URL, {
+          ...cachedProfile,
+          employer: {
+            ...cachedProfile.employer,
+            companyRegistrationDocumentUrl:
+              data.companyRegistrationDocumentUrl ?? companyRegistrationDocumentUrl,
+            companyRegistrationStatus: data.status ?? "PENDING",
+            companyRegistrationSubmittedAt: submittedAt,
+            companyRegistrationReviewedAt: null,
+            companyRegistrationRejectedReason: null,
+          },
+        } satisfies EmployerProfilePayload);
+      }
       setCompanyRegistrationReviewedAt("");
       setCompanyRegistrationRejectedReason("");
       setSelectedCompanyRegistrationFiles([]);
@@ -392,7 +450,7 @@ export default function EmployerProfilePage() {
         }),
       });
 
-      const payload = (await response.json()) as { error?: string };
+      const payload = (await response.json()) as EmployerProfilePayload;
 
       if (response.status === 401) {
         window.location.href = "/";
@@ -403,6 +461,12 @@ export default function EmployerProfilePage() {
         setError(payload.error ?? t("errorSave"));
         return;
       }
+
+      // The PATCH response has the GET shape — keep the revisit cache
+      // current so the next visit doesn't seed pre-save values.
+      if (payload.employer) primeCachedJson(cacheUserId, PROFILE_URL, payload);
+      // Lets the profile-completion widget (and cached page data) refresh.
+      window.dispatchEvent(new Event("clever-profile-updated"));
 
       setSaved(true);
       setTimeout(() => setSaved(false), 2200);
@@ -460,6 +524,10 @@ export default function EmployerProfilePage() {
     contactName,
   ]);
 
+  useEffect(() => {
+    isDirtyRef.current = isDirty;
+  }, [isDirty]);
+
   const allRequiredComplete = companyName.trim().length > 0 && logoUrl.trim().length > 0;
   const companyRegistrationStatusUi = useMemo<
     Record<
@@ -503,7 +571,7 @@ export default function EmployerProfilePage() {
         id: "uploadLogo",
         label: t("checklistUploadLogo"),
         completed: logoUrl.trim().length > 0,
-        target: "profile-company",
+        target: "profile-logo",
       },
       {
         id: "companyRegistration",
@@ -560,7 +628,7 @@ export default function EmployerProfilePage() {
           </div>
 
           <div className="mt-4 flex flex-col items-center">
-            <div className="relative group h-24 w-24">
+            <div id="profile-logo" className="relative group h-24 w-24 scroll-mt-24 rounded-full">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -590,6 +658,7 @@ export default function EmployerProfilePage() {
               </div>
               <button
                 type="button"
+                data-profile-focus
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploadingLogo}
                 className="absolute -bottom-1 -left-1 flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-md transition-all hover:scale-110 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
@@ -872,7 +941,7 @@ export default function EmployerProfilePage() {
           aria-live="polite"
         >
           <div
-            className={`absolute bottom-0 left-0 w-[360px] max-w-[calc(100vw-3rem)] origin-bottom-left overflow-hidden rounded-2xl border border-slate-300/80 bg-slate-50 p-5 text-slate-900 shadow-[0_18px_45px_rgba(15,23,42,0.16)] backdrop-blur transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${profileChecklistExpanded
+            className={`absolute bottom-0 left-0 w-[360px] max-w-[calc(100vw-3rem)] origin-bottom-left overflow-hidden rounded-2xl border border-slate-300/80 bg-slate-50 p-5 max-sm:p-4 text-slate-900 shadow-[0_18px_45px_rgba(15,23,42,0.16)] backdrop-blur transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${profileChecklistExpanded
               ? "pointer-events-auto z-20 translate-y-0 scale-100 opacity-100"
               : "pointer-events-none z-0 translate-y-2 scale-[0.94] opacity-0"
               }`}
@@ -882,8 +951,8 @@ export default function EmployerProfilePage() {
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-xl font-semibold leading-tight text-slate-900">{t("checklistTitle")}</p>
-                <p className="mt-1 text-xs font-medium text-slate-500">{t("profileScoreHint")}</p>
+                <p className="text-xl font-semibold leading-tight text-slate-900 max-sm:text-[22px]">{t("checklistTitle")}</p>
+                <p className="mt-1 text-xs font-medium text-slate-500 max-sm:text-sm">{t("profileScoreHint")}</p>
               </div>
               <button
                 type="button"
@@ -902,13 +971,13 @@ export default function EmployerProfilePage() {
                 ? Math.round((employerChecklistCompletedCount / employerChecklistItems.length) * 100)
                 : 0;
               return (
-                <div className="mt-4 flex flex-col items-center gap-1">
-                  <ProfileScoreRing score={employerScore} label={t("profileScoreLabel")} />
-                  <p className="text-xs font-medium text-slate-500">{t("profileScoreLabel")}</p>
+                <div className="mt-4 flex flex-col items-center gap-1 max-sm:mt-3">
+                  <ProfileScoreRing score={employerScore} label={t("profileScoreLabel")} mobileTextBoostPx={2} />
+                  <p className="text-xs font-medium text-slate-500 max-sm:text-sm">{t("profileScoreLabel")}</p>
                 </div>
               );
             })()}
-            <div id="employer-profile-checklist-panel" className="mt-4 space-y-2">
+            <div id="employer-profile-checklist-panel" className="mt-4 space-y-2 max-sm:mt-3 max-sm:space-y-1.5">
               {employerChecklistItems.map((item, index) => (
                 <button
                   key={item.id}
@@ -919,23 +988,28 @@ export default function EmployerProfilePage() {
                       return;
                     }
                     if ("target" in item && item.target) {
-                      const el = document.getElementById(item.target);
-                      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+                      scrollToProfileTarget(item.target, { focus: true });
                     }
                   }}
-                  className={`group flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-right transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40 ${item.completed
+                  className={`group flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-right transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40 max-sm:py-2 ${item.completed
                     ? "border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100/80"
                     : "border-slate-200 bg-slate-50/90 hover:border-[#2146f5]/40 hover:bg-white"
                     }`}
                 >
-                  <p className={`text-sm ${item.completed ? "font-semibold text-slate-900" : "text-slate-600 group-hover:text-slate-900"}`}>
+                  <p className={`min-w-0 text-sm max-sm:text-base ${item.completed ? "font-semibold text-slate-900" : "text-slate-600 group-hover:text-slate-900"}`}>
                     {index + 1}. {item.label}
                   </p>
-                  {item.completed ? (
-                    <TickCircle className="h-4 w-4 shrink-0 text-emerald-600" />
-                  ) : (
-                    <Status className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-[#2146f5]" />
-                  )}
+                  <span className="flex shrink-0 items-center gap-1">
+                    {item.completed ? (
+                      <TickCircle className="h-4 w-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <Status className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-[#2146f5]" />
+                    )}
+                    <ArrowLeft2
+                      className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:-translate-x-0.5 group-hover:text-[#2146f5]"
+                      aria-hidden
+                    />
+                  </span>
                 </button>
               ))}
             </div>

@@ -1,14 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Building, DocumentText, Star, Wallet } from "@/lib/iconsax";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+
+import { PROFILE_REQUIRED_GUIDE_HREF } from "@/app/dashboard/components/profile-nav";
 import { translateCriterionValue } from "@/lib/matching-criteria-labels";
 
 import LoadMoreButton from "../../components/LoadMoreButton";
+import { useSession } from "../../components/SessionProvider";
+import { peekCachedJson, primeCachedJson } from "../../components/use-cached-json";
 import CandidateApplicationsGrid from "../components/CandidateApplicationsGrid";
 import CandidateFilterSelect from "../components/CandidateFilterSelect";
 import CandidateJobDetailsModal from "../components/CandidateJobDetailsModal";
@@ -64,18 +68,45 @@ type InviteCard = {
 
 type Mode = "applied" | "invites";
 
+/** Client-cache shape for the first applications page (mapped rows, so the
+ *  key includes the locale used for the date labels). */
+type CachedApplications = { applications: JobApplication[]; hasMore: boolean };
+
+const INVITES_URL = "/api/candidate/invites";
+const applicationsFirstPageKey = (locale: string) =>
+  `/api/candidate/applications?page=1&pageSize=${PAGE_SIZE}#${locale}`;
+
 export default function CandidateJobsPage() {
   const t = useTranslations("candidateApplications");
   const tHome = useTranslations("candidateHome");
   const tCommon = useTranslations("common");
+  const router = useRouter();
   const locale = useLocale();
-  const [applications, setApplications] = useState<JobApplication[]>([]);
+  const cacheUserId = useSession()?.user.id ?? null;
+  // Revisit: seed both lists from the client cache so they render
+  // immediately; the mount fetches then refresh them in the background.
+  const [initialCache] = useState(() => ({
+    applications: peekCachedJson<CachedApplications>(
+      cacheUserId,
+      applicationsFirstPageKey(locale),
+    ),
+    invites: peekCachedJson<InviteCard[]>(cacheUserId, INVITES_URL),
+  }));
+  // Cache key the current `applications` state belongs to (null until it
+  // holds real data); local edits are written back under it.
+  const applicationsCacheKeyRef = useRef<string | null>(
+    initialCache.applications ? applicationsFirstPageKey(locale) : null,
+  );
+  const invitesLoadedRef = useRef(Boolean(initialCache.invites));
+  const [applications, setApplications] = useState<JobApplication[]>(
+    () => initialCache.applications?.applications ?? [],
+  );
   const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
+  const [hasMore, setHasMore] = useState(() => initialCache.applications?.hasMore ?? false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [statusFilter, setStatusFilter] = useState<ApplicationStatus | "all">("all");
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialCache.applications);
   const [error, setError] = useState("");
   const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
   const [bookmarkingId, setBookmarkingId] = useState<string | null>(null);
@@ -102,7 +133,7 @@ export default function CandidateJobsPage() {
     if (queryMode && queryMode !== mode) setMode(queryMode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queryMode]);
-  const [invites, setInvites] = useState<InviteCard[]>([]);
+  const [invites, setInvites] = useState<InviteCard[]>(() => initialCache.invites ?? []);
   const [invitesLoading, setInvitesLoading] = useState(false);
   const [togglingInviteJobId, setTogglingInviteJobId] = useState<string | null>(null);
   const [inviteSearch, setInviteSearch] = useState("");
@@ -112,20 +143,24 @@ export default function CandidateJobsPage() {
   const [applySubmitting, setApplySubmitting] = useState(false);
 
   const fetchInvites = useCallback(async () => {
-    setInvitesLoading(true);
+    // Cached invites are already on screen — refresh without a spinner.
+    const hasCached = peekCachedJson<InviteCard[]>(cacheUserId, INVITES_URL) !== undefined;
+    if (!hasCached) setInvitesLoading(true);
     try {
-      const res = await fetch("/api/candidate/invites", { cache: "no-store" });
+      const res = await fetch(INVITES_URL, { cache: "no-store" });
       const payload = (await res.json().catch(() => null)) as
         | { invites?: InviteCard[] }
         | null;
-      if (res.ok && payload?.invites) setInvites(payload.invites);
-      else setInvites([]);
+      if (res.ok && payload?.invites) {
+        invitesLoadedRef.current = true;
+        setInvites(payload.invites);
+      } else setInvites([]);
     } catch {
       setInvites([]);
     } finally {
       setInvitesLoading(false);
     }
-  }, []);
+  }, [cacheUserId]);
 
   useEffect(() => {
     void fetchInvites();
@@ -212,8 +247,19 @@ export default function CandidateJobsPage() {
   }, []);
 
   const fetchApplications = useCallback(async (pageNum: number, append: boolean) => {
+    const firstPageKey = applicationsFirstPageKey(locale);
+    const cached = append
+      ? undefined
+      : peekCachedJson<CachedApplications>(cacheUserId, firstPageKey);
     if (append) {
       setLoadingMore(true);
+    } else if (cached) {
+      // Seen before: show it now, refresh silently below.
+      applicationsCacheKeyRef.current = firstPageKey;
+      setApplications(cached.applications);
+      setHasMore(cached.hasMore);
+      setPage(1);
+      setLoading(false);
     } else {
       setLoading(true);
     }
@@ -287,6 +333,7 @@ export default function CandidateJobsPage() {
         note: application.note,
       }));
 
+      if (!append) applicationsCacheKeyRef.current = firstPageKey;
       setApplications((prev) => (append ? [...prev, ...mapped] : mapped));
       setHasMore(Boolean(payload.hasMore));
       setPage(pageNum);
@@ -296,7 +343,23 @@ export default function CandidateJobsPage() {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [locale, t]);
+  }, [locale, t, cacheUserId]);
+
+  // Keep the client cache in step with the lists (including local edits
+  // such as withdraw / bookmark / invite toggles) so a revisit doesn't
+  // flash the pre-edit state. Only the first page is cached.
+  useEffect(() => {
+    const key = applicationsCacheKeyRef.current;
+    if (!key) return;
+    primeCachedJson(cacheUserId, key, {
+      applications: applications.slice(0, PAGE_SIZE),
+      hasMore: hasMore || applications.length > PAGE_SIZE,
+    } satisfies CachedApplications);
+  }, [applications, hasMore, cacheUserId]);
+  useEffect(() => {
+    if (!invitesLoadedRef.current) return;
+    primeCachedJson(cacheUserId, INVITES_URL, invites);
+  }, [invites, cacheUserId]);
 
   useEffect(() => {
     void fetchApplications(1, false);
@@ -320,7 +383,15 @@ export default function CandidateJobsPage() {
         return;
       }
       if (!res.ok) {
-        const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+        const payload = (await res.json().catch(() => null)) as
+          | { error?: string; code?: string }
+          | null;
+        if (payload?.code === "PROFILE_INCOMPLETE") {
+          toast.warning(tCommon("profileIncompleteToast"), {
+          action: { label: tCommon("profileIncompleteAction"), onClick: () => router.push(PROFILE_REQUIRED_GUIDE_HREF) },
+        });
+          return;
+        }
         toast.error(payload?.error ?? tCommon("errorApply"));
         return;
       }
@@ -877,10 +948,12 @@ function InviteJobCard({
               />
             </div>
           ) : !isAnonymous ? (
-            <div className="h-12 w-12 rounded-full bg-gradient-to-br from-purple-100 to-purple-200 border-2 border-purple-200 flex items-center justify-center flex-shrink-0">
-              <span className="text-xs font-medium text-purple-300">
-                {companyName.charAt(0).toUpperCase()}
-              </span>
+            <div
+              className="h-12 w-12 rounded-full bg-gradient-to-br from-[#EEF1FF] to-[#dfe5ff] border-2 border-[#dfe5ff] flex items-center justify-center flex-shrink-0 text-[#4f68ff]"
+              role="img"
+              aria-label={companyName || undefined}
+            >
+              <Building className="h-5 w-5" aria-hidden />
             </div>
           ) : (
             <div

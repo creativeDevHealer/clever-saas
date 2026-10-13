@@ -8,6 +8,11 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
+import {
+  CANDIDATE_COMPLETENESS_SELECT,
+  isCandidateProfileComplete,
+} from "@/lib/candidate-job-preview";
+import { recordCandidateApplied } from "@/lib/apply-reminders";
 import { notify } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { applyJobSchema } from "@/lib/validators";
@@ -39,6 +44,23 @@ export async function POST(request: Request, { params }: Params) {
   }
 
   try {
+    // Candidates can only apply once the mandatory profile criteria are
+    // complete (same rule as the dashboard banner / preview mode). The UI
+    // hides the apply action, but enforce it here too.
+    const candidateProfile = await prisma.candidateProfile.findUnique({
+      where: { id: auth.user.candidate.id },
+      select: CANDIDATE_COMPLETENESS_SELECT,
+    });
+    if (!isCandidateProfileComplete(candidateProfile)) {
+      return NextResponse.json(
+        {
+          error: "Complete your sales agent profile before applying to jobs.",
+          code: "PROFILE_INCOMPLETE",
+        },
+        { status: 403 },
+      );
+    }
+
     const job = await prisma.jobPosting.findUnique({
       where: { id },
       include: {
@@ -100,6 +122,11 @@ export async function POST(request: Request, { params }: Params) {
         stage: "NEW",
       },
     });
+
+    // Durable "applied once" marker — survives a later withdraw (which
+    // hard-deletes the Application) so apply-reminders never nag someone
+    // who already applied. Best-effort: never fail the apply over it.
+    await recordCandidateApplied(prisma, auth.user.candidate.id, job.id);
 
     // Was there an outstanding invitation from this employer for this
     // job? If yes, fire the more specific "candidate applied from your

@@ -94,33 +94,42 @@ export default function EmployerAdsToolbar({
       {/* Mobile: horizontal scroll strip so the long Hebrew labels
           don't pile into 3 awkward rows. Desktop: natural wrap. */}
       <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
+        {/* Role chips — same styling as the candidate search toolbar:
+            fixed height + leading-none so label and icon share one
+            optical centre line; icons are muted on idle chips. */}
         <button
-          className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${allSelected
+          className={`flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-[15px] font-medium leading-none transition ${allSelected
             ? "border-slate-700 bg-slate-700 text-white"
-            : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+            : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
             }`}
           type="button"
           onClick={() => onAgentFilterChange("all")}
           aria-pressed={allSelected}
         >
-          <span className="whitespace-nowrap text-sm">{t("allAgents")}</span>
-          <Element4 className="h-4 w-4" />
+          <span className="whitespace-nowrap">{t("allAgents")}</span>
+          <Element4
+            className={`h-[18px] w-[18px] shrink-0 ${allSelected ? "text-white" : "text-slate-400"}`}
+            aria-hidden
+          />
         </button>
         {agentButtons.map(({ key, Icon }) => {
           const selected = agentFilter === key;
           return (
             <button
               key={key}
-              className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition ${selected
+              className={`flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-[15px] font-medium leading-none transition ${selected
                 ? "border-slate-700 bg-slate-700 text-white"
-                : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+                : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
                 }`}
               type="button"
               onClick={() => onAgentFilterChange(key)}
               aria-pressed={selected}
             >
-              <span className="whitespace-nowrap text-sm">{t(AGENT_MSG_KEY[key])}</span>
-              <Icon className="h-4 w-4" />
+              <span className="whitespace-nowrap">{t(AGENT_MSG_KEY[key])}</span>
+              <Icon
+                className={`h-[18px] w-[18px] shrink-0 ${selected ? "text-white" : "text-slate-400"}`}
+                aria-hidden
+              />
             </button>
           );
         })}
@@ -159,7 +168,7 @@ export default function EmployerAdsToolbar({
             <input
               value={searchValue}
               onChange={(event) => onSearchChange(event.target.value)}
-              className="h-11 w-full rounded-[10px] border border-slate-300 bg-white px-3 pe-9 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
+              className="h-11 w-full rounded-[10px] border border-slate-300 bg-white px-3 pe-9 text-base text-slate-700 placeholder:text-slate-400 sm:text-sm focus:outline-none"
               placeholder={t("searchPlaceholder")}
               dir="rtl"
             />
@@ -168,7 +177,7 @@ export default function EmployerAdsToolbar({
             type="button"
             onClick={() => setMobileFiltersOpen((prev) => !prev)}
             aria-pressed={mobileFiltersOpen}
-            className={`inline-flex h-11 shrink-0 items-center gap-1 rounded-[10px] border px-3 text-xs font-semibold transition ${mobileFiltersOpen
+            className={`inline-flex h-11 shrink-0 items-center gap-1 rounded-[10px] border px-3 text-sm font-semibold transition sm:text-xs ${mobileFiltersOpen
               ? "border-[#2146f5] bg-[#2146f5]/5 text-[#2146f5]"
               : "border-slate-300 bg-white text-slate-700"
               }`}
@@ -208,7 +217,7 @@ export default function EmployerAdsToolbar({
             <input
               value={searchValue}
               onChange={(event) => onSearchChange(event.target.value)}
-              className="h-11 w-full rounded-[10px] border border-slate-300 bg-[#FCFCFD] px-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
+              className="h-11 w-full rounded-[10px] border border-slate-300 bg-[#FCFCFD] px-3 text-base text-slate-700 placeholder:text-slate-400 sm:text-sm focus:outline-none"
               placeholder={t("searchPlaceholder")}
               dir="rtl"
             />

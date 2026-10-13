@@ -20,8 +20,12 @@ export async function GET(request: Request) {
   }
 
   try {
-    await getOrCreateThreadForUser(auth.user.id);
-    const thread = await loadFullThreadByUser(auth.user.id);
+    // Load first; only the very first visit needs the create + reload.
+    let thread = await loadFullThreadByUser(auth.user.id);
+    if (!thread) {
+      await getOrCreateThreadForUser(auth.user.id);
+      thread = await loadFullThreadByUser(auth.user.id);
+    }
     if (!thread) {
       return NextResponse.json({ error: "Thread missing." }, { status: 500 });
     }
@@ -41,17 +45,21 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    await getOrCreateThreadForUser(auth.user.id);
+    // Single round trip: creates the thread on first use, otherwise just
+    // stamps the read marker.
+    const readAt = new Date();
     await (prisma as unknown as {
       supportThread: {
-        update: (args: {
+        upsert: (args: {
           where: { userId: string };
-          data: { userLastReadAt: Date };
+          create: { userId: string; userLastReadAt: Date };
+          update: { userLastReadAt: Date };
         }) => Promise<unknown>;
       };
-    }).supportThread.update({
+    }).supportThread.upsert({
       where: { userId: auth.user.id },
-      data: { userLastReadAt: new Date() },
+      create: { userId: auth.user.id, userLastReadAt: readAt },
+      update: { userLastReadAt: readAt },
     });
     return NextResponse.json({ ok: true });
   } catch (err) {

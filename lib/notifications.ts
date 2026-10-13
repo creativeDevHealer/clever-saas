@@ -33,6 +33,8 @@ import { prisma as defaultPrisma } from "@/lib/prisma";
 import {
   appUrl,
   buildApplicationFromInviteEmail,
+  buildApplyReminderEmail,
+  buildApplyReminderNudgeEmail,
   buildOverrideEmail,
   buildCandidateMatchEmail,
   buildDbPricingSwitchEmail,
@@ -175,6 +177,24 @@ export type NotifyPayload =
       body: string;
     }
   | {
+      // Employer-triggered reminder to a matching candidate who never
+      // applied (lib/apply-reminders.ts). Copy is provisional.
+      type: "APPLY_REMINDER";
+      title: string;
+      body: string;
+      jobId: string;
+      data: { jobTitle: string; companyLabel: string };
+    }
+  | {
+      // One-time employer nudge 48h after publish when no apply-reminder
+      // was sent yet (cron/apply-reminder-nudge). Copy is provisional.
+      type: "APPLY_REMINDER_NUDGE";
+      title: string;
+      body: string;
+      jobId: string;
+      data: { jobTitle: string };
+    }
+  | {
       // Inbound support message from a candidate/employer → alert admins.
       // Distinct from SUPPORT_MESSAGE (admin→user reply) so the email copy
       // is admin-facing. Maps to the SUPPORT_MESSAGE db type.
@@ -247,6 +267,10 @@ function mapToDbType(t: NotifyPayload["type"]): NotificationType {
       return NotificationType.PROFILE_NUDGE;
     case "DB_PRICING_SWITCH":
       return NotificationType.DB_PRICING_SWITCH;
+    case "APPLY_REMINDER":
+      return NotificationType.APPLY_REMINDER;
+    case "APPLY_REMINDER_NUDGE":
+      return NotificationType.APPLY_REMINDER_NUDGE;
   }
 }
 
@@ -269,6 +293,8 @@ const TEMPLATE_KEY_BY_TYPE: Partial<Record<NotifyPayload["type"], string>> = {
   PROFILE_NUDGE: "candidate.profile_incomplete",
   SUPPORT_MESSAGE: "support.new_message",
   DB_PRICING_SWITCH: "employer.db_pricing_switch",
+  APPLY_REMINDER: "candidate.apply_reminder",
+  APPLY_REMINDER_NUDGE: "employer.apply_reminder_nudge",
 };
 
 /** Values offered to an admin-authored template as `{{placeholders}}`. */
@@ -407,6 +433,19 @@ function buildEmail(
         fullName: user.fullName,
         switchAtLabel: payload.data.switchAtLabel,
         billingUrl: appUrl("/dashboard/employer/billing"),
+      });
+    case "APPLY_REMINDER":
+      return buildApplyReminderEmail({
+        fullName: user.fullName,
+        jobTitle: payload.data.jobTitle,
+        companyLabel: payload.data.companyLabel,
+        jobUrl: appUrl(`/dashboard/candidate/jobs?openJob=${encodeURIComponent(payload.jobId)}`),
+      });
+    case "APPLY_REMINDER_NUDGE":
+      return buildApplyReminderNudgeEmail({
+        employerName: user.employer?.companyName ?? user.fullName ?? null,
+        jobTitle: payload.data.jobTitle,
+        jobUrl: appUrl(`/dashboard/employer?openJob=${encodeURIComponent(payload.jobId)}`),
       });
     case "INVITE":
       return buildInviteEmail({

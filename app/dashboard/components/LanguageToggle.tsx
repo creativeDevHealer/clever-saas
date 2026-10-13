@@ -4,35 +4,37 @@ import { useTranslations } from "next-intl";
 
 import { useDashboardLocale } from "./DashboardI18nProvider";
 
-export function LanguageToggle() {
+/**
+ * Compact segmented HE/EN switch for the dark dashboard sidebar. Sized to sit
+ * on one row next to the sidebar's bell + help icon buttons (32px tall).
+ */
+export function LanguageToggle({ className = "" }: { className?: string }) {
   const { locale, setLocale } = useDashboardLocale();
   const t = useTranslations("language");
 
+  const option = (value: "he" | "en") =>
+    `h-[26px] rounded-md px-2 text-[11px] font-semibold transition-colors cursor-pointer ${
+      locale === value ? "bg-white/15 text-white" : "text-white/55 hover:text-white/90"
+    }`;
+
   return (
     <div
-      className="flex items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/[0.06] px-2 py-2"
+      className={`inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-white/15 bg-white/[0.06] p-0.5 ${className}`}
       role="group"
       aria-label={t("switchAria")}
     >
       <button
         type="button"
         onClick={() => setLocale("he")}
-        className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-          locale === "he" ? "bg-white/15 text-white" : "text-white/55 hover:text-white/90"
-        }`}
+        className={option("he")}
         aria-pressed={locale === "he"}
       >
         {t("he")}
       </button>
-      <span className="text-white/25 select-none" aria-hidden>
-        |
-      </span>
       <button
         type="button"
         onClick={() => setLocale("en")}
-        className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-          locale === "en" ? "bg-white/15 text-white" : "text-white/55 hover:text-white/90"
-        }`}
+        className={option("en")}
         aria-pressed={locale === "en"}
       >
         {t("en")}

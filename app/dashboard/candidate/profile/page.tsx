@@ -3,11 +3,11 @@
 import { useFormik } from "formik";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import * as Yup from "yup";
-import { ArrowDown2, Award, Camera, DocumentText, DocumentUpload, ExportCircle, EyeSlash, Minus, Status, TaskSquare, TickCircle, TickSquare, Trash } from "@/lib/iconsax";
+import { ArrowDown2, ArrowLeft2, Award, Camera, DocumentText, DocumentUpload, ExportCircle, EyeSlash, MagicStar, Minus, Status, TaskSquare, TickCircle, TickSquare, Trash, Warning2 } from "@/lib/iconsax";
 import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -52,7 +52,10 @@ import {
   parseMultiSelect,
   serializeMultiSelect,
 } from "@/lib/matching-criteria";
-import { isCandidateMandatoryCoreComplete } from "@/lib/job-posting";
+import {
+  getMissingCandidateMandatoryCore,
+  type CandidateMandatoryCoreKey,
+} from "@/lib/job-posting";
 import {
   MAX_CANDIDATE_EMPLOYMENT_HISTORY,
   sortEmploymentHistoryDescending,
@@ -60,6 +63,9 @@ import {
 import { readCandidateDraft } from "@/lib/onboarding-draft";
 import { computeCandidateProfileScore } from "@/lib/profile-score";
 import ProfileScoreRing from "../../components/ProfileScoreRing";
+import { useSession } from "../../components/SessionProvider";
+import { dropCachedJson, peekCachedJson, primeCachedJson } from "../../components/use-cached-json";
+import { scrollToProfileTarget } from "../../components/profile-nav";
 
 const ImageCropDialog = dynamic(
   () => import("@/app/components/ImageCropDialog").then((m) => m.ImageCropDialog),
@@ -282,6 +288,65 @@ const getRemainingMonthsDays = (now: Date, target: Date) => {
 };
 
 
+/**
+ * The required matching fields (the ones that unlock personally-matched
+ * jobs), in the order they appear on this page. *Which* fields are required
+ * and whether they're filled comes from `getMissingCandidateMandatoryCore`
+ * in lib/job-posting.ts — this list only adds UI metadata (label + anchor).
+ */
+type RequiredFieldLabelKey =
+  | "jobRegion"
+  | "salesAgentType"
+  | "employmentScope"
+  | "employmentType"
+  | "leadOrigin"
+  | "baseSalaryMin"
+  | "totalCompMin"
+  | "languages";
+
+const REQUIRED_FIELD_UI: { key: CandidateMandatoryCoreKey; labelKey: RequiredFieldLabelKey }[] = [
+  { key: "jobRegion", labelKey: "jobRegion" },
+  { key: "salesInteractionFormat", labelKey: "salesAgentType" },
+  { key: "employmentScope", labelKey: "employmentScope" },
+  { key: "employmentType", labelKey: "employmentType" },
+  { key: "leadOrigin", labelKey: "leadOrigin" },
+  { key: "baseSalary", labelKey: "baseSalaryMin" },
+  { key: "averageTotalCompensation", labelKey: "totalCompMin" },
+  { key: "languagesRequired", labelKey: "languages" },
+];
+
+const requiredFieldAnchorId = (key: CandidateMandatoryCoreKey) => `profile-req-${key}`;
+
+/** Wraps a required field: anchor for the guide + amber outline when missing. */
+function RequiredFieldSlot({
+  fieldKey,
+  highlight,
+  hint,
+  children,
+}: {
+  fieldKey: CandidateMandatoryCoreKey;
+  highlight: boolean;
+  hint: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      id={requiredFieldAnchorId(fieldKey)}
+      className={`scroll-mt-40 rounded-xl transition-shadow duration-300 ${
+        highlight ? "ring-2 ring-amber-400 ring-offset-4 ring-offset-white" : ""
+      }`}
+    >
+      {children}
+      {highlight ? (
+        <p className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-amber-700">
+          <Warning2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 const fileNameFromUrl = (url: string) => {
   try {
     const pathname = new URL(url).pathname;
@@ -290,6 +355,54 @@ const fileNameFromUrl = (url: string) => {
   } catch {
     return "";
   }
+};
+
+/** Endpoints whose last response seeds this page on a revisit. */
+const PROFILE_URL = "/api/onboarding/candidate";
+const HISTORY_URL = "/api/employment-history";
+
+type CandidateProfilePayload = {
+  error?: string;
+  candidate?: {
+    agentType?: string | null;
+    employmentType?: string | null;
+    jobRegion?: string | null;
+    languages?: string | null;
+    employmentScope?: string | null;
+    leadTypes?: string | null;
+    baseSalaryExpectation?: number | null;
+    totalSalaryExpectation?: number | null;
+    residenceCity?: string | null;
+    city?: string | null;
+    availability?: string | null;
+    customerTypes?: string | null;
+    experienceBracket?: string | null;
+    profilePictureUrl?: string | null;
+    candidateBenefitsPerks?: string | null;
+    currentEmployerAnonymous?: boolean | null;
+    databaseOptIn?: boolean | null;
+    whatsappConsent?: boolean | null;
+    onboardingCompleted?: boolean | null;
+    assessmentStatus?: "NOT_STARTED" | "PASSED" | null;
+    assessmentRetakeAvailableAt?: string | null;
+    assessmentScores?: Record<string, number> | null;
+    assessmentAverageScore?: number | null;
+    assessmentNationalAverages?: Record<string, number> | null;
+    passingAveragePercent?: number;
+    about?: string | null;
+    achievements?: string | null;
+    resumeUrl?: string | null;
+    coverLetterUrl?: string | null;
+    otherFileUrl?: string | null;
+    introVideoUrl?: string | null;
+    introVideoVisibleBeforeApply?: boolean | null;
+  };
+  user?: {
+    firstName?: string | null;
+    lastName?: string | null;
+    email?: string | null;
+    phone?: string | null;
+  };
 };
 
 export default function CandidateProfilePage() {
@@ -384,6 +497,16 @@ export default function CandidateProfilePage() {
   const initialHistoryIdsRef = useRef<Set<string>>(new Set());
   const initialSnapshotRef = useRef<string | null>(null);
   const hasSetInitialSnapshotRef = useRef(false);
+  // Revisit seeding: the cached responses the form was filled from (JSON),
+  // or null when the form was filled from a live response.
+  const cacheUserId = useSession()?.user.id ?? null;
+  const profileSeedRef = useRef<string | null>(null);
+  const historySeedRef = useRef<string | null>(null);
+  // Re-baseline the dirty snapshot after a background refresh replaced the
+  // seeded values (only ever done while the user hasn't edited anything).
+  const resnapshotPendingRef = useRef(false);
+  const [resnapshotTick, setResnapshotTick] = useState(0);
+  const isDirtyRef = useRef(false);
 
   const historyFormik = useFormik<EmploymentHistoryFormValues>({
     initialValues: emptyHistoryForm,
@@ -478,9 +601,12 @@ export default function CandidateProfilePage() {
     }
     return { label: t("completed"), className: "border-amber-200 bg-amber-50 text-amber-900" };
   }, [assessmentStatus, assessmentBlueBadgeEarned, t]);
-  const mandatoryEightCriteriaComplete = useMemo(
+  // Required matching fields still empty (live, from the unsaved form
+  // state). Rules live in lib/job-posting.ts so the dashboard banner, the
+  // checklist widget and this page's guide always agree.
+  const missingRequiredKeys = useMemo(
     () =>
-      isCandidateMandatoryCoreComplete({
+      getMissingCandidateMandatoryCore({
         jobRegion: serializeMultiSelect(criteria.geographicFocus) || null,
         salesInteractionFormat: serializeMultiSelect(criteria.agentTypes) || null,
         employmentScope: serializeMultiSelect(criteria.employmentScope) || null,
@@ -492,12 +618,22 @@ export default function CandidateProfilePage() {
       }),
     [criteria],
   );
+  const mandatoryEightCriteriaComplete = missingRequiredKeys.length === 0;
+  const missingRequiredFields = useMemo(() => {
+    const missing = new Set(missingRequiredKeys);
+    return REQUIRED_FIELD_UI.filter((field) => missing.has(field.key));
+  }, [missingRequiredKeys]);
+  // "Missing required fields" guide. Opened from the dashboard banner CTA
+  // (`?guide=required`) or the checklist's mandatory-criteria step.
+  const [requiredGuideActive, setRequiredGuideActive] = useState(false);
+  const isRequiredFieldHighlighted = (key: CandidateMandatoryCoreKey) =>
+    requiredGuideActive && missingRequiredKeys.includes(key);
   const candidateChecklistItems = useMemo(
     () => [
       {
         label: t("checklistProfilePhoto"),
         completed: profilePictureUrl.trim().length > 0,
-        target: "profile-personal",
+        target: "profile-photo",
         navigate: null as string | null,
       },
       { label: t("checklistMandatory"), completed: mandatoryEightCriteriaComplete, target: "profile-mandatory", navigate: null as string | null },
@@ -748,60 +884,116 @@ export default function CandidateProfilePage() {
     historyEntries,
   ]);
 
+  // Fills the form from a GET /api/onboarding/candidate payload. Only
+  // touches state setters, so it is stable.
+  const applyProfilePayload = useCallback((payload: CandidateProfilePayload) => {
+    const candidate = payload.candidate;
+    if (!candidate) return;
+    setCriteria({
+      agentTypes: parseMultiSelect(candidate.agentType),
+      employmentType: candidate.employmentType ?? "",
+      geographicFocus: parseMultiSelect(candidate.jobRegion),
+      languages: parseMultiSelect(candidate.languages),
+      employmentScope: parseMultiSelect(candidate.employmentScope),
+      leadOrigins: parseMultiSelect(candidate.leadTypes),
+      baseSalary:
+        candidate.baseSalaryExpectation != null
+          ? String(candidate.baseSalaryExpectation)
+          : "",
+      totalSalary:
+        candidate.totalSalaryExpectation != null
+          ? String(candidate.totalSalaryExpectation)
+          : "",
+    });
+    setCustomerTypes(candidate.customerTypes ?? "none_unknown");
+    setExperienceBracket(candidate.experienceBracket ?? "no_experience");
+    setResidenceCity(candidate.residenceCity ?? candidate.city ?? "");
+    setAvailability(candidate.availability ?? "");
+    setProfilePictureUrl(candidate.profilePictureUrl ?? "");
+    const benefitsPerks = candidate.candidateBenefitsPerks ?? null;
+    setCandidateBenefitsPerks(parseMultiSelect(benefitsPerks));
+    setCurrentEmployerAnonymous(Boolean(candidate.currentEmployerAnonymous));
+    // Default to opt-in when the field is absent (older rows) so we
+    // don't accidentally hide people from search.
+    setDatabaseOptIn(candidate.databaseOptIn !== false);
+    setWhatsappConsent(candidate.whatsappConsent !== false);
+    setOnboardingCompleted(Boolean(candidate.onboardingCompleted));
+    setAssessmentStatus(candidate.assessmentScores ? "PASSED" : "NOT_STARTED");
+    setAssessmentRetakeAvailableAt(candidate.assessmentRetakeAvailableAt ?? null);
+    setAssessmentScores(candidate.assessmentScores ?? null);
+    setAssessmentAverageScore(
+      typeof candidate.assessmentAverageScore === "number" ? candidate.assessmentAverageScore : null,
+    );
+    setAssessmentNationalAverages(candidate.assessmentNationalAverages ?? null);
+    const avg = typeof candidate.assessmentAverageScore === "number" ? candidate.assessmentAverageScore : null;
+    const threshold =
+      typeof candidate.passingAveragePercent === "number"
+        ? candidate.passingAveragePercent
+        : PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT;
+    setAssessmentBlueBadgeEarned(avg != null && avg >= threshold);
+    const draft = readCandidateDraft();
+    setAbout(candidate.about ?? draft?.about ?? "");
+    setAchievements(candidate.achievements ?? draft?.achievements ?? "");
+    setResumeUrl(candidate.resumeUrl ?? "");
+    setCoverLetterUrl(candidate.coverLetterUrl ?? "");
+    setOtherFileUrl(candidate.otherFileUrl ?? "");
+    setIntroVideoUrl(candidate.introVideoUrl ?? "");
+    setIntroVideoVisibleBeforeApply(Boolean(candidate.introVideoVisibleBeforeApply));
+    if (typeof candidate.passingAveragePercent === "number") {
+      setPassingAveragePercent(candidate.passingAveragePercent);
+    }
+    const u = payload.user;
+    if (u) {
+      setFirstName(u.firstName ?? "");
+      setLastName(u.lastName ?? "");
+      setPhone(u.phone ?? "");
+      setEmail(u.email ?? "");
+    }
+  }, []);
+
+  // Revisit: fill the form from the last responses before the first paint
+  // (no skeleton). The load effects below still fetch; their result
+  // replaces the seeded values only if it differs AND the user hasn't
+  // started editing — a background refresh never overwrites edits.
+  useLayoutEffect(() => {
+    const cachedProfile = peekCachedJson<CandidateProfilePayload>(cacheUserId, PROFILE_URL);
+    const cachedHistory = peekCachedJson<HistoryEntry[]>(cacheUserId, HISTORY_URL);
+    if (!cachedProfile?.candidate || !cachedHistory) return;
+    profileSeedRef.current = JSON.stringify(cachedProfile);
+    historySeedRef.current = JSON.stringify(cachedHistory);
+    applyProfilePayload(cachedProfile);
+    setHistoryEntries(sortEmploymentHistoryDescending(cachedHistory));
+    initialHistoryIdsRef.current = new Set(cachedHistory.map((e) => e.id));
+    setLoading(false);
+    setHistoryLoading(false);
+    // Mount-only: later cache changes must not touch the form.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    isDirtyRef.current = isDirty;
+  }, [isDirty]);
+
+  useEffect(() => {
+    if (!resnapshotPendingRef.current || loading || historyLoading) return;
+    resnapshotPendingRef.current = false;
+    initialSnapshotRef.current = getProfileSnapshot();
+    // Runs once per background refresh that replaced seeded values.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resnapshotTick, loading, historyLoading]);
+
   useEffect(() => {
     let active = true;
 
     const loadProfile = async () => {
-      setLoading(true);
+      if (profileSeedRef.current === null) setLoading(true);
       setError("");
 
       try {
         const response = await fetch("/api/onboarding/candidate", {
           cache: "no-store",
         });
-        const payload = (await response.json()) as {
-          error?: string;
-          candidate?: {
-            agentType?: string | null;
-            employmentType?: string | null;
-            jobRegion?: string | null;
-            languages?: string | null;
-            employmentScope?: string | null;
-            leadTypes?: string | null;
-            baseSalaryExpectation?: number | null;
-            totalSalaryExpectation?: number | null;
-            residenceCity?: string | null;
-            city?: string | null;
-            availability?: string | null;
-            customerTypes?: string | null;
-            experienceBracket?: string | null;
-            profilePictureUrl?: string | null;
-            candidateBenefitsPerks?: string | null;
-            currentEmployerAnonymous?: boolean | null;
-            databaseOptIn?: boolean | null;
-            whatsappConsent?: boolean | null;
-            onboardingCompleted?: boolean | null;
-            assessmentStatus?: "NOT_STARTED" | "PASSED" | null;
-            assessmentRetakeAvailableAt?: string | null;
-            assessmentScores?: Record<string, number> | null;
-            assessmentAverageScore?: number | null;
-            assessmentNationalAverages?: Record<string, number> | null;
-            passingAveragePercent?: number;
-            about?: string | null;
-            achievements?: string | null;
-            resumeUrl?: string | null;
-            coverLetterUrl?: string | null;
-            otherFileUrl?: string | null;
-            introVideoUrl?: string | null;
-            introVideoVisibleBeforeApply?: boolean | null;
-          };
-          user?: {
-            firstName?: string | null;
-            lastName?: string | null;
-            email?: string | null;
-            phone?: string | null;
-          };
-        };
+        const payload = (await response.json()) as CandidateProfilePayload;
 
         if (!active) {
           return;
@@ -817,66 +1009,15 @@ export default function CandidateProfilePage() {
           return;
         }
 
-        const candidate = payload.candidate;
-        setCriteria({
-          agentTypes: parseMultiSelect(candidate.agentType),
-          employmentType: candidate.employmentType ?? "",
-          geographicFocus: parseMultiSelect(candidate.jobRegion),
-          languages: parseMultiSelect(candidate.languages),
-          employmentScope: parseMultiSelect(candidate.employmentScope),
-          leadOrigins: parseMultiSelect(candidate.leadTypes),
-          baseSalary:
-            candidate.baseSalaryExpectation != null
-              ? String(candidate.baseSalaryExpectation)
-              : "",
-          totalSalary:
-            candidate.totalSalaryExpectation != null
-              ? String(candidate.totalSalaryExpectation)
-              : "",
-        });
-        setCustomerTypes(candidate.customerTypes ?? "none_unknown");
-        setExperienceBracket(candidate.experienceBracket ?? "no_experience");
-        setResidenceCity(candidate.residenceCity ?? candidate.city ?? "");
-        setAvailability(candidate.availability ?? "");
-        setProfilePictureUrl(candidate.profilePictureUrl ?? "");
-        const benefitsPerks = candidate.candidateBenefitsPerks ?? null;
-        setCandidateBenefitsPerks(parseMultiSelect(benefitsPerks));
-        setCurrentEmployerAnonymous(Boolean(candidate.currentEmployerAnonymous));
-        // Default to opt-in when the field is absent (older rows) so we
-        // don't accidentally hide people from search.
-        setDatabaseOptIn(candidate.databaseOptIn !== false);
-        setWhatsappConsent(candidate.whatsappConsent !== false);
-        setOnboardingCompleted(Boolean(candidate.onboardingCompleted));
-        setAssessmentStatus(candidate.assessmentScores ? "PASSED" : "NOT_STARTED");
-        setAssessmentRetakeAvailableAt(candidate.assessmentRetakeAvailableAt ?? null);
-        setAssessmentScores(candidate.assessmentScores ?? null);
-        setAssessmentAverageScore(
-          typeof candidate.assessmentAverageScore === "number" ? candidate.assessmentAverageScore : null,
-        );
-        setAssessmentNationalAverages(candidate.assessmentNationalAverages ?? null);
-        const avg = typeof candidate.assessmentAverageScore === "number" ? candidate.assessmentAverageScore : null;
-        const threshold =
-          typeof candidate.passingAveragePercent === "number"
-            ? candidate.passingAveragePercent
-            : PROFESSIONAL_SALES_PASSING_AVERAGE_PERCENT;
-        setAssessmentBlueBadgeEarned(avg != null && avg >= threshold);
-        const draft = readCandidateDraft();
-        setAbout(candidate.about ?? draft?.about ?? "");
-        setAchievements(candidate.achievements ?? draft?.achievements ?? "");
-        setResumeUrl(candidate.resumeUrl ?? "");
-        setCoverLetterUrl(candidate.coverLetterUrl ?? "");
-        setOtherFileUrl(candidate.otherFileUrl ?? "");
-        setIntroVideoUrl(candidate.introVideoUrl ?? "");
-        setIntroVideoVisibleBeforeApply(Boolean(candidate.introVideoVisibleBeforeApply));
-        if (typeof candidate.passingAveragePercent === "number") {
-          setPassingAveragePercent(candidate.passingAveragePercent);
-        }
-        const u = payload.user;
-        if (u) {
-          setFirstName(u.firstName ?? "");
-          setLastName(u.lastName ?? "");
-          setPhone(u.phone ?? "");
-          setEmail(u.email ?? "");
+        primeCachedJson(cacheUserId, PROFILE_URL, payload);
+        const seeded = profileSeedRef.current;
+        if (seeded === null) {
+          applyProfilePayload(payload);
+        } else if (seeded !== JSON.stringify(payload) && !isDirtyRef.current) {
+          profileSeedRef.current = null;
+          applyProfilePayload(payload);
+          resnapshotPendingRef.current = true;
+          setResnapshotTick((n) => n + 1);
         }
       } catch {
         if (!active) {
@@ -895,13 +1036,13 @@ export default function CandidateProfilePage() {
     return () => {
       active = false;
     };
-  }, [t]);
+  }, [t, cacheUserId, applyProfilePayload]);
 
   useEffect(() => {
     let active = true;
 
     const loadHistory = async () => {
-      setHistoryLoading(true);
+      if (historySeedRef.current === null) setHistoryLoading(true);
       setHistoryError("");
 
       try {
@@ -925,8 +1066,18 @@ export default function CandidateProfilePage() {
           return;
         }
 
-        setHistoryEntries(sortEmploymentHistoryDescending(payload.entries));
-        initialHistoryIdsRef.current = new Set(payload.entries.map((e) => e.id));
+        primeCachedJson(cacheUserId, HISTORY_URL, payload.entries);
+        const seeded = historySeedRef.current;
+        const fresh = seeded === null || seeded !== JSON.stringify(payload.entries);
+        if (fresh && (seeded === null || !isDirtyRef.current)) {
+          setHistoryEntries(sortEmploymentHistoryDescending(payload.entries));
+          initialHistoryIdsRef.current = new Set(payload.entries.map((e) => e.id));
+          if (seeded !== null) {
+            historySeedRef.current = null;
+            resnapshotPendingRef.current = true;
+            setResnapshotTick((n) => n + 1);
+          }
+        }
       } catch {
         if (!active) return;
         setHistoryError(t("errorHistoryNetwork"));
@@ -940,7 +1091,7 @@ export default function CandidateProfilePage() {
     return () => {
       active = false;
     };
-  }, [t]);
+  }, [t, cacheUserId]);
 
   useEffect(() => {
     if (historyModalOpen) {
@@ -977,16 +1128,16 @@ export default function CandidateProfilePage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [deleteHistoryConfirmId]);
 
-  // Scroll to the requested checklist section when a hash is present. Runs
-  // after content mounts (when `loading` flips false) so the target section
-  // exists in the DOM.
+  // Scroll to the requested checklist section when a hash is present (e.g.
+  // a step clicked in the floating profile-progress widget). Runs after
+  // content mounts (when `loading` flips false) so the target exists in the
+  // DOM; flashes the target and focuses its main control.
   useEffect(() => {
     if (loading) return;
     const scrollToHash = () => {
       const hash = window.location.hash.replace("#", "");
       if (!hash) return;
-      const el = document.getElementById(hash);
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      scrollToProfileTarget(hash, { focus: true });
     };
     const timer = window.setTimeout(scrollToHash, 50);
     window.addEventListener("hashchange", scrollToHash);
@@ -995,6 +1146,53 @@ export default function CandidateProfilePage() {
       window.removeEventListener("hashchange", scrollToHash);
     };
   }, [loading]);
+
+  const jumpToRequiredField = (key: CandidateMandatoryCoreKey) => {
+    scrollToProfileTarget(requiredFieldAnchorId(key), { block: "center", focus: true });
+  };
+
+  const startRequiredGuide = () => {
+    setRequiredGuideActive(true);
+    const first = missingRequiredFields[0];
+    // Let the guide box render first so the scroll lands in the right spot.
+    window.setTimeout(() => {
+      if (first) jumpToRequiredField(first.key);
+      else scrollToProfileTarget("profile-mandatory");
+    }, 60);
+  };
+
+  // `?guide=required` (dashboard banner "take me to my profile"): open the
+  // guide once the form has loaded, jump to the first missing required
+  // field, then drop the param so a reload doesn't reopen it.
+  const guideFromUrlHandledRef = useRef(false);
+  useEffect(() => {
+    if (loading || guideFromUrlHandledRef.current) return;
+    guideFromUrlHandledRef.current = true;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("guide") !== "required") return;
+    url.searchParams.delete("guide");
+    window.history.replaceState(window.history.state, "", url.toString());
+    setRequiredGuideActive(true);
+    const first = missingRequiredFields[0];
+    // Not cleared on cleanup on purpose: the ref guard makes this a one-shot
+    // (StrictMode's re-run would otherwise cancel the scroll).
+    window.setTimeout(() => {
+      if (first) jumpToRequiredField(first.key);
+      else scrollToProfileTarget("profile-mandatory");
+    }, 120);
+    // Runs once, right after the initial load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading]);
+
+  // All required fields filled *and saved* → show the success state for a
+  // few seconds, then let the guide disappear on its own.
+  const requiredGuideSavedComplete =
+    requiredGuideActive && missingRequiredFields.length === 0 && !isDirty;
+  useEffect(() => {
+    if (!requiredGuideSavedComplete) return;
+    const timer = window.setTimeout(() => setRequiredGuideActive(false), 8000);
+    return () => window.clearTimeout(timer);
+  }, [requiredGuideSavedComplete]);
 
   const deleteHistoryEntry = (id: string) => {
     setHistoryEntries((prev) => prev.filter((e) => e.id !== id));
@@ -1178,6 +1376,10 @@ export default function CandidateProfilePage() {
       // sees the freshly saved mandatory-criteria fields and drops the
       // "complete your profile" prompt/toast.
       router.refresh();
+      // The cached GET responses that seed this form on a revisit are now
+      // outdated — drop them so the next visit loads fresh.
+      dropCachedJson(PROFILE_URL);
+      dropCachedJson(HISTORY_URL);
       window.dispatchEvent(new Event("clever-profile-updated"));
     } catch {
       setError(t("errorNetworkSave"));
@@ -1305,11 +1507,125 @@ export default function CandidateProfilePage() {
           </div>
         ) : null}
 
+        {requiredGuideActive ? (
+          // Assistant-style guide for the required matching fields. Sticky so
+          // the remaining list stays visible while the candidate fills them.
+          <div className="sticky top-2 z-30" role="status" aria-live="polite">
+            {missingRequiredFields.length > 0 ? (
+              <div className="max-h-[45vh] overflow-y-auto rounded-2xl border border-amber-200 bg-amber-50/95 p-4 shadow-[0_12px_30px_rgba(15,23,42,0.12)] backdrop-blur max-sm:p-3">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#2146f5] to-[#4f7cff] text-white shadow-sm">
+                    <MagicStar className="h-5 w-5" aria-hidden />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold text-[#2146f5]">{t("requiredGuideAssistantName")}</p>
+                    <p className="mt-0.5 text-sm font-medium leading-6 text-slate-800">
+                      {t("requiredGuideIntro", { count: missingRequiredFields.length })}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setRequiredGuideActive(false)}
+                    className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition hover:bg-amber-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40"
+                    aria-label={t("requiredGuideClose")}
+                    title={t("requiredGuideClose")}
+                  >
+                    <X className="h-4 w-4" aria-hidden />
+                  </button>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {missingRequiredFields.map((field) => (
+                    <button
+                      key={field.key}
+                      type="button"
+                      onClick={() => jumpToRequiredField(field.key)}
+                      className="group inline-flex cursor-pointer items-center gap-1 rounded-full border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-900 shadow-sm transition hover:border-[#2146f5]/50 hover:text-[#2146f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40"
+                    >
+                      {t(field.labelKey)}
+                      <ArrowLeft2
+                        className="h-3 w-3 shrink-0 transition-transform group-hover:-translate-x-0.5"
+                        aria-hidden
+                      />
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-3">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-amber-100" aria-hidden>
+                    <div
+                      className="h-full rounded-full bg-[#2146f5] transition-[width] duration-500"
+                      style={{
+                        width: `${Math.round(
+                          ((REQUIRED_FIELD_UI.length - missingRequiredFields.length) /
+                            REQUIRED_FIELD_UI.length) *
+                            100,
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                  <p className="mt-1.5 text-xs text-slate-600">
+                    {t("requiredGuideProgress", {
+                      done: REQUIRED_FIELD_UI.length - missingRequiredFields.length,
+                      total: REQUIRED_FIELD_UI.length,
+                    })}
+                    {" · "}
+                    {t("requiredGuideTip", { save: t("saveUpdates") })}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/95 p-4 shadow-[0_12px_30px_rgba(15,23,42,0.12)] backdrop-blur max-sm:p-3">
+                <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
+                    <TickCircle className="h-5 w-5" aria-hidden />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-emerald-900">
+                      {isDirty ? t("requiredGuideAllFilledTitle") : t("requiredGuideDoneTitle")}
+                    </p>
+                    <p className="mt-0.5 text-sm text-emerald-800">
+                      {isDirty ? t("requiredGuideAllFilledBody") : t("requiredGuideDoneBody")}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  {isDirty ? (
+                    <button
+                      type="button"
+                      onClick={saveChanges}
+                      disabled={saving}
+                      className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#2146f5] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1b39c7] disabled:cursor-not-allowed disabled:opacity-70"
+                    >
+                      {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : t("requiredGuideSaveCta")}
+                    </button>
+                  ) : (
+                    <Link
+                      href="/dashboard/candidate"
+                      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+                    >
+                      {t("requiredGuideJobsCta")}
+                      <ArrowLeft2 className="h-4 w-4" aria-hidden />
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setRequiredGuideActive(false)}
+                    className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-emerald-700 transition hover:bg-emerald-100 hover:text-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40"
+                    aria-label={t("requiredGuideClose")}
+                    title={t("requiredGuideClose")}
+                  >
+                    <X className="h-4 w-4" aria-hidden />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : null}
+
         <section id="profile-personal" className="scroll-mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">{t("personalInfo")}</h2>
           <p className="mt-1 text-sm text-slate-600">{t("personalInfoHint")}</p>
           <div className="mt-4 flex flex-col items-center">
-            <div className="relative group h-24 w-24">
+            <div id="profile-photo" className="relative group h-24 w-24 scroll-mt-24 rounded-full">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -1347,6 +1663,8 @@ export default function CandidateProfilePage() {
               </div>
               <button
                 type="button"
+                data-profile-focus
+                aria-label={t("checklistProfilePhoto")}
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploadingPhoto}
                 className="absolute -bottom-1 -left-1 flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-md transition-all hover:scale-110 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
@@ -1524,28 +1842,42 @@ export default function CandidateProfilePage() {
           <h2 className="text-base font-semibold text-slate-900">{t("workSectionTitle")}</h2>
           <p className="mt-1 text-sm text-slate-600">{t("workSectionHint")}</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <MultiSelect
-              label={t("jobRegion")}
-              hint={tTip("jobRegion")}
-              value={criteria.geographicFocus}
-              options={JOB_REGION_OPTIONS}
-              onChange={(value) => {
-                if (value.length <= 2) {
-                  setCriteria((prev) => ({ ...prev, geographicFocus: value }));
-                } else {
-                  toast.error(t("jobRegionMaxToast"));
-                }
-              }}
-              placeholder={t("jobRegionPlaceholder")}
-            />
-            <MultiSelect
-              label={t("salesAgentType")}
-              hint={tTip("salesAgentType")}
-              value={criteria.agentTypes}
-              options={SALES_INTERACTION_FORMAT_OPTIONS}
-              onChange={(value) => setCriteria((prev) => ({ ...prev, agentTypes: value }))}
-              placeholder={t("salesAgentPlaceholder")}
-            />
+            <RequiredFieldSlot
+              fieldKey="jobRegion"
+              highlight={isRequiredFieldHighlighted("jobRegion")}
+              hint={t("requiredFieldMissing")}
+            >
+              <MultiSelect
+                label={t("jobRegion")}
+                hint={tTip("jobRegion")}
+                required
+                value={criteria.geographicFocus}
+                options={JOB_REGION_OPTIONS}
+                onChange={(value) => {
+                  if (value.length <= 2) {
+                    setCriteria((prev) => ({ ...prev, geographicFocus: value }));
+                  } else {
+                    toast.error(t("jobRegionMaxToast"));
+                  }
+                }}
+                placeholder={t("jobRegionPlaceholder")}
+              />
+            </RequiredFieldSlot>
+            <RequiredFieldSlot
+              fieldKey="salesInteractionFormat"
+              highlight={isRequiredFieldHighlighted("salesInteractionFormat")}
+              hint={t("requiredFieldMissing")}
+            >
+              <MultiSelect
+                label={t("salesAgentType")}
+                hint={tTip("salesAgentType")}
+                required
+                value={criteria.agentTypes}
+                options={SALES_INTERACTION_FORMAT_OPTIONS}
+                onChange={(value) => setCriteria((prev) => ({ ...prev, agentTypes: value }))}
+                placeholder={t("salesAgentPlaceholder")}
+              />
+            </RequiredFieldSlot>
             <div>
               <label className="mb-1.5 flex items-center justify-start gap-1.5 text-sm font-medium text-slate-700">
                 <span>{t("availability")}</span>
@@ -1559,17 +1891,31 @@ export default function CandidateProfilePage() {
                 aria-label={t("availability")}
               />
             </div>
-            <MultiSelect
-              label={t("employmentScope")}
-              hint={tTip("employmentScope")}
-              value={criteria.employmentScope}
-              options={EMPLOYMENT_SCOPE_OPTIONS}
-              onChange={(value) => setCriteria((prev) => ({ ...prev, employmentScope: value }))}
-              placeholder={t("employmentScopePh")}
-            />
-            <div>
+            <RequiredFieldSlot
+              fieldKey="employmentScope"
+              highlight={isRequiredFieldHighlighted("employmentScope")}
+              hint={t("requiredFieldMissing")}
+            >
+              <MultiSelect
+                label={t("employmentScope")}
+                hint={tTip("employmentScope")}
+                required
+                value={criteria.employmentScope}
+                options={EMPLOYMENT_SCOPE_OPTIONS}
+                onChange={(value) => setCriteria((prev) => ({ ...prev, employmentScope: value }))}
+                placeholder={t("employmentScopePh")}
+              />
+            </RequiredFieldSlot>
+            <RequiredFieldSlot
+              fieldKey="employmentType"
+              highlight={isRequiredFieldHighlighted("employmentType")}
+              hint={t("requiredFieldMissing")}
+            >
               <label className="mb-1.5 flex items-center justify-start gap-1.5 text-sm font-medium text-slate-700">
-                <span>{t("employmentType")}</span>
+                <span>
+                  {t("employmentType")}
+                  <RequiredAsterisk className="ms-0.5 text-rose-500" />
+                </span>
                 <HelpHint hint={tTip("employmentType")} />
               </label>
               <ProfileSelect
@@ -1581,60 +1927,92 @@ export default function CandidateProfilePage() {
                 placeholder={t("select")}
                 aria-label={t("employmentType")}
               />
-            </div>
-            <MultiSelect
-              label={t("leadOrigin")}
-              hint={tTip("leadOrigin")}
-              value={criteria.leadOrigins}
-              options={leadOriginOptions}
-              onChange={(value) => setCriteria((prev) => ({ ...prev, leadOrigins: value }))}
-              placeholder={t("leadOriginPh")}
-            />
+            </RequiredFieldSlot>
+            <RequiredFieldSlot
+              fieldKey="leadOrigin"
+              highlight={isRequiredFieldHighlighted("leadOrigin")}
+              hint={t("requiredFieldMissing")}
+            >
+              <MultiSelect
+                label={t("leadOrigin")}
+                hint={tTip("leadOrigin")}
+                required
+                value={criteria.leadOrigins}
+                options={leadOriginOptions}
+                onChange={(value) => setCriteria((prev) => ({ ...prev, leadOrigins: value }))}
+                placeholder={t("leadOriginPh")}
+              />
+            </RequiredFieldSlot>
           </div>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section id="profile-compensation" className="scroll-mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">{t("compensationSection")}</h2>
           {/* <p className="mt-1 text-sm text-slate-600">{t("compensationHint")}</p> */}
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label className="text-sm font-medium text-slate-700">
-              <span className="inline-flex items-center gap-1.5">
-                {t("baseSalaryMin")}
-                <HelpHint hint={tTip("baseSalaryMin")} />
-              </span>
-              <input
-                value={criteria.baseSalary}
-                onChange={(event) =>
-                  setCriteria((prev) => ({ ...prev, baseSalary: event.target.value }))
-                }
-                className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                placeholder={t("placeholderSalaryExample")}
-                inputMode="numeric"
+            <RequiredFieldSlot
+              fieldKey="baseSalary"
+              highlight={isRequiredFieldHighlighted("baseSalary")}
+              hint={t("requiredFieldMissing")}
+            >
+              <label className="block text-sm font-medium text-slate-700">
+                <span className="inline-flex items-center gap-1.5">
+                  <span>
+                    {t("baseSalaryMin")}
+                    <RequiredAsterisk className="ms-0.5 text-rose-500" />
+                  </span>
+                  <HelpHint hint={tTip("baseSalaryMin")} />
+                </span>
+                <input
+                  value={criteria.baseSalary}
+                  onChange={(event) =>
+                    setCriteria((prev) => ({ ...prev, baseSalary: event.target.value }))
+                  }
+                  className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                  placeholder={t("placeholderSalaryExample")}
+                  inputMode="numeric"
+                />
+              </label>
+            </RequiredFieldSlot>
+            <RequiredFieldSlot
+              fieldKey="averageTotalCompensation"
+              highlight={isRequiredFieldHighlighted("averageTotalCompensation")}
+              hint={t("requiredFieldMissing")}
+            >
+              <label className="block text-sm font-medium text-slate-700">
+                <span className="inline-flex items-center gap-1.5">
+                  <span>
+                    {t("totalCompMin")}
+                    <RequiredAsterisk className="ms-0.5 text-rose-500" />
+                  </span>
+                  <HelpHint hint={tTip("totalCompMin")} />
+                </span>
+                <input
+                  value={criteria.totalSalary}
+                  onChange={(event) =>
+                    setCriteria((prev) => ({ ...prev, totalSalary: event.target.value }))
+                  }
+                  className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                  placeholder={t("placeholderSalaryExample")}
+                  inputMode="numeric"
+                />
+              </label>
+            </RequiredFieldSlot>
+            <RequiredFieldSlot
+              fieldKey="languagesRequired"
+              highlight={isRequiredFieldHighlighted("languagesRequired")}
+              hint={t("requiredFieldMissing")}
+            >
+              <MultiSelect
+                label={t("languages")}
+                hint={tTip("languages")}
+                required
+                value={criteria.languages}
+                options={LANGUAGE_OPTIONS}
+                onChange={(value) => setCriteria((prev) => ({ ...prev, languages: value }))}
+                placeholder={t("languagesPh")}
               />
-            </label>
-            <label className="text-sm font-medium text-slate-700">
-              <span className="inline-flex items-center gap-1.5">
-                {t("totalCompMin")}
-                <HelpHint hint={tTip("totalCompMin")} />
-              </span>
-              <input
-                value={criteria.totalSalary}
-                onChange={(event) =>
-                  setCriteria((prev) => ({ ...prev, totalSalary: event.target.value }))
-                }
-                className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-[#F6F8FC] px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                placeholder={t("placeholderSalaryExample")}
-                inputMode="numeric"
-              />
-            </label>
-            <MultiSelect
-              label={t("languages")}
-              hint={tTip("languages")}
-              value={criteria.languages}
-              options={LANGUAGE_OPTIONS}
-              onChange={(value) => setCriteria((prev) => ({ ...prev, languages: value }))}
-              placeholder={t("languagesPh")}
-            />
+            </RequiredFieldSlot>
             <MultiSelect
               label={t("benefitsPerks")}
               hint={tTip("benefitsPerks")}
@@ -2172,7 +2550,8 @@ export default function CandidateProfilePage() {
                       </label>
                     </div>
                   </div>
-                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-slate-200 px-5 py-4">
+                  {/* Popup actions on the LEFT (RTL inline-end), primary leftmost. */}
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-slate-200 px-5 py-4" dir="rtl">
                     <button
                       type="button"
                       onClick={closeHistoryModal}
@@ -2219,7 +2598,8 @@ export default function CandidateProfilePage() {
                     {t("deleteConfirmBody")}
                   </p>
                 </div>
-                <div className="mt-6 flex items-center justify-center gap-3">
+                {/* justify-end in RTL = actions on the LEFT (delete leftmost). */}
+                <div className="mt-6 flex items-center justify-end gap-3" dir="rtl">
                   <button
                     type="button"
                     onClick={closeDeleteHistoryConfirm}
@@ -2358,7 +2738,7 @@ export default function CandidateProfilePage() {
           aria-live="polite"
         >
           <div
-            className={`absolute bottom-0 left-0 w-[360px] max-w-[calc(100vw-3rem)] origin-bottom-left overflow-hidden rounded-2xl border border-slate-300/80 bg-slate-50 p-5 text-slate-900 shadow-[0_18px_45px_rgba(15,23,42,0.16)] backdrop-blur transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${profileChecklistExpanded
+            className={`absolute bottom-0 left-0 w-[360px] max-w-[calc(100vw-3rem)] origin-bottom-left overflow-hidden rounded-2xl border border-slate-300/80 bg-slate-50 p-5 max-sm:p-4 text-slate-900 shadow-[0_18px_45px_rgba(15,23,42,0.16)] backdrop-blur transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${profileChecklistExpanded
               ? "pointer-events-auto z-20 translate-y-0 scale-100 opacity-100"
               : "pointer-events-none z-0 translate-y-2 scale-[0.94] opacity-0"
               }`}
@@ -2368,8 +2748,8 @@ export default function CandidateProfilePage() {
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-xl font-semibold leading-tight text-slate-900">{t("checklistTitle")}</p>
-                <p className="mt-1 text-xs font-medium text-slate-500">
+                <p className="text-xl font-semibold leading-tight text-slate-900 max-sm:text-[22px]">{t("checklistTitle")}</p>
+                <p className="mt-1 text-xs font-medium text-slate-500 max-sm:text-sm">
                   {t("profileScoreHint")}
                 </p>
               </div>
@@ -2402,11 +2782,15 @@ export default function CandidateProfilePage() {
                 </span>
               </button>
             </div>
-            <div className="mt-4 flex flex-col items-center gap-1">
-              <ProfileScoreRing score={candidateProfileScore} label={t("profileScoreLabel")} />
-              <p className="text-xs font-medium text-slate-500">{t("profileScoreLabel")}</p>
+            <div className="mt-4 flex flex-col items-center gap-1 max-sm:mt-3">
+              <ProfileScoreRing
+                score={candidateProfileScore}
+                label={t("profileScoreLabel")}
+                mobileTextBoostPx={2}
+              />
+              <p className="text-xs font-medium text-slate-500 max-sm:text-sm">{t("profileScoreLabel")}</p>
             </div>
-            <div id="candidate-profile-checklist-panel" className="mt-4 space-y-2">
+            <div id="candidate-profile-checklist-panel" className="mt-4 space-y-2 max-sm:mt-3 max-sm:space-y-1.5">
               {candidateChecklistItems.map((item, index) => (
                 <button
                   key={item.label}
@@ -2416,22 +2800,33 @@ export default function CandidateProfilePage() {
                       router.push(item.navigate);
                       return;
                     }
-                    const el = document.getElementById(item.target);
-                    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+                    // Mandatory criteria → open the required-fields guide and
+                    // jump straight to the first missing field.
+                    if (item.target === "profile-mandatory" && !item.completed) {
+                      startRequiredGuide();
+                      return;
+                    }
+                    scrollToProfileTarget(item.target, { focus: true });
                   }}
-                  className={`group flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-right transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40 ${item.completed
+                  className={`group flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-right transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40 max-sm:py-2 ${item.completed
                     ? "border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100/80"
                     : "border-slate-200 bg-slate-50/90 hover:border-[#2146f5]/40 hover:bg-white"
                     }`}
                 >
-                  <p className={`text-sm ${item.completed ? "font-semibold text-slate-900" : "text-slate-600 group-hover:text-slate-900"}`}>
+                  <p className={`min-w-0 text-sm max-sm:text-base ${item.completed ? "font-semibold text-slate-900" : "text-slate-600 group-hover:text-slate-900"}`}>
                     {index + 1}. {item.label}
                   </p>
-                  {item.completed ? (
-                    <TickCircle className="h-4 w-4 shrink-0 text-emerald-600" />
-                  ) : (
-                    <Status className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-[#2146f5]" />
-                  )}
+                  <span className="flex shrink-0 items-center gap-1">
+                    {item.completed ? (
+                      <TickCircle className="h-4 w-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <Status className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-[#2146f5]" />
+                    )}
+                    <ArrowLeft2
+                      className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:-translate-x-0.5 group-hover:text-[#2146f5]"
+                      aria-hidden
+                    />
+                  </span>
                 </button>
               ))}
             </div>

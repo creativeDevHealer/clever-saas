@@ -1,34 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Status, TickCircle } from "@/lib/iconsax";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
-import {
-  AD_SUBSCRIPTION_PACKAGES,
-  CREDIT_PACKAGES,
-  SUBSCRIPTION_PACKAGES,
-} from "@/lib/billing-packages";
+import { SUBSCRIPTION_PACKAGES } from "@/lib/billing-packages";
 import {
   clearAutoPublishIntent,
   readAutoPublishIntent,
 } from "@/lib/auto-publish";
+import { useSession } from "../../components/SessionProvider";
 import {
-  AdSubscriptionPackageCard,
-  CreditPackageCard,
-  POPULAR_MONTHLY_ADS,
-  POPULAR_ONE_TIME_ADS,
-  SubscriptionPackageCard,
-  buildPerAdBaseline,
-  buildStrikethrough,
-  computeSavingsPercent,
-} from "../components/PostPackageCards";
-import StripePaymentElementDialog from "../components/StripePaymentElementDialog";
-import CouponDialog from "./CouponDialog";
-import HelpHint from "@/app/components/HelpHint";
+  invalidateCachedJson,
+  peekCachedJson,
+  primeCachedJson,
+} from "../../components/use-cached-json";
+import { SubscriptionPackageCard } from "../components/PostPackageCards";
+import PurchaseAdsPanel from "../components/PurchaseAdsPanel";
+import { usePackageCheckout } from "../components/usePackageCheckout";
 
 type BillingState = {
   subscription: {
@@ -44,32 +36,46 @@ type BillingState = {
   } | null;
 };
 
+const BILLING_URL = "/api/employer/billing";
+
 export default function EmployerBillingPage() {
   const t = useTranslations("employerBilling");
   const locale = useLocale();
   const searchParams = useSearchParams();
-  const [state, setState] = useState<BillingState | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [buyingCode, setBuyingCode] = useState<string | null>(null);
+  const session = useSession();
+  const cacheUserId = session?.user.id ?? null;
+  // Revisits render the last loaded billing data immediately (client
+  // cache) and refresh it in the background.
+  const [state, setState] = useState<BillingState | null>(
+    () => peekCachedJson<BillingState>(cacheUserId, BILLING_URL) ?? null,
+  );
+  // True once `state` comes from a request made by this page instance —
+  // the auto-publish below must never act on a cached (possibly outdated)
+  // balance.
+  const [stateIsLive, setStateIsLive] = useState(false);
+  const [loading, setLoading] = useState(() => state === null);
+  const hasStateRef = useRef(state !== null);
   const [creditsPurchaseType, setCreditsPurchaseType] = useState<"oneTime" | "monthly">("oneTime");
   const [creditsDurationWeeks, setCreditsDurationWeeks] = useState<2 | 4>(4);
-  const [checkoutClientSecret, setCheckoutClientSecret] = useState<string | null>(null);
-  const [checkoutMode, setCheckoutMode] = useState<"payment" | "subscription">("payment");
-  const [checkoutAmountLabel, setCheckoutAmountLabel] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    // Keep showing the current data while refreshing; spinner only when
+    // there is nothing to show yet.
+    if (!hasStateRef.current) setLoading(true);
     try {
-      const res = await fetch("/api/employer/billing", { cache: "no-store" });
+      const res = await fetch(BILLING_URL, { cache: "no-store" });
       if (!res.ok) throw new Error("failed");
       const payload = (await res.json()) as BillingState;
+      primeCachedJson(cacheUserId, BILLING_URL, payload);
+      hasStateRef.current = true;
       setState(payload);
+      setStateIsLive(true);
     } catch {
       toast.error(t("toastLoadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, cacheUserId]);
 
   useEffect(() => {
     void load();
@@ -106,7 +112,7 @@ export default function EmployerBillingPage() {
   // buckets until they reflect the purchase, then fires the publish
   // API call and clears the stored intent.
   useEffect(() => {
-    if (!state?.subscription) return;
+    if (!stateIsLive || !state?.subscription) return;
     const intent = readAutoPublishIntent();
     if (!intent) return;
     const sub = state.subscription;
@@ -138,7 +144,7 @@ export default function EmployerBillingPage() {
         toast.error(t("toastAutoPublishFailed"));
       }
     })();
-  }, [state, t]);
+  }, [state, stateIsLive, t]);
 
   // React to purchase/publish events from other pages by refetching
   // the subscription so the post-buckets table stays fresh.
@@ -158,91 +164,22 @@ export default function EmployerBillingPage() {
     () => new Intl.DateTimeFormat(locale === "he" ? "he-IL" : "en-GB", { dateStyle: "medium" }),
     [locale],
   );
-  const currencyFormatter = useMemo(
-    () =>
-      new Intl.NumberFormat(locale === "he" ? "he-IL" : "en-GB", {
-        style: "currency",
-        currency: "ILS",
-        maximumFractionDigits: 0,
-      }),
-    [locale],
-  );
-
-  const creditPerAdBaseline = useMemo(() => buildPerAdBaseline(CREDIT_PACKAGES), []);
-
   /**
-   * Clicking Buy opens the coupon step (PRD §5.1) rather than going
-   * straight to Stripe. The discount has to be known before the
-   * PaymentIntent is created, because its amount is fixed at creation.
+   * Buy → coupon step (PRD §5.1) → in-app Stripe Payment Element. Shared
+   * with the dashboard's purchase modal via `usePackageCheckout`.
    */
-  const [pendingPurchase, setPendingPurchase] = useState<{
-    orderType: "CREDITS" | "SUBSCRIPTION" | "AD_SUBSCRIPTION";
-    packageCode: string;
-    priceIls: number;
-  } | null>(null);
-
-  const findPackage = useCallback(
-    (orderType: "CREDITS" | "SUBSCRIPTION" | "AD_SUBSCRIPTION", packageCode: string) =>
-      orderType === "CREDITS"
-        ? CREDIT_PACKAGES.find((p) => p.code === packageCode)
-        : orderType === "AD_SUBSCRIPTION"
-        ? AD_SUBSCRIPTION_PACKAGES.find((p) => p.code === packageCode)
-        : SUBSCRIPTION_PACKAGES.find((p) => p.code === packageCode),
-    [],
-  );
-
-  const buy = useCallback(
-    async (orderType: "CREDITS" | "SUBSCRIPTION" | "AD_SUBSCRIPTION", packageCode: string) => {
-      const pkg = findPackage(orderType, packageCode);
-      setPendingPurchase({ orderType, packageCode, priceIls: pkg?.priceIls ?? 0 });
+  const { buy, buyingCode, dialogs: checkoutDialogs, currencyFormatter } = usePackageCheckout({
+    ariaLabel: t("confirmPurchaseTitle"),
+    onComplete: () => {
+      toast.success(t("toastPurchaseSuccess"));
+      // Cached balances are outdated now; the event below refetches this
+      // page's data (and invalidates every other cached screen).
+      invalidateCachedJson(BILLING_URL);
+      // The existing state-watcher effect will fire the queued
+      // publish (if any) once the refetch reflects new credits.
+      window.dispatchEvent(new Event("clever-billing-updated"));
     },
-    [findPackage],
-  );
-
-  const startCheckout = useCallback(
-    async (couponCode: string | null) => {
-      if (!pendingPurchase) return;
-      const { orderType, packageCode } = pendingPurchase;
-      setPendingPurchase(null);
-      setBuyingCode(packageCode);
-      try {
-        const res = await fetch("/api/payments/stripe/checkout", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            orderType,
-            packageCode,
-            ...(couponCode ? { couponCode } : {}),
-          }),
-        });
-        const payload = (await res.json().catch(() => null)) as
-          | {
-              error?: string;
-              clientSecret?: string;
-              mode?: "payment" | "subscription";
-              amountAgorot?: number;
-            }
-          | null;
-        if (!res.ok || !payload?.clientSecret) {
-          toast.error(payload?.error ?? t("toastCheckoutFailed"));
-          return;
-        }
-        const pkg = findPackage(orderType, packageCode);
-        // Prefer the server's amount — it is the discounted figure that
-        // will actually be charged, and the package price is not.
-        const amountIls =
-          payload.amountAgorot != null ? payload.amountAgorot / 100 : (pkg?.priceIls ?? null);
-        setCheckoutAmountLabel(amountIls != null ? currencyFormatter.format(amountIls) : null);
-        setCheckoutMode(payload.mode ?? (orderType === "CREDITS" ? "payment" : "subscription"));
-        setCheckoutClientSecret(payload.clientSecret);
-      } catch {
-        toast.error(t("toastCheckoutFailed"));
-      } finally {
-        setBuyingCode(null);
-      }
-    },
-    [pendingPurchase, t, currencyFormatter, findPackage],
-  );
+  });
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-4 sm:px-6 sm:py-6 md:py-8" dir="rtl">
@@ -264,135 +201,17 @@ export default function EmployerBillingPage() {
               <p className="mt-1 text-base text-slate-600 sm:text-sm">{t("creditsSubtitle")}</p>
             </div>
 
-            {/* Centred on mobile (where toggles are the most prominent
-                control on the screen) and right-aligned on sm+ where they
-                share a row with other controls. Pill buttons get bumped
-                ~2x on mobile so they're easier to tap. */}
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-5 sm:justify-start">
-              <div className="relative inline-block pt-3">
-                <HelpHint
-                  hint={t("purchaseTypeTooltip")}
-                  className="absolute -top-1 end-0 z-10"
-                />
-                <div
-                  className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1"
-                  role="group"
-                  aria-label={t("purchaseTypeGroupAria")}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setCreditsPurchaseType("oneTime")}
-                    aria-pressed={creditsPurchaseType === "oneTime"}
-                    className={`rounded-full px-7 py-3 text-sm font-semibold transition cursor-pointer sm:px-4 sm:py-1.5 sm:text-xs ${creditsPurchaseType === "oneTime"
-                      ? "bg-white text-slate-900 shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
-                      }`}
-                  >
-                    {t("purchaseTypeOneTime")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCreditsPurchaseType("monthly")}
-                    aria-pressed={creditsPurchaseType === "monthly"}
-                    className={`rounded-full px-7 py-3 text-sm font-semibold transition cursor-pointer sm:px-4 sm:py-1.5 sm:text-xs ${creditsPurchaseType === "monthly"
-                      ? "bg-white text-slate-900 shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
-                      }`}
-                  >
-                    {t("purchaseTypeMonthly")}
-                  </button>
-                </div>
-              </div>
-
-              <div className="relative inline-block pt-3">
-                <HelpHint
-                  hint={t("durationTooltip")}
-                  className="absolute -top-1 end-0 z-10"
-                />
-                <div
-                  className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1"
-                  role="group"
-                  aria-label={t("durationGroupAria")}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setCreditsDurationWeeks(4)}
-                    aria-pressed={creditsDurationWeeks === 4}
-                    className={`rounded-full px-7 py-3 text-sm font-semibold transition cursor-pointer sm:px-4 sm:py-1.5 sm:text-xs ${creditsDurationWeeks === 4
-                      ? "bg-white text-slate-900 shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
-                      }`}
-                  >
-                    {t("duration4Weeks")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCreditsDurationWeeks(2)}
-                    aria-pressed={creditsDurationWeeks === 2}
-                    className={`rounded-full px-7 py-3 text-sm font-semibold transition cursor-pointer sm:px-4 sm:py-1.5 sm:text-xs ${creditsDurationWeeks === 2
-                      ? "bg-white text-slate-900 shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
-                      }`}
-                  >
-                    {t("duration2Weeks")}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div
-              className="mt-7 grid gap-3 grid-cols-2 sm:grid-cols-3 pt-3 lg:grid-cols-[var(--lg-cols)]"
-              style={{
-                ["--lg-cols" as string]: `repeat(${
-                  (creditsPurchaseType === "oneTime"
-                    ? CREDIT_PACKAGES
-                    : AD_SUBSCRIPTION_PACKAGES
-                  ).filter((pkg) => pkg.weeks === creditsDurationWeeks).length
-                }, minmax(0, 1fr))`,
-              }}
-            >
-              {creditsPurchaseType === "oneTime"
-                ? CREDIT_PACKAGES.filter((pkg) => pkg.weeks === creditsDurationWeeks).map((pkg) => (
-                  <CreditPackageCard
-                    key={pkg.code}
-                    pkg={pkg}
-                    priceLabel={currencyFormatter.format(pkg.priceIls)}
-                    perAdLabel={t("perAdPrice", { price: currencyFormatter.format(Math.round(pkg.priceIls / pkg.ads)) })}
-                    strikethroughLabel={buildStrikethrough(creditPerAdBaseline, pkg.ads, pkg.weeks, pkg.priceIls, currencyFormatter.format.bind(currencyFormatter))}
-                    savingsPercent={computeSavingsPercent(creditPerAdBaseline, pkg.ads, pkg.weeks, pkg.priceIls)}
-                    popular={pkg.ads === POPULAR_ONE_TIME_ADS}
-                    popularLabel={t("popularBadge")}
-                    loading={buyingCode === pkg.code}
-                    disabled={Boolean(buyingCode)}
-                    onBuy={() => void buy("CREDITS", pkg.code)}
-                    labelBuy={t("buyCredits")}
-                    labelUnits={(n: number, w: number) => t("creditsPackageSummary", { ads: n, weeks: w })}
-                    savingsLabel={(percent: number) => t("savingsBadge", { percent })}
-                  />
-                ))
-                : AD_SUBSCRIPTION_PACKAGES.filter((pkg) => pkg.weeks === creditsDurationWeeks).map((pkg) => (
-                  <AdSubscriptionPackageCard
-                    key={pkg.code}
-                    pkg={pkg}
-                    priceLabel={currencyFormatter.format(pkg.priceIls)}
-                    perAdLabel={t("perAdPrice", { price: currencyFormatter.format(Math.round(pkg.priceIls / pkg.ads)) })}
-                    // Compare subscription bundles to the one-time price for the same
-                    // ad count + duration so the saving the user gets vs. buying ads
-                    // outright is what's shown — not the saving vs. the smallest
-                    // subscription tier (which understated the value).
-                    strikethroughLabel={buildStrikethrough(creditPerAdBaseline, pkg.ads, pkg.weeks, pkg.priceIls, currencyFormatter.format.bind(currencyFormatter))}
-                    savingsPercent={computeSavingsPercent(creditPerAdBaseline, pkg.ads, pkg.weeks, pkg.priceIls)}
-                    popular={pkg.ads === POPULAR_MONTHLY_ADS}
-                    popularLabel={t("popularBadge")}
-                    loading={buyingCode === pkg.code}
-                    disabled={Boolean(buyingCode)}
-                    onBuy={() => void buy("AD_SUBSCRIPTION", pkg.code)}
-                    labelBuy={t("buyAdSubscription")}
-                    labelUnits={(n: number, w: number) => t("adSubscriptionPackageSummary", { ads: n, weeks: w })}
-                    pricePerMonthLabel={t("perMonth")}
-                    savingsLabel={(percent: number) => t("savingsBadge", { percent })}
-                  />
-                ))}
+            <div className="mt-5">
+              <PurchaseAdsPanel
+                variant="page"
+                purchaseType={creditsPurchaseType}
+                onPurchaseTypeChange={setCreditsPurchaseType}
+                durationWeeks={creditsDurationWeeks}
+                onDurationWeeksChange={setCreditsDurationWeeks}
+                buyingCode={buyingCode}
+                onBuy={(orderType, packageCode) => buy(orderType, packageCode)}
+                formatCurrency={(value) => currencyFormatter.format(value)}
+              />
             </div>
           </section>
 
@@ -436,7 +255,7 @@ export default function EmployerBillingPage() {
                   priceLabel={currencyFormatter.format(pkg.priceIls)}
                   loading={buyingCode === pkg.code}
                   disabled={Boolean(buyingCode)}
-                  onBuy={() => void buy("SUBSCRIPTION", pkg.code)}
+                  onBuy={() => buy("SUBSCRIPTION", pkg.code)}
                   labelBuy={subscriptionActive ? t("renewSubscription") : t("buySubscription")}
                   labelUnits={(w: number) => t("subscriptionPackageSummary", { weeks: w })}
                 />
@@ -446,34 +265,7 @@ export default function EmployerBillingPage() {
         </>
       )}
 
-      {pendingPurchase ? (
-        <CouponDialog
-          open
-          orderType={pendingPurchase.orderType}
-          packageCode={pendingPurchase.packageCode}
-          listPriceIls={pendingPurchase.priceIls}
-          formatCurrency={(value) => currencyFormatter.format(value)}
-          onCancel={() => setPendingPurchase(null)}
-          onContinue={(couponCode) => void startCheckout(couponCode)}
-        />
-      ) : null}
-
-      <StripePaymentElementDialog
-        open={checkoutClientSecret !== null}
-        clientSecret={checkoutClientSecret}
-        mode={checkoutMode}
-        amountLabel={checkoutAmountLabel}
-        onClose={() => setCheckoutClientSecret(null)}
-        onComplete={() => {
-          setCheckoutClientSecret(null);
-          setCheckoutAmountLabel(null);
-          toast.success(t("toastPurchaseSuccess"));
-          // The existing state-watcher effect will fire the queued
-          // publish (if any) once the refetch reflects new credits.
-          window.dispatchEvent(new Event("clever-billing-updated"));
-        }}
-        ariaLabel={t("confirmPurchaseTitle")}
-      />
+      {checkoutDialogs}
     </div>
   );
 }

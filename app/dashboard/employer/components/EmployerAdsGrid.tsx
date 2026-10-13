@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Add, Briefcase, Edit2, More, Profile2User, Status, Trash, Wallet } from "@/lib/iconsax";
+import { Add, Briefcase, Building, Edit2, More, Profile2User, Status, Trash, Wallet } from "@/lib/iconsax";
 import { Rocket } from "lucide-react";
 
 import { LANGUAGE_OPTIONS } from "@/lib/matching-criteria";
 import { type EmployerPosting, type EmployerPostingStatus } from "./ads-types";
+import ApplyReminderButton from "./ApplyReminderButton";
 
 function getExpirationDate(posting: EmployerPosting): string | null {
   if (posting.expiresAt) {
@@ -301,10 +302,11 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
               />
             </div>
           ) : (
-            <div className="h-12 w-12 rounded-full bg-gradient-to-br from-purple-100 to-purple-200 border-2 border-purple-200 flex items-center justify-center flex-shrink-0">
-              <span className="text-xs font-medium text-purple-300">
-                {posting.title.charAt(0).toUpperCase()}
-              </span>
+            <div
+              className="h-12 w-12 rounded-full bg-gradient-to-br from-[#EEF1FF] to-[#dfe5ff] border-2 border-[#dfe5ff] flex items-center justify-center flex-shrink-0 text-[#4f68ff]"
+              aria-hidden
+            >
+              <Building className="h-5 w-5" />
             </div>
           )}
         </div>
@@ -485,6 +487,14 @@ function JobCard({ posting, handlers }: { posting: EmployerPosting; handlers: Jo
               {t("viewCandidates")}
             </button>
           )}
+        </div>
+      ) : null}
+
+      {/* Apply reminder ("שגרו תזכורת להגשת מועמדות") — live jobs only;
+          the component renders nothing for other statuses. */}
+      {posting.status === "live" ? (
+        <div className={`w-full pt-2 ${handlers.onViewCandidates ? "" : "mt-auto"}`}>
+          <ApplyReminderButton posting={posting} />
         </div>
       ) : null}
     </div>

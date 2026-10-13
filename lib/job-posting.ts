@@ -64,17 +64,31 @@ export type CandidateMandatoryCoreInput = {
   averageTotalCompensation: number | null;
 };
 
+export type CandidateMandatoryCoreKey = keyof CandidateMandatoryCoreInput;
+
+/**
+ * Single source of truth for the candidate's required matching fields (the
+ * ones that gate personally-matched jobs). Returns the keys that are still
+ * empty, in a stable order. `isCandidateMandatoryCoreComplete` and the
+ * profile page's "missing required fields" guide both build on this.
+ */
+export function getMissingCandidateMandatoryCore(
+  input: CandidateMandatoryCoreInput,
+): CandidateMandatoryCoreKey[] {
+  const missing: CandidateMandatoryCoreKey[] = [];
+  if (!isNonEmptyString(input.jobRegion)) missing.push("jobRegion");
+  if (!isNonEmptyString(input.salesInteractionFormat)) missing.push("salesInteractionFormat");
+  if (!isNonEmptyString(input.employmentScope)) missing.push("employmentScope");
+  if (!isNonEmptyString(input.languagesRequired)) missing.push("languagesRequired");
+  if (!isNonEmptyString(input.employmentType)) missing.push("employmentType");
+  if (!isNonEmptyString(input.leadOrigin)) missing.push("leadOrigin");
+  if (!hasNumber(input.baseSalary)) missing.push("baseSalary");
+  if (!hasNumber(input.averageTotalCompensation)) missing.push("averageTotalCompensation");
+  return missing;
+}
+
 export function isCandidateMandatoryCoreComplete(input: CandidateMandatoryCoreInput) {
-  return (
-    isNonEmptyString(input.jobRegion) &&
-    isNonEmptyString(input.salesInteractionFormat) &&
-    isNonEmptyString(input.employmentScope) &&
-    isNonEmptyString(input.languagesRequired) &&
-    isNonEmptyString(input.employmentType) &&
-    isNonEmptyString(input.leadOrigin) &&
-    hasNumber(input.baseSalary) &&
-    hasNumber(input.averageTotalCompensation)
-  );
+  return getMissingCandidateMandatoryCore(input).length === 0;
 }
 
 export function countMandatoryCriteria(input: JobMandatoryCriteriaInput) {

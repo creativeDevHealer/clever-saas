@@ -148,6 +148,11 @@ export async function GET(request: Request) {
       .map((job: CandidateFreeJobItem) => {
         const anonymousEmployer =
           job.adVisibility === "Anonymous" || job.employer.companyAnonymous === true;
+        // Respect the employer's hide-salary toggles (same as /api/jobs).
+        const jobAny = job as typeof job & {
+          hideBaseSalary?: boolean | null;
+          hideAverageTotalCompensation?: boolean | null;
+        };
         return {
           id: job.id,
           title: job.title,
@@ -159,8 +164,10 @@ export async function GET(request: Request) {
           salesInteractionFormat: job.salesInteractionFormat,
           employmentType: job.employmentType,
           employmentScope: job.employmentScope,
-          baseSalary: job.baseSalary,
-          averageTotalCompensation: job.averageTotalCompensation,
+          baseSalary: jobAny.hideBaseSalary ? null : job.baseSalary,
+          averageTotalCompensation: jobAny.hideAverageTotalCompensation
+            ? null
+            : job.averageTotalCompensation,
           languagesRequired: job.languagesRequired,
           employerId: job.employerId,
           employerName: anonymousEmployer

@@ -1,10 +1,12 @@
 "use client";
 
+import type { KeyboardEvent } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowLeft, Building, DocumentText, Star, TickCircle, Wallet } from "@/lib/iconsax";
+import { ArrowLeft, Building, DocumentText, Lock, Star, TickCircle, Wallet } from "@/lib/iconsax";
 import { Loader2 } from "lucide-react";
 import { translateCriterionValue } from "@/lib/matching-criteria-labels";
+import { PROFILE_REQUIRED_GUIDE_HREF } from "@/app/dashboard/components/profile-nav";
 
 export type RecommendedJob = {
   id: string;
@@ -33,6 +35,11 @@ type CandidateJobsGridProps = {
   loading?: boolean;
   showProfileCompletionPrompt?: boolean;
   variant?: "recommended" | "free";
+  /**
+   * Incomplete-profile preview: cards are rendered locked (no match %,
+   * no details, no apply, no favorite) under an explanatory notice.
+   */
+  preview?: boolean;
   onApply: (id: string) => void;
   onReport: (id: string) => void;
   onFavorite: (id: string) => void;
@@ -175,6 +182,7 @@ function JobCardSkeleton() {
 function JobCard({
   job,
   showMatch,
+  locked = false,
   onApply,
   onReport,
   onFavorite,
@@ -185,6 +193,7 @@ function JobCard({
 }: {
   job: RecommendedJob;
   showMatch: boolean;
+  locked?: boolean;
   onApply: (id: string) => void;
   onReport: (id: string) => void;
   onFavorite: (id: string) => void;
@@ -208,21 +217,37 @@ function JobCard({
 
   const openDetails = () => onViewDetails(job.id);
 
-  return (
-    <div
-      dir="rtl"
-      role="button"
-      tabIndex={0}
-      aria-label={t("openJobCardAria", { title: job.title })}
-      onClick={openDetails}
-      onKeyDown={(event) => {
+  // Locked preview cards are inert: no click/keyboard handlers, no hover
+  // lift, slightly muted, with a lock hint where the apply button would be.
+  const interactiveProps = locked
+    ? {
+      "aria-label": t("previewCardAria", { title: job.title }),
+    }
+    : {
+      role: "button" as const,
+      tabIndex: 0,
+      "aria-label": t("openJobCardAria", { title: job.title }),
+      onClick: openDetails,
+      onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
           openDetails();
         }
-      }}
-      className={`relative flex h-full min-w-0 cursor-pointer flex-col rounded-2xl border p-4 shadow-[0_18px_40px_rgba(15,23,42,0.05)] transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_24px_48px_rgba(15,23,42,0.12)] sm:p-5 ${
-        job.notRelevant
+      },
+    };
+
+  return (
+    <div
+      dir="rtl"
+      {...interactiveProps}
+      className={`relative flex h-full min-w-0 flex-col rounded-2xl border p-4 shadow-[0_18px_40px_rgba(15,23,42,0.05)] sm:p-5 ${
+        locked
+          ? "cursor-default select-none border-slate-200 bg-slate-50/60 opacity-90"
+          : "cursor-pointer transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_24px_48px_rgba(15,23,42,0.12)]"
+      } ${
+        locked
+          ? ""
+          : job.notRelevant
           ? "border-amber-200 bg-amber-50/40 opacity-80 hover:border-amber-300"
           : "border-slate-200 bg-white hover:border-slate-300"
       }`}
@@ -246,10 +271,12 @@ function JobCard({
               />
             </div>
           ) : !hideEmployer ? (
-            <div className="h-12 w-12 rounded-full bg-gradient-to-br from-purple-100 to-purple-200 border-2 border-purple-200 flex items-center justify-center flex-shrink-0">
-              <span className="text-xs font-medium text-purple-300">
-                {job.company.charAt(0).toUpperCase()}
-              </span>
+            <div
+              className="h-12 w-12 rounded-full bg-gradient-to-br from-[#EEF1FF] to-[#dfe5ff] border-2 border-[#dfe5ff] flex items-center justify-center flex-shrink-0 text-[#4f68ff]"
+              role="img"
+              aria-label={job.company || undefined}
+            >
+              <Building className="h-5 w-5" aria-hidden />
             </div>
           ) : (
             <div
@@ -260,6 +287,7 @@ function JobCard({
               <Building className="h-5 w-5" aria-hidden />
             </div>
           )}
+          {locked ? null : (
           <button
             type="button"
             onClick={(event) => {
@@ -279,6 +307,7 @@ function JobCard({
               />
             )}
           </button>
+          )}
         </div>
         <div className="flex items-center gap-3 min-w-0">
           <div className="h-2 w-2 rounded-full bg-teal-500 flex-shrink-0" />
@@ -352,8 +381,16 @@ function JobCard({
         ) : null}
       </div>
 
-      {showMatch ? <MatchProgressBar match={job.match} /> : null}
+      {showMatch && !locked ? <MatchProgressBar match={job.match} /> : null}
 
+      {locked ? (
+        <div className="mt-auto w-full pt-4">
+          <div className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white/70 px-4 py-2.5 text-xs font-medium text-slate-500">
+            <Lock className="h-4 w-4 shrink-0" aria-hidden />
+            {t("previewLockedHint")}
+          </div>
+        </div>
+      ) : (
       <div className="mt-auto w-full pt-4">
         <button
           type="button"
@@ -388,6 +425,7 @@ function JobCard({
           )}
         </button>
       </div>
+      )}
     </div>
   );
 }
@@ -397,6 +435,7 @@ export default function CandidateJobsGrid({
   loading = false,
   showProfileCompletionPrompt = false,
   variant = "recommended",
+  preview = false,
   onApply,
   onReport,
   onFavorite,
@@ -409,9 +448,18 @@ export default function CandidateJobsGrid({
   const isFree = variant === "free";
   const title = isFree ? t("titleFree") : t("titleRecommended");
   const subtitle = isFree ? t("subtitleFree") : t("subtitleRecommended");
-  const emptyTitle = isFree ? t("emptyFreeTitle") : t("emptyRecommendedTitle");
-  const emptySubtitle = isFree ? t("emptyFreeSubtitle") : t("emptyRecommendedSubtitle");
-  const showMatchBar = variant === "recommended";
+  const isPreview = preview && !isFree;
+  const emptyTitle = isFree
+    ? t("emptyFreeTitle")
+    : isPreview
+      ? t("emptyPreviewTitle")
+      : t("emptyRecommendedTitle");
+  const emptySubtitle = isFree
+    ? t("emptyFreeSubtitle")
+    : isPreview
+      ? t("emptyPreviewSubtitle")
+      : t("emptyRecommendedSubtitle");
+  const showMatchBar = variant === "recommended" && !isPreview;
 
   if (loading) {
     return (
@@ -422,7 +470,7 @@ export default function CandidateJobsGrid({
           ) : null}
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold">{title}</h2>
-            <p className="text-xs text-slate-500">{subtitle}</p>
+            {isPreview ? null : <p className="text-xs text-slate-500">{subtitle}</p>}
           </div>
         </div>
         <div className="flex-1 overflow-y-auto p-0 sm:p-6">
@@ -445,7 +493,7 @@ export default function CandidateJobsGrid({
           ) : null}
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold">{title}</h2>
-            <p className="text-xs text-slate-500">{subtitle}</p>
+            {isPreview ? null : <p className="text-xs text-slate-500">{subtitle}</p>}
           </div>
         </div>
         <div className="flex-1 overflow-y-auto p-6 text-center sm:p-12">
@@ -464,16 +512,23 @@ export default function CandidateJobsGrid({
         ) : null}
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold">{title}</h2>
-          <p className="text-xs text-slate-500">{subtitle}</p>
+          {isPreview ? null : <p className="text-xs text-slate-500">{subtitle}</p>}
         </div>
       </div>
       <div className="flex-1 overflow-y-auto p-0 sm:p-6">
+        {isPreview ? (
+          <div className="mb-4 px-2 text-center sm:mb-6" dir="rtl">
+            <p className="text-lg font-bold text-slate-900">{t("previewTitle")}</p>
+            <p className="mt-1 text-base text-slate-600">{t("previewSubtitle")}</p>
+          </div>
+        ) : null}
         <div className="grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" dir="rtl">
           {jobs.map((job) => (
             <JobCard
               key={job.id}
               job={job}
               showMatch={showMatchBar}
+              locked={isPreview}
               onApply={onApply}
               onReport={onReport}
               onFavorite={onFavorite}
@@ -502,8 +557,10 @@ function ProfileCompletionPrompt({
   return (
     <div className="mb-3 flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
       <p className="text-md font-medium text-amber-800">{t("profilePrompt")}</p>
+      {/* `?guide=required` opens the profile page's missing-required-fields
+          guide and jumps to the first empty mandatory field. */}
       <Link
-        href="/dashboard/candidate/profile"
+        href={PROFILE_REQUIRED_GUIDE_HREF}
         className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-amber-700"
       >
         <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden />

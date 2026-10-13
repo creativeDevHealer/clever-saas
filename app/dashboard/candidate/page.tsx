@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { DocumentText, SearchNormal, Setting4, TickCircle } from "@/lib/iconsax";
 import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
+
+import { PROFILE_REQUIRED_GUIDE_HREF } from "@/app/dashboard/components/profile-nav";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
@@ -26,12 +28,43 @@ import {
 import { translateCriterionList, translateCriterionValue } from "@/lib/matching-criteria-labels";
 import { isCandidateMandatoryCoreComplete } from "@/lib/job-posting";
 import { useSession } from "../components/SessionProvider";
+import { peekCachedJson, primeCachedJson } from "../components/use-cached-json";
+
+/** Client-cache shape for a loaded jobs list (keyed by URL + locale, since
+ *  the mapped rows contain translated labels). */
+type CachedJobsList = {
+  jobs: RecommendedJob[];
+  previewMode: boolean;
+  previewTotalLive: number;
+};
+
+// The URL `fetchJobs` builds when no filter is set.
+const DEFAULT_JOBS_URL = "/api/jobs?";
 
 export default function CandidateDashboardPage() {
   const t = useTranslations("candidateHome");
   const tc = useTranslations("common");
+  const router = useRouter();
   const tm = useTranslations("matchingCriteria");
-  const [jobs, setJobs] = useState<RecommendedJob[]>([]);
+  const locale = useLocale();
+  const cacheUserId = useSession()?.user.id ?? null;
+  // Revisit: seed the default recommended list from the client cache so it
+  // renders immediately; the mount fetch then refreshes it in the
+  // background.
+  const [initialJobsCache] = useState(() =>
+    peekCachedJson<CachedJobsList>(cacheUserId, `${DEFAULT_JOBS_URL}#${locale}`),
+  );
+  // Cache key the current `jobs` / `freeJobs` state belongs to; local edits
+  // (apply, favourite, not-relevant) are written back under it.
+  const jobsCacheKeyRef = useRef<string | null>(
+    initialJobsCache ? `${DEFAULT_JOBS_URL}#${locale}` : null,
+  );
+  const freeJobsCacheKeyRef = useRef<string | null>(null);
+  // Latest-request guards so a slow, superseded response can't overwrite
+  // newer results.
+  const jobsRequestRef = useRef(0);
+  const freeJobsRequestRef = useRef(0);
+  const [jobs, setJobs] = useState<RecommendedJob[]>(() => initialJobsCache?.jobs ?? []);
   const [freeJobs, setFreeJobs] = useState<RecommendedJob[]>([]);
   const [tab, setTab] = useState<"recommended" | "free">("recommended");
   const [query, setQuery] = useState("");
@@ -48,7 +81,7 @@ export default function CandidateDashboardPage() {
   const [assessmentScores, setAssessmentScores] = useState<
     Array<{ name: string; score: number; average: number }>
   >([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialJobsCache);
   const [freeLoading, setFreeLoading] = useState(false);
   const [error, setError] = useState("");
   const [applyingJobId, setApplyingJobId] = useState<string | null>(null);
@@ -77,6 +110,12 @@ export default function CandidateDashboardPage() {
   const [applyModalShouldRender, setApplyModalShouldRender] = useState(false);
   const [candidateId, setCandidateId] = useState<string | null>(null);
   const [showProfileCompletionPrompt, setShowProfileCompletionPrompt] = useState(false);
+  // Server-decided: while the candidate's mandatory profile criteria are
+  // incomplete, /api/jobs returns a locked preview list (no match scores).
+  const [previewMode, setPreviewMode] = useState(() => initialJobsCache?.previewMode ?? false);
+  const [previewTotalLive, setPreviewTotalLive] = useState(
+    () => initialJobsCache?.previewTotalLive ?? 0,
+  );
   const jobChannelRef = useRef<RealtimeChannel | null>(null);
 
   const visibleJobs = useMemo(() => {
@@ -87,6 +126,8 @@ export default function CandidateDashboardPage() {
       );
     }
     if (sortValue === "match") {
+      // Preview jobs carry no score; keep the server's relevance order.
+      if (previewMode) return list;
       return [...list].sort((a, b) => {
         const diff = (b.match ?? 0) - (a.match ?? 0);
         if (diff !== 0) return diff;
@@ -100,7 +141,7 @@ export default function CandidateDashboardPage() {
       const bTs = b.postedAt ? new Date(b.postedAt).getTime() : 0;
       return bTs - aTs;
     });
-  }, [jobs, favoritesOnly, sortValue]);
+  }, [jobs, favoritesOnly, sortValue, previewMode]);
 
   const visibleFreeJobs = useMemo(() => {
     const list = favoritesOnly ? freeJobs.filter((job) => job.favorited) : freeJobs;
@@ -141,28 +182,43 @@ export default function CandidateDashboardPage() {
   );
 
   const fetchJobs = useCallback(async () => {
-    setLoading(true);
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    if (salesInteractionFormatFilter !== "all") params.set("salesInteractionFormat", salesInteractionFormatFilter);
+    if (employmentTypeFilter !== "all") params.set("employmentType", employmentTypeFilter);
+    if (jobRegionFilter !== "all") params.set("jobRegion", jobRegionFilter);
+    if (languageFilter !== "all") params.set("languagesRequired", languageFilter);
+    if (employmentScopeFilter !== "all") params.set("employmentScope", employmentScopeFilter);
+    if (leadOriginFilter !== "all") params.set("leadOrigin", leadOriginFilter);
+    if (requiredExperienceFilter !== "all") params.set("requiredExperience", requiredExperienceFilter);
+    if (customerTypeFilter !== "all") params.set("customerTypes", customerTypeFilter);
+    if (minSalaryFilter.trim()) params.set("minSalary", minSalaryFilter.trim());
+    if (maxSalaryFilter.trim()) params.set("maxSalary", maxSalaryFilter.trim());
+    const jobsUrl = `/api/jobs?${params.toString()}`;
+    const requestId = ++jobsRequestRef.current;
+    const cacheKey = `${jobsUrl}#${locale}`;
+    const cached = peekCachedJson<CachedJobsList>(cacheUserId, cacheKey);
+    if (cached) {
+      // Seen before: show it now, refresh silently below.
+      jobsCacheKeyRef.current = cacheKey;
+      setPreviewMode(cached.previewMode);
+      setPreviewTotalLive(cached.previewTotalLive);
+      setJobs(cached.jobs);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError("");
 
     try {
-      const params = new URLSearchParams();
-      if (query.trim()) params.set("q", query.trim());
-      if (salesInteractionFormatFilter !== "all") params.set("salesInteractionFormat", salesInteractionFormatFilter);
-      if (employmentTypeFilter !== "all") params.set("employmentType", employmentTypeFilter);
-      if (jobRegionFilter !== "all") params.set("jobRegion", jobRegionFilter);
-      if (languageFilter !== "all") params.set("languagesRequired", languageFilter);
-      if (employmentScopeFilter !== "all") params.set("employmentScope", employmentScopeFilter);
-      if (leadOriginFilter !== "all") params.set("leadOrigin", leadOriginFilter);
-      if (requiredExperienceFilter !== "all") params.set("requiredExperience", requiredExperienceFilter);
-      if (customerTypeFilter !== "all") params.set("customerTypes", customerTypeFilter);
-      if (minSalaryFilter.trim()) params.set("minSalary", minSalaryFilter.trim());
-      if (maxSalaryFilter.trim()) params.set("maxSalary", maxSalaryFilter.trim());
-
       const [jobsResponse] = await Promise.all([
-        fetch(`/api/jobs?${params.toString()}`, { cache: "no-store" }),
+        fetch(jobsUrl, { cache: "no-store" }),
       ]);
+      if (requestId !== jobsRequestRef.current) return;
       const payload = (await jobsResponse.json()) as {
         error?: string;
+        preview?: boolean;
+        totalLive?: number;
         jobs?: Array<{
           id: string;
           employerName: string;
@@ -177,7 +233,7 @@ export default function CandidateDashboardPage() {
           languagesRequired?: string | null;
           jobRegion?: string | null;
           workLocation?: string | null;
-          scorePercent: number;
+          scorePercent?: number;
           publishedAt?: string | null;
           expiresAt?: string | null;
           adDuration?: number | null;
@@ -206,6 +262,7 @@ export default function CandidateDashboardPage() {
       // };
       // const favoriteIds = new Set(favoritePayload.jobIds ?? []);
 
+      const isPreview = payload.preview === true;
       const mappedJobs = payload.jobs
         .map((job) => ({
           id: job.id,
@@ -220,7 +277,7 @@ export default function CandidateDashboardPage() {
           averageTotalCompensation: job.averageTotalCompensation ?? null,
           languagesRequired: job.languagesRequired ?? null,
           location: [job.workLocation, job.jobRegion].filter(Boolean).join(", ") || "-",
-          match: job.scorePercent,
+          match: job.scorePercent ?? 0,
           postedAt: job.publishedAt ?? null,
           expiresAt: job.expiresAt ?? null,
           adDuration: job.adDuration ?? null,
@@ -229,19 +286,27 @@ export default function CandidateDashboardPage() {
           // favorited: favoriteIds.has(job.id),
         }))
         .sort((a, b) => {
+          // Preview order is the server's relevance ranking — keep it.
+          if (isPreview) return 0;
           const nr = (a.notRelevant ? 1 : 0) - (b.notRelevant ? 1 : 0);
           if (nr !== 0) return nr;
           return b.match - a.match;
         });
 
+      jobsCacheKeyRef.current = cacheKey;
+      setPreviewMode(isPreview);
+      setPreviewTotalLive(isPreview ? payload.totalLive ?? mappedJobs.length : 0);
       setJobs(mappedJobs);
     } catch {
+      if (requestId !== jobsRequestRef.current) return;
       setError(tc("errorNetwork"));
     } finally {
-      setLoading(false);
+      if (requestId === jobsRequestRef.current) setLoading(false);
     }
   }, [
     tc,
+    locale,
+    cacheUserId,
     formatEmployment,
     formatSalesInteractionFormat,
     salesInteractionFormatFilter,
@@ -258,24 +323,34 @@ export default function CandidateDashboardPage() {
   ]);
 
   const fetchFreeJobs = useCallback(async () => {
-    setFreeLoading(true);
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    if (salesInteractionFormatFilter !== "all") params.set("salesInteractionFormat", salesInteractionFormatFilter);
+    if (employmentTypeFilter !== "all") params.set("employmentType", employmentTypeFilter);
+    if (jobRegionFilter !== "all") params.set("jobRegion", jobRegionFilter);
+    if (languageFilter !== "all") params.set("languagesRequired", languageFilter);
+    if (employmentScopeFilter !== "all") params.set("employmentScope", employmentScopeFilter);
+    if (leadOriginFilter !== "all") params.set("leadOrigin", leadOriginFilter);
+    if (requiredExperienceFilter !== "all") params.set("requiredExperience", requiredExperienceFilter);
+    if (customerTypeFilter !== "all") params.set("customerTypes", customerTypeFilter);
+    if (minSalaryFilter.trim()) params.set("minSalary", minSalaryFilter.trim());
+    if (maxSalaryFilter.trim()) params.set("maxSalary", maxSalaryFilter.trim());
+    const freeJobsUrl = `/api/jobs/free?${params.toString()}`;
+    const requestId = ++freeJobsRequestRef.current;
+    const cacheKey = `${freeJobsUrl}#${locale}`;
+    const cached = peekCachedJson<CachedJobsList>(cacheUserId, cacheKey);
+    if (cached) {
+      freeJobsCacheKeyRef.current = cacheKey;
+      setFreeJobs(cached.jobs);
+      setFreeLoading(false);
+    } else {
+      setFreeLoading(true);
+    }
     setError("");
 
     try {
-      const params = new URLSearchParams();
-      if (query.trim()) params.set("q", query.trim());
-      if (salesInteractionFormatFilter !== "all") params.set("salesInteractionFormat", salesInteractionFormatFilter);
-      if (employmentTypeFilter !== "all") params.set("employmentType", employmentTypeFilter);
-      if (jobRegionFilter !== "all") params.set("jobRegion", jobRegionFilter);
-      if (languageFilter !== "all") params.set("languagesRequired", languageFilter);
-      if (employmentScopeFilter !== "all") params.set("employmentScope", employmentScopeFilter);
-      if (leadOriginFilter !== "all") params.set("leadOrigin", leadOriginFilter);
-      if (requiredExperienceFilter !== "all") params.set("requiredExperience", requiredExperienceFilter);
-      if (customerTypeFilter !== "all") params.set("customerTypes", customerTypeFilter);
-      if (minSalaryFilter.trim()) params.set("minSalary", minSalaryFilter.trim());
-      if (maxSalaryFilter.trim()) params.set("maxSalary", maxSalaryFilter.trim());
-
-      const response = await fetch(`/api/jobs/free?${params.toString()}`, { cache: "no-store" });
+      const response = await fetch(freeJobsUrl, { cache: "no-store" });
+      if (requestId !== freeJobsRequestRef.current) return;
       const payload = (await response.json()) as {
         error?: string;
         jobs?: Array<{
@@ -331,14 +406,18 @@ export default function CandidateDashboardPage() {
         applied: job.applied,
       }));
 
+      freeJobsCacheKeyRef.current = cacheKey;
       setFreeJobs(mapped);
     } catch {
+      if (requestId !== freeJobsRequestRef.current) return;
       setError(tc("errorNetwork"));
     } finally {
-      setFreeLoading(false);
+      if (requestId === freeJobsRequestRef.current) setFreeLoading(false);
     }
   }, [
     tc,
+    locale,
+    cacheUserId,
     formatEmployment,
     formatSalesInteractionFormat,
     salesInteractionFormatFilter,
@@ -361,6 +440,27 @@ export default function CandidateDashboardPage() {
       void fetchFreeJobs();
     }
   }, [fetchJobs, fetchFreeJobs, tab]);
+
+  // Keep the client cache in step with local edits (apply, favourite,
+  // not-relevant) so a revisit doesn't flash the pre-edit state.
+  useEffect(() => {
+    const key = jobsCacheKeyRef.current;
+    if (!key) return;
+    primeCachedJson(cacheUserId, key, {
+      jobs,
+      previewMode,
+      previewTotalLive,
+    } satisfies CachedJobsList);
+  }, [jobs, previewMode, previewTotalLive, cacheUserId]);
+  useEffect(() => {
+    const key = freeJobsCacheKeyRef.current;
+    if (!key) return;
+    primeCachedJson(cacheUserId, key, {
+      jobs: freeJobs,
+      previewMode: false,
+      previewTotalLive: 0,
+    } satisfies CachedJobsList);
+  }, [freeJobs, cacheUserId]);
 
   const session = useSession();
 
@@ -668,7 +768,9 @@ export default function CandidateDashboardPage() {
 
   const openApplyModal = (id: string) => {
     if (showProfileCompletionPrompt) {
-      toast.warning(tc("profileIncompleteToast"));
+      toast.warning(tc("profileIncompleteToast"), {
+          action: { label: tc("profileIncompleteAction"), onClick: () => router.push(PROFILE_REQUIRED_GUIDE_HREF) },
+        });
     } else {
       setJobToApply(id);
       setApplyNote("");
@@ -691,7 +793,7 @@ export default function CandidateDashboardPage() {
         body: JSON.stringify({ note: applyNote.trim() || null }),
       });
 
-      const payload = (await response.json()) as { error?: string };
+      const payload = (await response.json()) as { error?: string; code?: string };
 
       if (response.status === 401) {
         window.location.href = "/";
@@ -699,6 +801,12 @@ export default function CandidateDashboardPage() {
       }
 
       if (!response.ok) {
+        if (payload.code === "PROFILE_INCOMPLETE") {
+          toast.warning(tc("profileIncompleteToast"), {
+          action: { label: tc("profileIncompleteAction"), onClick: () => router.push(PROFILE_REQUIRED_GUIDE_HREF) },
+        });
+          return;
+        }
         toast.error(payload.error ?? tc("errorApply"));
         return;
       }
@@ -870,13 +978,15 @@ export default function CandidateDashboardPage() {
             <div className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700">
               <span className="font-medium text-slate-600">{t("statsMatched")}</span>
               <span className="mx-1 text-slate-400">-</span>
-              <span className="font-semibold text-slate-900">{jobs.length}</span>
+              <span className="font-semibold text-slate-900">
+                {previewMode ? previewTotalLive : jobs.length}
+              </span>
             </div>
             <div className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700">
               <span className="font-medium text-slate-600">{t("statsHigh")}</span>
               <span className="mx-1 text-slate-400">-</span>
               <span className="font-semibold text-slate-900">
-                {jobs.filter((job) => job.match >= 70).length}
+                {previewMode ? 0 : jobs.filter((job) => job.match >= 70).length}
               </span>
             </div>
             <div className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700">
@@ -920,7 +1030,7 @@ export default function CandidateDashboardPage() {
                       value={query}
                       onChange={(event) => setQuery(event.target.value)}
                       placeholder={t("searchPlaceholder")}
-                      className="h-9 w-full rounded-lg border border-slate-200 bg-white ps-3 pe-9 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white ps-3 pe-9 text-base text-slate-700 placeholder:text-slate-400 sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                     />
                   </div>
                   <div className="hidden w-[180px] sm:block">
@@ -946,7 +1056,7 @@ export default function CandidateDashboardPage() {
                     onClick={() => setAdvancedFiltersOpen((open) => !open)}
                     aria-expanded={advancedFiltersOpen}
                     aria-controls="candidate-jobs-advanced-filters"
-                    className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors ${activeAdvancedCount > 0 || advancedFiltersOpen
+                    className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors sm:text-xs ${activeAdvancedCount > 0 || advancedFiltersOpen
                       ? "border-[#2146f5]/40 bg-[#2146f5]/5 text-[#2146f5]"
                       : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
                       }`}
@@ -971,7 +1081,7 @@ export default function CandidateDashboardPage() {
                       placeholder={t("sortPlaceholder")}
                       onChange={(value) => setSortValue(value as typeof sortValue)}
                     />
-                    <label className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600">
+                    <label className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 sm:text-xs">
                       <input
                         type="checkbox"
                         checked={favoritesOnly}
@@ -1042,14 +1152,14 @@ export default function CandidateDashboardPage() {
                         onChange={(event) => setMinSalaryFilter(event.target.value)}
                         placeholder={t("minSalary")}
                         inputMode="numeric"
-                        className="h-8 min-w-0 rounded-lg border border-slate-200 px-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                        className="h-8 min-w-0 rounded-lg border border-slate-200 px-2 text-sm text-slate-700 sm:text-xs focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                       />
                       <input
                         value={maxSalaryFilter}
                         onChange={(event) => setMaxSalaryFilter(event.target.value)}
                         placeholder={t("maxSalary")}
                         inputMode="numeric"
-                        className="h-8 min-w-0 rounded-lg border border-slate-200 px-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                        className="h-8 min-w-0 rounded-lg border border-slate-200 px-2 text-sm text-slate-700 sm:text-xs focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
                       />
                     </div>
                     {activeAdvancedCount > 0 ? (
@@ -1083,6 +1193,7 @@ export default function CandidateDashboardPage() {
             loading={tab === "recommended" ? loading : freeLoading}
             showProfileCompletionPrompt={tab === "recommended" ? showProfileCompletionPrompt : false}
             variant={tab}
+            preview={tab === "recommended" && previewMode}
             onApply={openApplyModal}
             onReport={reportJob}
             onFavorite={toggleFavorite}

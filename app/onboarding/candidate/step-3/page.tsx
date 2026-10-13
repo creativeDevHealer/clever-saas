@@ -208,7 +208,7 @@ export default function CandidateOnboardingStepThreePage() {
                       />
                     </div>
                     <div>
-                      <RequiredFieldLabel hint={tTip("salesAgentType")}>{t("candidateStep3.salesAgentType")}</RequiredFieldLabel>
+                      <RequiredFieldLabel hint={tTip("salesAgentTypeOnboarding")}>{t("candidateStep3.salesAgentType")}</RequiredFieldLabel>
                       <MultiSelect
                         className="mt-2"
                         value={agentTypes}

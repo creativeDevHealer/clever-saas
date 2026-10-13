@@ -8,6 +8,7 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
+import { recordCandidateApplied } from "@/lib/apply-reminders";
 import { prisma } from "@/lib/prisma";
 import { updateApplicationSchema } from "@/lib/validators";
 
@@ -117,6 +118,17 @@ export async function DELETE(request: Request, { params }: Params) {
   const { id } = await params;
 
   try {
+    // Make sure the durable "applied once" marker exists before the
+    // Application row disappears, so apply-reminders keep excluding this
+    // candidate for this job after the withdraw.
+    const existing = await prisma.application.findFirst({
+      where: { id, candidateId: auth.user.candidate.id },
+      select: { jobId: true },
+    });
+    if (existing) {
+      await recordCandidateApplied(prisma, auth.user.candidate.id, existing.jobId);
+    }
+
     const deleted = await prisma.application.deleteMany({
       where: {
         id,

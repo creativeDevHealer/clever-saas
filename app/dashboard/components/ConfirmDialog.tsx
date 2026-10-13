@@ -98,7 +98,17 @@ export default function ConfirmDialog({
         {body ? (
           <div className="mt-2 text-sm leading-6 text-slate-600">{body}</div>
         ) : null}
-        <div className="mt-5 flex items-center justify-start gap-2">
+        {/* justify-end = left side in RTL: popup actions sit on the left,
+            primary action leftmost (last in DOM order). */}
+        <div className="mt-5 flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={submitting}
+            className="h-10 rounded-full border border-slate-200 px-5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+          >
+            {cancelLabel}
+          </button>
           <button
             type="button"
             onClick={() => void onConfirm()}
@@ -107,14 +117,6 @@ export default function ConfirmDialog({
           >
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
             {confirmLabel}
-          </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={submitting}
-            className="h-10 rounded-full border border-slate-200 px-5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-          >
-            {cancelLabel}
           </button>
         </div>
       </div>

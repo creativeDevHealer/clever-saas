@@ -126,7 +126,16 @@ export default function ReportCandidateDialog({
           </label>
         </div>
 
-        <div className="mt-6 flex items-center justify-start gap-2">
+        {/* justify-end in RTL = actions on the LEFT, submit leftmost. */}
+        <div className="mt-6 flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={submitting}
+            className="h-10 rounded-full border border-slate-200 px-5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+          >
+            {t("reportDialogCancel")}
+          </button>
           <button
             type="button"
             disabled={!canSubmit}
@@ -135,14 +144,6 @@ export default function ReportCandidateDialog({
           >
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
             {t("reportDialogSubmit")}
-          </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={submitting}
-            className="h-10 rounded-full border border-slate-200 px-5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-          >
-            {t("reportDialogCancel")}
           </button>
         </div>
       </div>

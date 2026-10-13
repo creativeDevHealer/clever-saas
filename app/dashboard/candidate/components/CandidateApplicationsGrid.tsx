@@ -230,10 +230,12 @@ function ApplicationCard({
               />
             </div>
           ) : !hideEmployer ? (
-            <div className="h-12 w-12 rounded-full bg-gradient-to-br from-purple-100 to-purple-200 border-2 border-purple-200 flex items-center justify-center flex-shrink-0">
-              <span className="text-xs font-medium text-purple-300">
-                {(application.company || "?").charAt(0).toUpperCase()}
-              </span>
+            <div
+              className="h-12 w-12 rounded-full bg-gradient-to-br from-[#EEF1FF] to-[#dfe5ff] border-2 border-[#dfe5ff] flex items-center justify-center flex-shrink-0 text-[#4f68ff]"
+              role="img"
+              aria-label={application.company || undefined}
+            >
+              <Building className="h-5 w-5" aria-hidden />
             </div>
           ) : (
             <div

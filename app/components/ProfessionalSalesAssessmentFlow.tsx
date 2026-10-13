@@ -247,6 +247,9 @@ export default function ProfessionalSalesAssessmentFlow({
         setError(payload.error ?? t("errorSubmit"));
         return;
       }
+      // Lets the profile-completion widget (and cached dashboard data)
+      // refresh now that the assessment status changed.
+      window.dispatchEvent(new Event("clever-profile-updated"));
       if (typeof payload.passingAveragePercent === "number") {
         setPassingAveragePercent(payload.passingAveragePercent);
       }

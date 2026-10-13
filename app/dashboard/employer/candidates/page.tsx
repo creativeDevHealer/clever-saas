@@ -11,6 +11,8 @@ import {
 import EmployerCandidatesGrid from "../components/EmployerCandidatesGrid";
 import EmployerCandidatesToolbar from "../components/EmployerCandidatesToolbar";
 import DashboardToolbarSlot from "../../components/DashboardToolbarSlot";
+import { invalidateCachedJson, useCachedJson } from "../../components/use-cached-json";
+import { useDebouncedValue } from "../../components/use-debounced-value";
 import EmployerJobPostingViewModal from "../components/EmployerJobPostingViewModal";
 import { type EmployerAgentFilter, type EmployerAgentType } from "../components/ads-types";
 
@@ -35,6 +37,33 @@ type CandidateSort = "match" | "recent" | "name";
 type CandidateStageFilter = "all" | "new" | "contacted" | "interview" | "hired";
 type CandidateSource = "applied" | "invited";
 type PipelineStageApi = "NEW" | "CONTACTED" | "INTERVIEW" | "HIRED";
+
+type ApiCandidate = {
+  applicationId: string;
+  candidateId: string;
+  candidateName: string;
+  candidateEmail: string | null;
+  agentType?: string | null;
+  jobId: string;
+  jobTitle: string;
+  stage: PipelineStageApi;
+  fitPercent: number;
+  updatedAt: string;
+  hasConversation?: boolean;
+  rejected?: boolean;
+  applied?: boolean;
+  invited?: boolean;
+  notRelevant?: boolean;
+  note?: string | null;
+  profilePictureUrl?: string | null;
+};
+
+/** Load failure whose message is shown as-is (vs. a network failure). */
+class CandidatesLoadError extends Error {}
+/** 401: the page is already redirecting; show nothing. */
+class CandidatesUnauthorizedError extends Error {}
+
+const CANDIDATES_ENDPOINT = "/api/employer/candidates";
 
 type CandidateRowWithMeta = EmployerCandidateRow & {
   candidateId: string;
@@ -76,8 +105,6 @@ const stageOrder: EmployerCandidateStage[] = ["new", "contacted", "interview", "
 export default function EmployerCandidatesPage() {
   const t = useTranslations("employerCandidates");
   const locale = useLocale();
-  const [rows, setRows] = useState<CandidateRowWithMeta[]>([]);
-  const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState("");
   const [searchValue, setSearchValue] = useState("");
@@ -218,95 +245,94 @@ export default function EmployerCandidatesPage() {
     };
   }, [mapJobAgentType, viewPostingId]);
 
-  const fetchRows = useCallback(async () => {
-    setLoading(true);
-    setError("");
+  // Debounced so typing doesn't fire a request per keystroke; the cache
+  // hook ignores out-of-order responses and aborts superseded requests.
+  const debouncedSearch = useDebouncedValue(searchValue.trim(), 300);
+  const candidatesUrl = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set("source", source);
+    if (debouncedSearch) {
+      params.set("q", debouncedSearch);
+    }
+    if (stageFilter !== "all") {
+      params.set("stage", stageFilter);
+    }
+    if (agentFilter !== "all") {
+      params.set("agentType", agentFilter);
+    }
+    return `${CANDIDATES_ENDPOINT}?${params.toString()}`;
+  }, [debouncedSearch, stageFilter, agentFilter, source]);
 
-    try {
-      const params = new URLSearchParams();
-      params.set("source", source);
-      if (searchValue.trim()) {
-        params.set("q", searchValue.trim());
-      }
-      if (stageFilter !== "all") {
-        params.set("stage", stageFilter);
-      }
-      if (agentFilter !== "all") {
-        params.set("agentType", agentFilter);
-      }
-
-      const response = await fetch(`/api/employer/candidates?${params.toString()}`, {
-        cache: "no-store",
-      });
+  const {
+    data: apiCandidates,
+    error: loadError,
+    loading,
+    refresh: refreshCandidates,
+  } = useCachedJson<ApiCandidate[]>(candidatesUrl, {
+    abortOnChange: true,
+    fetcher: async (url, signal) => {
+      const response = await fetch(url, { cache: "no-store", signal });
       const payload = (await response.json()) as {
         error?: string;
-        candidates?: Array<{
-          applicationId: string;
-          candidateId: string;
-          candidateName: string;
-          candidateEmail: string | null;
-          agentType?: string | null;
-          jobId: string;
-          jobTitle: string;
-          stage: PipelineStageApi;
-          fitPercent: number;
-          updatedAt: string;
-          hasConversation?: boolean;
-          rejected?: boolean;
-          applied?: boolean;
-          invited?: boolean;
-          notRelevant?: boolean;
-          note?: string | null;
-        }>;
+        candidates?: ApiCandidate[];
       };
 
       if (response.status === 401) {
         window.location.href = "/";
-        return;
+        throw new CandidatesUnauthorizedError();
       }
 
       if (!response.ok || !payload.candidates) {
-        setError(payload.error ?? t("errorPipelineLoad"));
-        return;
+        throw new CandidatesLoadError(payload.error ?? t("errorPipelineLoad"));
       }
+      return payload.candidates;
+    },
+  });
 
-      const formatter = new Intl.DateTimeFormat(locale === "he" ? "he-IL" : "en-GB", {
-        dateStyle: "short",
-        timeStyle: "short",
-      });
+  const loadErrorMessage =
+    !loadError ||
+    loadError instanceof CandidatesUnauthorizedError ||
+    (loadError instanceof DOMException && loadError.name === "AbortError")
+      ? ""
+      : loadError instanceof CandidatesLoadError
+        ? loadError.message
+        : t("errorNetworkCandidates");
 
-      setRows(
-        payload.candidates.map((candidate) => ({
-          id: candidate.applicationId,
-          candidateId: candidate.candidateId,
-          fullName: candidate.candidateName,
-          targetRole: candidate.candidateEmail ?? t("candidateFallbackName"),
-          postedFor: candidate.jobTitle,
-          fitPercent: candidate.fitPercent,
-          stage: mapStage(candidate.stage),
-          lastActivity: formatter.format(new Date(candidate.updatedAt)),
-          agentType: mapAgentType(candidate.agentType),
-          profilePictureUrl: (candidate as any).profilePictureUrl ?? null,
-          jobId: candidate.jobId,
-          updatedAtTs: new Date(candidate.updatedAt).getTime(),
-          hasConversation: candidate.hasConversation ?? false,
-          rejected: candidate.rejected ?? false,
-          applied: candidate.applied ?? false,
-          invited: candidate.invited ?? false,
-          notRelevant: candidate.notRelevant ?? false,
-          note: candidate.note ?? null,
-        })),
-      );
-    } catch {
-      setError(t("errorNetworkCandidates"));
-    } finally {
-      setLoading(false);
-    }
-  }, [searchValue, stageFilter, agentFilter, source, locale, t]);
+  const rows = useMemo<CandidateRowWithMeta[]>(() => {
+    if (!apiCandidates) return [];
+    const formatter = new Intl.DateTimeFormat(locale === "he" ? "he-IL" : "en-GB", {
+      dateStyle: "short",
+      timeStyle: "short",
+    });
+    return apiCandidates.map((candidate) => ({
+      id: candidate.applicationId,
+      candidateId: candidate.candidateId,
+      fullName: candidate.candidateName,
+      targetRole: candidate.candidateEmail ?? t("candidateFallbackName"),
+      postedFor: candidate.jobTitle,
+      fitPercent: candidate.fitPercent,
+      stage: mapStage(candidate.stage),
+      lastActivity: formatter.format(new Date(candidate.updatedAt)),
+      agentType: mapAgentType(candidate.agentType),
+      profilePictureUrl: candidate.profilePictureUrl ?? null,
+      jobId: candidate.jobId,
+      updatedAtTs: new Date(candidate.updatedAt).getTime(),
+      hasConversation: candidate.hasConversation ?? false,
+      rejected: candidate.rejected ?? false,
+      applied: candidate.applied ?? false,
+      invited: candidate.invited ?? false,
+      notRelevant: candidate.notRelevant ?? false,
+      note: candidate.note ?? null,
+    }));
+  }, [apiCandidates, locale, t]);
 
-  useEffect(() => {
-    void fetchRows();
-  }, [fetchRows]);
+  // After a mutation: reload the visible list (awaitable), and mark every
+  // other cached filter combination stale.
+  const fetchRows = useCallback(async () => {
+    setError("");
+    invalidateCachedJson(CANDIDATES_ENDPOINT, { exceptUrl: candidatesUrl });
+    await refreshCandidates();
+  }, [candidatesUrl, refreshCandidates]);
 
   const stats = useMemo(
     () => ({
@@ -403,10 +429,10 @@ export default function EmployerCandidatesPage() {
           stats={stats}
         />
       </DashboardToolbarSlot>
-      {error ? (
+      {error || loadErrorMessage ? (
         <div className="px-6 pt-6">
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
-            {error}
+            {error || loadErrorMessage}
           </div>
         </div>
       ) : null}

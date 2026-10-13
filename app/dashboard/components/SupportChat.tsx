@@ -1,6 +1,6 @@
 "use client";
 
-import { Paperclip, Send2 } from "@/lib/iconsax";
+import { Paperclip, Send2, User } from "@/lib/iconsax";
 import { Loader2, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -31,6 +31,27 @@ type Thread = {
   messages: Message[];
   unreadForUser: number;
 };
+
+/**
+ * Clever's support avatar: the lowercase "c" + blue dot of the wordmark
+ * (paths lifted from public/images/logo-*.svg), white on the sidebar navy.
+ */
+function CleverSupportAvatar() {
+  return (
+    <div
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#020617] shadow-[0_6px_16px_rgba(2,6,23,0.25)] ring-2 ring-[#2146f5]/15"
+      aria-hidden
+    >
+      <svg viewBox="-0.5 7.2 30.5 23" className="h-[22px] w-auto" fill="none">
+        <path
+          d="M10.7713 29.275C8.66407 29.275 6.80039 28.8167 5.18028 27.9001C3.56187 26.9819 2.29311 25.7326 1.37485 24.1524C0.458282 22.573 0 20.7713 0 18.7481C0 16.7232 0.458282 14.9147 1.37485 13.3234C2.29311 11.7304 3.56187 10.482 5.18028 9.57906C6.80039 8.67438 8.66407 8.22119 10.7713 8.22119C12.579 8.22119 14.205 8.55896 15.6495 9.23281C17.0931 9.9075 18.2871 10.8453 19.2309 12.047C20.1763 13.247 20.8111 14.6431 21.1353 16.236H16.2775C15.8447 15.1565 15.1488 14.3002 14.1898 13.6663C13.2325 13.0331 12.0927 12.7157 10.7713 12.7157C9.01457 12.7157 7.5905 13.2827 6.49742 14.4165C5.40433 15.5486 4.85779 16.9922 4.85779 18.7481C4.85779 20.5023 5.40433 21.9459 6.49742 23.0797C7.5905 24.2135 9.01457 24.7804 10.7713 24.7804C12.0927 24.7804 13.2325 24.4639 14.1898 23.8299C15.1488 23.1943 15.8447 22.3363 16.2775 21.2568H21.1353C20.8111 22.8234 20.1763 24.2135 19.2309 25.4288C18.2871 26.6441 17.0931 27.5895 15.6495 28.2634C14.205 28.9372 12.579 29.275 10.7713 29.275Z"
+          fill="white"
+        />
+        <circle cx="26" cy="26.07" r="3.2" fill="#1F4CEF" />
+      </svg>
+    </div>
+  );
+}
 
 type Props = {
   mode: "user" | "operator";
@@ -81,11 +102,11 @@ export default function SupportChat({ mode, threadId, operatorUserName }: Props)
       if (!res.ok) throw new Error("failed");
       const data = (await res.json()) as { thread: Thread };
       setThread(data.thread);
-      try {
-        await fetch(markReadEndpoint, { method: "PATCH" });
-      } catch {
+      // Mark-read is non-fatal and nothing waits on it — fire it without
+      // holding the spinner for another round trip.
+      void fetch(markReadEndpoint, { method: "PATCH" }).catch(() => {
         // non-fatal
-      }
+      });
     } catch {
       toast.error(t("loadFailed"));
     } finally {
@@ -227,9 +248,17 @@ export default function SupportChat({ mode, threadId, operatorUserName }: Props)
     <div className="flex h-full flex-col" dir={isRtl ? "rtl" : "ltr"}>
       <header className="border-b border-slate-200 bg-white px-6 py-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#EEF1FF] text-sm font-semibold text-[#2146f5]">
-            CS
-          </div>
+          {mode === "operator" ? (
+            // Admin view: the header names the user, not Clever.
+            <div
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#EEF1FF] text-[#2146f5]"
+              aria-hidden
+            >
+              <User className="h-5 w-5" />
+            </div>
+          ) : (
+            <CleverSupportAvatar />
+          )}
           <div>
             <p className="text-sm font-semibold text-slate-900">
               {mode === "operator" ? operatorUserName ?? t("defaultOperatorHeader") : t("headerTitle")}

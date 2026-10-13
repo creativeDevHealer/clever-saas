@@ -1052,7 +1052,16 @@ export function EmployerCandidateProfileModal({
                 className="mt-2 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
               />
             </label>
-            <div className="mt-5 flex items-center justify-start gap-2">
+            {/* justify-end in RTL = actions on the LEFT, send leftmost. */}
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setInviteOpen(false)}
+                disabled={inviteSubmitting}
+                className="h-10 rounded-full border border-slate-200 px-5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed cursor-pointer"
+              >
+                {t("inviteCancel")}
+              </button>
               <button
                 type="button"
                 onClick={() => void submitInvite()}
@@ -1065,14 +1074,6 @@ export function EmployerCandidateProfileModal({
                   <Send2 className="h-4 w-4" />
                 )}
                 {t("inviteSendCta")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setInviteOpen(false)}
-                disabled={inviteSubmitting}
-                className="h-10 rounded-full border border-slate-200 px-5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed cursor-pointer"
-              >
-                {t("inviteCancel")}
               </button>
             </div>
           </div>

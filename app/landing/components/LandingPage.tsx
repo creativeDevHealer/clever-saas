@@ -11,7 +11,8 @@ type LandingVariant = "candidate" | "employer";
 type LandingPageProps = {
   variant: LandingVariant;
   onSignIn: () => void;
-  onSignUp: () => void;
+  /** Receives the role currently selected on the landing toggle. */
+  onSignUp: (role: "agent" | "business") => void;
 };
 
 type FaqItem = {
@@ -20,7 +21,7 @@ type FaqItem = {
 };
 
 const footerLinkClass =
-  "footer-link-thin block h-[14px] min-w-[105px] w-max whitespace-nowrap flex-none self-stretch text-right text-[14px] leading-[14px] text-[#DFE1EC] transition-colors hover:text-white";
+  "footer-link-thin block h-[18px] min-w-[105px] w-max whitespace-nowrap flex-none self-stretch text-right text-[16px] leading-[18px] text-[#DFE1EC] transition-colors hover:text-white";
 
 const faqsEmployer: FaqItem[] = [
   {
@@ -256,27 +257,27 @@ const featureCardsEmployer = [
 const featureCardsAgent = [
   {
     title: "הגשת מועמדות אנונימית",
-    description: "נשארים אנונימיים עד שמחליטים להגיש מועמדות. עד לרגע ההגשה, מעסיקים רואים רק שם פרטי - בלי טלפון ובלי מייל. רק לאחר ההגשה הפרטים המלאים נחשפים.",
+    description: "נשארים אנונימיים עד להגשת מועמדות. מעסיקים רואים רק שם פרטי, והפרטים המלאים נחשפים רק לאחר ההגשה.",
     icon: "percentage"
   },
   {
     title: "דרושים במכירות בלבד",
-    description: "כאן תמצאו רק תפקידי מכירות. בלי רעש ובלי מודעות לא רלוונטיות - כדי להגיע מהר להזדמנויות שבאמת מתאימות לך וליכולות שלך.",
+    description: "כאן תמצאו תפקידי מכירות בלי מודעות לא רלוונטיות, כדי להגיע מהר להזדמנויות שמתאימות לך וליכולות שלך.",
     icon: "chat"
   },
   {
     title: "פרופיל שבאמת מציג אותך",
-    description: "מוסיפים אודות, הישגים וקבצים רלוונטיים כדי שהצד השני יבין את הערך שלך עוד לפני השיחה. יותר בהירות בפרופיל = יותר פניות איכותיות.",
+    description: "מוסיפים אודות, הישגים וקבצים רלוונטיים כדי להציג את הערך שלך כבר בפרופיל ולקבל יותר פניות איכותיות.",
     icon: "document"
   },
   {
     title: "אבחון מכירות מקצועי",
-    description: "אבחון מקצועי שממפה סגנון מכירה וחוזקות. מוסיף עומק לפרופיל ועוזר לבלוט מול מעסיקים - בלי \"עבר/נכשל\", רק תובנות.",
+    description: "אבחון שממפה סגנון מכירה וחוזקות, מעמיק את הפרופיל ועוזר לבלוט מול מעסיקים.",
     icon: "checkmark"
   },
   {
     title: "הצגת אחוזי התאמה למשרה",
-    description: "רואים מיד אילו משרות מתאימות, לפי אחוז התאמה ברור. פחות ניחושים, יותר דיוק - כדי להתמקד במה ששווה להגיש אליו מועמדות.",
+    description: "רואים אילו משרות מתאימות לפי אחוז התאמה ברור, פחות ניחושים ויותר דיוק בבחירת המשרות שכדאי להגיש אליהן.",
     icon: "percentage"
   }
 ] as const;
@@ -284,11 +285,13 @@ const featureCardsAgent = [
 export default function LandingPage({
   variant,
   onSignIn,
-  onSignUp,
+  onSignUp: onSignUpWithRole,
 }: LandingPageProps) {
   const router = useRouter();
   const [openFaqIndexes, setOpenFaqIndexes] = useState<number[]>([0]);
   const [selectedRole, setSelectedRole] = useState<"agent" | "business">(variant === "employer" ? "business" : "agent");
+  // Sign-up CTAs pass the currently toggled role so onboarding preselects it.
+  const onSignUp = () => onSignUpWithRole(selectedRole);
 
   const faqList = selectedRole === "business" ? faqsEmployer : faqsAgent;
   const compareRows =
@@ -305,6 +308,21 @@ export default function LandingPage({
   const [heroGoodAt, setHeroGoodAt] = useState("");
   const [heroExperience, setHeroExperience] = useState("");
   const [heroAreaOfResidence, setHeroAreaOfResidence] = useState("");
+
+  // The comparison table scrolls sideways on narrow screens; show a swipe hint until the visitor scrolls it.
+  const whyTableScrollRef = useRef<HTMLDivElement>(null);
+  const [whyTableScrollable, setWhyTableScrollable] = useState(false);
+  const [whyTableScrolled, setWhyTableScrolled] = useState(false);
+
+  useEffect(() => {
+    const el = whyTableScrollRef.current;
+    if (!el) return;
+    const check = () => setWhyTableScrollable(el.scrollWidth - el.clientWidth > 8);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const heroAudienceTypeDropdownRef = useRef<HTMLDivElement>(null);
   const heroLeadTypeDropdownRef = useRef<HTMLDivElement>(null);
@@ -986,7 +1004,7 @@ export default function LandingPage({
                   {card.title}
                 </h3>
 
-                <p className="w-full flex-1 scroll-animate text-center text-sm leading-[20px] text-[#535768]" dir="rtl" data-animation="fade-up" style={{ animationDelay: `${index * 150 + 400}ms` }}>
+                <p className="w-full flex-1 scroll-animate text-center text-base leading-[22px] text-[#535768]" dir="rtl" data-animation="fade-up" style={{ animationDelay: `${index * 150 + 400}ms` }}>
                   {card.description}
                 </p>
               </div>
@@ -1108,7 +1126,7 @@ export default function LandingPage({
                 <p className="text-[24px] min-[610px]:text-[30px] leading-[1.6] text-[#535768]">
                   {selectedRole === "business"
                     ? "אבחון המכירות המקצועי שלנו ב-Clever מוסיף לך שכבת מידע מעבר לקו״ח - איך הסוכן מכירות חושב ומגיב בסיטואציות מכירה. כך תוכל לזהות התאמה לתפקיד מהר יותר ותקצר את זמן הסינון והראיונות."
-                    : "אבחון המכירות המקצועי שלנו ב-Clever מאפשר לך להציג לא רק קו״ח, אלא איך אתה חושב ופועל במכירה. כך תוכל למצב את עצמך מול מעסיקים בצורה מדויקת ולמשוך פניות מתאימות יותר לסגנון שלך."}
+                    : "אבחון המכירות של Clever מציג איך אתם חושבים ופועלים במכירה, ועוזר לבלוט ולמשוך פניות מתאימות יותר."}
                 </p>
               </div>
             </div>
@@ -1150,7 +1168,7 @@ export default function LandingPage({
                 <p className="text-[24px] min-[610px]:text-[30px] leading-[1.6] text-[#535768]">
                   {selectedRole === "business"
                     ? "במקום \"נראה בראיון\", אתה מקבל אינדיקציה ברורה לכישורי מכירה מרכזיים ולסגנון עבודה של סוכן המכירות. זה עוזר לבחור מועמדים שמתאימים ספציפית לסוג סוכן המכירות שאתה מחפש ולתהליך המכירה אצלך."
-                    : "במקום \"ניסיון במכירות\" כללי, אתה מקבל אינדיקציה ברורה לכישורי המכירה והחוזקות שלך. זה עוזר לך לזהות תפקידים שמתאימים בדיוק לסגנון שלך - ולהימנע מתפקידים שגוזלים זמן ולא יתאימו לך."}
+                    : "במקום ניסיון כללי, האבחון מחדד את הכישורים והחוזקות שלך ועוזר לזהות תפקידי מכירות שמתאימים באמת."}
                 </p>
               </div>
             </div>
@@ -1193,13 +1211,7 @@ export default function LandingPage({
                       ומעלה את איכות הגיוס לאורך זמן.
                     </>
                   ) : (
-                    <>
-                      כשיש לך תוצאות אבחון לצד פרופיל מלא, ההחלטה אם להגיש מועמדות לא נשענת רק על תחושת בטן.
-                      <br />
-                      אתה ניגש למשרות בצורה ממוקדת יותר, מצמצם מועמדויות לא רלוונטיות,
-                      <br />
-                      ומשפר את סיכוייך לעבור לראיון.
-                    </>
+                    <>תוצאות האבחון והפרופיל המלא עוזרות לבחור משרות מדויקות יותר, לצמצם טעויות ולהגדיל סיכוי להגיע לראיון.</>
                   )}
                 </p>
               </div>
@@ -1230,7 +1242,23 @@ export default function LandingPage({
           </div>
 
           <div className="relative mt-10 scroll-animate" data-animation="reveal-blur-up" style={{ animationDelay: "300ms" }}>
-            <div className="why-table-scroll overflow-x-auto overflow-y-hidden pb-2 pt-20" dir="rtl">
+            <div
+              className={`flex w-fit items-center gap-2 rounded-full border border-[#8EA6FF]/40 bg-[#1F4CEF]/25 px-4 py-2 text-[16px] font-medium text-white transition-opacity duration-300 ${whyTableScrollable && !whyTableScrolled ? "opacity-100" : "pointer-events-none opacity-0"}`}
+              aria-hidden={!whyTableScrollable || whyTableScrolled}
+            >
+              <span>החליקו שמאלה להשוואה המלאה</span>
+              <svg className="h-5 w-5 animate-nudge-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M19 12H5M11 6l-6 6 6 6" />
+              </svg>
+            </div>
+            <div
+              ref={whyTableScrollRef}
+              onScroll={(e) => {
+                if (Math.abs(e.currentTarget.scrollLeft) > 24) setWhyTableScrolled(true);
+              }}
+              className="why-table-scroll overflow-x-auto overflow-y-hidden pb-2 pt-20"
+              dir="rtl"
+            >
               {/* On mobile the label column + highlight card shrink to fit the viewport, since the table opens scrolled to its right edge. */}
               <div className="relative min-w-[980px] pb-[148px] lg:pb-[140px] [--label-w:80px] [--card-w:min(340px,calc(100vw_-_2rem_-_80px))] sm:[--label-w:110px] sm:[--card-w:340px]" dir="ltr">
                 <div className="grid h-[60px] sm:h-[68px] lg:h-[78px] grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_calc(var(--card-w)_-_20px)_var(--label-w)] items-center gap-x-4 pb-5">
@@ -1364,10 +1392,10 @@ export default function LandingPage({
                 ? "תראו מיד מי באמת מתאים למשרה שלכם - בלי לנחש ובלי לבזבז זמן"
                 : "תראו מיד אילו משרות באמת מתאימות לכם - בלי לנחש ובלי לבזבז זמן"}
             </h1>
-            <p className="mt-6 w-full max-w-[981px] self-stretch text-center text-[15px] min-[510px]:text-[18px] lg:text-[22px] font-light leading-[1.6] text-[#535768] scroll-animate" data-animation="fade-up" style={{ animationDelay: "300ms" }}>
+            <p className="mx-auto mt-6 w-full max-w-[860px] self-stretch text-center text-[19px] min-[510px]:text-[22px] lg:text-[28px] leading-[1.5] text-[#3F4358] scroll-animate" data-animation="fade-up" style={{ animationDelay: "300ms" }}>
               {selectedRole === "business"
                 ? "ב-Clever כל מעסיק/מגייס מקבל אחוז התאמה ברור לכל מועמד לפי הקריטריונים שאתם והמועמד הזנתם. התוצאה: אתם מקבלים רשימת מועמדים מדורגת מהכי מתאים למשרה להכי פחות. כך אתם מצמצמים מיסמאצ׳ים, חוסכים שעות סינון, ומגיעים מהר יותר למועמד הנכון עבורכם."
-                : "ב-Clever כל סוכן מכירות מקבל אחוז התאמה ברור לכל משרה לפי הקריטריונים שאתה והמעסיק הזנתם. התוצאה: אתה מקבל רשימת משרות מדורגת מהכי מתאימה לך להכי פחות. כך אתה ממקד את הזמן והאנרגיה - ושולח מועמדויות רק למה שבאמת רלוונטי עבורך."}
+                : "ב-Clever תקבל אחוז התאמה לכל משרה ורשימה מדורגת, כדי להתמקד רק בהזדמנויות שבאמת מתאימות לך."}
             </p>
           </div>
 
@@ -1472,7 +1500,7 @@ export default function LandingPage({
                     </>
                   )}
                 </h3>
-                <p className="footer-link-light mx-auto mt-4 max-w-[580px] text-[16px] leading-[25px] text-[#E9EDFF] sm:text-[18px] sm:leading-[28px] md:mt-3 md:text-[16px] md:leading-[24px] lg:mt-4 lg:text-[18px] lg:leading-[28px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "300ms" }}>
+                <p className="footer-link-light mx-auto mt-4 max-w-[640px] text-[19px] leading-[29px] text-[#E9EDFF] sm:text-[21px] sm:leading-[32px] md:mt-3 md:text-[19px] md:leading-[28px] lg:mt-4 lg:text-[23px] lg:leading-[34px] scroll-animate" data-animation="fade-up" style={{ animationDelay: "300ms" }}>
                   {selectedRole === "business" ? (
                     <>
                       לא עוד מעבר בין אינספור קורות חיים, קבלו רק מועמדים{" "}
@@ -1513,8 +1541,8 @@ export default function LandingPage({
                 height={30}
                 className="mr-0 h-8 w-auto"
               />
-              <p className="footer-title-regular mt-4 max-w-[395px] text-right text-[15px] leading-[22px] text-[#FAFDFF]">
-                ב-Clever אנחנו מאמינים בגיוס מכירות מדויק, שקוף ומהיר. חיבור חכם בין מעסיקים לסוכני מכירות, עם התאמה באחוזים וכלים שמכבדים פרטיות. פחות ניחושים, יותר תוצאות. יחד בונים שוק הוגן לשני הצדדים בכל שלב בדרך.
+              <p className="footer-title-regular mt-4 max-w-[420px] text-right text-[17px] leading-[26px] text-[#FAFDFF]">
+                ב-Clever אנחנו מאמינים בגיוס מכירות מדויק, שקוף ומהיר, עם התאמה באחוזים וכלים שמכבדים פרטיות. פחות ניחושים, יותר תוצאות ושוק הוגן לשני הצדדים.
               </p>
               <div className="mt-5 flex items-center justify-end gap-2.5" dir="ltr">
                 <a
@@ -1565,7 +1593,7 @@ export default function LandingPage({
 
             <div className="grid w-full grid-cols-2 gap-x-4 gap-y-8 min-[900px]:grid-cols-4 min-[900px]:gap-x-5">
               <div className="text-right">
-                <p className="footer-title-regular text-[15px] leading-[20px] text-white">קישורים</p>
+                <p className="footer-title-regular text-[18px] leading-[22px] text-white">קישורים</p>
                 <div className="mt-4 flex flex-col gap-3">
                   <Link href="#" className={footerLinkClass}>
                     כל סוכני המכירות
@@ -1583,7 +1611,7 @@ export default function LandingPage({
               </div>
 
               <div className="text-right">
-                <p className="footer-title-regular text-[15px] leading-[20px] text-white">סוגי סוכני מכירות</p>
+                <p className="footer-title-regular text-[18px] leading-[22px] text-white">סוגי סוכני מכירות</p>
                 <div className="mt-4 flex flex-col gap-3">
                   <Link href="#" className={footerLinkClass}>
                     סוכן מכירות טלפוני
@@ -1601,7 +1629,7 @@ export default function LandingPage({
               </div>
 
               <div className="text-right">
-                <p className="footer-title-regular text-[15px] leading-[20px] text-white">מדיניות</p>
+                <p className="footer-title-regular text-[18px] leading-[22px] text-white">מדיניות</p>
                 <div className="mt-4 flex flex-col gap-3">
                   <Link href="#" className={footerLinkClass}>
                     נגישות
@@ -1616,7 +1644,7 @@ export default function LandingPage({
               </div>
 
               <div className="text-right">
-                <p className="footer-title-regular text-[15px] leading-[20px] text-white">עוד</p>
+                <p className="footer-title-regular text-[18px] leading-[22px] text-white">עוד</p>
                 <div className="mt-4 flex flex-col gap-3">
                   <Link href="#" className={footerLinkClass}>
                     שאלות נפוצות
@@ -1633,7 +1661,7 @@ export default function LandingPage({
           </div>
 
           <div className="mt-10 h-px w-full bg-white/30" />
-          <p className="footer-link-light mt-3 text-center text-[16px] leading-[18px] text-[#DFE1EC]" dir="ltr">
+          <p className="footer-link-light mt-3 text-center text-[17px] leading-[20px] text-[#DFE1EC]" dir="ltr">
             © 2025 Clever
           </p>
           <Image

@@ -9,6 +9,7 @@ import SignInCard from "../../components/SignInCard";
 import SignUpCard from "../../components/SignUpCard";
 import AuthErrorBanner from "./AuthErrorBanner";
 import LandingPage from "./LandingPage";
+import { rememberSignupRoleOrigin, type SignupRoleOrigin } from "@/lib/signup-role-origin";
 
 type DialogType = "signin" | "signup" | null;
 
@@ -89,7 +90,26 @@ function AuthDialog({ open, onClose, children }: AuthDialogProps) {
 
 export default function LandingShell({ variant }: LandingShellProps) {
   const [activeDialog, setActiveDialog] = useState<DialogType>(null);
-  const authRole = variant === "employer" ? "EMPLOYER" : "CANDIDATE";
+  // The role the visitor is signing up as. Defaults to the landing variant
+  // and follows the landing page's candidate/employer toggle when a sign-up
+  // CTA is clicked.
+  const [signUpRole, setSignUpRole] = useState<SignupRoleOrigin>(variant);
+  const authRole = signUpRole === "employer" ? "EMPLOYER" : "CANDIDATE";
+
+  // Remember which landing the visitor came from so the onboarding role
+  // picker can preselect it — also after Google OAuth / email-link redirects,
+  // which don't carry our `?role=` param. Covers sign-in → "switch to sign up"
+  // and OAuth started from the sign-in card too.
+  useEffect(() => {
+    rememberSignupRoleOrigin(variant);
+  }, [variant]);
+
+  const handleSignUp = (landingRole: "agent" | "business") => {
+    const role: SignupRoleOrigin = landingRole === "business" ? "employer" : "candidate";
+    setSignUpRole(role);
+    rememberSignupRoleOrigin(role);
+    setActiveDialog("signup");
+  };
 
   useEffect(() => {
     if (!activeDialog) {
@@ -124,7 +144,7 @@ export default function LandingShell({ variant }: LandingShellProps) {
         <LandingPage
           variant={variant}
           onSignIn={() => setActiveDialog("signin")}
-          onSignUp={() => setActiveDialog("signup")}
+          onSignUp={handleSignUp}
         />
 
         <AuthDialog

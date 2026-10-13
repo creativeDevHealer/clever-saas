@@ -1,14 +1,16 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Message, ProfileCircle, Send2, Sms, Star, TickCircle } from "@/lib/iconsax";
-import { Database, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import LoadMoreButton from "../../components/LoadMoreButton";
 import DashboardToolbarSlot from "../../components/DashboardToolbarSlot";
+import { useSession } from "../../components/SessionProvider";
+import { peekCachedJson, primeCachedJson } from "../../components/use-cached-json";
+import { useDebouncedValue } from "../../components/use-debounced-value";
 import EmployerSearchResults, {
   type SearchCandidateCard,
 } from "../components/EmployerSearchResults";
@@ -26,6 +28,8 @@ const EmployerCandidateProfileModal = dynamic(
 );
 
 const PAGE_SIZE = 20;
+// URL `fetchCandidates(1)` builds when no filter is set.
+const DEFAULT_FIRST_PAGE_URL = `/api/candidates/search?page=1&pageSize=${PAGE_SIZE}`;
 import { AGENT_MSG_KEY, type EmployerAgentFilter, type EmployerAgentType } from "../components/ads-types";
 
 function mapAgentType(value: string | null | undefined): EmployerAgentType {
@@ -64,10 +68,77 @@ function deriveFitPercent(assessment?: {
   return Math.round(validValues.reduce((sum, value) => sum + value, 0) / validValues.length);
 }
 
+type ApiSearchCandidate = {
+  id: string;
+  fullName: string;
+  agentType?: string | null;
+  availability?: string | null;
+  baseSalaryExpectation?: number | null;
+  totalSalaryExpectation?: number | null;
+  experienceBracket?: string | null;
+  customerTypes?: string | null;
+  about?: string | null;
+  assessment?: {
+    confidenceScore?: number;
+    objectionHandlingScore?: number;
+    proactivityScore?: number;
+    resilienceScore?: number;
+  } | null;
+  shortlisted?: boolean;
+  profilePictureUrl?: string | null;
+};
+
+/** What we keep in the client cache for a first results page. */
+type CachedSearchPage = { candidates: ApiSearchCandidate[]; hasMore: boolean };
+
 export default function EmployerSearchPage() {
   const tCand = useTranslations("employerCandidates");
   const tSearch = useTranslations("employerSearch");
   const tAds = useTranslations("employerAds");
+  const session = useSession();
+  const userId = session?.user.id ?? null;
+  const mapCandidates = useCallback(
+    (list: ApiSearchCandidate[]): SearchCandidateCard[] => {
+      const buildHeadline = (raw: string | null | undefined): string => {
+        if (!raw) return tCand("searchHeadlineFallback");
+        const types = Array.from(
+          new Set(
+            raw
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .map(mapAgentType),
+          ),
+        );
+        if (types.length === 0) return tCand("searchHeadlineFallback");
+        return types.map((type) => tAds(AGENT_MSG_KEY[type])).join(", ");
+      };
+
+      return list.map((candidate) => ({
+        id: candidate.id,
+        fullName: candidate.fullName,
+        headline: buildHeadline(candidate.agentType),
+        bio: candidate.about || tCand("searchBioFallback"),
+        salaryExpectation:
+          candidate.totalSalaryExpectation ?? candidate.baseSalaryExpectation ?? 0,
+        experienceBracket: candidate.experienceBracket ?? "no_experience",
+        customerTypes: parseMultiSelect(candidate.customerTypes ?? "none_unknown"),
+        availability: candidate.availability ?? null,
+        agentType: mapAgentType(candidate.agentType),
+        fitPercent: deriveFitPercent(candidate.assessment),
+        shortlisted: Boolean(candidate.shortlisted),
+        profilePictureUrl: candidate.profilePictureUrl ?? null,
+      }));
+    },
+    [tCand, tAds],
+  );
+
+  // Revisit: seed the default (unfiltered) first page from the client
+  // cache so the results render immediately; the mount fetch below then
+  // refreshes them in the background.
+  const [initialCachedPage] = useState(() =>
+    peekCachedJson<CachedSearchPage>(userId, DEFAULT_FIRST_PAGE_URL),
+  );
   const [query, setQuery] = useState("");
   const [agentFilter, setAgentFilter] = useState<EmployerAgentFilter>("all");
   const [employmentType, setEmploymentType] = useState("all");
@@ -80,11 +151,13 @@ export default function EmployerSearchPage() {
   const [minSalary, setMinSalary] = useState("");
   const [maxSalary, setMaxSalary] = useState("");
   const [shortlistedOnly, setShortlistedOnly] = useState(false);
-  const [candidates, setCandidates] = useState<SearchCandidateCard[]>([]);
+  const [candidates, setCandidates] = useState<SearchCandidateCard[]>(() =>
+    initialCachedPage ? mapCandidates(initialCachedPage.candidates) : [],
+  );
   const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
+  const [hasMore, setHasMore] = useState(() => initialCachedPage?.hasMore ?? false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialCachedPage);
   const [error, setError] = useState("");
   const [subscriptionRequired, setSubscriptionRequired] = useState(false);
   const [shortlistUpdatingId, setShortlistUpdatingId] = useState<string | null>(null);
@@ -93,81 +166,91 @@ export default function EmployerSearchPage() {
   const [profileModalCandidateId, setProfileModalCandidateId] = useState<string | null>(null);
   const [subscriptionDialogOpen, setSubscriptionDialogOpen] = useState(false);
 
+  // Free-text inputs are debounced so typing doesn't fire a request per
+  // keystroke.
+  const debouncedQuery = useDebouncedValue(query.trim(), 300);
+  const debouncedMinSalary = useDebouncedValue(minSalary.trim(), 300);
+  const debouncedMaxSalary = useDebouncedValue(maxSalary.trim(), 300);
+  // Only the newest request may touch state; older ones are aborted so an
+  // out-of-order response can never overwrite newer results.
+  const requestRef = useRef<AbortController | null>(null);
+  // Cache key of the first page currently shown (for shortlist patches).
+  const firstPageUrlRef = useRef<string | null>(null);
+
   const fetchCandidates = useCallback(async (pageNum: number, append: boolean) => {
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+
+    const params = new URLSearchParams();
+    if (debouncedQuery) {
+      params.set("q", debouncedQuery);
+    }
+    if (agentFilter !== "all") {
+      params.set("agentType", agentFilter);
+    }
+    if (employmentType !== "all") {
+      params.set("employmentType", employmentType);
+    }
+    if (geographicFocus !== "all") {
+      params.set("geographicFocus", geographicFocus);
+    }
+    if (languages !== "all") {
+      params.set("languages", languages);
+    }
+    if (employmentExtent !== "all") {
+      params.set("employmentExtent", employmentExtent);
+    }
+    if (leadTypes !== "all") {
+      params.set("leadTypes", leadTypes);
+    }
+    if (experienceBracket !== "all") {
+      params.set("experienceBracket", experienceBracket);
+    }
+    if (customerTypes !== "all") {
+      params.set("customerTypes", customerTypes);
+    }
+    if (debouncedMinSalary) {
+      params.set("minSalary", debouncedMinSalary);
+    }
+    if (debouncedMaxSalary) {
+      params.set("maxSalary", debouncedMaxSalary);
+    }
+    if (shortlistedOnly) {
+      params.set("shortlisted", "1");
+    }
+    params.set("page", String(pageNum));
+    params.set("pageSize", String(PAGE_SIZE));
+    const url = `/api/candidates/search?${params.toString()}`;
+
+    // A first page already loaded this session is shown immediately and
+    // refreshed in the background instead of flashing a spinner.
+    const cached = append ? undefined : peekCachedJson<CachedSearchPage>(userId, url);
+    if (!append) firstPageUrlRef.current = url;
     if (append) {
       setLoadingMore(true);
+    } else if (cached) {
+      setCandidates(mapCandidates(cached.candidates));
+      setHasMore(cached.hasMore);
+      setPage(1);
+      setSubscriptionRequired(false);
+      setLoading(false);
     } else {
       setLoading(true);
     }
     setError("");
 
     try {
-      const params = new URLSearchParams();
-      if (query.trim()) {
-        params.set("q", query.trim());
-      }
-      if (agentFilter !== "all") {
-        params.set("agentType", agentFilter);
-      }
-      if (employmentType !== "all") {
-        params.set("employmentType", employmentType);
-      }
-      if (geographicFocus !== "all") {
-        params.set("geographicFocus", geographicFocus);
-      }
-      if (languages !== "all") {
-        params.set("languages", languages);
-      }
-      if (employmentExtent !== "all") {
-        params.set("employmentExtent", employmentExtent);
-      }
-      if (leadTypes !== "all") {
-        params.set("leadTypes", leadTypes);
-      }
-      if (experienceBracket !== "all") {
-        params.set("experienceBracket", experienceBracket);
-      }
-      if (customerTypes !== "all") {
-        params.set("customerTypes", customerTypes);
-      }
-      if (minSalary.trim()) {
-        params.set("minSalary", minSalary.trim());
-      }
-      if (maxSalary.trim()) {
-        params.set("maxSalary", maxSalary.trim());
-      }
-      if (shortlistedOnly) {
-        params.set("shortlisted", "1");
-      }
-      params.set("page", String(pageNum));
-      params.set("pageSize", String(PAGE_SIZE));
-
-      const response = await fetch(`/api/candidates/search?${params.toString()}`, {
+      const response = await fetch(url, {
         cache: "no-store",
+        signal: controller.signal,
       });
       const payload = (await response.json()) as {
         error?: string;
         hasMore?: boolean;
-        candidates?: Array<{
-          id: string;
-          fullName: string;
-          agentType?: string | null;
-          availability?: string | null;
-          baseSalaryExpectation?: number | null;
-          totalSalaryExpectation?: number | null;
-          experienceBracket?: string | null;
-          customerTypes?: string | null;
-          about?: string | null;
-          assessment?: {
-            confidenceScore?: number;
-            objectionHandlingScore?: number;
-            proactivityScore?: number;
-            resilienceScore?: number;
-          } | null;
-          shortlisted?: boolean;
-          profilePictureUrl?: string | null;
-        }>;
+        candidates?: ApiSearchCandidate[];
       };
+      if (controller.signal.aborted) return;
 
       if (response.status === 401) {
         window.location.href = "/";
@@ -188,46 +271,29 @@ export default function EmployerSearchPage() {
 
       setSubscriptionRequired(false);
 
-      const buildHeadline = (raw: string | null | undefined): string => {
-        if (!raw) return tCand("searchHeadlineFallback");
-        const types = Array.from(
-          new Set(
-            raw
-              .split(",")
-              .map((s) => s.trim())
-              .filter(Boolean)
-              .map(mapAgentType),
-          ),
-        );
-        if (types.length === 0) return tCand("searchHeadlineFallback");
-        return types.map((type) => tAds(AGENT_MSG_KEY[type])).join(", ");
-      };
+      if (!append) {
+        primeCachedJson(userId, url, {
+          candidates: payload.candidates,
+          hasMore: Boolean(payload.hasMore),
+        } satisfies CachedSearchPage);
+      }
 
-      const mapped = payload.candidates.map((candidate) => ({
-        id: candidate.id,
-        fullName: candidate.fullName,
-        headline: buildHeadline(candidate.agentType),
-        bio: candidate.about || tCand("searchBioFallback"),
-        salaryExpectation:
-          candidate.totalSalaryExpectation ?? candidate.baseSalaryExpectation ?? 0,
-        experienceBracket: candidate.experienceBracket ?? "no_experience",
-        customerTypes: parseMultiSelect(candidate.customerTypes ?? "none_unknown"),
-        availability: candidate.availability ?? null,
-        agentType: mapAgentType(candidate.agentType),
-        fitPercent: deriveFitPercent(candidate.assessment),
-        shortlisted: Boolean(candidate.shortlisted),
-        profilePictureUrl: candidate.profilePictureUrl ?? null,
-      }));
+      const mapped = mapCandidates(payload.candidates);
 
       setCandidates((prev) => (append ? [...prev, ...mapped] : mapped));
       setHasMore(Boolean(payload.hasMore));
       setPage(pageNum);
     } catch {
+      // Superseded by a newer request — that one owns the UI state now.
+      if (controller.signal.aborted) return;
       setError(tCand("searchErrorNetwork"));
       if (!append) setCandidates([]);
     } finally {
-      setLoading(false);
-      setLoadingMore(false);
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
   }, [
     agentFilter,
@@ -238,13 +304,17 @@ export default function EmployerSearchPage() {
     leadTypes,
     experienceBracket,
     customerTypes,
-    minSalary,
-    maxSalary,
-    query,
+    debouncedMinSalary,
+    debouncedMaxSalary,
+    debouncedQuery,
     shortlistedOnly,
+    userId,
+    mapCandidates,
     tCand,
-    tAds,
   ]);
+
+  // Abort whatever is still in flight when leaving the page.
+  useEffect(() => () => requestRef.current?.abort(), []);
 
   useEffect(() => {
     void fetchCandidates(1, false);
@@ -305,6 +375,20 @@ export default function EmployerSearchPage() {
             item.id === id ? { ...item, shortlisted: Boolean(payload.shortlisted) } : item,
           ),
         );
+        // Keep the cached first page in sync so a revisit doesn't flash the
+        // previous shortlist state before revalidating.
+        const firstPageUrl = firstPageUrlRef.current;
+        const cachedPage = firstPageUrl
+          ? peekCachedJson<CachedSearchPage>(userId, firstPageUrl)
+          : undefined;
+        if (firstPageUrl && cachedPage) {
+          primeCachedJson(userId, firstPageUrl, {
+            ...cachedPage,
+            candidates: cachedPage.candidates.map((item) =>
+              item.id === id ? { ...item, shortlisted: Boolean(payload.shortlisted) } : item,
+            ),
+          } satisfies CachedSearchPage);
+        }
       } catch {
         setError(tCand("shortlistErrorNetwork"));
       } finally {
@@ -392,49 +476,58 @@ export default function EmployerSearchPage() {
       </DashboardToolbarSlot>
       {subscriptionRequired ? (
         <div className="px-4 pt-6 sm:px-6">
+          {/* Paywall / intro state. Deliberately plain and editorial: a
+              white card, a short brand rule above the heading and a
+              numbered two-column list separated by hairline dividers —
+              no icon-in-tinted-square tiles. Numbers and text share one
+              row box (`items-center`, no top margins) so they stay
+              vertically centred whether a line wraps or not. */}
           <section
-            className="overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-[#EEF2FF] via-white to-[#F0F8F5] shadow-sm"
+            className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
             dir="rtl"
           >
-            <div className="px-6 py-7 sm:px-10 sm:py-10">
-              <div className="flex flex-col items-center text-center sm:items-start sm:text-right">
-                <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#2146f5]/10 text-[#2146f5]">
-                  <Database className="h-6 w-6" aria-hidden />
-                </span>
-                <h2 className="mt-4 text-2xl font-semibold text-slate-900">
+            <div className="px-5 py-8 sm:px-10 sm:py-10">
+              <div className="text-right">
+                <span className="block h-1 w-10 rounded-full bg-[#2146f5]" aria-hidden />
+                <h2 className="mt-5 text-2xl font-bold leading-tight text-slate-900 sm:text-[28px]">
                   {tSearch("paywallTitle")}
                 </h2>
-                <p className="mt-2 max-w-2xl text-sm text-slate-600 sm:text-base">
+                <p className="mt-3 max-w-3xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">
                   {tSearch("paywallSubtitle")}
                 </p>
               </div>
 
-              <ul className="mt-6 grid gap-3 sm:mt-8 sm:grid-cols-2">
-                {[
-                  { Icon: TickCircle, key: "paywallFeatureSearch" as const },
-                  { Icon: ProfileCircle, key: "paywallFeatureContacts" as const },
-                  { Icon: Sms, key: "paywallFeatureChannels" as const },
-                  { Icon: Message, key: "paywallFeatureProfile" as const },
-                  { Icon: Star, key: "paywallFeatureShortlist" as const },
-                  { Icon: Send2, key: "paywallFeatureInvite" as const },
-                ].map(({ Icon, key }) => (
+              <ol className="mt-8 grid border-t border-slate-200 sm:grid-cols-2 sm:gap-x-10">
+                {(
+                  [
+                    "paywallFeatureSearch",
+                    "paywallFeatureContacts",
+                    "paywallFeatureChannels",
+                    "paywallFeatureProfile",
+                    "paywallFeatureShortlist",
+                    "paywallFeatureInvite",
+                  ] as const
+                ).map((key, index) => (
                   <li
                     key={key}
-                    className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white/80 px-4 py-3 text-sm text-slate-700"
+                    className="flex min-h-[72px] items-center gap-4 border-b border-slate-200 py-4"
                   >
-                    <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#2146f5]/10 text-[#2146f5]">
-                      <Icon className="h-4 w-4" aria-hidden />
+                    <span
+                      className="w-8 shrink-0 text-base font-semibold leading-none tabular-nums text-[#2146f5]"
+                      aria-hidden
+                    >
+                      {String(index + 1).padStart(2, "0")}
                     </span>
-                    <span className="leading-snug">{tSearch(key)}</span>
+                    <span className="text-base leading-7 text-slate-700">{tSearch(key)}</span>
                   </li>
                 ))}
-              </ul>
+              </ol>
 
-              <div className="mt-7 flex flex-col items-stretch gap-2 sm:mt-8 sm:flex-row sm:items-center sm:justify-end">
+              <div className="mt-8 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-end">
                 <button
                   type="button"
                   onClick={() => setSubscriptionDialogOpen(true)}
-                  className="inline-flex h-11 items-center justify-center rounded-full bg-[#2146f5] px-6 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 cursor-pointer"
+                  className="inline-flex h-12 items-center justify-center rounded-full bg-[#2146f5] px-8 text-base font-semibold text-white shadow-sm transition hover:brightness-110 cursor-pointer"
                 >
                   {tSearch("paywallCta")}
                 </button>
@@ -444,7 +537,7 @@ export default function EmployerSearchPage() {
         </div>
       ) : error ? (
         <div className="px-4 pt-6 sm:px-6">
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-base font-medium text-red-600">
             {error}
           </div>
         </div>

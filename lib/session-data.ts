@@ -17,6 +17,11 @@ export type FullSessionPayload = {
     lastName: string | null;
     email: string;
     phone: string | null;
+    /**
+     * ISO timestamp of when the guided product tour was first shown, or
+     * null if never. Optional because the slim onboarding session omits it.
+     */
+    productTourSeenAt?: string | null;
   };
   candidate: Record<string, unknown> | null;
   employer: Record<string, unknown> | null;
@@ -77,7 +82,7 @@ export const fetchDashboardSession = cache(async (): Promise<DashboardSession | 
   // "not signed in" and redirect away. Mirrors the requireSession() guard.
   if (!user || user.status === "SUSPENDED" || user.status === "BANNED") return null;
 
-  const [candidateProfile, employerProfile] = await Promise.all([
+  const [candidateProfile, employerProfile, tourState] = await Promise.all([
     user.candidate
       ? prisma.candidateProfile.findUnique({ where: { id: user.candidate.id } })
       : Promise.resolve(null),
@@ -87,6 +92,13 @@ export const fetchDashboardSession = cache(async (): Promise<DashboardSession | 
           include: { subscription: true },
         })
       : Promise.resolve(null),
+    // Read separately (in parallel, so no extra latency) and fail-soft: if
+    // the `productTourSeenAt` migration hasn't been applied to this DB yet,
+    // the dashboard must still load — the client then falls back to its
+    // localStorage flag.
+    prisma.user
+      .findUnique({ where: { id: user.id }, select: { productTourSeenAt: true } })
+      .catch(() => null),
   ]);
 
   return {
@@ -115,6 +127,7 @@ export const fetchDashboardSession = cache(async (): Promise<DashboardSession | 
         lastName: user.lastName,
         email: user.email,
         phone: user.phone,
+        productTourSeenAt: tourState?.productTourSeenAt?.toISOString() ?? null,
       },
       candidate: candidateProfile as Record<string, unknown> | null,
       employer: employerProfile as Record<string, unknown> | null,

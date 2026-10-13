@@ -88,7 +88,9 @@ export default function CouponDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+    // z-[75]: above the purchase modal (z-[70]) it can be opened from,
+    // below the Stripe payment dialog (z-[80]) that follows it.
+    <div className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-900/40 p-4">
       <div
         role="dialog"
         aria-modal="true"
@@ -165,7 +167,7 @@ export default function CouponDialog({
           </div>
         </dl>
 
-        <div className="mt-5 flex justify-start gap-2">
+        <div className="mt-5 flex justify-end gap-2">
           <button
             type="button"
             onClick={() => {

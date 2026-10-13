@@ -265,16 +265,18 @@ export default function ProductTourOverlay({
       >
         {/* PRD §1.1 — the tour carries its name on every step, so a user who
             re-opens it from the Help icon sees what they launched. */}
-        <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-slate-400">
+        <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-400">
           <span className="truncate">{t("name")}</span>
           <span className="shrink-0">
             {t("stepCounter", { current: stepIndex + 1, total: stepCount })}
           </span>
         </div>
-        <h2 className="mt-1.5 text-base font-semibold text-slate-900">{title}</h2>
-        <p className="mt-2 text-sm leading-relaxed text-slate-600">{body}</p>
+        <h2 className="mt-1.5 text-lg font-semibold leading-snug text-slate-900">{title}</h2>
+        <p className="mt-2 text-base leading-relaxed text-slate-600">{body}</p>
 
-        <div className="mt-4 flex items-center justify-between gap-3">
+        {/* Actions sit on the left (the RTL inline-end), like every other
+            dashboard popup. */}
+        <div className="mt-4 flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={onSkip}

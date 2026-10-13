@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Minus, Status, TaskSquare, TickCircle } from "@/lib/iconsax";
+import { ArrowLeft2, Minus, Status, TaskSquare, TickCircle } from "@/lib/iconsax";
 
 import ProfileScoreRing from "./ProfileScoreRing";
+import { samePageHash, scrollToProfileTarget } from "./profile-nav";
 
 type Role = "CANDIDATE" | "EMPLOYER";
 
@@ -57,12 +58,15 @@ const EMPLOYER_LABEL_KEYS: Record<string, string> = {
   postFirstAd: "checklistPostFirstAd",
 };
 
-// Each item maps to a profile page URL plus an in-page hash that matches an
-// `id="profile-…"` anchor on the destination page. Clicking the item navigates
-// there and the profile page scrolls to the anchor on hashchange.
+// Each item maps to the exact place where the user completes it: a profile
+// page URL plus an in-page hash matching an `id="profile-…"` anchor. The
+// destination page scrolls to the anchor, flashes it and focuses its main
+// control (see ./profile-nav.ts). `?guide=required` opens the candidate
+// profile's "missing required fields" guide, which jumps to the first
+// missing mandatory field instead of the section top.
 const CANDIDATE_ITEM_HREFS: Record<string, string> = {
-  profilePhoto: "/dashboard/candidate/profile#profile-personal",
-  mandatory: "/dashboard/candidate/profile#profile-mandatory",
+  profilePhoto: "/dashboard/candidate/profile#profile-photo",
+  mandatory: "/dashboard/candidate/profile?guide=required",
   experience: "/dashboard/candidate/profile#profile-experience",
   assessment: "/dashboard/candidate/assessment",
   introVideo: "/dashboard/candidate/profile#profile-intro-video",
@@ -70,7 +74,7 @@ const CANDIDATE_ITEM_HREFS: Record<string, string> = {
 
 const EMPLOYER_ITEM_HREFS: Record<string, string> = {
   companyProfile: "/dashboard/employer/profile#profile-company",
-  uploadLogo: "/dashboard/employer/profile#profile-company",
+  uploadLogo: "/dashboard/employer/profile#profile-logo",
   companyRegistration: "/dashboard/employer/profile#profile-registration",
   postFirstAd: "/dashboard/employer?createJob=1",
 };
@@ -80,6 +84,7 @@ const EMPLOYER_ITEM_HREFS: Record<string, string> = {
 // When the signature (= which items are completed) changes, we treat that
 // as new progress and re-pop the widget so the user sees their advance.
 const STORAGE_PREFIX = "clever-profile-checklist";
+const PATH_REFRESH_MIN_INTERVAL_MS = 60_000;
 type StoredState = { signature: string; collapsed: boolean };
 
 function storageKey(role: Role): string {
@@ -133,8 +138,11 @@ export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props
   //     signature changes and we auto-expand so they see the progress.
   const [expanded, setExpanded] = useState(true);
   const lastSignatureRef = useRef<string | null>(null);
+  // When the last load was started (ms epoch); 0 = never.
+  const lastLoadAtRef = useRef(0);
 
   const load = useCallback(async () => {
+    lastLoadAtRef.current = Date.now();
     try {
       const res = await fetch("/api/profile-completion", { cache: "no-store" });
       if (!res.ok) return;
@@ -148,18 +156,28 @@ export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props
   }, [role]);
 
   useEffect(() => {
+    // The shell persists across navigations, so completion status is also
+    // refreshed on path changes — but at most once a minute: writes that
+    // change it announce themselves via the events below, so refetching on
+    // every navigation only added a request to each screen switch.
+    if (lastLoadAtRef.current !== 0 && Date.now() - lastLoadAtRef.current < PATH_REFRESH_MIN_INTERVAL_MS) {
+      return;
+    }
     void load();
-    // Also refetch on path changes — the shell persists across navigations,
-    // so completion status must refresh as user moves between pages.
   }, [load, pathname]);
 
-  // Refetch when profile/onboarding/assessment writes happen elsewhere.
+  // Refetch right away when profile/onboarding/assessment writes or
+  // billing / job-publish changes happen elsewhere.
   useEffect(() => {
     const handler = () => {
       void load();
     };
     window.addEventListener("clever-profile-updated", handler);
-    return () => window.removeEventListener("clever-profile-updated", handler);
+    window.addEventListener("clever-billing-updated", handler);
+    return () => {
+      window.removeEventListener("clever-profile-updated", handler);
+      window.removeEventListener("clever-billing-updated", handler);
+    };
   }, [load]);
 
   // Decide whether the widget should open or stay collapsed:
@@ -204,9 +222,17 @@ export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props
 
   const remaining = payload.total - payload.completed;
 
-  const handleItemClick = (key: ItemKey) => {
-    const href = itemHrefs[key];
+  const handleItemClick = (key: ItemKey, completed: boolean) => {
+    // A finished mandatory step has nothing left to guide — just show the
+    // section instead of opening the required-fields guide.
+    const href =
+      key === "mandatory" && completed
+        ? "/dashboard/candidate/profile#profile-mandatory"
+        : itemHrefs[key];
     if (!href) return;
+    // Already on the destination page — just scroll there.
+    const hash = samePageHash(href, pathname);
+    if (hash && scrollToProfileTarget(hash, { focus: true })) return;
     router.push(href);
   };
 
@@ -236,7 +262,7 @@ export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props
       aria-live="polite"
     >
       <div
-        className={`absolute bottom-0 left-0 w-[296px] max-w-[calc(100vw-3rem)] origin-bottom-left overflow-hidden rounded-2xl border border-slate-300/80 bg-slate-50 p-4 text-slate-900 shadow-[0_18px_45px_rgba(15,23,42,0.16)] backdrop-blur transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+        className={`absolute bottom-0 left-0 w-[296px] max-w-[calc(100vw-3rem)] origin-bottom-left overflow-hidden rounded-2xl border border-slate-300/80 bg-slate-50 p-4 max-sm:p-3 text-slate-900 shadow-[0_18px_45px_rgba(15,23,42,0.16)] backdrop-blur transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
           expanded
             ? "pointer-events-auto z-20 translate-y-0 scale-100 opacity-100"
             : "pointer-events-none z-0 translate-y-2 scale-[0.94] opacity-0"
@@ -246,7 +272,7 @@ export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props
         aria-hidden={!expanded}
       >
         <div className="flex items-start justify-between gap-2">
-          <p className="min-w-0 flex-1 text-[15px] font-semibold leading-tight text-slate-900">
+          <p className="min-w-0 flex-1 text-[15px] font-semibold leading-tight text-slate-900 max-sm:text-[17px]">
             {t("checklistTitle")}
           </p>
           <button
@@ -259,12 +285,20 @@ export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props
           </button>
         </div>
 
-        <div className="mt-3 flex flex-col items-center gap-0.5">
-          <ProfileScoreRing score={score} size={72} strokeWidth={7} label={t("profileScoreLabel")} />
-          <p className="text-[11px] font-medium text-slate-500">{t("profileScoreLabel")}</p>
+        {/* Mobile: text is ~2px larger, paddings/gaps tighter so the panel
+            keeps roughly the same footprint. Desktop is unchanged. */}
+        <div className="mt-3 flex flex-col items-center gap-0.5 max-sm:mt-2">
+          <ProfileScoreRing
+            score={score}
+            size={72}
+            strokeWidth={7}
+            label={t("profileScoreLabel")}
+            mobileTextBoostPx={2}
+          />
+          <p className="text-[11px] font-medium text-slate-500 max-sm:text-[13px]">{t("profileScoreLabel")}</p>
         </div>
 
-        <div className="mt-3 space-y-1.5">
+        <div className="mt-3 space-y-1.5 max-sm:mt-2 max-sm:space-y-1">
           {payload.items.map((item, index) => {
             const labelKey = labelKeys[item.key];
             const label = labelKey ? t(labelKey) : item.key;
@@ -273,26 +307,34 @@ export default function ProfileChecklistWidget({ role, hideOnPaths = [] }: Props
               <button
                 key={item.key}
                 type="button"
-                onClick={() => handleItemClick(item.key)}
+                onClick={() => handleItemClick(item.key, item.completed)}
                 disabled={!clickable}
-                className={`group flex w-full items-center justify-between rounded-lg border px-2.5 py-1.5 text-right transition-colors ${
+                className={`group flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-right transition-colors max-sm:px-2 max-sm:py-1 ${
                   item.completed
                     ? "border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100/80"
                     : "border-slate-200 bg-slate-50/90 hover:border-[#2146f5]/40 hover:bg-white"
                 } ${clickable ? "cursor-pointer" : "cursor-default"} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2146f5]/40`}
               >
                 <p
-                  className={`text-[13px] ${
+                  className={`min-w-0 text-[13px] max-sm:text-[15px] ${
                     item.completed ? "font-semibold text-slate-900" : "text-slate-600 group-hover:text-slate-900"
                   }`}
                 >
                   {index + 1}. {label}
                 </p>
-                {item.completed ? (
-                  <TickCircle className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                ) : (
-                  <Status className="h-3.5 w-3.5 shrink-0 text-slate-400 group-hover:text-[#2146f5]" />
-                )}
+                <span className="flex shrink-0 items-center gap-1">
+                  {item.completed ? (
+                    <TickCircle className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                  ) : (
+                    <Status className="h-3.5 w-3.5 shrink-0 text-slate-400 group-hover:text-[#2146f5]" />
+                  )}
+                  {clickable ? (
+                    <ArrowLeft2
+                      className="h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform group-hover:-translate-x-0.5 group-hover:text-[#2146f5]"
+                      aria-hidden
+                    />
+                  ) : null}
+                </span>
               </button>
             );
           })}

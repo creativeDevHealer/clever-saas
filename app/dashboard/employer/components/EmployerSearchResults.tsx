@@ -74,7 +74,7 @@ export default function EmployerSearchResults({
           >
             <div className="flex items-start justify-between">
               <span
-                className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${candidate.shortlisted
+                className={`inline-flex h-8 items-center rounded-full px-3.5 text-sm font-semibold leading-none ${candidate.shortlisted
                   ? "bg-[#E7F8EA] text-[#3B8A4B]"
                   : "bg-[#D7F7F4] text-[#16B8A7]"
                   }`}
@@ -98,25 +98,25 @@ export default function EmployerSearchResults({
             </div>
 
             <div className="mt-3 text-right">
-              <p className="text-lg font-semibold text-slate-900">{candidate.fullName}</p>
-              <p className="mt-1 text-sm text-slate-500">{candidate.headline}</p>
-              <p className="mt-3 text-base leading-6 text-slate-600">{candidate.bio}</p>
+              <p className="text-xl font-semibold leading-7 text-slate-900">{candidate.fullName}</p>
+              <p className="mt-1 text-[15px] leading-6 text-slate-500">{candidate.headline}</p>
+              <p className="mt-3 text-base leading-7 text-slate-600">{candidate.bio}</p>
             </div>
 
-            <div className="mt-4 grid gap-3 border-t border-slate-200 pt-4 text-sm text-slate-600">
+            <div className="mt-4 grid gap-3 border-t border-slate-200 pt-4 text-[15px] leading-6 text-slate-600">
               <div className="flex items-center justify-between">
-                <span className="rounded-full bg-[#E6F8F5] px-3 py-1 text-sm font-semibold text-[#0f8f7d]">
+                <span className="inline-flex h-8 items-center rounded-full bg-[#E6F8F5] px-3.5 text-sm font-semibold leading-none text-[#0f8f7d]">
                   {t("fitLabel", { percent: candidate.fitPercent })}
                 </span>
                 <span>{tAds(AGENT_MSG_KEY[candidate.agentType])}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5">
-                  <Wallet className="h-4 w-4 text-slate-400" />
+                  <Wallet className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
                   {t("salaryFrom", { amount: formatSalary(candidate.salaryExpectation) })}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Briefcase className="h-4 w-4 text-slate-400" />
+                  <Briefcase className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
                   {(() => {
                     const opt = REQUIRED_EXPERIENCE_OPTIONS.find(
                       (o) => o.value === candidate.experienceBracket,
@@ -126,11 +126,11 @@ export default function EmployerSearchResults({
                 </span>
               </div>
               {candidate.customerTypes.length > 0 ? (
-                <div className="flex flex-wrap gap-2 text-sm text-slate-500">
+                <div className="flex flex-wrap gap-2 text-slate-500">
                   {candidate.customerTypes.map((value) => (
                     <span
                       key={`${candidate.id}-${value}`}
-                      className="rounded-full bg-[#F6F8FC] px-3 py-1 text-sm font-semibold text-slate-700"
+                      className="inline-flex h-8 items-center rounded-full bg-[#F6F8FC] px-3 text-sm font-semibold leading-none text-slate-700"
                     >
                       {tm(`customerType.${String(value).trim().toLowerCase()}` as never)}
                     </span>
@@ -138,7 +138,7 @@ export default function EmployerSearchResults({
                 </div>
               ) : null}
               {candidate.availability ? (
-                <div className="text-sm text-slate-500">
+                <div className="text-[15px] text-slate-500">
                   {t("availabilityLabel", {
                     value: tm(
                       `availability.${String(candidate.availability).trim().toLowerCase()}` as never,
@@ -155,7 +155,7 @@ export default function EmployerSearchResults({
                   event.stopPropagation();
                   onViewProfile(candidate.id);
                 }}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#2146f5] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 cursor-pointer"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#2146f5] px-4 py-2.5 text-[15px] font-semibold text-white transition hover:brightness-110 cursor-pointer"
               >
                 {tCand("actionViewCandidateProfile")}
               </button>
@@ -166,7 +166,7 @@ export default function EmployerSearchResults({
                   onToggleShortlist(candidate.id);
                 }}
                 disabled={isUpdating}
-                className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#2146f5] bg-white px-4 py-2.5 text-sm font-semibold text-[#2146f5] transition hover:bg-[#EEF1FF] disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
+                className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#2146f5] bg-white px-4 py-2.5 text-[15px] font-semibold text-[#2146f5] transition hover:bg-[#EEF1FF] disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
               >
                 {isUpdating ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
                 {candidate.shortlisted ? t("remove") : t("shortlist")}
@@ -177,7 +177,7 @@ export default function EmployerSearchResults({
                   event.stopPropagation();
                   onReport(candidate.id);
                 }}
-                className="mt-3 text-sm font-semibold text-red-500 cursor-pointer"
+                className="mt-3 text-[15px] font-semibold text-red-500 cursor-pointer"
               >
                 {t("reportCandidate")}
               </button>

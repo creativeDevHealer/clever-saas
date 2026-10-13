@@ -624,6 +624,20 @@ a[data-social-icon="tiktok"]::after {
   pointer-events: none;
 }
 
+@keyframes nudge-left {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(-6px);
+  }
+}
+
+.animate-nudge-left {
+  animation: nudge-left 1.2s ease-in-out infinite;
+}
+
 .why-table-scroll {
   scroll-behavior: smooth;
   overscroll-behavior-x: contain;

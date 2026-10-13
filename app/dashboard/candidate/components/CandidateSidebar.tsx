@@ -16,6 +16,7 @@ import { clearAllOnboardingStorage } from "@/lib/onboarding-draft";
 import { LanguageToggle } from "../../components/LanguageToggle";
 import { useMobileNav } from "../../components/MobileNavContext";
 import { useSession } from "../../components/SessionProvider";
+import { clearCachedJson } from "../../components/use-cached-json";
 import LoadMoreButton from "../../components/LoadMoreButton";
 import HelpTourButton from "../../components/tour/HelpTourButton";
 
@@ -74,13 +75,6 @@ function destinationForCandidateNotification(
   }
 }
 
-function getInitials(name: string) {
-  const chunks = name.trim().split(/\s+/).filter(Boolean);
-  if (chunks.length === 0) return "U";
-  if (chunks.length === 1) return chunks[0].slice(0, 1).toUpperCase();
-  return `${chunks[0].slice(0, 1)}${chunks[chunks.length - 1].slice(0, 1)}`.toUpperCase();
-}
-
 export default function CandidateSidebar() {
   const router = useRouter();
   const pathname = usePathname();
@@ -125,9 +119,17 @@ export default function CandidateSidebar() {
   const [hasUnreadMessages, setHasUnreadMessages] = useState(false);
   const channelRef = useRef<RealtimeChannel | null>(null);
   const conversationUnreadChannelRef = useRef<RealtimeChannel | null>(null);
-  const profileInitials = useMemo(() => getInitials(profileName), [profileName]);
 
   const session = useSession();
+
+  // Highlight the clicked nav item immediately instead of when the next
+  // page has finished loading. Tied to the pathname it was clicked on, so
+  // it falls away by itself once the route actually changes.
+  const [pendingNavHref, setPendingNavHref] = useState<{ href: string; from: string | null } | null>(
+    null,
+  );
+  const highlightedHref =
+    pendingNavHref && pendingNavHref.from === pathname ? pendingNavHref.href : pathname;
 
   // Pull identity fields from the server-hydrated session instead of firing
   // a per-component /api/auth/me fetch.
@@ -422,6 +424,7 @@ export default function CandidateSidebar() {
 
     await fetch("/api/auth/logout", { method: "POST" });
     clearAllOnboardingStorage();
+    clearCachedJson();
     router.replace("/");
     router.refresh();
   };
@@ -453,38 +456,40 @@ export default function CandidateSidebar() {
               />
               <p className="text-sm text-white/60">{t("portalTitle")}</p>
             </div>
-            <div className="flex items-center gap-2">
-              <HelpTourButton className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer" />
-              <button
-                className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer"
-                type="button"
-                aria-label={t("notificationsAria")}
-                onClick={toggleNotifications}
-              >
-                <Notification className="h-4 w-4" />
-                {unreadNotifications > 0 ? (
-                  <span className="absolute right-2 top-1 h-2 w-2 rounded-full bg-pink-500" />
-                ) : null}
-              </button>
-              <button
-                type="button"
-                onClick={closeNav}
-                aria-label={tCommon("closeMenu")}
-                className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer md:hidden"
-              >
-                <X className="h-4 w-4" aria-hidden />
-              </button>
-            </div>
+            {/* Close stays up here on mobile: it's where users look to dismiss
+                a drawer, and it's the only header control left now that the
+                bell + help icons moved down next to the language switch. */}
+            <button
+              type="button"
+              onClick={closeNav}
+              aria-label={tCommon("closeMenu")}
+              className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer md:hidden"
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </button>
           </div>
 
           <nav className="flex-1 min-h-0 space-y-1 overflow-y-auto px-3 py-4 text-right">
             {navItems.map(({ id, label, href, Icon, tour }) => {
-              const active = pathname === href;
+              const active = highlightedHref === href;
               return (
                 <Link
                   key={id}
                   href={href}
                   data-tour={tour}
+                  onClick={(event) => {
+                    if (
+                      !event.defaultPrevented &&
+                      event.button === 0 &&
+                      !event.metaKey &&
+                      !event.ctrlKey &&
+                      !event.shiftKey &&
+                      !event.altKey &&
+                      href !== pathname
+                    ) {
+                      setPendingNavHref({ href, from: pathname });
+                    }
+                  }}
                   className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all ${active
                     ? "bg-white/10 text-white font-semibold"
                     : "text-white/70 hover:bg-white/5 hover:text-white"
@@ -505,7 +510,21 @@ export default function CandidateSidebar() {
             })}
           </nav>
 
-          <div className="flex-shrink-0 px-4 pb-3">
+          <div className="flex flex-shrink-0 items-center justify-between gap-2 px-4 pb-3">
+            <div className="flex items-center gap-1.5">
+              <HelpTourButton className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer" />
+              <button
+                className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer"
+                type="button"
+                aria-label={t("notificationsAria")}
+                onClick={toggleNotifications}
+              >
+                <Notification className="h-4 w-4" />
+                {unreadNotifications > 0 ? (
+                  <span className="absolute right-1.5 top-1 h-2 w-2 rounded-full bg-pink-500" />
+                ) : null}
+              </button>
+            </div>
             <LanguageToggle />
           </div>
 
@@ -531,10 +550,10 @@ export default function CandidateSidebar() {
                   />
                 ) : null}
                 <div
-                  className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#4f68ff] to-[#8ca5ff] text-[11px] font-semibold text-white"
+                  className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#4f68ff] to-[#8ca5ff] text-white"
                   style={profilePhotoUrl ? { display: "none" } : undefined}
                 >
-                  {profileInitials}
+                  <User className="h-[18px] w-[18px]" aria-hidden />
                 </div>
               </div>
               <div className="min-w-0 flex-1 text-right">

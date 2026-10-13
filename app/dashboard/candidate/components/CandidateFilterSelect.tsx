@@ -47,14 +47,14 @@ export default function CandidateFilterSelect({
 
   const isCompact = size === "compact";
   const btnClass = isCompact
-    ? "flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-lg border border-slate-200 bg-white px-2 text-left text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 cursor-pointer"
-    : "flex h-10 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 text-left text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 cursor-pointer";
+    ? "flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-lg border border-slate-200 bg-white px-2 text-left text-sm text-slate-700 sm:text-xs focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 cursor-pointer"
+    : "flex h-10 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 text-left text-base text-slate-700 sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20 cursor-pointer";
   const listClass = isCompact
     ? "absolute left-0 z-40 mt-1 max-h-60 w-full overflow-y-auto overflow-x-hidden rounded-lg border border-slate-200 bg-white shadow-[0_10px_20px_rgba(15,23,42,0.12)]"
     : "absolute left-0 z-40 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_10px_20px_rgba(15,23,42,0.12)]";
   const optClass = isCompact
-    ? "flex w-full items-center justify-between px-2 py-2 text-left text-xs"
-    : "flex w-full items-center justify-between px-3 py-2.5 text-left text-sm";
+    ? "flex w-full items-center justify-between px-2 py-2 text-left text-sm sm:text-xs"
+    : "flex w-full items-center justify-between px-3 py-2.5 text-left text-base sm:text-sm";
   const chevronClass = isCompact
     ? `h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`
     : `h-4 w-4 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`;

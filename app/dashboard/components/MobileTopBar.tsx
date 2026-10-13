@@ -6,7 +6,6 @@ import { HambergerMenu } from "@/lib/iconsax";
 import { useTranslations } from "next-intl";
 
 import { useMobileNav } from "./MobileNavContext";
-import HelpTourButton from "./tour/HelpTourButton";
 
 /**
  * Sticky top app-bar shown on mobile (`< md`) only. Provides the
@@ -54,15 +53,9 @@ export default function MobileTopBar() {
           className="h-6 w-auto"
         />
       </Link>
-      {/* Also acts as the spacer that balances the hamburger so the logo stays
-          visually centered — the span keeps its width even when the help
-          button renders nothing (no tour outside the candidate/employer shells). */}
-      <span className="flex h-10 w-10 items-center justify-center">
-        <HelpTourButton
-          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 transition hover:bg-slate-100 active:bg-slate-200 cursor-pointer"
-          iconClassName="h-5 w-5"
-        />
-      </span>
+      {/* Spacer that balances the hamburger so the logo stays visually
+          centered. The tour's Help icon lives in the sidebar only. */}
+      <span className="h-10 w-10" aria-hidden />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowDown2, Card, ClipboardTick, DocumentText, Element4, Eye, Message, Notification, Profile2User, SearchNormal, TickCircle, TickSquare, User, UserRemove } from "@/lib/iconsax";
+import { ArrowDown2, Building, Card, ClipboardTick, DocumentText, Element4, Eye, Message, Notification, Profile2User, SearchNormal, TickCircle, TickSquare, User, UserRemove } from "@/lib/iconsax";
 import { X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -16,6 +16,7 @@ import { clearAllOnboardingStorage } from "@/lib/onboarding-draft";
 import { LanguageToggle } from "../../components/LanguageToggle";
 import { useMobileNav } from "../../components/MobileNavContext";
 import { useSession } from "../../components/SessionProvider";
+import { clearCachedJson, primeCachedJson } from "../../components/use-cached-json";
 import LoadMoreButton from "../../components/LoadMoreButton";
 import HelpTourButton from "../../components/tour/HelpTourButton";
 
@@ -62,11 +63,48 @@ function destinationForEmployerNotification(
   }
 }
 
-function getInitials(name: string) {
-  const chunks = name.trim().split(/\s+/).filter(Boolean);
-  if (chunks.length === 0) return "U";
-  if (chunks.length === 1) return chunks[0].slice(0, 1).toUpperCase();
-  return `${chunks[0].slice(0, 1)}${chunks[chunks.length - 1].slice(0, 1)}`.toUpperCase();
+type PostBuckets = {
+  postsTwoWeekOneTime: number;
+  postsTwoWeekMonthly: number;
+  postsFourWeekOneTime: number;
+  postsFourWeekMonthly: number;
+};
+
+type SubscriptionBuckets = {
+  postsTwoWeekOneTime?: number;
+  postsTwoWeekMonthly?: number;
+  postsFourWeekOneTime?: number;
+  postsFourWeekMonthly?: number;
+} | null | undefined;
+
+function toPostBuckets(sub: SubscriptionBuckets): PostBuckets {
+  return {
+    postsTwoWeekOneTime: sub?.postsTwoWeekOneTime ?? 0,
+    postsTwoWeekMonthly: sub?.postsTwoWeekMonthly ?? 0,
+    postsFourWeekOneTime: sub?.postsFourWeekOneTime ?? 0,
+    postsFourWeekMonthly: sub?.postsFourWeekMonthly ?? 0,
+  };
+}
+
+/** The layout session already carries the employer profile (with its
+ *  subscription) — the same data /api/onboarding/employer returns. */
+function sessionEmployerSummary(employer: Record<string, unknown> | null | undefined) {
+  if (!employer) return null;
+  return {
+    buckets: toPostBuckets(employer.subscription as SubscriptionBuckets),
+    logoUrl: typeof employer.logoUrl === "string" ? employer.logoUrl : "",
+  };
+}
+
+function isPlainLeftClick(event: React.MouseEvent) {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
 }
 
 export default function EmployerSidebar() {
@@ -75,6 +113,9 @@ export default function EmployerSidebar() {
   const t = useTranslations("employerSidebar");
   const tCommon = useTranslations("common");
   const { open: mobileNavOpen, closeNav } = useMobileNav();
+  const session = useSession();
+  const sessionSummary = sessionEmployerSummary(session?.employer);
+  const cacheUserId = session?.user.id ?? null;
 
   // `tour` values are the anchors the guided product tour spotlights — see
   // app/dashboard/components/tour/tour-steps.ts.
@@ -126,25 +167,51 @@ export default function EmployerSidebar() {
   const [processingNotificationId, setProcessingNotificationId] = useState<string | null>(null);
   const [profileName, setProfileName] = useState("Employer");
   const [profileEmail, setProfileEmail] = useState("employer@clever.co");
-  const [profileLogoUrl, setProfileLogoUrl] = useState("");
-  const [postBuckets, setPostBuckets] = useState({
-    postsTwoWeekOneTime: 0,
-    postsTwoWeekMonthly: 0,
-    postsFourWeekOneTime: 0,
-    postsFourWeekMonthly: 0,
-  });
+  // Rendered straight from the layout session (no mount fetch); refreshed
+  // from the API when `clever-billing-updated` fires.
+  const [profileLogoUrl, setProfileLogoUrl] = useState(() => sessionSummary?.logoUrl ?? "");
+  const [postBuckets, setPostBuckets] = useState<PostBuckets>(
+    () => sessionSummary?.buckets ?? toPostBuckets(null),
+  );
+  // Sidebar ad-balance widget: one row per duration, total = subscription +
+  // one-time.
+  const postBalanceRows = useMemo(
+    () => [
+      {
+        id: "twoWeeks",
+        label: t("postsAvailableTwoWeeks"),
+        oneTime: postBuckets.postsTwoWeekOneTime,
+        monthly: postBuckets.postsTwoWeekMonthly,
+        total: postBuckets.postsTwoWeekOneTime + postBuckets.postsTwoWeekMonthly,
+      },
+      {
+        id: "fourWeeks",
+        label: t("postsAvailableFourWeeks"),
+        oneTime: postBuckets.postsFourWeekOneTime,
+        monthly: postBuckets.postsFourWeekMonthly,
+        total: postBuckets.postsFourWeekOneTime + postBuckets.postsFourWeekMonthly,
+      },
+    ],
+    [postBuckets, t],
+  );
+  const noPostsAvailable = postBalanceRows.every((row) => row.total === 0);
   const [userId, setUserId] = useState<string | null>(null);
   const [hasUnreadMessages, setHasUnreadMessages] = useState(false);
   const channelRef = useRef<RealtimeChannel | null>(null);
   const conversationUnreadChannelRef = useRef<RealtimeChannel | null>(null);
-
-  const session = useSession();
 
   useEffect(() => {
     if (!session) return;
     setProfileName(session.user.fullName ?? "Employer");
     setProfileEmail(session.user.email ?? "employer@clever.co");
     if (session.user.id) setUserId(session.user.id);
+    // A new session object (e.g. after router.refresh()) carries fresh
+    // balances / logo.
+    const summary = sessionEmployerSummary(session.employer);
+    if (summary) {
+      setPostBuckets(summary.buckets);
+      setProfileLogoUrl(summary.logoUrl);
+    }
   }, [session]);
 
   const loadBillingSummary = useCallback(async () => {
@@ -160,19 +227,20 @@ export default function EmployerSidebar() {
       } | null;
       employer?: { logoUrl?: string | null } | null;
     };
-    const sub = onboardingPayload.subscription;
-    setPostBuckets({
-      postsTwoWeekOneTime: sub?.postsTwoWeekOneTime ?? 0,
-      postsTwoWeekMonthly: sub?.postsTwoWeekMonthly ?? 0,
-      postsFourWeekOneTime: sub?.postsFourWeekOneTime ?? 0,
-      postsFourWeekMonthly: sub?.postsFourWeekMonthly ?? 0,
-    });
+    // Share the fresh balance with pages that read this payload from the
+    // client cache ("My jobs", profile) so a later visit doesn't start
+    // from the stale layout session.
+    primeCachedJson(cacheUserId, "/api/onboarding/employer", onboardingPayload);
+    setPostBuckets(toPostBuckets(onboardingPayload.subscription));
     setProfileLogoUrl(onboardingPayload.employer?.logoUrl ?? "");
-  }, []);
+  }, [cacheUserId]);
 
+  // Only needed when the session didn't carry the employer profile.
+  const hasSessionEmployer = Boolean(session?.employer);
   useEffect(() => {
+    if (hasSessionEmployer) return;
     void loadBillingSummary();
-  }, [loadBillingSummary]);
+  }, [loadBillingSummary, hasSessionEmployer]);
 
   // Other pages dispatch `clever-billing-updated` after publishing a
   // job or completing a purchase. We listen for it here so the
@@ -345,7 +413,13 @@ export default function EmployerSidebar() {
     return "ads";
   }, [pathname]);
 
-  const profileInitials = useMemo(() => getInitials(profileName), [profileName]);
+  // Highlight the clicked nav item immediately instead of when the next
+  // page has finished loading. Tied to the pathname it was clicked on, so
+  // it falls away by itself once the route actually changes.
+  const [pendingNav, setPendingNav] = useState<{ id: string; from: string | null } | null>(null);
+  const highlightedRoute =
+    pendingNav && pendingNav.from === pathname ? pendingNav.id : activeRoute;
+
 
   const loadNotifications = useCallback(async (pageNum: number, append: boolean) => {
     if (append) {
@@ -482,6 +556,7 @@ export default function EmployerSidebar() {
 
     await fetch("/api/auth/logout", { method: "POST" });
     clearAllOnboardingStorage();
+    clearCachedJson();
     router.replace("/");
     router.refresh();
   };
@@ -516,38 +591,32 @@ export default function EmployerSidebar() {
               />
               <p className="text-sm text-white/60">{t("portalTitle")}</p>
             </div>
-            <div className="flex items-center gap-2">
-              <HelpTourButton className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer" />
-              <button
-                className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer"
-                type="button"
-                aria-label={t("notificationsAria")}
-                onClick={toggleNotifications}
-              >
-                <Notification className="h-4 w-4" />
-                {unreadNotifications > 0 ? (
-                  <span className="absolute right-2 top-1 h-2 w-2 rounded-full bg-pink-500" />
-                ) : null}
-              </button>
-              <button
-                type="button"
-                onClick={closeNav}
-                aria-label={tCommon("closeMenu")}
-                className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer md:hidden"
-              >
-                <X className="h-4 w-4" aria-hidden />
-              </button>
-            </div>
+            {/* Close stays up here on mobile: it's where users look to dismiss
+                a drawer, and it's the only header control left now that the
+                bell + help icons moved down next to the language switch. */}
+            <button
+              type="button"
+              onClick={closeNav}
+              aria-label={tCommon("closeMenu")}
+              className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer md:hidden"
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </button>
           </div>
 
           <nav className="flex-1 min-h-0 space-y-1 overflow-y-auto px-3 py-4 text-right">
             {navItems.map(({ id, label, href, Icon, tour }) => {
-              const active = activeRoute === id;
+              const active = highlightedRoute === id;
               return (
                 <Link
                   key={id}
                   href={href}
                   data-tour={tour}
+                  onClick={(event) => {
+                    if (isPlainLeftClick(event) && id !== activeRoute) {
+                      setPendingNav({ id, from: pathname });
+                    }
+                  }}
                   className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all ${active
                     ? "bg-white/10 text-white font-semibold"
                     : "text-white/70 hover:bg-white/5 hover:text-white"
@@ -568,41 +637,74 @@ export default function EmployerSidebar() {
             })}
           </nav>
 
-          <div className="flex-shrink-0 px-4 pb-3">
+          <div className="flex flex-shrink-0 items-center justify-between gap-2 px-4 pb-3">
+            <div className="flex items-center gap-1.5">
+              <HelpTourButton className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer" />
+              <button
+                className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer"
+                type="button"
+                aria-label={t("notificationsAria")}
+                onClick={toggleNotifications}
+              >
+                <Notification className="h-4 w-4" />
+                {unreadNotifications > 0 ? (
+                  <span className="absolute right-1.5 top-1 h-2 w-2 rounded-full bg-pink-500" />
+                ) : null}
+              </button>
+            </div>
             <LanguageToggle />
           </div>
 
-          <div className="border-t border-white/10 px-4 py-3 space-y-3">
-            <div>
-              <p className="mb-1 text-[11px] uppercase tracking-wider text-white/45 text-right">
-                {t("postsByType")}
-              </p>
-              <table className="w-full text-[11px] text-white/75">
-                <thead>
-                  <tr className="text-white/45">
-                    <th className="py-1 text-right font-medium"></th>
-                    <th className="py-1 text-center font-medium">{t("postsColOneTime")}</th>
-                    <th className="py-1 text-center font-medium">{t("postsColMonthly")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="border-t border-white/10">
-                    <td className="py-1 text-right font-medium text-white/60">{t("postsRowTwoWeeks")}</td>
-                    <td className="py-1 text-center font-semibold text-white">{postBuckets.postsTwoWeekOneTime}</td>
-                    <td className="py-1 text-center font-semibold text-white">{postBuckets.postsTwoWeekMonthly}</td>
-                  </tr>
-                  <tr className="border-t border-white/10">
-                    <td className="py-1 text-right font-medium text-white/60">{t("postsRowFourWeeks")}</td>
-                    <td className="py-1 text-center font-semibold text-white">{postBuckets.postsFourWeekOneTime}</td>
-                    <td className="py-1 text-center font-semibold text-white">{postBuckets.postsFourWeekMonthly}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+          {/* Available job-ad balance. One row per duration with the total
+              big and the subscription / one-time split as a quiet footnote,
+              so "how many ads can I still publish?" reads at a glance. */}
+          <div className="border-t border-white/10 px-4 py-3 space-y-2.5">
+            <p className="text-right text-[13px] font-semibold text-white/80">
+              {t("postsAvailableTitle")}
+            </p>
+            {noPostsAvailable ? (
+              <div className="rounded-xl border border-dashed border-white/15 bg-white/[0.03] px-3 py-3 text-center">
+                <p className="text-sm font-semibold text-white/85">{t("postsNoneAvailable")}</p>
+                <p className="mt-0.5 text-xs text-white/50">{t("postsNoneHint")}</p>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                {postBalanceRows.map((row) => {
+                  const breakdown = [
+                    row.monthly > 0 ? t("postsBreakdownMonthly", { count: row.monthly }) : null,
+                    row.oneTime > 0 ? t("postsBreakdownOneTime", { count: row.oneTime }) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
+                  return (
+                    <div
+                      key={row.id}
+                      className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.06] px-3 py-2"
+                    >
+                      <div className="min-w-0 text-right">
+                        <p className="truncate text-sm font-medium text-white/85">{row.label}</p>
+                        {breakdown ? (
+                          <p className="truncate text-[11px] text-white/45">{breakdown}</p>
+                        ) : null}
+                      </div>
+                      <span
+                        className={`shrink-0 text-2xl font-bold leading-none tabular-nums ${
+                          row.total > 0 ? "text-white" : "text-white/30"
+                        }`}
+                      >
+                        {row.total}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             <Link
               href="/dashboard/employer/billing"
               data-tour="employer-billing"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#2146f5] px-3 py-2 text-sm font-semibold text-white transition hover:brightness-110 cursor-pointer"
+              className={`inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#2146f5] px-3 text-sm font-semibold text-white transition hover:brightness-110 cursor-pointer ${
+                noPostsAvailable ? "py-2.5 shadow-[0_0_0_3px_rgba(33,70,245,0.35)]" : "py-2"
+              }`}
             >
               <Card className="h-4 w-4" aria-hidden />
               {t("buyPostsCta")}
@@ -631,10 +733,10 @@ export default function EmployerSidebar() {
                   />
                 ) : null}
                 <div
-                  className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#4f68ff] to-[#8ca5ff] text-[11px] font-semibold text-white"
+                  className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#4f68ff] to-[#8ca5ff] text-white"
                   style={profileLogoUrl ? { display: "none" } : undefined}
                 >
-                  {profileInitials}
+                  <Building className="h-[18px] w-[18px]" aria-hidden />
                 </div>
               </div>
               <div className="min-w-0 flex-1 text-right">

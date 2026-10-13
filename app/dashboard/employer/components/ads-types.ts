@@ -1,3 +1,5 @@
+import type { ApplyReminderSummary } from "@/lib/apply-reminder-rules";
+
 export type EmployerAgentType =
   | "phone"
   | "frontline"
@@ -78,6 +80,8 @@ export type EmployerPosting = {
   expiresAt: string | null;
   status: EmployerPostingStatus;
   editorMode?: "regular" | "advanced" | null;
+  /** Apply-reminder usage for this job (live jobs only). */
+  applyReminder?: ApplyReminderSummary | null;
 };
 
 export type EmployerJobPostingPayload = {

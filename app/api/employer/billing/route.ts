@@ -8,7 +8,8 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
-import { agorotToIls } from "@/lib/billing-packages";
+import { agorotToIls, findCreditPackage } from "@/lib/billing-packages";
+import { computeFreePostsRemaining } from "@/lib/post-credit-buckets";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
 
   try {
     const employerId = auth.user.employer.id;
-    const [employer, orders] = await Promise.all([
+    const [employer, orders, completedCreditOrders] = await Promise.all([
       prisma.employerProfile.findUnique({
         where: { id: employerId },
         select: {
@@ -72,12 +73,34 @@ export async function GET(request: Request) {
           },
         },
       }),
+      // Every completed one-time credit purchase (not just the latest 50)
+      // — used to tell gifted credits apart from bought ones below.
+      prisma.paymentOrder.findMany({
+        where: { employerId, orderType: "CREDITS", status: "COMPLETED" },
+        select: { packageCode: true },
+      }),
     ]);
 
     if (!employer) return jsonError(context, 404, "Employer not found");
 
+    const purchasedOneTimeAds = { twoWeek: 0, fourWeek: 0 };
+    for (const order of completedCreditOrders) {
+      const pkg = findCreditPackage(order.packageCode);
+      if (!pkg) continue;
+      if (pkg.weeks === 2) purchasedOneTimeAds.twoWeek += pkg.ads;
+      else if (pkg.weeks === 4) purchasedOneTimeAds.fourWeek += pkg.ads;
+    }
+    const sub = employer.subscription as
+      | { postsTwoWeekOneTime?: number; postsFourWeekOneTime?: number }
+      | null;
+    const freePosts = {
+      twoWeek: computeFreePostsRemaining(sub?.postsTwoWeekOneTime ?? 0, purchasedOneTimeAds.twoWeek),
+      fourWeek: computeFreePostsRemaining(sub?.postsFourWeekOneTime ?? 0, purchasedOneTimeAds.fourWeek),
+    };
+
     return NextResponse.json({
       subscription: employer.subscription,
+      freePosts,
       billingDetails: {
         companyName: employer.companyName ?? "",
         businessIdType: employer.businessIdType ?? "",

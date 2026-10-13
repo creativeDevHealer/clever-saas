@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 
 type Props = {
+  /** Plain text; wrap words in `**` to render them bold. */
   hint: string;
   className?: string;
 };
@@ -113,7 +114,7 @@ export default function HelpHint({ hint, className }: Props) {
         ref={triggerRef}
         tabIndex={0}
         role="button"
-        aria-label={hint}
+        aria-label={hint.replaceAll("**", "")}
         aria-expanded={open}
         onPointerEnter={() => setOpen(true)}
         onPointerLeave={(event) => {
@@ -141,7 +142,7 @@ export default function HelpHint({ hint, className }: Props) {
               ref={tooltipRef}
               role="tooltip"
               dir="auto"
-              className="pointer-events-none fixed z-[100] block w-max whitespace-pre-line rounded-xl bg-slate-900 px-3 py-2 text-[11px] font-medium leading-snug text-white shadow-lg"
+              className="pointer-events-none fixed z-[100] block w-max whitespace-pre-line rounded-xl bg-slate-900 px-3 py-2 text-[13px] font-medium leading-snug text-white shadow-lg"
               style={{
                 top: pos ? `${pos.top}px` : "-9999px",
                 left: pos ? `${pos.left}px` : "-9999px",
@@ -154,7 +155,9 @@ export default function HelpHint({ hint, className }: Props) {
                 visibility: pos ? "visible" : "hidden",
               }}
             >
-              {hint}
+              {hint.split("**").map((part, index) =>
+                index % 2 === 1 ? <strong key={index} className="font-bold">{part}</strong> : part,
+              )}
             </span>,
             document.body,
           )

@@ -50,6 +50,34 @@ function getAccessTokenExpiry(cookieValue: string | undefined): number | null {
   }
 }
 
+/**
+ * Reassemble a session cookie that `@supabase/ssr` split into
+ * `sb-<ref>-auth-token.0`, `.1`, ... chunks (mirrors its `combineChunks`:
+ * contiguous indices starting at 0, concatenated in order). Returns
+ * undefined when there are no chunks or the sequence has a gap at 0.
+ */
+function reassembleChunkedAuthCookie(
+  cookies: Array<{ name: string; value: string }>,
+): string | undefined {
+  const chunksByBase = new Map<string, Map<number, string>>();
+  for (const cookie of cookies) {
+    const match = /^(sb-.+-auth-token)\.(\d+)$/.exec(cookie.name);
+    if (!match) continue;
+    const chunks = chunksByBase.get(match[1]) ?? new Map<number, string>();
+    chunks.set(Number(match[2]), cookie.value);
+    chunksByBase.set(match[1], chunks);
+  }
+  // Only trust an unambiguous single session cookie family.
+  if (chunksByBase.size !== 1) return undefined;
+  const [chunks] = chunksByBase.values();
+  const parts: string[] = [];
+  for (let i = 0; chunks.has(i); i += 1) {
+    parts.push(chunks.get(i) as string);
+  }
+  if (parts.length === 0 || parts.length !== chunks.size) return undefined;
+  return parts.join("");
+}
+
 function isProtectedPath(pathname: string): boolean {
   return PROTECTED_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
@@ -93,14 +121,21 @@ export async function updateSupabaseSession(request: NextRequest) {
   const unsplitAuthCookie = allCookies.find(
     (cookie) => cookie.name.startsWith("sb-") && cookie.name.endsWith("-auth-token"),
   );
-  const expiresAt = getAccessTokenExpiry(unsplitAuthCookie?.value);
+  const unsplitExpiresAt = getAccessTokenExpiry(unsplitAuthCookie?.value);
+  // Chunked sessions are reassembled so the expiry can be read for them too
+  // — otherwise every request with a large (chunked) session paid a
+  // Supabase `getUser()` round trip. Used ONLY to decide whether a refresh
+  // is needed; the redirect decision below keeps its original inputs.
+  const expiresAt =
+    unsplitExpiresAt ??
+    (unsplitAuthCookie ? null : getAccessTokenExpiry(reassembleChunkedAuthCookie(allCookies)));
   const nowSeconds = Math.floor(Date.now() / 1000);
 
   // Edge auth gate. We can confidently redirect only when there's NO auth
   // cookie at all, or when we can decode the expiry and it's clearly past.
   // If a cookie is present but unparseable (chunked), let the request through
   // — the API routes and dashboard layout still validate via `getUser()`.
-  const definitelyExpired = expiresAt !== null && expiresAt - nowSeconds <= 0;
+  const definitelyExpired = unsplitExpiresAt !== null && unsplitExpiresAt - nowSeconds <= 0;
   const definitelyUnauthenticated = !hasAnyAuthCookie || definitelyExpired;
   if (definitelyUnauthenticated && isProtectedPath(request.nextUrl.pathname)) {
     const redirectUrl = new URL("/", request.url);

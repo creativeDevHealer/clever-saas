@@ -7,6 +7,7 @@ import {
   requireSession,
   unauthorizedResponse,
 } from "@/lib/auth";
+import { isCandidateMandatoryCoreComplete } from "@/lib/job-posting";
 import { prisma } from "@/lib/prisma";
 import {
   computeCandidateProfileScore,
@@ -30,10 +31,6 @@ export type ProfileCompletionPayload = {
 
 function isNonEmptyString(value: string | null | undefined) {
   return typeof value === "string" && value.trim().length > 0;
-}
-
-function hasNumber(value: number | null | undefined) {
-  return typeof value === "number" && Number.isFinite(value);
 }
 
 export async function GET(request: Request) {
@@ -87,15 +84,17 @@ export async function GET(request: Request) {
       }
 
       const profilePhotoComplete = isNonEmptyString(candidate.profilePictureUrl);
-      const mandatoryComplete =
-        isNonEmptyString(candidate.jobRegion) &&
-        isNonEmptyString(candidate.agentType) &&
-        isNonEmptyString(candidate.employmentScope) &&
-        isNonEmptyString(candidate.languages) &&
-        isNonEmptyString(candidate.employmentType) &&
-        isNonEmptyString(candidate.leadTypes) &&
-        hasNumber(candidate.baseSalaryExpectation) &&
-        hasNumber(candidate.totalSalaryExpectation);
+      // Same rule as the dashboard banner + profile-page guide.
+      const mandatoryComplete = isCandidateMandatoryCoreComplete({
+        jobRegion: candidate.jobRegion,
+        salesInteractionFormat: candidate.agentType,
+        employmentScope: candidate.employmentScope,
+        languagesRequired: candidate.languages,
+        employmentType: candidate.employmentType,
+        leadOrigin: candidate.leadTypes,
+        baseSalary: candidate.baseSalaryExpectation,
+        averageTotalCompensation: candidate.totalSalaryExpectation,
+      });
 
       const experienceComplete = historyCount > 0;
       const assessmentComplete = candidate.assessmentStatus === "PASSED";

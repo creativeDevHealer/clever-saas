@@ -3,13 +3,19 @@
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState, useTransition } from "react";
+import { Suspense, useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { Building, User } from "@/lib/iconsax";
 import { Loader2 } from "lucide-react";
 
-import { setPendingOnboardingRole } from "@/lib/onboarding-draft";
+import { readPendingOnboardingRole, setPendingOnboardingRole } from "@/lib/onboarding-draft";
+import { parseSignupRoleOrigin, readSignupRoleOrigin } from "@/lib/signup-role-origin";
 
 type OnboardingRole = "employer" | "candidate";
+
+// The default-role sources (sessionStorage, cookie) don't emit change events;
+// they're read once per render via `useSyncExternalStore` purely to get a
+// hydration-safe client value.
+const subscribeNoop = () => () => {};
 
 export default function OnboardingStepOnePage() {
   // `useSearchParams()` is a CSR-only hook. With this route now statically
@@ -31,9 +37,26 @@ function OnboardingStepOneContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const roleParam = searchParams.get("role");
-  const [selectedRole, setSelectedRole] = useState<OnboardingRole>(() => {
-    return roleParam === "employer" ? "employer" : "candidate";
-  });
+  const paramRole = parseSignupRoleOrigin(roleParam);
+  // Default selection, resolved client-side (sessionStorage / cookie aren't
+  // available during SSR — the server snapshot keeps hydration consistent):
+  //   1. A role already chosen here this session (user went to step 2 and
+  //      came back).
+  //   2. `?role=` from the sign-up redirect / auth callback.
+  //   3. Cookie set by the landing page the user signed up from (survives
+  //      OAuth / email-link redirects that drop the query param).
+  //   4. Fallback: candidate.
+  const defaultRole = useSyncExternalStore<OnboardingRole>(
+    subscribeNoop,
+    () => {
+      const pending = readPendingOnboardingRole();
+      if (pending) return pending === "EMPLOYER" ? "employer" : "candidate";
+      return paramRole ?? readSignupRoleOrigin() ?? "candidate";
+    },
+    () => paramRole ?? "candidate",
+  );
+  const [chosenRole, setSelectedRole] = useState<OnboardingRole | null>(null);
+  const selectedRole = chosenRole ?? defaultRole;
 
   const roleContent = useMemo(
     () => ({

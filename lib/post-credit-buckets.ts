@@ -47,6 +47,50 @@ export function bucketForPurchase(
   return source === "monthly" ? pair.monthly : pair.oneTime;
 }
 
+/**
+ * How many of the employer's one-time credits for a duration are gifts
+ * (the 2 welcome ads seeded at registration, or admin free-posting
+ * grants) rather than paid for.
+ *
+ * Gifted and purchased credits share the same one-time bucket, so they
+ * are indistinguishable once stored. We treat gifts as spent first —
+ * they were granted before any purchase — which makes the answer simply
+ * "whatever the balance holds beyond what was ever bought":
+ *
+ *   free = max(0, oneTimeBalance - totalOneTimeAdsPurchased)
+ *
+ * Example: 2 gifted + 1 bought → balance 3, purchased 1 → 2 free. After
+ * two publishes the balance is 1 → 0 free (the remaining one was paid).
+ */
+export function computeFreePostsRemaining(
+  oneTimeBalance: number,
+  purchasedOneTimeAds: number,
+): number {
+  const balance = Number.isFinite(oneTimeBalance) ? oneTimeBalance : 0;
+  const purchased = Number.isFinite(purchasedOneTimeAds) ? purchasedOneTimeAds : 0;
+  return Math.max(0, balance - purchased);
+}
+
+/**
+ * What publishing a job of this duration will consume, mirroring
+ * `decrementPostBucket` (monthly first, then one-time):
+ *
+ *   - "free"   — the one-time credit that would be spent is a gift
+ *   - "credit" — an already-paid credit (subscription or one-time)
+ *   - "none"   — nothing available; the employer has to buy
+ */
+export type PublishCreditSource = "free" | "credit" | "none";
+
+export function resolvePublishCreditSource(input: {
+  monthly: number;
+  oneTime: number;
+  freeOneTime: number;
+}): PublishCreditSource {
+  if (input.monthly > 0) return "credit";
+  if (input.oneTime > 0) return input.freeOneTime > 0 ? "free" : "credit";
+  return "none";
+}
+
 type TxLike = {
   employerSubscription: {
     findUnique: (args: { where: { employerId: string }; select?: Record<string, boolean> }) => Promise<Record<string, number> | null>;

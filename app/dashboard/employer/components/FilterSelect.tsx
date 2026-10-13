@@ -63,15 +63,15 @@ export default function FilterSelect({
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className={`flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] cursor-pointer ${compact ? "h-8 px-2 text-xs" : "h-11 px-3 text-sm"}`}
+        className={`flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] cursor-pointer ${compact ? "h-8 px-2 text-sm sm:text-xs" : "h-11 px-3 text-base sm:text-sm"}`}
         aria-expanded={open}
         aria-haspopup="listbox"
       >
-        <span className={selectedLabel ? "text-slate-700" : "text-slate-400"}>
+        <span className={`min-w-0 truncate ${selectedLabel ? "text-slate-700" : "text-slate-400"}`}>
           {selectedLabel || placeholder}
         </span>
         <ArrowDown2
-          className={`h-4 w-4 text-slate-400 transition ${open ? "rotate-180" : ""}`}
+          className={`h-4 w-4 shrink-0 text-slate-400 transition ${open ? "rotate-180" : ""}`}
         />
       </button>
 
@@ -87,7 +87,7 @@ export default function FilterSelect({
                   onChange(option.value);
                   setOpen(false);
                 }}
-                className={`flex w-full items-center justify-between px-3 py-2.5 text-sm ${selected
+                className={`flex w-full items-center justify-between px-3 py-2.5 text-base sm:text-sm ${selected
                   ? "bg-[#F4F7FF] text-slate-900"
                   : "bg-white text-slate-700 hover:bg-slate-50"
                   }`}

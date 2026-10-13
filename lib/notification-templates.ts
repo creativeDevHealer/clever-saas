@@ -115,6 +115,22 @@ export const TEMPLATE_REGISTRY: TemplateDefinition[] = [
     context: "Broadcast ahead of the free→paid switch date.",
     variables: [V.employerName, V.switchDate, V.appUrl],
   },
+  {
+    key: "candidate.apply_reminder",
+    channel: TemplateChannel.EMAIL,
+    label: "Candidate - apply reminder",
+    context:
+      "An employer clicks \"שגרו תזכורת להגשת מועמדות\" on a live job; sent to candidates matching ≥60% who never applied. Built-in copy is provisional.",
+    variables: [V.candidateName, V.jobTitle, V.appUrl],
+  },
+  {
+    key: "employer.apply_reminder_nudge",
+    channel: TemplateChannel.EMAIL,
+    label: "Employer - apply reminder nudge",
+    context:
+      "Sent once per job, 48h after it goes live, if the employer has not sent an apply reminder for it. Built-in copy is provisional.",
+    variables: [V.employerName, V.jobTitle, V.appUrl],
+  },
   // WhatsApp equivalents are surfaced read-only: Gupshup templates require
   // Meta approval and cannot be edited from here.
   {
@@ -131,6 +147,28 @@ export const TEMPLATE_REGISTRY: TemplateDefinition[] = [
     label: "Candidate - new matching job (WhatsApp)",
     context: "Gupshup template. Content is approved by Meta and cannot be edited here.",
     variables: [V.candidateName, V.jobTitle],
+    readOnly: true,
+  },
+  // PROVISIONAL: these two currently go out through the generic Gupshup
+  // notification template carrying the email's plain-text body. The client
+  // will finalise the wording, after which a dedicated template can be
+  // submitted to Meta.
+  {
+    key: "candidate.apply_reminder",
+    channel: TemplateChannel.WHATSAPP,
+    label: "Candidate - apply reminder (WhatsApp, provisional)",
+    context:
+      "PROVISIONAL copy: \"היי, מזכירים לך להגיש מועמדות למשרה <job title>\" + job link. Sent via the generic Gupshup notification template; final wording pending from the client.",
+    variables: [V.candidateName, V.jobTitle],
+    readOnly: true,
+  },
+  {
+    key: "employer.apply_reminder_nudge",
+    channel: TemplateChannel.WHATSAPP,
+    label: "Employer - apply reminder nudge (WhatsApp, provisional)",
+    context:
+      "PROVISIONAL copy: \"המודעה שלך '<title>' באוויר כבר יומיים — שגרו תזכורת להגשת מועמדות למועמדים המתאימים\". Sent via the generic Gupshup notification template; final wording pending from the client.",
+    variables: [V.employerName, V.jobTitle],
     readOnly: true,
   },
 ];

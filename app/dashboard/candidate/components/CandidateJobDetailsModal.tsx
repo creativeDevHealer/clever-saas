@@ -4,7 +4,10 @@ import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { AddCircle, MinusCirlce, Send2, TickCircle } from "@/lib/iconsax";
 import { Loader2, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+
+import { PROFILE_REQUIRED_GUIDE_HREF } from "@/app/dashboard/components/profile-nav";
 
 import { getIsraeliCityDisplayLabel } from "@/lib/israeli-cities";
 import { translateCriterionList, translateCriterionValue } from "@/lib/matching-criteria-labels";
@@ -34,6 +37,8 @@ export default function CandidateJobDetailsModal({
   onNotRelevantChange,
 }: CandidateJobDetailsModalProps) {
   const t = useTranslations("candidateJobDetails");
+  const tCommon = useTranslations("common");
+  const router = useRouter();
   const tm = useTranslations("matchingCriteria");
   const tEmployer = useTranslations("employerProfile");
   const locale = useLocale();
@@ -117,8 +122,16 @@ export default function CandidateJobDetailsModal({
         return;
       }
       if (!res.ok) {
-        const payload = await res.json().catch(() => null);
-        toast.error((payload as { error?: string })?.error ?? t("applyFailed"));
+        const payload = (await res.json().catch(() => null)) as
+          | { error?: string; code?: string }
+          | null;
+        if (payload?.code === "PROFILE_INCOMPLETE") {
+          toast.warning(tCommon("profileIncompleteToast"), {
+          action: { label: tCommon("profileIncompleteAction"), onClick: () => router.push(PROFILE_REQUIRED_GUIDE_HREF) },
+        });
+          return;
+        }
+        toast.error(payload?.error ?? t("applyFailed"));
         return;
       }
       setApplied(true);
@@ -129,7 +142,7 @@ export default function CandidateJobDetailsModal({
     } finally {
       setApplying(false);
     }
-  }, [jobId, applying, applied, t, onApplied]);
+  }, [jobId, applying, applied, t, tCommon, onApplied]);
 
   const toggleNotRelevant = useCallback(async () => {
     if (!jobId || togglingNotRelevant) return;
@@ -625,7 +638,9 @@ export default function CandidateJobDetailsModal({
         </div>
 
         {jobId && !fetchFailed ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/60 px-6 py-4" dir="rtl">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50/60 px-6 py-4" dir="rtl">
+            {/* justify-end in RTL = actions grouped on the LEFT, Apply
+                (primary, last in DOM) leftmost. */}
             <button
               type="button"
               disabled={togglingNotRelevant}

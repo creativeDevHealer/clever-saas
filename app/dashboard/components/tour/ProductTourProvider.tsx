@@ -55,14 +55,44 @@ function storageKeyFor(role: TourRole, userId: string): string {
   return `${STORAGE_PREFIX}:${role}:${userId}`;
 }
 
+function readLocalSeen(storageKey: string): boolean {
+  try {
+    return Boolean(window.localStorage.getItem(storageKey));
+  } catch {
+    // localStorage unavailable (private mode / quota) — the server flag is
+    // the source of truth anyway.
+    return false;
+  }
+}
+
+function writeLocalSeen(storageKey: string): void {
+  try {
+    if (!window.localStorage.getItem(storageKey)) {
+      window.localStorage.setItem(storageKey, new Date().toISOString());
+    }
+  } catch {
+    /* localStorage unavailable — the server flag still covers us */
+  }
+}
+
+/** Fire-and-forget: record server-side that this user has seen the tour. */
+function persistServerSeen(): void {
+  void fetch("/api/product-tour", { method: "POST", keepalive: true }).catch(() => {
+    /* offline / impersonation (read-only) — localStorage still covers this browser */
+  });
+}
+
 /**
  * Drives the guided product tour for one dashboard role.
  *
  * Auto-starts on the user's first arrival — which is the moment they finish
  * onboarding, since that is the only way into the dashboard — and then never
- * again: completing or skipping writes a per-user flag to localStorage, the
- * same mechanism the employer gift popup already uses. The Help icon can
- * always replay it.
+ * again. "Seen" is recorded the moment it auto-starts (not only on finish /
+ * skip), so leaving mid-tour — reload, closing the tab, navigating — can't
+ * make it replay. The flag lives on the user row (`User.productTourSeenAt`,
+ * hydrated through the session payload) so it holds across devices and
+ * browsers, mirrored in localStorage for an instant answer and as a fallback
+ * if the server write fails. The Help icon can always replay it.
  */
 export function ProductTourProvider({
   role,
@@ -81,6 +111,14 @@ export function ProductTourProvider({
   const steps = useMemo(() => stepsForRole(role), [role]);
   const userId = session?.user.id ?? null;
   const storageKey = userId ? storageKeyFor(role, userId) : null;
+  const serverSeen = Boolean(session?.user.productTourSeenAt);
+  // Read through a ref: the decision is made once per user. If a
+  // router.refresh() re-hydrates the session mid-tour with the flag we just
+  // wrote, that must not cut the running tour short.
+  const serverSeenRef = useRef(serverSeen);
+  useEffect(() => {
+    serverSeenRef.current = serverSeen;
+  }, [serverSeen]);
 
   // Kept in refs so the drawer effect below can read the latest values without
   // re-running every time the drawer opens or closes.
@@ -98,21 +136,22 @@ export function ProductTourProvider({
       return;
     }
 
-    let seen = true;
-    try {
-      seen = Boolean(window.localStorage.getItem(storageKey));
-    } catch {
-      // localStorage unavailable (private mode / quota) — treat as seen rather
-      // than replaying the tour on every single page load.
-      seen = true;
-    }
+    const seenOnServer = serverSeenRef.current;
+    const localSeen = readLocalSeen(storageKey);
 
-    if (seen) {
+    if (seenOnServer || localSeen) {
+      // Seen in this browser before the server flag existed (or its write
+      // failed) — backfill it so other devices stop showing the tour too.
+      if (localSeen && !seenOnServer) persistServerSeen();
+      if (seenOnServer) writeLocalSeen(storageKey);
       setStatus("done");
       return;
     }
 
     const timer = setTimeout(() => {
+      // Mark as seen as soon as it is shown: the tour runs once per user.
+      writeLocalSeen(storageKey);
+      persistServerSeen();
       setStepIndex(0);
       setStatus("running");
     }, AUTO_START_DELAY_MS);
@@ -133,13 +172,8 @@ export function ProductTourProvider({
 
   const endTour = useCallback(() => {
     setStatus("done");
-    if (storageKey) {
-      try {
-        window.localStorage.setItem(storageKey, new Date().toISOString());
-      } catch {
-        /* localStorage unavailable — the tour just replays next visit */
-      }
-    }
+    // Already recorded at auto-start; kept as a cheap safety net.
+    if (storageKey) writeLocalSeen(storageKey);
     if (openedNavRef.current) {
       openedNavRef.current = false;
       closeNav();

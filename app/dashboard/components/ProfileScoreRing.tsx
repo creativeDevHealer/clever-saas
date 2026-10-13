@@ -1,5 +1,7 @@
 "use client";
 
+import type { CSSProperties } from "react";
+
 type Props = {
   /** 0-100 score. Values outside the range are clamped. */
   score: number;
@@ -9,6 +11,11 @@ type Props = {
   strokeWidth?: number;
   /** aria-label for the progressbar. */
   label: string;
+  /**
+   * Extra px added to the number + "/ 100" text below the `sm` breakpoint
+   * (mobile readability) without changing the ring's outer size.
+   */
+  mobileTextBoostPx?: number;
 };
 
 /**
@@ -21,11 +28,22 @@ export default function ProfileScoreRing({
   size = 96,
   strokeWidth = 8,
   label,
+  mobileTextBoostPx = 0,
 }: Props) {
   const clamped = Math.max(0, Math.min(100, Math.round(score)));
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - clamped / 100);
+  const numberPx = Math.round(size * 0.28);
+  const suffixPx = Math.max(9, Math.round(size * 0.11));
+  // Font sizes go through CSS variables so a `max-sm:` utility can bump them
+  // on mobile only (inline `fontSize` would always win over a class).
+  const textVars = {
+    "--ring-num": `${numberPx}px`,
+    "--ring-num-m": `${numberPx + mobileTextBoostPx}px`,
+    "--ring-sfx": `${suffixPx}px`,
+    "--ring-sfx-m": `${suffixPx + mobileTextBoostPx}px`,
+  } as CSSProperties;
 
   const ringColor =
     clamped >= 75
@@ -71,17 +89,14 @@ export default function ProfileScoreRing({
           style={{ transition: "stroke-dashoffset 500ms ease-out, stroke 300ms ease-out" }}
         />
       </svg>
-      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-        <span
-          className="font-bold tabular-nums text-slate-900 leading-none"
-          style={{ fontSize: Math.round(size * 0.28) }}
-        >
+      <div
+        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center"
+        style={textVars}
+      >
+        <span className="text-[length:var(--ring-num)] font-bold tabular-nums leading-none text-slate-900 max-sm:text-[length:var(--ring-num-m)]">
           {clamped}
         </span>
-        <span
-          className="mt-0.5 font-medium text-slate-500"
-          style={{ fontSize: Math.max(9, Math.round(size * 0.11)) }}
-        >
+        <span className="mt-0.5 text-[length:var(--ring-sfx)] font-medium text-slate-500 max-sm:text-[length:var(--ring-sfx-m)]">
           / 100
         </span>
       </div>

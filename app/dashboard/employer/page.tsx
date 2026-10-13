@@ -19,7 +19,15 @@ import DashboardToolbarSlot from "../components/DashboardToolbarSlot";
 import EmployerJobPostingViewModal from "./components/EmployerJobPostingViewModal";
 import BuyPostsDialog from "./components/BuyPostsDialog";
 import ConfirmDialog from "../components/ConfirmDialog";
+import { useSession } from "../components/SessionProvider";
 import { useProductTour } from "../components/tour/ProductTourProvider";
+import {
+  invalidateCachedJson,
+  isCachedJsonFresh,
+  peekCachedJson,
+  primeCachedJson,
+} from "../components/use-cached-json";
+import { APPLY_REMINDER_SENT_EVENT, type ApplyReminderSentDetail } from "./components/ApplyReminderButton";
 import {
   type EmployerAdsSort,
   type EmployerAgentFilter,
@@ -163,6 +171,7 @@ type JobApiItem = {
   expiresAt?: string | null;
   applicantsCount?: number;
   applications?: Array<unknown>;
+  applyReminder?: EmployerPosting["applyReminder"];
 };
 
 function mapPostingFromApi(job: JobApiItem): EmployerPosting {
@@ -226,12 +235,105 @@ function mapPostingFromApi(job: JobApiItem): EmployerPosting {
     publishedAt: job.publishedAt ?? null,
     expiresAt: job.expiresAt ?? null,
     status: mapStatus(job.status),
+    applyReminder: job.applyReminder ?? null,
     editorMode:
       (job as { editorMode?: string | null }).editorMode?.toUpperCase() === "ADVANCED"
         ? "advanced"
         : (job as { editorMode?: string | null }).editorMode?.toUpperCase() === "REGULAR"
           ? "regular"
           : null,
+  };
+}
+
+// Client-cache keys (see ../components/use-cached-json). The job list is
+// stored already mapped (it's patched locally by realtime updates), under
+// a key distinct from the raw `/api/jobs` URL.
+const JOBS_CACHE_KEY = "/api/jobs#employer-postings";
+const DASHBOARD_STATS_URL = "/api/employer/dashboard-stats";
+// Same raw payload the employer profile page / sidebar cache under this URL.
+const ONBOARDING_URL = "/api/onboarding/employer";
+
+type DashboardStats = {
+  highMatchCandidates: number;
+  applicationsReceived: number;
+};
+
+type EmployerOnboardingPayload = {
+  error?: string;
+  employer?: {
+    id?: string;
+    postingDurationWeeks?: number | null;
+    postingPackageSize?: number | null;
+  } | null;
+  subscription?: {
+    active?: boolean;
+    planType?: "BASIC" | "PREMIUM";
+    tokensRemaining?: number;
+    durationWeeks?: number;
+    expiresAt?: string | null;
+    postsTwoWeekOneTime?: number;
+    postsTwoWeekMonthly?: number;
+    postsFourWeekOneTime?: number;
+    postsFourWeekMonthly?: number;
+  } | null;
+};
+
+/** The layout session carries the employer profile with its subscription —
+ *  the same data GET /api/onboarding/employer returns (Dates not yet
+ *  serialized). */
+function onboardingFromSession(
+  employer: Record<string, unknown> | null | undefined,
+): EmployerOnboardingPayload | undefined {
+  if (!employer || typeof employer.id !== "string") return undefined;
+  const sub = employer.subscription as Record<string, unknown> | null | undefined;
+  const expiresAt = sub?.expiresAt;
+  return {
+    employer: {
+      id: employer.id,
+      postingDurationWeeks: (employer.postingDurationWeeks as number | null | undefined) ?? null,
+      postingPackageSize: (employer.postingPackageSize as number | null | undefined) ?? null,
+    },
+    subscription: sub
+      ? ({
+          ...sub,
+          expiresAt:
+            expiresAt instanceof Date
+              ? expiresAt.toISOString()
+              : typeof expiresAt === "string"
+                ? expiresAt
+                : null,
+        } as EmployerOnboardingPayload["subscription"])
+      : null,
+  };
+}
+
+function deriveBillingState(payload: EmployerOnboardingPayload) {
+  const subscriptionData = payload.subscription;
+  const employerData = payload.employer;
+  const durationWeeks =
+    subscriptionData?.durationWeeks ?? employerData?.postingDurationWeeks ?? 2;
+  const packageSize =
+    subscriptionData?.tokensRemaining ?? employerData?.postingPackageSize ?? 0;
+  return {
+    employerId: employerData?.id ?? null,
+    subscription: {
+      active: Boolean(subscriptionData?.active),
+      planName: subscriptionData?.planType === "PREMIUM" ? "Premium" : "Basic",
+      tokens: packageSize,
+      durationWeeks: durationWeeks === 4 ? 4 : 2,
+      expiresAt: subscriptionData?.expiresAt ?? null,
+    } satisfies EmployerSubscription,
+    postBuckets: {
+      twoWeek:
+        (subscriptionData?.postsTwoWeekOneTime ?? 0) +
+        (subscriptionData?.postsTwoWeekMonthly ?? 0),
+      fourWeek:
+        (subscriptionData?.postsFourWeekOneTime ?? 0) +
+        (subscriptionData?.postsFourWeekMonthly ?? 0),
+    },
+    // Matches the `postsTwoWeekOneTime` bucket the registration flow seeds
+    // with the 2 gifted 2-week ads.
+    gifted2wkUnused: subscriptionData?.postsTwoWeekOneTime ?? 0,
   };
 }
 
@@ -243,24 +345,43 @@ export default function EmployerDashboard() {
   // been skipped, or been established as already-seen.
   const tour = useProductTour();
   const tourSettled = tour ? tour.status === "done" : true;
-  const [postings, setPostings] = useState<EmployerPosting[]>([]);
-  const [dashboardStats, setDashboardStats] = useState<{
-    activeCandidates: number;
-    highMatchCandidates: number;
-    applicationsReceived: number;
-  } | null>(null);
+  const session = useSession();
+  const cacheUserId = session?.user.id ?? null;
+  // Revisits render the last known data instantly (client cache), first
+  // visits seed the plan / ad balance from the layout session; fresh data
+  // is then loaded in the background.
+  const [seed] = useState(() => {
+    const cachedOnboarding = peekCachedJson<EmployerOnboardingPayload>(cacheUserId, ONBOARDING_URL);
+    const onboarding = cachedOnboarding ?? onboardingFromSession(session?.employer);
+    return {
+      postings: peekCachedJson<EmployerPosting[]>(cacheUserId, JOBS_CACHE_KEY),
+      stats: peekCachedJson<DashboardStats>(cacheUserId, DASHBOARD_STATS_URL) ?? null,
+      billing: onboarding ? deriveBillingState(onboarding) : null,
+      // The session snapshot is only trusted until something changes the
+      // balance; a cached copy only while it hasn't been invalidated.
+      billingNeedsFetch: cachedOnboarding
+        ? !isCachedJsonFresh(cacheUserId, ONBOARDING_URL)
+        : !onboarding,
+    };
+  });
+  const [postings, setPostings] = useState<EmployerPosting[]>(() => seed.postings ?? []);
+  // Set once `postings` holds real data (cache seed or a successful load);
+  // from then on every change is written back to the client cache.
+  const postingsLoadedRef = useRef(seed.postings !== undefined);
+  const [dashboardStats, setDashboardStats] = useState<DashboardStats | null>(seed.stats);
   const [needCreditsDialog, setNeedCreditsDialog] = useState<{
     jobId: string;
     durationWeeks: 2 | 4;
   } | null>(null);
-  const [subscription, setSubscription] = useState<EmployerSubscription>(fallbackSubscription);
-  const [postBuckets, setPostBuckets] = useState({
-    twoWeek: 0,
-    fourWeek: 0,
-  });
-  const [loading, setLoading] = useState(true);
+  const [subscription, setSubscription] = useState<EmployerSubscription>(
+    () => seed.billing?.subscription ?? fallbackSubscription,
+  );
+  const [postBuckets, setPostBuckets] = useState(
+    () => seed.billing?.postBuckets ?? { twoWeek: 0, fourWeek: 0 },
+  );
+  const [loading, setLoading] = useState(seed.postings === undefined);
   const [submitting, setSubmitting] = useState(false);
-  const [employerId, setEmployerId] = useState<string | null>(null);
+  const [employerId, setEmployerId] = useState<string | null>(() => seed.billing?.employerId ?? null);
   // First-arrival welcome popup announcing the 2 gifted 2-week ads. Shown
   // once per browser per employer profile — dismissal is persisted under
   // a profile-id-scoped localStorage key so it doesn't reappear after
@@ -430,133 +551,141 @@ export default function EmployerDashboard() {
     }).format(amount);
   };
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
-
-    try {
-      const [jobsResponse, employerResponse] = await Promise.all([
-        fetch("/api/jobs", { cache: "no-store" }),
-        fetch("/api/onboarding/employer", { cache: "no-store" }),
-      ]);
-
-      if (jobsResponse.status === 401 || employerResponse.status === 401) {
-        window.location.href = "/";
-        return;
-      }
-
-      const jobsPayload = (await jobsResponse.json()) as {
-        error?: string;
-        jobs?: JobApiItem[];
-      };
-
-      const employerPayload = (await employerResponse.json()) as {
-        error?: string;
-        employer?: {
-          id?: string;
-          postingDurationWeeks?: number | null;
-          postingPackageSize?: number | null;
-        };
-        subscription?: {
-          active?: boolean;
-          planType?: "BASIC" | "PREMIUM";
-          tokensRemaining?: number;
-          durationWeeks?: number;
-          expiresAt?: string | null;
-          postsTwoWeekOneTime?: number;
-          postsTwoWeekMonthly?: number;
-          postsFourWeekOneTime?: number;
-          postsFourWeekMonthly?: number;
-        } | null;
-      };
-
-      if (!jobsResponse.ok || !jobsPayload.jobs) {
-        toast.error(jobsPayload.error ?? tAds("toastLoadJobsFailed"));
-        return;
-      }
-
-      if (!employerResponse.ok) {
-        toast.error(employerPayload.error ?? tAds("toastLoadSubscriptionFailed"));
-        return;
-      }
-
-      setPostings(jobsPayload.jobs.map(mapPostingFromApi));
-
-      const subscriptionData = employerPayload.subscription;
-      const employerData = employerPayload.employer;
-      if (employerData?.id) {
-        setEmployerId(employerData.id);
-      }
-      const durationWeeks =
-        subscriptionData?.durationWeeks ?? employerData?.postingDurationWeeks ?? 2;
-      const packageSize =
-        subscriptionData?.tokensRemaining ?? employerData?.postingPackageSize ?? 0;
-
-      setSubscription({
-        active: Boolean(subscriptionData?.active),
-        planName: subscriptionData?.planType === "PREMIUM" ? "Premium" : "Basic",
-        tokens: packageSize,
-        durationWeeks: durationWeeks === 4 ? 4 : 2,
-        expiresAt: subscriptionData?.expiresAt ?? null,
-      });
-      setPostBuckets({
-        twoWeek:
-          (subscriptionData?.postsTwoWeekOneTime ?? 0) +
-          (subscriptionData?.postsTwoWeekMonthly ?? 0),
-        fourWeek:
-          (subscriptionData?.postsFourWeekOneTime ?? 0) +
-          (subscriptionData?.postsFourWeekMonthly ?? 0),
-      });
-
-      // Show the welcome popup announcing the 2 gifted 2-week ads. Gate
-      // on the gift actually being unused (matches the `postsTwoWeekOneTime`
-      // bucket the registration flow seeds) and on the employer not having
-      // dismissed the notice before.
-      const gifted2wkUnused = subscriptionData?.postsTwoWeekOneTime ?? 0;
-      if (gifted2wkUnused >= 2 && employerData?.id && typeof window !== "undefined") {
-        const dismissKey = `clever-welcome-free-ads:${employerData.id}`;
-        if (!window.localStorage.getItem(dismissKey)) {
-          setWelcomeFreeAdsOpen(true);
-        }
-      }
-    } catch {
-      toast.error(tAds("toastNetworkError"));
-    } finally {
-      setLoading(false);
+  // Plan / ad balance from GET /api/onboarding/employer (or the session /
+  // cache seed). Also decides whether to show the gifted-ads welcome popup.
+  const applyBilling = useCallback((payload: EmployerOnboardingPayload) => {
+    const billing = deriveBillingState(payload);
+    if (billing.employerId) {
+      setEmployerId(billing.employerId);
     }
-  }, [tAds]);
+    setSubscription(billing.subscription);
+    setPostBuckets(billing.postBuckets);
 
-  useEffect(() => {
-    void fetchData();
-  }, [fetchData]);
-
-  // Top-of-screen dashboard counters. Re-fetched whenever the postings
-  // list changes (publishing a job changes the high-match count) so the
-  // numbers stay in sync with the page.
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      try {
-        const res = await fetch("/api/employer/dashboard-stats", { cache: "no-store" });
-        if (!res.ok) return;
-        const payload = (await res.json()) as {
-          activeCandidates?: number;
-          highMatchCandidates?: number;
-          applicationsReceived?: number;
-        };
-        if (!active) return;
-        setDashboardStats({
-          activeCandidates: payload.activeCandidates ?? 0,
-          highMatchCandidates: payload.highMatchCandidates ?? 0,
-          applicationsReceived: payload.applicationsReceived ?? 0,
-        });
-      } catch {
-        /* non-critical */
+    // Show the welcome popup announcing the 2 gifted 2-week ads. Gate
+    // on the gift actually being unused and on the employer not having
+    // dismissed the notice before.
+    if (billing.gifted2wkUnused >= 2 && billing.employerId && typeof window !== "undefined") {
+      const dismissKey = `clever-welcome-free-ads:${billing.employerId}`;
+      if (!window.localStorage.getItem(dismissKey)) {
+        setWelcomeFreeAdsOpen(true);
       }
-    })();
-    return () => {
-      active = false;
+    }
+  }, []);
+
+  /**
+   * Loads the job list and the dashboard counters (and, unless
+   * `withBilling` is false, the plan / ad balance) in one parallel round
+   * trip, and writes the results to the client cache. `background` keeps
+   * the current list on screen instead of showing the skeleton.
+   */
+  const fetchData = useCallback(
+    async (options: { withBilling?: boolean; background?: boolean } = {}) => {
+      const { withBilling = true, background = false } = options;
+      if (!background) setLoading(true);
+
+      try {
+        const [jobsResponse, employerResponse, statsResponse] = await Promise.all([
+          fetch("/api/jobs", { cache: "no-store" }),
+          withBilling ? fetch(ONBOARDING_URL, { cache: "no-store" }) : Promise.resolve(null),
+          // Top-of-screen counters: non-critical, never fail the page.
+          fetch(DASHBOARD_STATS_URL, { cache: "no-store" }).catch(() => null),
+        ]);
+
+        if (jobsResponse.status === 401 || employerResponse?.status === 401) {
+          window.location.href = "/";
+          return;
+        }
+
+        const jobsPayload = (await jobsResponse.json()) as {
+          error?: string;
+          jobs?: JobApiItem[];
+        };
+
+        const employerPayload = employerResponse
+          ? ((await employerResponse.json()) as EmployerOnboardingPayload)
+          : null;
+
+        if (statsResponse?.ok) {
+          try {
+            const statsPayload = (await statsResponse.json()) as Partial<DashboardStats>;
+            setDashboardStats({
+              highMatchCandidates: statsPayload.highMatchCandidates ?? 0,
+              applicationsReceived: statsPayload.applicationsReceived ?? 0,
+            });
+          } catch {
+            /* non-critical */
+          }
+        }
+
+        if (!jobsResponse.ok || !jobsPayload.jobs) {
+          toast.error(jobsPayload.error ?? tAds("toastLoadJobsFailed"));
+          return;
+        }
+
+        if (employerResponse && employerPayload && !employerResponse.ok) {
+          toast.error(employerPayload.error ?? tAds("toastLoadSubscriptionFailed"));
+          return;
+        }
+
+        postingsLoadedRef.current = true;
+        setPostings(jobsPayload.jobs.map(mapPostingFromApi));
+
+        if (employerPayload) {
+          primeCachedJson(cacheUserId, ONBOARDING_URL, employerPayload);
+          applyBilling(employerPayload);
+        }
+      } catch {
+        toast.error(tAds("toastNetworkError"));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [tAds, cacheUserId, applyBilling],
+  );
+
+  // Mount: render the seed (cache / session) immediately and revalidate in
+  // the background. The plan / ad balance is only re-fetched when the seed
+  // can't be trusted (session data already covers a first visit).
+  useEffect(() => {
+    if (seed.billing) {
+      const onboarding =
+        peekCachedJson<EmployerOnboardingPayload>(cacheUserId, ONBOARDING_URL) ??
+        onboardingFromSession(session?.employer);
+      if (onboarding) applyBilling(onboarding);
+    }
+    void fetchData({
+      withBilling: seed.billingNeedsFetch,
+      background: seed.postings !== undefined,
+    });
+    // Mount-only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Write local changes (fresh loads, realtime applicant counts, reminder
+  // state) back to the client cache so a revisit shows them immediately.
+  useEffect(() => {
+    if (postingsLoadedRef.current) primeCachedJson(cacheUserId, JOBS_CACHE_KEY, postings);
+  }, [postings, cacheUserId]);
+
+  useEffect(() => {
+    if (dashboardStats) primeCachedJson(cacheUserId, DASHBOARD_STATS_URL, dashboardStats);
+  }, [dashboardStats, cacheUserId]);
+
+  // A reminder sent from a job card: keep the posting's reminder summary
+  // in sync so the cached list doesn't show the pre-send state on revisit.
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent<ApplyReminderSentDetail>).detail;
+      if (!detail?.jobId) return;
+      setPostings((prev) =>
+        prev.map((posting) =>
+          posting.id === detail.jobId ? { ...posting, applyReminder: detail.summary } : posting,
+        ),
+      );
     };
-  }, [postings]);
+    window.addEventListener(APPLY_REMINDER_SENT_EVENT, handler);
+    return () => window.removeEventListener(APPLY_REMINDER_SENT_EVENT, handler);
+  }, []);
 
   // Refetch postings when other parts of the app signal that billing
   // (and therefore status) has changed — e.g. an auto-publish kicked off
@@ -606,6 +735,10 @@ export default function EmployerDashboard() {
                 ? { ...posting, applicants: posting.applicants + 1 }
                 : posting
             )
+          );
+          // The "applications received" counter counts the same rows.
+          setDashboardStats((prev) =>
+            prev ? { ...prev, applicationsReceived: prev.applicationsReceived + 1 } : prev,
           );
         },
       )
@@ -859,6 +992,14 @@ export default function EmployerDashboard() {
     [submitting],
   );
 
+  // Other cached screens derived from this employer's jobs (profile
+  // checklist job count, candidate pipeline) are marked stale after a job
+  // mutation; they refetch on their next visit.
+  const invalidateJobDependents = () => {
+    invalidateCachedJson("/api/jobs?");
+    invalidateCachedJson("/api/employer/candidates");
+  };
+
   const openCreateEditor = () => {
     setEditorMode("create");
     setEditingPostingId(null);
@@ -954,6 +1095,7 @@ export default function EmployerDashboard() {
           toast.success(isEdit ? tAds("toastUpdated") : tAds("toastCreated"));
         }
 
+        invalidateJobDependents();
         await fetchData();
         resolve(savedJobId);
       });
@@ -1012,6 +1154,7 @@ export default function EmployerDashboard() {
       setDeleteConfirmOpen(false);
       setPostingToDelete(null);
       toast.success(tAds("toastDeleted"));
+      invalidateJobDependents();
       await fetchData();
     });
   };
@@ -1065,6 +1208,7 @@ export default function EmployerDashboard() {
       const publishedJobTitle = payload.job?.title?.trim() || choice.jobTitle;
       setPublishChoice(null);
       toast.success(tAds("toastPublished"));
+      invalidateJobDependents();
       await fetchData();
       window.dispatchEvent(new Event("clever-billing-updated"));
       // Drop the employer straight into the matched candidates for the
@@ -1103,6 +1247,7 @@ export default function EmployerDashboard() {
       }
 
       toast.success(tAds("toastClosed"));
+      invalidateJobDependents();
       await fetchData();
     });
   };
@@ -1149,11 +1294,6 @@ export default function EmployerDashboard() {
           dir="rtl"
           aria-label={tAds("myJobPostings", { count: stats.total })}
         >
-          <div className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700">
-            <span className="font-medium text-slate-600">{tAds("dashActiveCandidates")}</span>
-            <span className="mx-1 text-slate-400">-</span>
-            <span className="font-semibold text-slate-900">{dashboardStats?.activeCandidates ?? 0}</span>
-          </div>
           <div className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700">
             <span className="font-medium text-slate-600">{tAds("dashHighMatch")}</span>
             <span className="mx-1 text-slate-400">-</span>
@@ -1652,7 +1792,8 @@ export default function EmployerDashboard() {
             <p className="mt-3 text-2xl leading-snug text-slate-700">
               {tAds("welcomeFreeAdsBody")}
             </p>
-            <div className="mt-5 flex items-center justify-start">
+            {/* justify-end = left side in RTL: popup actions sit on the left. */}
+            <div className="mt-5 flex items-center justify-end">
               <button
                 type="button"
                 onClick={() => {
@@ -1821,7 +1962,8 @@ export default function EmployerDashboard() {
               </p>
             </div>
 
-            <div className="mt-6 flex items-center justify-center gap-3">
+            {/* justify-end in RTL = actions on the LEFT (delete leftmost). */}
+            <div className="mt-6 flex items-center justify-end gap-3">
               <button
                 type="button"
                 onClick={() => {

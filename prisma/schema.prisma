@@ -89,6 +89,12 @@ enum NotificationType {
   // a different email template). Kept distinct so an employer can opt
   // in/out separately.
   APPLICATION_FROM_INVITE
+  // Employer-triggered "you haven't applied yet" reminder sent to matching
+  // candidates (≥60%) who never applied to the job.
+  APPLY_REMINDER
+  // One-time nudge to the employer 48h after a job goes live if they have
+  // not used the apply-reminder feature for it yet.
+  APPLY_REMINDER_NUDGE
 }
 
 enum NotificationTiming {
@@ -199,6 +205,10 @@ model User {
   /// candidate counts as active if they've been seen within the last
   /// calendar month.
   lastActiveAt   DateTime?
+  /// When the guided dashboard product tour was first shown to this user.
+  /// Set as soon as it auto-starts so it appears exactly once per user,
+  /// across devices/browsers. The Help icon can still replay it on demand.
+  productTourSeenAt DateTime?
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   candidate      CandidateProfile?
@@ -328,6 +338,7 @@ model CandidateProfile {
   invitations                   Invitation[]
   reports                       Report[]
   profileViews                  CandidateProfileView[]
+  applyHistory                  CandidateJobApplyHistory[]
   updatedAt                     DateTime           @updatedAt
   createdAt                     DateTime           @default(now())
 }
@@ -405,6 +416,7 @@ model EmployerProfile {
   invitations                 Invitation[]
   reports                     Report[]
   candidateProfileViews       CandidateProfileView[]
+  applyReminderSends          JobApplyReminderSend[]
   /// Relationship labels for account management (PRD §4.3).
   tags                        EmployerTag[]          @default([])
   /// Free-text notes for relationship / account management (PRD §4.3).
@@ -576,8 +588,54 @@ model JobPosting {
   employerCandidateNotRelevant EmployerCandidateNotRelevant[]
   candidateJobNotRelevant   CandidateJobNotRelevant[]
   invitations               Invitation[]
+  applyHistory              CandidateJobApplyHistory[]
+  applyReminderSends        JobApplyReminderSend[]
+  /// Set once the 48h "use the apply-reminder feature" nudge has been sent
+  /// to the employer for this job, so the cron fires at most once per job.
+  applyReminderNudgedAt     DateTime?
 
   @@index([viewsCount(sort: Desc)])
+}
+
+/// Durable "this candidate applied to this job at some point" marker.
+/// Application rows are hard-deleted when a candidate withdraws, so this
+/// table is what lets apply-reminders exclude candidates who applied and
+/// later withdrew. Written alongside every Application create; never
+/// deleted on withdraw.
+model CandidateJobApplyHistory {
+  id             String           @id @default(cuid())
+  candidateId    String
+  jobId          String
+  firstAppliedAt DateTime         @default(now())
+  candidate      CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job            JobPosting       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([candidateId, jobId])
+  @@index([jobId])
+}
+
+/// One row per "שגרו תזכורת להגשת מועמדות" broadcast an employer sent for
+/// a job. Rules (lib/apply-reminder-rules.ts): job live ≥24h, ≥48h between
+/// sends, 2 free sends per job. `isFree` leaves room for paid extra sends.
+/// `@@unique([jobId, sequence])` makes concurrent clicks race on the same
+/// slot so only one send can win.
+model JobApplyReminderSend {
+  id             String          @id @default(cuid())
+  jobId          String
+  employerId     String
+  /// User who triggered the send (employer user, or an impersonating admin).
+  sentById       String?
+  /// 1-based position among this job's sends.
+  sequence       Int
+  isFree         Boolean         @default(true)
+  recipientCount Int             @default(0)
+  sentAt         DateTime        @default(now())
+  job            JobPosting      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  employer       EmployerProfile @relation(fields: [employerId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, sequence])
+  @@index([jobId, sentAt])
+  @@index([employerId])
 }
 
 model EmployerCandidateJobRejection {

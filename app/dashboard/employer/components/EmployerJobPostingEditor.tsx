@@ -9,6 +9,8 @@ import { useFormik } from "formik";
 import * as Yup from "yup";
 
 import type { EmployerJobPostingPayload, EmployerPosting } from "./ads-types";
+import BuyPostsDialog from "./BuyPostsDialog";
+import PublishPriceButton, { usePublishCreditStatus } from "./PublishPriceButton";
 import { Autocomplete } from "@/app/components/Autocomplete";
 import HelpHint from "@/app/components/HelpHint";
 import RequiredAsterisk from "@/app/components/RequiredAsterisk";
@@ -362,6 +364,55 @@ function focusFirstInvalidFieldAdvanced(
       runFocus();
     }
     break;
+  }
+}
+
+/**
+ * Regular (short) editor wizard — 2 steps so the form fits the modal
+ * without long scrolling:
+ *   1. The job itself: title, experience, sales role format, employment
+ *      type, region + office city, salary.
+ *   2. Requirements and publishing: description, employment scope,
+ *      languages, customer types, lead origin, visibility, duration.
+ * Order inside each list = on-screen order (used to focus the first
+ * invalid field).
+ */
+const REGULAR_STEP_1_FIELDS = [
+  "title",
+  "requiredExperience",
+  "salesInteractionFormat",
+  "employmentType",
+  "jobRegion",
+  "workLocation",
+  "baseSalary",
+  "averageTotalCompensation",
+];
+const REGULAR_STEP_2_FIELDS = [
+  "description",
+  "employmentScope",
+  "languagesRequired",
+  "customerTypes",
+  "leadOrigin",
+  "adVisibility",
+  "adDuration",
+];
+const REGULAR_FIELDS = [...REGULAR_STEP_1_FIELDS, ...REGULAR_STEP_2_FIELDS];
+
+/** Like `focusFirstInvalidFieldAdvanced`, for the 2-step regular editor. */
+function focusFirstInvalidFieldRegular(
+  errors: Record<string, unknown>,
+  currentStep: 1 | 2,
+  setStep: (n: 1 | 2) => void,
+) {
+  const name = REGULAR_FIELDS.find((field) => errors[field]);
+  if (!name) return;
+  const targetStep: 1 | 2 = REGULAR_STEP_1_FIELDS.includes(name) ? 1 : 2;
+  const runFocus = () => focusFirstInvalidField([name], errors);
+  if (targetStep !== currentStep) {
+    setStep(targetStep);
+    window.setTimeout(runFocus, 150);
+  } else {
+    runFocus();
   }
 }
 
@@ -762,23 +813,27 @@ export default function EmployerJobPostingEditor({
   const [publishing, setPublishing] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
   const [currentStep, setCurrentStep] = useState<number>(1);
-  // Default to the Extended (advanced) editor — we want employers to
-  // fill in the richer form by default. Editing an existing posting
-  // respects the mode it was created in.
+  // Step of the 2-step regular editor (the extended one uses `currentStep`).
+  const [regularStep, setRegularStep] = useState<1 | 2>(1);
+  // New jobs open in the Regular editor (shorter, 2 steps); employers can
+  // switch to Extended from the header toggle. Editing an existing
+  // posting respects the mode it was created in (legacy rows without a
+  // mode keep opening in Extended, as before).
   const [editorView, setEditorView] = useState<"regular" | "advanced">(
-    initialPosting?.editorMode === "regular" ? "regular" : "advanced",
+    initialPosting ? (initialPosting.editorMode === "regular" ? "regular" : "advanced") : "regular",
   );
   const [aiFillModalOpen, setAiFillModalOpen] = useState(false);
   const [aiFillDescription, setAiFillDescription] = useState("");
   const [aiFillLoading, setAiFillLoading] = useState(false);
-  // Scrolls the form body back to the top whenever the advanced wizard
-  // changes step. Without this, the previous step's scroll position
-  // carries over and the user lands mid-page on the new step.
+  // Quick-buy purchase modal opened from the price button next to Publish.
+  const [buyDialogOpen, setBuyDialogOpen] = useState(false);
+  // Scrolls the form body back to the top whenever either wizard changes
+  // step. Without this, the previous step's scroll position carries over
+  // and the user lands mid-page on the new step.
   const formScrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (editorView !== "advanced") return;
     formScrollRef.current?.scrollTo({ top: 0 });
-  }, [currentStep, editorView]);
+  }, [currentStep, regularStep, editorView]);
 
   const t = useTranslations("jobPostingEditor");
   const tm = useTranslations("matchingCriteria");
@@ -1049,11 +1104,19 @@ export default function EmployerJobPostingEditor({
     }
   }, [open]);
 
+  // Keyed on the posting id (not the object): the dashboard refetches its
+  // postings on `clever-billing-updated` (e.g. after a purchase made from
+  // this editor), which hands us a fresh object for the same posting —
+  // re-running this then would wipe the employer's unsaved edits.
+  const initialPostingId = initialPosting?.id ?? null;
   useEffect(() => {
     if (open) {
       setCurrentStep(1);
-      // New job → Extended by default; editing → the posting's own mode.
-      setEditorView(initialPosting?.editorMode === "regular" ? "regular" : "advanced");
+      setRegularStep(1);
+      // New job → Regular by default; editing → the posting's own mode.
+      setEditorView(
+        initialPosting ? (initialPosting.editorMode === "regular" ? "regular" : "advanced") : "regular",
+      );
       if (initialPosting) {
         const initialValues = buildInitialForm(initialPosting);
         formik.setValues(initialValues);
@@ -1061,7 +1124,7 @@ export default function EmployerJobPostingEditor({
         formik.setErrors({});
       }
     }
-  }, [initialPosting, open]);
+  }, [initialPostingId, open]);
 
   useEffect(() => {
     if (!open) {
@@ -1069,7 +1132,9 @@ export default function EmployerJobPostingEditor({
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      // Escape inside the purchase modal belongs to it, not to the editor
+      // (closing the editor would throw away the draft).
+      if (event.key === "Escape" && !buyDialogOpen) {
         onClose();
       }
     };
@@ -1078,7 +1143,37 @@ export default function EmployerJobPostingEditor({
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [open, onClose]);
+  }, [open, onClose, buyDialogOpen]);
+
+  // Publishing consumes a post credit unless the job is already live /
+  // closed / expired (then Publish just saves an update).
+  const isAlreadyPublished = Boolean(
+    initialPosting &&
+      (initialPosting.status === "live" ||
+        initialPosting.status === "closed" ||
+        initialPosting.status === "expired"),
+  );
+  const creditStatus = usePublishCreditStatus(open && !isAlreadyPublished);
+  const selectedDurationWeeks: 2 | 4 | null =
+    formik.values.adDuration === "4" ? 4 : formik.values.adDuration === "2" ? 2 : null;
+
+  // Price / "free" / "from your package" element on the Publish row. The
+  // footer actions sit on the LEFT (popup rule); this renders after the
+  // Publish button, i.e. as the leftmost item with Publish right next to
+  // it. Shown once a duration is picked, and only when publishing will
+  // consume a credit.
+  const renderPriceButton = () => {
+    if (isAlreadyPublished || !selectedDurationWeeks) return null;
+    return (
+      <div className="shrink-0">
+        <PublishPriceButton
+          durationWeeks={selectedDurationWeeks}
+          status={creditStatus.sourceFor(selectedDurationWeeks)}
+          onBuy={() => setBuyDialogOpen(true)}
+        />
+      </div>
+    );
+  };
 
   const completedMandatoryCount = useMemo(() => {
     const checks = [
@@ -1137,7 +1232,11 @@ export default function EmployerJobPostingEditor({
             </h2>
             <p className="mt-1 text-xs text-slate-600 sm:text-sm">
               {editorView === "regular"
-                ? t("subtitleRegular")
+                ? t("subtitleAdvanced", {
+                  current: regularStep,
+                  total: 2,
+                  stepHint: regularStep === 1 ? t("regularStep1") : t("regularStep2"),
+                })
                 : t("subtitleAdvanced", {
                   current: currentStep,
                   total: 4,
@@ -1196,10 +1295,47 @@ export default function EmployerJobPostingEditor({
 
         <div ref={formScrollRef} className="flex-1 overflow-y-auto p-4 sm:p-6">
           <form id="job-posting-form" className="space-y-5" onSubmit={formik.handleSubmit} dir="rtl">
-            <div className="flex justify-start">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <RequiredFieldsHint />
+              {editorView === "regular" ? (
+                <ol
+                  className="flex items-center gap-2 text-xs font-medium"
+                  aria-label={t("stepProgress", { current: regularStep, total: 2 })}
+                >
+                  {([1, 2] as const).map((step) => {
+                    const active = regularStep === step;
+                    const done = regularStep > step;
+                    return (
+                      <li key={step} className="flex items-center gap-2">
+                        {step === 2 ? <span className="h-px w-6 bg-slate-300" aria-hidden /> : null}
+                        <span
+                          className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 ${active
+                            ? "bg-[#EEF2FF] text-[#2146f5]"
+                            : done
+                              ? "text-[#12C7B1]"
+                              : "text-slate-400"
+                            }`}
+                          aria-current={active ? "step" : undefined}
+                        >
+                          <span
+                            className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold ${active
+                              ? "bg-[#2146f5] text-white"
+                              : done
+                                ? "bg-[#12C7B1] text-white"
+                                : "bg-slate-200 text-slate-500"
+                              }`}
+                          >
+                            {step}
+                          </span>
+                          {step === 1 ? t("regularStep1") : t("regularStep2")}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              ) : null}
             </div>
-            {editorView === "regular" && (
+            {editorView === "regular" && regularStep === 1 && (
               <div className="grid gap-4 md:grid-cols-2">
                 <label>
                   <RequiredFieldLabel hint={tTip("title")}>{t("labelJobTitle")}</RequiredFieldLabel>
@@ -1238,50 +1374,38 @@ export default function EmployerJobPostingEditor({
                   )}
                 </label>
                 <label>
-                  <RequiredFieldLabel hint={tTip("adVisibility")}>{t("labelAdVisibility")}</RequiredFieldLabel>
+                  <RequiredFieldLabel hint={tTip("salesInteractionFormat")}>{t("labelSalesInteractionFormat")}</RequiredFieldLabel>
                   <AnimatedSelect
-                    value={formik.values.adVisibility}
-                    options={adVisibilityOptions}
-                    error={!!(formik.touched.adVisibility && formik.errors.adVisibility)}
-                    formField="adVisibility"
+                    value={formik.values.salesInteractionFormat}
+                    options={salesInteractionFormatOptions}
+                    error={!!(formik.touched.salesInteractionFormat && formik.errors.salesInteractionFormat)}
+                    formField="salesInteractionFormat"
                     onChange={async (value) => {
-                      formik.setFieldTouched("adVisibility", true);
-                      await formik.setFieldValue("adVisibility", value, true);
-                      if (value) formik.setFieldError("adVisibility", undefined);
+                      formik.setFieldTouched("salesInteractionFormat", true);
+                      await formik.setFieldValue("salesInteractionFormat", value, true);
+                      if (value) formik.setFieldError("salesInteractionFormat", undefined);
                     }}
                   />
-                  {formik.touched.adVisibility && formik.errors.adVisibility && (
-                    <p className="mt-1 text-xs text-red-600">{formik.errors.adVisibility}</p>
+                  {formik.touched.salesInteractionFormat && formik.errors.salesInteractionFormat && (
+                    <p className="mt-1 text-xs text-red-600">{formik.errors.salesInteractionFormat}</p>
                   )}
                 </label>
                 <label>
-                  <RequiredFieldLabel>{t("labelAdDuration")}</RequiredFieldLabel>
+                  <RequiredFieldLabel hint={tTip("employmentType")}>{t("labelEmploymentType")}</RequiredFieldLabel>
                   <AnimatedSelect
-                    value={formik.values.adDuration}
-                    options={adDurationOptions}
-                    error={!!(formik.touched.adDuration && formik.errors.adDuration)}
-                    formField="adDuration"
+                    value={formik.values.employmentType}
+                    options={employmentTypeOptions}
+                    error={!!(formik.touched.employmentType && formik.errors.employmentType)}
+                    formField="employmentType"
                     onChange={async (value) => {
-                      formik.setFieldTouched("adDuration", true);
-                      await formik.setFieldValue("adDuration", value, true);
-                      if (value) formik.setFieldError("adDuration", undefined);
+                      formik.setFieldTouched("employmentType", true);
+                      await formik.setFieldValue("employmentType", value, true);
+                      if (value) formik.setFieldError("employmentType", undefined);
                     }}
                   />
-                  {formik.touched.adDuration && formik.errors.adDuration && (
-                    <p className="mt-1 text-xs text-red-600">{formik.errors.adDuration}</p>
+                  {formik.touched.employmentType && formik.errors.employmentType && (
+                    <p className="mt-1 text-xs text-red-600">{formik.errors.employmentType}</p>
                   )}
-                </label>
-                <label className="md:col-span-2">
-                  <RequiredFieldLabel hint={tTip("descriptionRegular")}>{t("labelJobDescription")}</RequiredFieldLabel>
-                  <textarea
-                    name="description"
-                    rows={3}
-                    value={formik.values.description}
-                    onChange={formik.handleChange}
-                    onBlur={formik.handleBlur}
-                    className="mt-2 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
-                    placeholder={phHere}
-                  />
                 </label>
                 <label>
                   <RequiredFieldLabel hint={tTip("jobRegion")}>{t("labelJobRegion")}</RequiredFieldLabel>
@@ -1316,108 +1440,6 @@ export default function EmployerJobPostingEditor({
                     dir={locale === "he" ? "rtl" : "ltr"}
                     className="mt-2"
                   />
-                </label>
-                <label>
-                  <RequiredFieldLabel hint={tTip("salesInteractionFormat")}>{t("labelSalesInteractionFormat")}</RequiredFieldLabel>
-                  <AnimatedSelect
-                    value={formik.values.salesInteractionFormat}
-                    options={salesInteractionFormatOptions}
-                    error={!!(formik.touched.salesInteractionFormat && formik.errors.salesInteractionFormat)}
-                    formField="salesInteractionFormat"
-                    onChange={async (value) => {
-                      formik.setFieldTouched("salesInteractionFormat", true);
-                      await formik.setFieldValue("salesInteractionFormat", value, true);
-                      if (value) formik.setFieldError("salesInteractionFormat", undefined);
-                    }}
-                  />
-                  {formik.touched.salesInteractionFormat && formik.errors.salesInteractionFormat && (
-                    <p className="mt-1 text-xs text-red-600">{formik.errors.salesInteractionFormat}</p>
-                  )}
-                </label>
-                <label>
-                  <RequiredFieldLabel hint={tTip("employmentScope")}>{t("labelEmploymentScope")}</RequiredFieldLabel>
-                  <AnimatedSelect
-                    value={formik.values.employmentScope}
-                    options={employmentScopeOptions}
-                    error={!!(formik.touched.employmentScope && formik.errors.employmentScope)}
-                    formField="employmentScope"
-                    onChange={async (value) => {
-                      formik.setFieldTouched("employmentScope", true);
-                      await formik.setFieldValue("employmentScope", value, true);
-                      if (value) formik.setFieldError("employmentScope", undefined);
-                    }}
-                  />
-                  {formik.touched.employmentScope && formik.errors.employmentScope && (
-                    <p className="mt-1 text-xs text-red-600">{formik.errors.employmentScope}</p>
-                  )}
-                </label>
-                <label>
-                  <RequiredFieldLabel hint={tTip("employmentType")}>{t("labelEmploymentType")}</RequiredFieldLabel>
-                  <AnimatedSelect
-                    value={formik.values.employmentType}
-                    options={employmentTypeOptions}
-                    error={!!(formik.touched.employmentType && formik.errors.employmentType)}
-                    formField="employmentType"
-                    onChange={async (value) => {
-                      formik.setFieldTouched("employmentType", true);
-                      await formik.setFieldValue("employmentType", value, true);
-                      if (value) formik.setFieldError("employmentType", undefined);
-                    }}
-                  />
-                  {formik.touched.employmentType && formik.errors.employmentType && (
-                    <p className="mt-1 text-xs text-red-600">{formik.errors.employmentType}</p>
-                  )}
-                </label>
-                <label>
-                  <RequiredFieldLabel hint={tTip("languagesRequired")}>{t("labelLanguagesRequired")}</RequiredFieldLabel>
-                  <AnimatedMultiSelect
-                    value={formik.values.languagesRequired}
-                    options={languageOptions}
-                    error={!!(formik.touched.languagesRequired && formik.errors.languagesRequired)}
-                    formField="languagesRequired"
-                    onChange={async (values) => {
-                      formik.setFieldTouched("languagesRequired", true);
-                      await formik.setFieldValue("languagesRequired", values, true);
-                      if (values && values.length > 0) formik.setFieldError("languagesRequired", undefined);
-                    }}
-                  />
-                  {formik.touched.languagesRequired && formik.errors.languagesRequired && (
-                    <p className="mt-1 text-xs text-red-600">{formik.errors.languagesRequired}</p>
-                  )}
-                </label>
-                <label>
-                  <RequiredFieldLabel hint={tTip("customerTypes")}>{t("labelCustomerTypes")}</RequiredFieldLabel>
-                  <AnimatedMultiSelect
-                    value={formik.values.customerTypes}
-                    options={customerTypeOptions}
-                    error={!!(formik.touched.customerTypes && formik.errors.customerTypes)}
-                    formField="customerTypes"
-                    onChange={async (values) => {
-                      formik.setFieldTouched("customerTypes", true);
-                      await formik.setFieldValue("customerTypes", values, true);
-                      if (values && values.length > 0) formik.setFieldError("customerTypes", undefined);
-                    }}
-                  />
-                  {formik.touched.customerTypes && formik.errors.customerTypes && (
-                    <p className="mt-1 text-xs text-red-600">{formik.errors.customerTypes}</p>
-                  )}
-                </label>
-                <label>
-                  <RequiredFieldLabel hint={tTip("leadOrigin")}>{t("labelLeadOrigin")}</RequiredFieldLabel>
-                  <AnimatedMultiSelect
-                    value={formik.values.leadOrigin}
-                    options={leadOriginOptions}
-                    error={!!(formik.touched.leadOrigin && formik.errors.leadOrigin)}
-                    formField="leadOrigin"
-                    onChange={async (values) => {
-                      formik.setFieldTouched("leadOrigin", true);
-                      await formik.setFieldValue("leadOrigin", values, true);
-                      if (values && values.length > 0) formik.setFieldError("leadOrigin", undefined);
-                    }}
-                  />
-                  {formik.touched.leadOrigin && formik.errors.leadOrigin && (
-                    <p className="mt-1 text-xs text-red-600">{formik.errors.leadOrigin}</p>
-                  )}
                 </label>
                 <label>
                   <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600">
@@ -1512,11 +1534,130 @@ export default function EmployerJobPostingEditor({
               </div>
             )}
 
+            {editorView === "regular" && regularStep === 2 && (
+              <div className="grid gap-4 md:grid-cols-2">
+                <label className="md:col-span-2">
+                  <RequiredFieldLabel hint={tTip("descriptionRegular")}>{t("labelJobDescription")}</RequiredFieldLabel>
+                  <textarea
+                    name="description"
+                    rows={3}
+                    value={formik.values.description}
+                    onChange={formik.handleChange}
+                    onBlur={formik.handleBlur}
+                    className="mt-2 w-full rounded-xl border border-slate-200 bg-[#F6F8FC] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2146f5]/20"
+                    placeholder={phHere}
+                  />
+                </label>
+                <label>
+                  <RequiredFieldLabel hint={tTip("employmentScope")}>{t("labelEmploymentScope")}</RequiredFieldLabel>
+                  <AnimatedSelect
+                    value={formik.values.employmentScope}
+                    options={employmentScopeOptions}
+                    error={!!(formik.touched.employmentScope && formik.errors.employmentScope)}
+                    formField="employmentScope"
+                    onChange={async (value) => {
+                      formik.setFieldTouched("employmentScope", true);
+                      await formik.setFieldValue("employmentScope", value, true);
+                      if (value) formik.setFieldError("employmentScope", undefined);
+                    }}
+                  />
+                  {formik.touched.employmentScope && formik.errors.employmentScope && (
+                    <p className="mt-1 text-xs text-red-600">{formik.errors.employmentScope}</p>
+                  )}
+                </label>
+                <label>
+                  <RequiredFieldLabel hint={tTip("languagesRequired")}>{t("labelLanguagesRequired")}</RequiredFieldLabel>
+                  <AnimatedMultiSelect
+                    value={formik.values.languagesRequired}
+                    options={languageOptions}
+                    error={!!(formik.touched.languagesRequired && formik.errors.languagesRequired)}
+                    formField="languagesRequired"
+                    onChange={async (values) => {
+                      formik.setFieldTouched("languagesRequired", true);
+                      await formik.setFieldValue("languagesRequired", values, true);
+                      if (values && values.length > 0) formik.setFieldError("languagesRequired", undefined);
+                    }}
+                  />
+                  {formik.touched.languagesRequired && formik.errors.languagesRequired && (
+                    <p className="mt-1 text-xs text-red-600">{formik.errors.languagesRequired}</p>
+                  )}
+                </label>
+                <label>
+                  <RequiredFieldLabel hint={tTip("customerTypes")}>{t("labelCustomerTypes")}</RequiredFieldLabel>
+                  <AnimatedMultiSelect
+                    value={formik.values.customerTypes}
+                    options={customerTypeOptions}
+                    error={!!(formik.touched.customerTypes && formik.errors.customerTypes)}
+                    formField="customerTypes"
+                    onChange={async (values) => {
+                      formik.setFieldTouched("customerTypes", true);
+                      await formik.setFieldValue("customerTypes", values, true);
+                      if (values && values.length > 0) formik.setFieldError("customerTypes", undefined);
+                    }}
+                  />
+                  {formik.touched.customerTypes && formik.errors.customerTypes && (
+                    <p className="mt-1 text-xs text-red-600">{formik.errors.customerTypes}</p>
+                  )}
+                </label>
+                <label>
+                  <RequiredFieldLabel hint={tTip("leadOrigin")}>{t("labelLeadOrigin")}</RequiredFieldLabel>
+                  <AnimatedMultiSelect
+                    value={formik.values.leadOrigin}
+                    options={leadOriginOptions}
+                    error={!!(formik.touched.leadOrigin && formik.errors.leadOrigin)}
+                    formField="leadOrigin"
+                    onChange={async (values) => {
+                      formik.setFieldTouched("leadOrigin", true);
+                      await formik.setFieldValue("leadOrigin", values, true);
+                      if (values && values.length > 0) formik.setFieldError("leadOrigin", undefined);
+                    }}
+                  />
+                  {formik.touched.leadOrigin && formik.errors.leadOrigin && (
+                    <p className="mt-1 text-xs text-red-600">{formik.errors.leadOrigin}</p>
+                  )}
+                </label>
+                <label>
+                  <RequiredFieldLabel hint={tTip("adVisibility")}>{t("labelAdVisibility")}</RequiredFieldLabel>
+                  <AnimatedSelect
+                    value={formik.values.adVisibility}
+                    options={adVisibilityOptions}
+                    error={!!(formik.touched.adVisibility && formik.errors.adVisibility)}
+                    formField="adVisibility"
+                    onChange={async (value) => {
+                      formik.setFieldTouched("adVisibility", true);
+                      await formik.setFieldValue("adVisibility", value, true);
+                      if (value) formik.setFieldError("adVisibility", undefined);
+                    }}
+                  />
+                  {formik.touched.adVisibility && formik.errors.adVisibility && (
+                    <p className="mt-1 text-xs text-red-600">{formik.errors.adVisibility}</p>
+                  )}
+                </label>
+                <label>
+                  <RequiredFieldLabel>{t("labelAdDuration")}</RequiredFieldLabel>
+                  <AnimatedSelect
+                    value={formik.values.adDuration}
+                    options={adDurationOptions}
+                    error={!!(formik.touched.adDuration && formik.errors.adDuration)}
+                    formField="adDuration"
+                    onChange={async (value) => {
+                      formik.setFieldTouched("adDuration", true);
+                      await formik.setFieldValue("adDuration", value, true);
+                      if (value) formik.setFieldError("adDuration", undefined);
+                    }}
+                  />
+                  {formik.touched.adDuration && formik.errors.adDuration && (
+                    <p className="mt-1 text-xs text-red-600">{formik.errors.adDuration}</p>
+                  )}
+                </label>
+              </div>
+            )}
+
             {editorView === "advanced" && currentStep === 1 && (
               <>
                 <div className="grid gap-4 md:grid-cols-2">
                   <label>
-                    <RequiredFieldLabel hint={tTip("title")}>{t("labelJobTitle")}</RequiredFieldLabel>
+                    <RequiredFieldLabel hint={tTip("titleAdvanced")}>{t("labelJobTitle")}</RequiredFieldLabel>
                     <input
                       name="title"
                       value={formik.values.title}
@@ -1541,7 +1682,7 @@ export default function EmployerJobPostingEditor({
                   </label>
 
                   <label>
-                    <RequiredFieldLabel hint={tTip("requiredExperience")}>{t("labelRequiredExperience")}</RequiredFieldLabel>
+                    <RequiredFieldLabel hint={tTip("requiredExperienceAdvanced")}>{t("labelRequiredExperience")}</RequiredFieldLabel>
                     <AnimatedSelect
                       value={formik.values.requiredExperience}
                       options={requiredExperienceOptions}
@@ -2197,12 +2338,14 @@ export default function EmployerJobPostingEditor({
             <div className="flex items-center justify-between gap-4">
               <p className="text-sm font-medium text-slate-600">
                 {editorView === "regular"
-                  ? t("stepProgressOne")
+                  ? t("stepProgress", { current: regularStep, total: 2 })
                   : t("stepProgress", { current: currentStep, total: 4 })}
               </p>
               <p className="text-sm font-medium text-slate-500">
                 {editorView === "regular"
-                  ? t("stepsRemainingOne")
+                  ? regularStep === 2
+                    ? t("lastStep")
+                    : t("stepsRemainingOne")
                   : currentStep === 4
                     ? t("stepsRemainingOne")
                     : t("stepsRemaining", { count: 4 - currentStep })}
@@ -2211,19 +2354,21 @@ export default function EmployerJobPostingEditor({
             <div className="mt-2 h-[6px] w-full overflow-hidden rounded-full bg-slate-200">
               <div
                 className="h-[6px] rounded-full bg-[#12C7B1] transition-[width] duration-200"
-                style={{ width: editorView === "regular" ? "100%" : `${(currentStep / 4) * 100}%` }}
+                style={{ width: `${(editorView === "regular" ? regularStep / 2 : currentStep / 4) * 100}%` }}
               />
             </div>
           </div>
-          <div className="flex items-center justify-start gap-3">
+          {/* dir=rtl + justify-end = actions grouped on the LEFT; the
+              primary action (Next / Publish) is the leftmost button. */}
+          <div className="flex flex-wrap items-center justify-end gap-3" dir="rtl">
             {editorView === "regular" ? (
               <>
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={regularStep === 1 ? onClose : () => setRegularStep(1)}
                   className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-2.5 text-sm font-medium text-slate-600 shadow-sm cursor-pointer transition-all duration-200 hover:bg-slate-100 hover:border-slate-300 hover:shadow active:scale-[0.98]"
                 >
-                  {t("cancel")}
+                  {regularStep === 1 ? t("cancel") : t("stepBack")}
                 </button>
                 {(!initialPosting || initialPosting.status === "draft") && (
                   <button
@@ -2323,151 +2468,187 @@ export default function EmployerJobPostingEditor({
                     )}
                   </button>
                 )}
+                {regularStep === 1 ? (
                 <button
                   type="button"
                   onClick={async () => {
-                    const regularFields = ["title", "requiredExperience", "adVisibility", "adDuration", "description", "jobRegion", "salesInteractionFormat", "employmentScope", "employmentType", "languagesRequired", "customerTypes", "leadOrigin", "baseSalary", "averageTotalCompensation"];
                     await formik.setTouched(
-                      regularFields.reduce((acc, key) => {
-                        acc[key] = true;
-                        return acc;
-                      }, {} as Record<string, boolean>),
+                      {
+                        ...formik.touched,
+                        ...REGULAR_STEP_1_FIELDS.reduce((acc, key) => {
+                          acc[key] = true;
+                          return acc;
+                        }, {} as Record<string, boolean>),
+                      },
+                      true,
                     );
                     const errors = await formik.validateForm();
-                    const hasErrors = regularFields.some((key) => (errors as Record<string, unknown>)[key]);
-                    if (hasErrors) {
-                      focusFirstInvalidField(regularFields, errors as Record<string, unknown>);
+                    const stepErrors = REGULAR_STEP_1_FIELDS.filter(
+                      (key) => (errors as Record<string, unknown>)[key],
+                    );
+                    if (stepErrors.length > 0) {
+                      focusFirstInvalidField(REGULAR_STEP_1_FIELDS, errors as Record<string, unknown>);
                       return;
                     }
-
-                    const isPublished = initialPosting && (initialPosting.status === "live" || initialPosting.status === "closed" || initialPosting.status === "expired");
-                    // `pending_payment` is functionally a draft from the editor's POV: the
-                    // ad isn't live yet, so Publish should save current edits then push it
-                    // through the publish flow just like a true draft.
-                    const isDraft = initialPosting && (initialPosting.status === "draft" || initialPosting.status === "pending_payment");
-                    const isNewJob = !initialPosting;
-
-                    setPublishing(true);
-                    try {
-                      const values = formik.values;
-                      const baseSalary = parseSalaryToInt(values.baseSalary);
-                      const averageTotalCompensation = parseSalaryToInt(values.averageTotalCompensation);
-                      const maximumTotalCompensation = hasText(values.maximumTotalCompensation)
-                        ? Number(values.maximumTotalCompensation.replace(/,/g, "").trim())
-                        : null;
-                      const averageDealSize = hasText(values.averageDealSize)
-                        ? Number(values.averageDealSize.replace(/,/g, "").trim())
-                        : null;
-
-                      const payload: EmployerJobPostingPayload = {
-                        title: values.title.trim(),
-                        description: hasText(values.description) ? values.description.trim() : null,
-                        requiredExperience: hasText(values.requiredExperience) ? values.requiredExperience : null,
-                        adVisibility: hasText(values.adVisibility) ? values.adVisibility : null,
-                        adDuration: hasText(values.adDuration) ? Number(values.adDuration) : null,
-                        minimumRequirements: hasText(values.minimumRequirements)
-                          ? values.minimumRequirements.trim()
-                          : null,
-                        jobRegion: hasText(values.jobRegion) ? values.jobRegion : null,
-                        salesInteractionFormat: hasText(values.salesInteractionFormat)
-                          ? values.salesInteractionFormat
-                          : null,
-                        employmentScope: hasText(values.employmentScope) ? values.employmentScope : null,
-                        languagesRequired: serializeMultiSelect(values.languagesRequired),
-                        employmentType: hasText(values.employmentType) ? values.employmentType : null,
-                        customerTypes: serializeMultiSelect(values.customerTypes),
-                        leadOrigin: serializeMultiSelect(values.leadOrigin),
-                        baseSalary,
-                        averageTotalCompensation,
-                        hideBaseSalary: values.hideBaseSalary,
-                        hideAverageTotalCompensation: values.hideAverageTotalCompensation,
-                        keyResponsibilities: hasText(values.keyResponsibilities)
-                          ? values.keyResponsibilities.trim()
-                          : null,
-                        workLocation: hasText(values.workLocation) ? values.workLocation.trim() : null,
-                        daysWorkingHoursRange: serializeMultiSelect(values.daysWorkingHoursRange),
-                        productsServicesSold: hasText(values.productsServicesSold)
-                          ? values.productsServicesSold.trim()
-                          : null,
-                        averageTenureSalesReps: hasText(values.averageTenureSalesReps)
-                          ? values.averageTenureSalesReps.trim()
-                          : null,
-                        averageDealSize: averageDealSize != null ? Math.round(averageDealSize) : null,
-                        maximumTotalCompensation:
-                          maximumTotalCompensation != null ? Math.round(maximumTotalCompensation) : null,
-                        trainingProgramAvailable: hasText(values.trainingProgramAvailable)
-                          ? values.trainingProgramAvailable.trim()
-                          : null,
-                        trainingProgramDuration: hasText(values.trainingProgramDuration)
-                          ? values.trainingProgramDuration.trim()
-                          : null,
-                        salesDepartmentTenure: hasText(values.salesDepartmentTenure)
-                          ? values.salesDepartmentTenure.trim()
-                          : null,
-                        salesDepartmentSize: hasText(values.salesDepartmentSize)
-                          ? values.salesDepartmentSize.trim()
-                          : null,
-                        salesManagerTenure: hasText(values.salesManagerTenure) ? values.salesManagerTenure.trim() : null,
-                        companyTenure: hasText(values.companyTenure) ? values.companyTenure.trim() : null,
-                        salesMethodology: hasText(values.salesMethodology) ? values.salesMethodology : null,
-                        salesRepBenefitsPerks: hasText(values.salesRepBenefitsPerks)
-                          ? values.salesRepBenefitsPerks.trim()
-                          : null,
-                        kpisMeasurements: serializeMultiSelect(values.kpisMeasurements),
-                        coachingRoutineCoachType: hasText(values.coachingRoutineCoachType)
-                          ? values.coachingRoutineCoachType
-                          : null,
-                        editorMode: editorView === "regular" ? "REGULAR" : "ADVANCED",
-                      };
-
-                      let jobId: string | null;
-
-                      if (isPublished) {
-                        await onSubmit(payload);
-                        jobId = initialPosting.id;
-                        onClose();
-                      } else if (isDraft) {
-                        await onSubmit(payload);
-                        jobId = initialPosting.id;
-
-                        if (onPublish && jobId) {
-                          await onPublish(jobId, payload.adDuration === 4 ? 4 : 2);
-                        }
-                        onClose();
-                      } else if (isNewJob) {
-                        const savedJobId = await onSubmit({ ...payload, status: "DRAFT" });
-                        jobId = savedJobId;
-
-                        if (!jobId) {
-                          toast.error(t("errorCreateFailed"));
-                          setPublishing(false);
+                    setRegularStep(2);
+                  }}
+                  className="rounded-2xl bg-[#2146f5] px-5 py-2.5 text-sm font-semibold text-white shadow-md cursor-pointer transition-all duration-200 hover:bg-[#1a38c7] hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.98]"
+                >
+                  {t("stepNext")}
+                </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await formik.setTouched(
+                          REGULAR_FIELDS.reduce((acc, key) => {
+                            acc[key] = true;
+                            return acc;
+                          }, {} as Record<string, boolean>),
+                        );
+                        const errors = await formik.validateForm();
+                        const hasErrors = REGULAR_FIELDS.some((key) => (errors as Record<string, unknown>)[key]);
+                        if (hasErrors) {
+                          focusFirstInvalidFieldRegular(
+                            errors as Record<string, unknown>,
+                            regularStep,
+                            setRegularStep,
+                          );
                           return;
                         }
 
-                        if (onPublish) {
-                          await onPublish(jobId, payload.adDuration === 4 ? 4 : 2);
-                        } else {
-                          toast.error(t("errorPublishHandlerUnavailable"));
+                        const isPublished = initialPosting && (initialPosting.status === "live" || initialPosting.status === "closed" || initialPosting.status === "expired");
+                        // `pending_payment` is functionally a draft from the editor's POV: the
+                        // ad isn't live yet, so Publish should save current edits then push it
+                        // through the publish flow just like a true draft.
+                        const isDraft = initialPosting && (initialPosting.status === "draft" || initialPosting.status === "pending_payment");
+                        const isNewJob = !initialPosting;
+
+                        setPublishing(true);
+                        try {
+                          const values = formik.values;
+                          const baseSalary = parseSalaryToInt(values.baseSalary);
+                          const averageTotalCompensation = parseSalaryToInt(values.averageTotalCompensation);
+                          const maximumTotalCompensation = hasText(values.maximumTotalCompensation)
+                            ? Number(values.maximumTotalCompensation.replace(/,/g, "").trim())
+                            : null;
+                          const averageDealSize = hasText(values.averageDealSize)
+                            ? Number(values.averageDealSize.replace(/,/g, "").trim())
+                            : null;
+
+                          const payload: EmployerJobPostingPayload = {
+                            title: values.title.trim(),
+                            description: hasText(values.description) ? values.description.trim() : null,
+                            requiredExperience: hasText(values.requiredExperience) ? values.requiredExperience : null,
+                            adVisibility: hasText(values.adVisibility) ? values.adVisibility : null,
+                            adDuration: hasText(values.adDuration) ? Number(values.adDuration) : null,
+                            minimumRequirements: hasText(values.minimumRequirements)
+                              ? values.minimumRequirements.trim()
+                              : null,
+                            jobRegion: hasText(values.jobRegion) ? values.jobRegion : null,
+                            salesInteractionFormat: hasText(values.salesInteractionFormat)
+                              ? values.salesInteractionFormat
+                              : null,
+                            employmentScope: hasText(values.employmentScope) ? values.employmentScope : null,
+                            languagesRequired: serializeMultiSelect(values.languagesRequired),
+                            employmentType: hasText(values.employmentType) ? values.employmentType : null,
+                            customerTypes: serializeMultiSelect(values.customerTypes),
+                            leadOrigin: serializeMultiSelect(values.leadOrigin),
+                            baseSalary,
+                            averageTotalCompensation,
+                            hideBaseSalary: values.hideBaseSalary,
+                            hideAverageTotalCompensation: values.hideAverageTotalCompensation,
+                            keyResponsibilities: hasText(values.keyResponsibilities)
+                              ? values.keyResponsibilities.trim()
+                              : null,
+                            workLocation: hasText(values.workLocation) ? values.workLocation.trim() : null,
+                            daysWorkingHoursRange: serializeMultiSelect(values.daysWorkingHoursRange),
+                            productsServicesSold: hasText(values.productsServicesSold)
+                              ? values.productsServicesSold.trim()
+                              : null,
+                            averageTenureSalesReps: hasText(values.averageTenureSalesReps)
+                              ? values.averageTenureSalesReps.trim()
+                              : null,
+                            averageDealSize: averageDealSize != null ? Math.round(averageDealSize) : null,
+                            maximumTotalCompensation:
+                              maximumTotalCompensation != null ? Math.round(maximumTotalCompensation) : null,
+                            trainingProgramAvailable: hasText(values.trainingProgramAvailable)
+                              ? values.trainingProgramAvailable.trim()
+                              : null,
+                            trainingProgramDuration: hasText(values.trainingProgramDuration)
+                              ? values.trainingProgramDuration.trim()
+                              : null,
+                            salesDepartmentTenure: hasText(values.salesDepartmentTenure)
+                              ? values.salesDepartmentTenure.trim()
+                              : null,
+                            salesDepartmentSize: hasText(values.salesDepartmentSize)
+                              ? values.salesDepartmentSize.trim()
+                              : null,
+                            salesManagerTenure: hasText(values.salesManagerTenure) ? values.salesManagerTenure.trim() : null,
+                            companyTenure: hasText(values.companyTenure) ? values.companyTenure.trim() : null,
+                            salesMethodology: hasText(values.salesMethodology) ? values.salesMethodology : null,
+                            salesRepBenefitsPerks: hasText(values.salesRepBenefitsPerks)
+                              ? values.salesRepBenefitsPerks.trim()
+                              : null,
+                            kpisMeasurements: serializeMultiSelect(values.kpisMeasurements),
+                            coachingRoutineCoachType: hasText(values.coachingRoutineCoachType)
+                              ? values.coachingRoutineCoachType
+                              : null,
+                            editorMode: editorView === "regular" ? "REGULAR" : "ADVANCED",
+                          };
+
+                          let jobId: string | null;
+
+                          if (isPublished) {
+                            await onSubmit(payload);
+                            jobId = initialPosting.id;
+                            onClose();
+                          } else if (isDraft) {
+                            await onSubmit(payload);
+                            jobId = initialPosting.id;
+
+                            if (onPublish && jobId) {
+                              await onPublish(jobId, payload.adDuration === 4 ? 4 : 2);
+                            }
+                            onClose();
+                          } else if (isNewJob) {
+                            const savedJobId = await onSubmit({ ...payload, status: "DRAFT" });
+                            jobId = savedJobId;
+
+                            if (!jobId) {
+                              toast.error(t("errorCreateFailed"));
+                              setPublishing(false);
+                              return;
+                            }
+
+                            if (onPublish) {
+                              await onPublish(jobId, payload.adDuration === 4 ? 4 : 2);
+                            } else {
+                              toast.error(t("errorPublishHandlerUnavailable"));
+                            }
+                            onClose();
+                          }
+                        } catch (error) {
+                          toast.error(isPublished ? t("errorPublishUpdateFailed") : t("errorPublishFailed"));
+                        } finally {
+                          setPublishing(false);
                         }
-                        onClose();
-                      }
-                    } catch (error) {
-                      toast.error(isPublished ? t("errorPublishUpdateFailed") : t("errorPublishFailed"));
-                    } finally {
-                      setPublishing(false);
-                    }
-                  }}
-                  disabled={submitting || publishing}
-                  className="flex min-w-[110px] items-center justify-center gap-2 rounded-2xl bg-[#2146f5] px-5 py-2.5 text-sm font-semibold text-white shadow-md cursor-pointer transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-70 enabled:hover:bg-[#1a38c7] enabled:hover:shadow-lg enabled:hover:-translate-y-0.5 active:scale-[0.98]"
-                >
-                  {publishing ? (
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                  ) : (
-                    initialPosting && (initialPosting.status === "live" || initialPosting.status === "closed" || initialPosting.status === "expired")
-                      ? t("publishUpdate")
-                      : t("publish")
-                  )}
-                </button>
+                      }}
+                      disabled={submitting || publishing}
+                      className="flex min-w-[110px] items-center justify-center gap-2 rounded-2xl bg-[#2146f5] px-5 py-2.5 text-sm font-semibold text-white shadow-md cursor-pointer transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-70 enabled:hover:bg-[#1a38c7] enabled:hover:shadow-lg enabled:hover:-translate-y-0.5 active:scale-[0.98]"
+                    >
+                      {publishing ? (
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                      ) : (
+                        initialPosting && (initialPosting.status === "live" || initialPosting.status === "closed" || initialPosting.status === "expired")
+                          ? t("publishUpdate")
+                          : t("publish")
+                      )}
+                    </button>
+                    {renderPriceButton()}
+                  </>
+                )}
               </>
             ) : currentStep === 1 ? (
               <>
@@ -2845,11 +3026,29 @@ export default function EmployerJobPostingEditor({
                       : t("publish")
                   )}
                 </button>
+                {renderPriceButton()}
               </>
             )}
           </div>
         </div>
       </div>
+
+      {/* Quick-buy: opened from the price button. Rendered outside the
+          (transformed) dialog panel so its fixed positioning is relative
+          to the viewport. The editor — and the draft in it — stays open
+          underneath; after payment the price button flips to "from your
+          package" once the webhook credits the purchase. */}
+      <BuyPostsDialog
+        open={buyDialogOpen}
+        variant="quickBuy"
+        durationWeeks={selectedDurationWeeks ?? 2}
+        onClose={() => setBuyDialogOpen(false)}
+        onPurchased={(purchase) => {
+          if (purchase.adWeeks === 2 || purchase.adWeeks === 4) {
+            void creditStatus.pollUntilCredited(purchase.adWeeks);
+          }
+        }}
+      />
 
       {aiFillModalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b102c]/55 p-4">
@@ -2937,7 +3136,7 @@ export default function EmployerJobPostingEditor({
       {
         publishConfirmOpen && (
           <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b102c]/55 p-4">
-            <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]">
+            <div className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-[0_30px_80px_rgba(15,23,42,0.35)]" dir="rtl">
               <div className="flex flex-col items-center">
                 <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-purple-400 to-blue-500">
                   <Rocket className="h-8 w-8 text-white" />
@@ -2953,7 +3152,8 @@ export default function EmployerJobPostingEditor({
                 )}
               </div>
 
-              <div className="mt-6 flex items-center justify-center gap-3">
+              {/* justify-end in RTL = actions on the LEFT (confirm leftmost). */}
+              <div className="mt-6 flex items-center justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => {

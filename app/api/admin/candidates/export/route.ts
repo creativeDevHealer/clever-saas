@@ -74,7 +74,7 @@ const COLUMNS: CsvColumn<Row>[] = [
     value: (r) => r.candidate?.onboardingCompleted ?? false,
   },
   {
-    header: "Profile score",
+    header: "Profile progress",
     value: (r) =>
       r.candidate
         ? computeCandidateProfileScore({
