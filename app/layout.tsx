@@ -36,9 +36,13 @@ const discoveryFont = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Clever Sales Recruitment Prototype",
+  title: "Clever | גיוס אנשי מכירות",
   description:
-    "Requirement-driven frontend prototype for candidate and employer recruitment workflows.",
+    "Clever מחברת בין אנשי מכירות למעסיקים עם אחוזי התאמה למשרות. Clever connects sales professionals with employers using job match percentages.",
+  // Google Search Console ownership check (set GOOGLE_SITE_VERIFICATION to the tag's content value).
+  verification: process.env.GOOGLE_SITE_VERIFICATION
+    ? { google: process.env.GOOGLE_SITE_VERIFICATION }
+    : undefined,
 };
 
 export const viewport: Viewport = {

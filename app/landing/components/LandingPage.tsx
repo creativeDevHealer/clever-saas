@@ -1634,10 +1634,10 @@ export default function LandingPage({
                   <Link href="#" className={footerLinkClass}>
                     נגישות
                   </Link>
-                  <Link href="#" className={footerLinkClass}>
+                  <Link href="/privacy" className={footerLinkClass}>
                     פרטיות
                   </Link>
-                  <Link href="#" className={footerLinkClass}>
+                  <Link href="/terms" className={footerLinkClass}>
                     תנאי שימוש
                   </Link>
                 </div>
